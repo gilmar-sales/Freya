@@ -218,7 +218,7 @@ blends loco/layers, optional look/IK, FK, then writes skin matrices into
 
 Public caps live in `include/Freya/Core/Limits.hpp` — size streaming and
 validation against these names. The internal compute pass
-(`src/Freya/Core/GpuAnimPass.hpp`, not public API) mirrors them as
+(`src/Freya/Core/Gpu/GpuAnimPass.hpp`, not public API) mirrors them as
 `GpuAnimPass::kMax*`; its clip pool is sized 32, but the public contract
 is `kGpuAnimMaxClips` = 24 slots.
 
@@ -551,11 +551,11 @@ by hand).
 | `include/Freya/Asset/GpuAnimation.hpp` | Instance / flags / pack / extract |
 | `include/Freya/Core/GpuAnimationSystem.hpp` | Public GPU anim facade |
 | `src/Freya/Asset/BoneMatrixResources.hpp` | Palette SSBO (internal) |
-| `src/Freya/Core/GpuAnimPass.hpp` | Compute bake pass (internal) |
+| `src/Freya/Core/Gpu/GpuAnimPass.hpp` | Compute bake pass (internal) |
 | `include/Freya/FreyaOptions.hpp` | LOD / bake / quantize |
-| `include/Freya/Asset/AnimDebug.hpp` | Skeleton / pose / event ring |
-| `include/Freya/Asset/AnimGraphDebug.hpp` | Graph UI snapshot |
-| `include/Freya/Asset/GpuAnimDebug.hpp` | Pass cache snapshot |
+| `include/Freya/Debug/AnimDebug.hpp` | Skeleton / pose / event ring |
+| `include/Freya/Debug/AnimGraphDebug.hpp` | Graph UI snapshot |
+| `include/Freya/Debug/GpuAnimDebug.hpp` | Pass cache snapshot |
 | `include/Freya/Asset/MeshPool.hpp` | `CreateSkinnedModelFromFile` |
 | `Examples/SkinnedFox/` | End-to-end reference |
 

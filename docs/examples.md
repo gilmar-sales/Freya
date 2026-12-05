@@ -121,6 +121,33 @@ cd build/Examples/ChurchShowcase
 ./ChurchShowcase
 ```
 
+## TranslucencyShowcase
+
+Location: `Examples/TranslucencyShowcase/`
+
+Box meshes drawn as translucent scene instances
+(`SceneInstanceFlags::Translucent`), for checking how transparent geometry
+is composed.
+
+```bash
+cd build/Examples/TranslucencyShowcase
+./TranslucencyShowcase
+```
+
+## LightStressShowcase
+
+Location: `Examples/LightStressShowcase/`
+
+Deliberately dense analytical-light scene (8x8 animated point-light field)
+for profiling deferred lighting. **Space** toggles the light animation.
+Also supports a headless baseline capture that prints per-stage GPU timings
+and exits.
+
+```bash
+cd build/Examples/LightStressShowcase
+./LightStressShowcase
+```
+
 ## Creating a new example
 
 1. Add `Examples/<Name>/Main.cpp` and an `Examples/<Name>/Resources/`
