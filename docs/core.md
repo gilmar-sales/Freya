@@ -132,7 +132,7 @@ light and bone upload windows.
 
 Default order:
 
-`GpuAnim → Pick → Shadow → DeferredGeometry → Ssao → ShadowMask → Lighting → Taa → Translucent → BillboardVfx → Bloom → Composite → BillboardUi → ModelPreview → ScreenUi → DebugDraw`
+`GpuAnim → Pick → Shadow → DeferredGeometry → Ssao → ShadowMask → Lighting → Translucent → BillboardVfx → Bloom → Composite → BillboardUi → ModelPreview → ScreenUi → DebugDraw`
 
 ```cpp
 #include <Freya/Advanced.hpp>
@@ -460,7 +460,7 @@ UBO and cascade / spot / point maps.
 
 Balanced G-buffer (22 B/px of color with velocity) plus HDR scene color:
 depth pre-pass, then G-buffer. SSAO runs after geometry; lighting is a
-separate additive fullscreen pass, followed by TAA.
+separate additive fullscreen pass, followed by translucency and bloom.
 
 | RT | Format | Contents |
 |----|--------|----------|

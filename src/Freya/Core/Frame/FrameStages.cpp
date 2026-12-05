@@ -10,14 +10,13 @@
 #include "Freya/Builders/ImageBuilder.hpp"
 #include "Freya/Builders/ShadowMaskPassBuilder.hpp"
 #include "Freya/Builders/SsaoPassBuilder.hpp"
-#include "Freya/Builders/TaaPassBuilder.hpp"
 #include "Freya/Builders/TranslucentPassBuilder.hpp"
 #include "Freya/Builders/UiPassBuilder.hpp"
+#include "Freya/Core/Frame/RenderFrameContext.hpp"
 #include "Freya/Core/Passes/BloomPass.hpp"
 #include "Freya/Core/Vulkan/DebugLabels.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/Image.hpp"
-#include "Freya/Core/Frame/RenderFrameContext.hpp"
 #include "Freya/Core/Vulkan/RenderTarget.hpp"
 
 #include <glm/gtc/matrix_inverse.hpp>
@@ -82,7 +81,7 @@ namespace FREYA_NAMESPACE
         (*ctx.shadow)
             ->Update(**ctx.lights,
                      ctx.projection->view,
-                     // Stable frustum fit — never the Halton-jittered matrix.
+                     // Stable frustum fit — never a jittered matrix.
                      ctx.projection->unjitteredProjection,
                      glm::vec3(glm::inverse(ctx.projection->view)[3]),
                      ctx.cameraNear,
@@ -327,34 +326,6 @@ namespace FREYA_NAMESPACE
         (*ctx.deferred)->EndLighting(ctx.commandPool);
     }
 
-    void TaaFrameStage::Rebuild(StageContext&         stageCtx,
-                                skr::ServiceProvider& sp)
-    {
-        auto& ctx = AsRenderFrameContext(stageCtx);
-        if (!ctx.taa)
-            return;
-        ctx.taa->reset();
-        if (!HasFlag(ctx.options->renderFlags, RenderFlags::Taa))
-            return;
-        *ctx.taa = sp.GetService<TaaPassBuilder>()->Build(ctx.swapChain,
-                                                          ctx.VkExtent());
-        (*ctx.taa)->ResetHistory();
-    }
-
-    void TaaFrameStage::Execute(StageContext& stageCtx)
-    {
-        auto& ctx = AsRenderFrameContext(stageCtx);
-        if (!ctx.taa || !*ctx.taa || !ctx.deferred || !*ctx.deferred)
-            return;
-
-        (*ctx.taa)->Dispatch(
-            ctx.commandPool,
-            (*ctx.deferred)->GetSceneColorImage(ctx.frameIndex),
-            (*ctx.deferred)->GetVelocityImage(ctx.frameIndex),
-            (*ctx.deferred)->GetDepthImage(ctx.frameIndex),
-            ctx.frameIndex);
-    }
-
     void TranslucentFrameStage::Rebuild(StageContext&         stageCtx,
                                         skr::ServiceProvider& sp)
     {
@@ -388,10 +359,7 @@ namespace FREYA_NAMESPACE
         if (ctx.drawPipelineLayoutOverride)
             *ctx.drawPipelineLayoutOverride = layout;
 
-        const auto opaque =
-            (ctx.taa && *ctx.taa)
-                ? (*ctx.taa)->GetOutputImage(ctx.frameIndex)
-                : (*ctx.deferred)->GetSceneColorImage(ctx.frameIndex);
+        const auto opaque = (*ctx.deferred)->GetSceneColorImage(ctx.frameIndex);
 
         (*ctx.translucent)
             ->BeginAccumulate(ctx.commandPool, opaque, ctx.frameIndex);
@@ -675,8 +643,6 @@ namespace FREYA_NAMESPACE
         if (ctx.translucent && *ctx.translucent)
             scene =
                 (*ctx.translucent)->GetSceneWithTranslucency(ctx.frameIndex);
-        else if (ctx.taa && *ctx.taa)
-            scene = (*ctx.taa)->GetOutputImage(ctx.frameIndex);
         else if (ctx.deferred && *ctx.deferred)
             scene = (*ctx.deferred)->GetSceneColorImage(ctx.frameIndex);
         if (!scene)
@@ -685,8 +651,8 @@ namespace FREYA_NAMESPACE
         ctx.beginComposite(
             ctx.frameIndex, scene,
             !IsDeferredDebugActive(ctx.options->deferredDebugView));
-        if (ctx.commitTaaHistory)
-            ctx.commitTaaHistory();
+        if (ctx.commitPrevViewProjection)
+            ctx.commitPrevViewProjection();
     }
 
     void DebugDrawFrameStage::Rebuild(StageContext&         stageCtx,

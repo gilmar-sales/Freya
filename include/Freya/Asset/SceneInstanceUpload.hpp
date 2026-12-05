@@ -17,7 +17,7 @@ namespace FREYA_NAMESPACE
      * This type is for packing ECS chunks / Advanced tooling.
      *
      * App/ECS resolves `techniqueId` and `flags` (no MaterialPool lookup in
-     * End). Contract: prefer ascending `entityId` before End so TAA
+     * End). Contract: prefer ascending `entityId` before End so motion vectors
      * `prevModel` stays stable on the GPU.
      */
     struct SceneInstanceUpload

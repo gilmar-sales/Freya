@@ -8,7 +8,7 @@ deferred stack without forking the renderer.
 | Area | Mechanism |
 |------|-----------|
 | Window / lighting / shadows | `FreyaOptions` / `FreyaOptionsBuilder` |
-| Post features | `SetEnableShadows` / `SetEnableSsao` / `SetEnableTaa` / `SetEnableBloom` |
+| Post features | `SetEnableShadows` / `SetEnableSsao` / `SetEnableBloom` |
 | SPIR-V root | `SetShaderRoot("./Resources/Shaders")` |
 | Frame graph | `RendererAdvanced::InsertFrameStage` / `ReplaceFrameStage` via `fra::Advanced(*mRenderer)` (`<Freya/Advanced.hpp>`) |
 | Custom post shaders | `PostProcessBuilder` + `BindMaterial` (G-buffer albedo.a IDs) |
@@ -23,12 +23,10 @@ deferred stack without forking the renderer.
 ```cpp
 freya.WithOptions([](fra::FreyaOptionsBuilder& o) {
     o.SetEnableSsao(true)
-     .SetEnableTaa(true)
      .SetEnableBloom(false)
      .SetShaderRoot("./Resources/Shaders")
      .SetShadowQuality(fra::ShadowQuality::High)
      .SetSsaoQuality(fra::SsaoQuality::Medium)
-     .SetTaaQuality(fra::TaaQuality::High)
      .SetBloomQuality(fra::BloomQuality::Medium);
 });
 ```
@@ -47,28 +45,26 @@ strength knobs.
 |-----|----------|
 | `SetShadowQuality` | map res, cascades, spot/point slots, soft taps, mask / update period; `Off` skips maps |
 | `SetSsaoQuality` | resolution divisor (2 on Low/Medium/High, 1 on Ultra), radius, bias, power, intensity |
-| `SetTaaQuality` | current-frame blend weight, Halton period |
 | `SetBloomQuality` | resolution divisor, threshold, extract scale, composite strength |
 
 Runtime (after build):
 
 ```cpp
 mRenderer->SetSsaoQuality(fra::SsaoQuality::Ultra);
-mRenderer->SetTaaQuality(fra::TaaQuality::Off);
 mRenderer->SetBloomQuality(fra::BloomQuality::High);
 mRenderer->SetShadowQuality(fra::ShadowQuality::Off);
 ```
 
-Resolution changes rebuild the related pass; TAA weight / bloom strength
-update without a full rebuild when the divisor is unchanged. Toggling
-`Off` ↔ any quality rebuilds SSAO/TAA/Bloom as needed; shadow `Off` only
-gates the pass and clears `castShadows` in the light UBO.
+Resolution changes rebuild the related pass; bloom strength updates without
+a full rebuild when the divisor is unchanged. Toggling `Off` ↔ any quality
+rebuilds SSAO/Bloom as needed; shadow `Off` only gates the pass and clears
+`castShadows` in the light UBO.
 
 Defaults match the previous always-on post stack. Disabling SSAO still runs
-lighting with a white AO fallback. Disabling TAA skips Halton jitter.
-Disabling bloom clears the bloom tap so composite stays dark for that input.
+lighting with a white AO fallback. Disabling bloom clears the bloom tap so
+composite stays dark for that input.
 
-TAA motion vectors use G-buffer velocity (current unjittered VP vs
+Motion vectors use G-buffer velocity (current unjittered VP vs
 `prevViewProjection`, plus per-instance previous model matrices). Prefer
 `Renderer::BeginSceneInstances` / `UploadSceneInstances` /
 `EndSceneInstances` so Freya maintains that history; drawing
@@ -122,7 +118,7 @@ window. Secondary windows use `GetWindowServices(*window)` /
 `Renderer::EndScene` runs an ordered list of `IFrameStage` adapters
 (16 stages):
 
-`GpuAnim → Pick → Shadow → DeferredGeometry → Ssao → ShadowMask → Lighting → Taa → Translucent → BillboardVfx → Bloom → Composite → BillboardUi → ModelPreview → ScreenUi → DebugDraw`
+`GpuAnim → Pick → Shadow → DeferredGeometry → Ssao → ShadowMask → Lighting → Translucent → BillboardVfx → Bloom → Composite → BillboardUi → ModelPreview → ScreenUi → DebugDraw`
 
 ```cpp
 #include <Freya/Advanced.hpp>
@@ -210,7 +206,7 @@ always G-buffer albedo (binding 0, material ID in `.a`) and a
 / `ClearMaterials` fill that mask (`count == 0` means every pixel). IDs
 are 0–255 (G-buffer `albedo.a` is `R8G8B8A8Unorm`; IDs ≥ 256 alias). The
 pass writes an HDR ping-pong image and blits back onto the current scene
-HDR (OIT composite, else TAA, else deferred scene color).
+HDR (OIT composite, else deferred scene color).
 
 Push-constant layouts are app-defined POD matching the fragment shader;
 Freya does not ship effect-specific constant structs.
@@ -289,7 +285,7 @@ WBOIT translucency supports physical glass: `transmission` / `ior` on
 `MaterialCreateInfo` drive screen-space refraction of opaque HDR plus IBL
 in `oit_accum`. Non-transmission `AlphaMode::Blend` keeps the weighted
 coverage path. Instances use a dedicated MDI cull (`CullMode::Translucent`),
-resolve over TAA/opaque before Bloom, then Composite tonemaps the combined
+resolve over opaque before Bloom, then Composite tonemaps the combined
 HDR scene.
 
 See also [API boundary](api-boundary.md).

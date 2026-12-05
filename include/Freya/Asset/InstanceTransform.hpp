@@ -13,9 +13,10 @@ namespace FREYA_NAMESPACE
     /**
      * @brief Per-instance vertex attributes (binding 1).
      *
-     * model/prevModel drive rigid pose + TAA velocity. For skinned meshes the
-     * VS also uses boneOffset into the bone matrix SSBO (prevBones for TAA).
-     * materialId/entityId are consumed by GBuffer/Pick without per-draw binds.
+     * model/prevModel drive rigid pose + motion vectors. For skinned meshes the
+     * VS also uses boneOffset into the bone matrix SSBO (prevBones for motion
+     * vectors). materialId/entityId are consumed by GBuffer/Pick without
+     * per-draw binds.
      */
     struct InstanceTransform
     {

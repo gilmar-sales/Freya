@@ -3,39 +3,38 @@
 #include "Freya/Core/Renderer.hpp"
 
 #include "Freya/Asset/BoneMatrixResources.hpp"
-#include "Freya/Debug/CullFrameDump.hpp"
 #include "Freya/Asset/MeshPool.hpp"
 #include "Freya/Asset/SceneInstanceUpload.hpp"
 #include "Freya/Builders/BufferBuilder.hpp"
 #include "Freya/Builders/RenderTargetBuilder.hpp"
 #include "Freya/Core/Billboard/BillboardPass.hpp"
+#include "Freya/Core/Frame/RenderFrameContext.hpp"
+#include "Freya/Core/Gpu/GpuAnimPass.hpp"
+#include "Freya/Core/Gpu/IndirectDrawSystem.hpp"
+#include "Freya/Core/GpuAnimationSystem.hpp"
+#include "Freya/Core/IFrameStage.hpp"
+#include "Freya/Core/LightService.hpp"
 #include "Freya/Core/Passes/BloomPass.hpp"
-#include "Freya/Core/Vulkan/CommandPool.hpp"
 #include "Freya/Core/Passes/CompositePass.hpp"
 #include "Freya/Core/Passes/DebugDrawPass.hpp"
 #include "Freya/Core/Passes/DeferredCompressedPass.hpp"
-#include "Freya/Core/Vulkan/Device.hpp"
-#include "Freya/Core/Gpu/GpuAnimPass.hpp"
-#include "Freya/Core/GpuAnimationSystem.hpp"
-#include "Freya/Core/IFrameStage.hpp"
-#include "Freya/Core/Gpu/IndirectDrawSystem.hpp"
-#include "Freya/Core/Vulkan/Instance.hpp"
-#include "Freya/Core/LightService.hpp"
-#include "Freya/Core/Vulkan/PhysicalDevice.hpp"
 #include "Freya/Core/Passes/PickPass.hpp"
-#include "Freya/Core/Frame/RenderFrameContext.hpp"
-#include "Freya/Core/Vulkan/RenderTarget.hpp"
-#include "Freya/Core/RendererUi.hpp"
 #include "Freya/Core/Passes/ShadowMaskPass.hpp"
 #include "Freya/Core/Passes/ShadowPass.hpp"
 #include "Freya/Core/Passes/SsaoPass.hpp"
-#include "Freya/Core/Vulkan/SwapChain.hpp"
-#include "Freya/Core/Passes/TaaPass.hpp"
 #include "Freya/Core/Passes/TranslucentPass.hpp"
+#include "Freya/Core/RendererUi.hpp"
+#include "Freya/Core/Ui/UiPass.hpp"
 #include "Freya/Core/UiContext.hpp"
 #include "Freya/Core/UiDraw.hpp"
 #include "Freya/Core/UiModelPreview.hpp"
-#include "Freya/Core/Ui/UiPass.hpp"
+#include "Freya/Core/Vulkan/CommandPool.hpp"
+#include "Freya/Core/Vulkan/Device.hpp"
+#include "Freya/Core/Vulkan/Instance.hpp"
+#include "Freya/Core/Vulkan/PhysicalDevice.hpp"
+#include "Freya/Core/Vulkan/RenderTarget.hpp"
+#include "Freya/Core/Vulkan/SwapChain.hpp"
+#include "Freya/Debug/CullFrameDump.hpp"
 #include "Freya/Events/EventManager.hpp"
 #include "Freya/Internal/SynchronizedState.hpp"
 
@@ -71,7 +70,6 @@ namespace FREYA_NAMESPACE
              const skr::Arc<SwapChain>&              swapChain,
              const skr::Arc<DeferredCompressedPass>& deferredPass,
              const skr::Arc<BloomPass>&              bloomPass,
-             const skr::Arc<TaaPass>&                taaPass,
              const skr::Arc<SsaoPass>&               ssaoPass,
              const skr::Arc<CompositePass>&          compositePass,
              const skr::Arc<DebugDrawPass>&          debugDrawPass,
@@ -106,7 +104,6 @@ namespace FREYA_NAMESPACE
         void SetSsaoBias(float bias);
         void SetSsaoPower(float power);
         void SetSsaoIntensity(float intensity);
-        void SetTaaQuality(TaaQuality quality);
         void SetBloomQuality(BloomQuality quality);
         void SetVSync(bool vSync);
         void SetWindowFlags(WindowFlags flags);
@@ -149,13 +146,13 @@ namespace FREYA_NAMESPACE
 
         void SetInstanceModels(const glm::mat4* models, std::size_t count);
         void UploadBoneMatrices(std::span<const glm::mat4> bones);
-        void UploadBoneMatrices(
-            std::uint32_t boneOffset, std::span<const glm::mat4> bones);
+        void UploadBoneMatrices(std::uint32_t              boneOffset,
+                                std::span<const glm::mat4> bones);
         void BeginBoneMatrixUploads();
         void ReserveBoneMatrixUploads(std::uint32_t uploadCount,
                                       std::uint32_t totalMatrices);
-        void UploadBoneMatrixUploads(
-            std::uint32_t boneOffset, std::span<const glm::mat4> bones);
+        void UploadBoneMatrixUploads(std::uint32_t              boneOffset,
+                                     std::span<const glm::mat4> bones);
         void EndBoneMatrixUploads();
 
         void ClearDrawCommands();
@@ -251,10 +248,10 @@ namespace FREYA_NAMESPACE
         void UploadGpuAnimBoneMask(std::span<const float> weights);
         void UploadGpuAnimRestJoints(std::span<const GpuFloatJoint> joints);
         void UploadGpuAnimRestJoints(std::span<const GpuQuantJoint> joints);
-        void UploadGpuAnimRestJoints(
-            std::uint32_t skeletonSlot, std::span<const GpuFloatJoint> joints);
-        void UploadGpuAnimRestJoints(
-            std::uint32_t skeletonSlot, std::span<const GpuQuantJoint> joints);
+        void UploadGpuAnimRestJoints(std::uint32_t skeletonSlot,
+                                     std::span<const GpuFloatJoint> joints);
+        void UploadGpuAnimRestJoints(std::uint32_t skeletonSlot,
+                                     std::span<const GpuQuantJoint> joints);
         void SetGpuAnimRigIndices(std::uint32_t lookJoint, std::uint32_t ikRoot,
                                   std::uint32_t ikMid, std::uint32_t ikTip,
                                   std::uint32_t rootJoint,
@@ -283,7 +280,7 @@ namespace FREYA_NAMESPACE
         ProjectionUniformBuffer prepareDeferredProjection(
             const ProjectionUniformBuffer& unjittered) const;
 
-        void commitTaaHistory();
+        void commitPrevViewProjection();
 
         void beginUIPass();
 
@@ -315,7 +312,6 @@ namespace FREYA_NAMESPACE
         skr::Arc<DeferredCompressedPass> mDeferredPass;
         skr::Arc<TranslucentPass>        mTranslucentPass;
         skr::Arc<BloomPass>              mBloomPass;
-        skr::Arc<TaaPass>                mTaaPass;
         skr::Arc<SsaoPass>               mSsaoPass;
         skr::Arc<ShadowMaskPass>         mShadowMaskPass;
         skr::Arc<CompositePass>          mCompositePass;
@@ -341,7 +337,6 @@ namespace FREYA_NAMESPACE
         skr::Arc<FreyaOptions>           mFreyaOptions;
         ShadowQuality                    mShadowQuality = ShadowQuality::High;
         SsaoQuality                      mSsaoQuality   = SsaoQuality::Medium;
-        TaaQuality                       mTaaQuality    = TaaQuality::High;
         BloomQuality                     mBloomQuality  = BloomQuality::Medium;
         skr::Arc<RenderTarget>           mOutputTarget;
         skr::Arc<RenderTarget>           mViewportTarget;
@@ -357,7 +352,6 @@ namespace FREYA_NAMESPACE
 
         ProjectionUniformBuffer mCurrentProjection;
         glm::mat4               mPrevViewProjection { 1.0f };
-        std::uint32_t           mTaaFrameIndex = 0;
         vk::Sampler             mBloomResultSampler;
 
         std::vector<skr::Arc<Image>> mBloomResultImages;

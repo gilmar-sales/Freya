@@ -115,16 +115,6 @@ namespace FREYA_NAMESPACE
         return mImpl->mFreyaOptions->ssaoIntensity;
     }
 
-    void Renderer::SetTaaQuality(const TaaQuality quality)
-    {
-        mImpl->SetTaaQuality(quality);
-    }
-
-    TaaQuality Renderer::GetTaaQuality() const
-    {
-        return mImpl->mTaaQuality;
-    }
-
     void Renderer::SetBloomQuality(const BloomQuality quality)
     {
         mImpl->SetBloomQuality(quality);
@@ -206,8 +196,8 @@ namespace FREYA_NAMESPACE
         mImpl->UploadBoneMatrices(bones);
     }
 
-    void Renderer::UploadBoneMatrices(
-        const std::uint32_t boneOffset, const std::span<const glm::mat4> bones)
+    void Renderer::UploadBoneMatrices(const std::uint32_t boneOffset,
+                                      const std::span<const glm::mat4> bones)
     {
         mImpl->UploadBoneMatrices(boneOffset, bones);
     }

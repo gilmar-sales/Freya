@@ -1665,7 +1665,6 @@ int main(int, const char**)
                 .WithReverseZ()
                 .SetFullscreen(false)
                 .SetEnableSsao(true)
-                .SetEnableTaa(true)
                 .SetEnableBloom(true);
         },
         [](skr::LoggingExtension& l) {

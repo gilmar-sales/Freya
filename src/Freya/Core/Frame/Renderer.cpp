@@ -13,16 +13,16 @@
 #include "Freya/Builders/RenderTargetBuilder.hpp"
 #include "Freya/Builders/ShadowPassBuilder.hpp"
 #include "Freya/Builders/SwapChainBuilder.hpp"
+#include "Freya/Core/Frame/FrameStages.hpp"
+#include "Freya/Core/Gpu/IndirectDrawSystem.hpp"
+#include "Freya/Core/IPlatform.hpp"
+#include "Freya/Core/Passes/PickPass.hpp"
+#include "Freya/Core/Passes/ShadowPass.hpp"
 #include "Freya/Core/Vulkan/Buffer.hpp"
 #include "Freya/Core/Vulkan/CommandPool.hpp"
 #include "Freya/Core/Vulkan/DebugLabels.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
-#include "Freya/Core/Frame/FrameStages.hpp"
-#include "Freya/Core/IPlatform.hpp"
 #include "Freya/Core/Vulkan/Image.hpp"
-#include "Freya/Core/Gpu/IndirectDrawSystem.hpp"
-#include "Freya/Core/Passes/PickPass.hpp"
-#include "Freya/Core/Passes/ShadowPass.hpp"
 #include "Freya/Core/Vulkan/Surface.hpp"
 #include "Freya/Core/Vulkan/UniformBuffer.hpp"
 
@@ -35,39 +35,6 @@ namespace FREYA_NAMESPACE
 {
     namespace
     {
-        float Halton(std::uint32_t index, const std::uint32_t base)
-        {
-            float f      = 1.0f;
-            float result = 0.0f;
-            while (index > 0)
-            {
-                f /= static_cast<float>(base);
-                result += f * static_cast<float>(index % base);
-                index /= base;
-            }
-            return result;
-        }
-
-        void ApplyHaltonJitter(glm::mat4&          projection,
-                               const std::uint32_t frameIndex,
-                               const vk::Extent2D  extent,
-                               const std::uint32_t haltonPeriod)
-        {
-            if (extent.width == 0 || extent.height == 0)
-                return;
-
-            // Halton ∈ [0,1] → pixel offset ∈ [-0.5, 0.5]. Map to NDC
-            // (clip xy ∈ [-1,1]) via *2/resolution. Y is negated: Vulkan
-            // NDC Y points down and MakeProjection flips proj[1][1].
-            const auto  period = std::max(1u, haltonPeriod);
-            const auto  sample = (frameIndex % period) + 1;
-            const float jx     = (Halton(sample, 2) - 0.5f) * 2.0f /
-                                 static_cast<float>(extent.width);
-            const float jy     = -(Halton(sample, 3) - 0.5f) * 2.0f /
-                                 static_cast<float>(extent.height);
-            projection[2][0] += jx;
-            projection[2][1] += jy;
-        }
     } // namespace
 
     Renderer::Impl::Impl(
@@ -78,7 +45,6 @@ namespace FREYA_NAMESPACE
         const skr::Arc<SwapChain>&              swapChain,
         const skr::Arc<DeferredCompressedPass>& deferredPass,
         const skr::Arc<BloomPass>&              bloomPass,
-        const skr::Arc<TaaPass>&                taaPass,
         const skr::Arc<SsaoPass>&               ssaoPass,
         const skr::Arc<CompositePass>&          compositePass,
         const skr::Arc<DebugDrawPass>&          debugDrawPass,
@@ -92,7 +58,7 @@ namespace FREYA_NAMESPACE
         const skr::Arc<EventManager>&           eventManager) :
         mInstance(instance), mSurface(surface), mPhysicalDevice(physicalDevice),
         mDevice(device), mSwapChain(swapChain), mDeferredPass(deferredPass),
-        mBloomPass(bloomPass), mTaaPass(taaPass), mSsaoPass(ssaoPass),
+        mBloomPass(bloomPass), mSsaoPass(ssaoPass),
         mCompositePass(compositePass), mDebugDrawPass(debugDrawPass),
         mGpuAnimPass(gpuAnimPass), mGpuAnimSystem(this),
         mCommandPool(commandPool), mLightService(lightService),
@@ -118,8 +84,6 @@ namespace FREYA_NAMESPACE
 
         if (!HasFlag(freyaOptions->renderFlags, RenderFlags::Ssao))
             mSsaoQuality = SsaoQuality::Off;
-        if (!HasFlag(freyaOptions->renderFlags, RenderFlags::Taa))
-            mTaaQuality = TaaQuality::Off;
         if (!HasFlag(freyaOptions->renderFlags, RenderFlags::Bloom))
             mBloomQuality = BloomQuality::Off;
 
@@ -260,7 +224,6 @@ namespace FREYA_NAMESPACE
 
         mDevice->Get().destroySampler(mBloomResultSampler);
         mBloomResultImages.clear();
-        mTaaPass.reset();
         mSsaoPass.reset();
         mTranslucentPass.reset();
         mBillboardPass.reset();
@@ -341,7 +304,6 @@ namespace FREYA_NAMESPACE
         }
 
         mPrevViewProjection = glm::mat4(1.0f);
-        mTaaFrameIndex      = 0;
 
         auto ctx = makeFrameContext();
         for (auto& stage : mFrameStages)
@@ -371,7 +333,6 @@ namespace FREYA_NAMESPACE
             std::make_shared<SsaoFrameStage>(),
             std::make_shared<ShadowMaskFrameStage>(),
             std::make_shared<LightingFrameStage>(),
-            std::make_shared<TaaFrameStage>(),
             std::make_shared<TranslucentFrameStage>(),
             std::make_shared<BillboardVfxFrameStage>(),
             std::make_shared<BloomFrameStage>(),
@@ -434,7 +395,6 @@ namespace FREYA_NAMESPACE
         ctx.deferred                   = &mDeferredPass;
         ctx.ssaoPass                   = &mSsaoPass;
         ctx.shadowMaskPass             = &mShadowMaskPass;
-        ctx.taa                        = &mTaaPass;
         ctx.translucent                = &mTranslucentPass;
         ctx.bloom                      = &mBloomPass;
         ctx.composite                  = &mCompositePass;
@@ -471,11 +431,6 @@ namespace FREYA_NAMESPACE
             {
                 if (auto img = mTranslucentPass->GetSceneWithTranslucency(
                         ctx.frameIndex))
-                    hdr = img;
-            }
-            else if (mTaaPass)
-            {
-                if (auto img = mTaaPass->GetOutputImage(ctx.frameIndex))
                     hdr = img;
             }
             ctx.sceneColor = MakeGpuImageRef(hdr, w, h);
@@ -528,8 +483,8 @@ namespace FREYA_NAMESPACE
                    bool tonemapHdr) {
                 beginComposite(frameIndex, scene, tonemapHdr);
             };
-        ctx.commitTaaHistory = [this]() { commitTaaHistory(); };
-        ctx.resizePickPass   = [this](vk::Extent2D extent) {
+        ctx.commitPrevViewProjection = [this]() { commitPrevViewProjection(); };
+        ctx.resizePickPass           = [this](vk::Extent2D extent) {
             resizePickPass(extent);
         };
         ctx.createSsaoFallback = [this]() { return createSsaoFallbackImage(); };
@@ -733,27 +688,6 @@ namespace FREYA_NAMESPACE
     void Renderer::Impl::SetSsaoIntensity(const float intensity)
     {
         mFreyaOptions->ssaoIntensity = std::max(0.0f, intensity);
-    }
-
-    void Renderer::Impl::SetTaaQuality(const TaaQuality quality)
-    {
-        if (mTaaQuality == quality)
-            return;
-
-        const bool wasEnabled =
-            HasFlag(mFreyaOptions->renderFlags, RenderFlags::Taa);
-        ApplyTaaQuality(*mFreyaOptions, quality);
-        mTaaQuality = quality;
-
-        if (wasEnabled != HasFlag(mFreyaOptions->renderFlags, RenderFlags::Taa))
-        {
-            mDevice->WaitIdle();
-            rebuildSceneResources();
-            return;
-        }
-
-        if (mTaaPass)
-            mTaaPass->ResetHistory();
     }
 
     void Renderer::Impl::SetBloomQuality(const BloomQuality quality)
@@ -1068,19 +1002,13 @@ namespace FREYA_NAMESPACE
         auto upload                 = unjittered;
         upload.prevViewProjection   = mPrevViewProjection;
         upload.unjitteredProjection = unjittered.projection;
-        if (HasFlag(mFreyaOptions->renderFlags, RenderFlags::Taa) && mTaaPass)
-            ApplyHaltonJitter(upload.projection, mTaaFrameIndex,
-                              getRenderExtent(),
-                              mFreyaOptions->taaHaltonPeriod);
         return upload;
     }
 
-    void Renderer::Impl::commitTaaHistory()
+    void Renderer::Impl::commitPrevViewProjection()
     {
         mPrevViewProjection =
             mCurrentProjection.projection * mCurrentProjection.view;
-        if (HasFlag(mFreyaOptions->renderFlags, RenderFlags::Taa))
-            ++mTaaFrameIndex;
     }
 
     void Renderer::Impl::UpdateProjection(

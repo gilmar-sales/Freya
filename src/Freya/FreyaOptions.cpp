@@ -155,58 +155,6 @@ namespace FREYA_NAMESPACE
         }
     }
 
-    void ApplyTaaQuality(FreyaOptions& options, TaaQuality quality)
-    {
-        if (quality == TaaQuality::Off)
-        {
-            SetFlag(options.renderFlags, RenderFlags::Taa, false);
-            return;
-        }
-
-        SetFlag(options.renderFlags, RenderFlags::Taa, true);
-        switch (quality)
-        {
-            case TaaQuality::Low:
-                options.taaQualityLevel         = 0;
-                options.taaCurrentWeight        = 0.25f;
-                options.taaHaltonPeriod         = 4;
-                options.taaVarianceGammaY       = 1.15f;
-                options.taaVarianceGammaC       = 1.15f;
-                options.taaDepthRejectThreshold = 1.0f; // unused
-                options.taaSharpen              = 0.0f;
-                break;
-            case TaaQuality::Medium:
-                options.taaQualityLevel         = 1;
-                options.taaCurrentWeight        = 0.12f;
-                options.taaHaltonPeriod         = 8;
-                options.taaVarianceGammaY       = 1.25f;
-                options.taaVarianceGammaC       = 1.25f;
-                options.taaDepthRejectThreshold = 0.05f;
-                options.taaSharpen              = 0.0f;
-                break;
-            case TaaQuality::High:
-                options.taaQualityLevel         = 2;
-                options.taaCurrentWeight        = 0.12f;
-                options.taaHaltonPeriod         = 16;
-                options.taaVarianceGammaY       = 1.35f;
-                options.taaVarianceGammaC       = 1.5f;
-                options.taaDepthRejectThreshold = 0.03f;
-                options.taaSharpen              = 0.15f;
-                break;
-            case TaaQuality::Ultra:
-                options.taaQualityLevel         = 3;
-                options.taaCurrentWeight        = 0.10f;
-                options.taaHaltonPeriod         = 32;
-                options.taaVarianceGammaY       = 1.25f;
-                options.taaVarianceGammaC       = 1.4f;
-                options.taaDepthRejectThreshold = 0.03f;
-                options.taaSharpen              = 0.25f;
-                break;
-            case TaaQuality::Off:
-                break;
-        }
-    }
-
     void ApplyBloomQuality(FreyaOptions& options, BloomQuality quality)
     {
         if (quality == BloomQuality::Off)

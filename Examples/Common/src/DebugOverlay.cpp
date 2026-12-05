@@ -252,10 +252,6 @@ namespace FreyaExamples
                     renderer.SetSsaoQuality(
                         static_cast<fra::SsaoQuality>(ssao));
 
-                int taa = static_cast<int>(renderer.GetTaaQuality());
-                if (QualityCombo(ui, "TAA", &taa))
-                    renderer.SetTaaQuality(static_cast<fra::TaaQuality>(taa));
-
                 int bloom = static_cast<int>(renderer.GetBloomQuality());
                 if (QualityCombo(ui, "Bloom", &bloom))
                     renderer.SetBloomQuality(

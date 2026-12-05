@@ -194,7 +194,6 @@ int main(int, const char**)
                 .SetIblIntensity(0.85f)
                 .SetExposure(0.8f)
                 .SetShadowQuality(fra::ShadowQuality::Off)
-                .SetEnableTaa(false)
                 .SetEnableBloom(false)
                 .SetSsaoQuality(fra::SsaoQuality::High)
                 .SetDeferredDebugView(fra::DeferredDebugView::SsaoBlurred);

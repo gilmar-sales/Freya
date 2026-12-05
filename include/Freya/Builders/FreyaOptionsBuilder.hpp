@@ -164,8 +164,6 @@ namespace FREYA_NAMESPACE
 
         FreyaOptionsBuilder& SetSsaoQuality(SsaoQuality quality);
 
-        FreyaOptionsBuilder& SetTaaQuality(TaaQuality quality);
-
         FreyaOptionsBuilder& SetBloomQuality(BloomQuality quality);
 
         /**
@@ -195,18 +193,6 @@ namespace FREYA_NAMESPACE
         FreyaOptionsBuilder& SetDeferredDebugView(DeferredDebugView view);
 
         FreyaOptionsBuilder& SetSsaoIntensity(float intensity);
-
-        FreyaOptionsBuilder& SetTaaCurrentWeight(float weight);
-
-        FreyaOptionsBuilder& SetTaaHaltonPeriod(std::uint32_t period);
-
-        FreyaOptionsBuilder& SetTaaVarianceGammaY(float gamma);
-
-        FreyaOptionsBuilder& SetTaaVarianceGammaC(float gamma);
-
-        FreyaOptionsBuilder& SetTaaDepthRejectThreshold(float threshold);
-
-        FreyaOptionsBuilder& SetTaaSharpen(float sharpen);
 
         FreyaOptionsBuilder& SetBloomResolutionDivisor(std::uint32_t divisor);
 
@@ -238,8 +224,6 @@ namespace FREYA_NAMESPACE
         FreyaOptionsBuilder& SetEnableShadows(bool enable);
 
         FreyaOptionsBuilder& SetEnableSsao(bool enable);
-
-        FreyaOptionsBuilder& SetEnableTaa(bool enable);
 
         FreyaOptionsBuilder& SetEnableBloom(bool enable);
 

@@ -1472,7 +1472,7 @@ class MainApp final : public fra::AbstractApplication
     /**
      * @brief Full scene rebuild (Clear+Add). Call from StartUp and when fox
      * count / submesh layout / castShadows layout identity changes.
-     * entityId stays stable across rebuilds for TAA history.
+     * entityId stays stable across rebuilds for velocity history.
      */
     void rebuildScene()
     {

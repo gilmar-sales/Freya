@@ -17,23 +17,21 @@
 #include "Freya/Builders/ShadowMaskPassBuilder.hpp"
 #include "Freya/Builders/ShadowPassBuilder.hpp"
 #include "Freya/Builders/SsaoPassBuilder.hpp"
-#include "Freya/Builders/TaaPassBuilder.hpp"
+#include "Freya/Core/Gpu/IndirectDrawSystem.hpp"
+#include "Freya/Core/Lighting/IBLService.hpp"
 #include "Freya/Core/Passes/BloomPass.hpp"
-#include "Freya/Core/Vulkan/CommandPool.hpp"
 #include "Freya/Core/Passes/CompositePass.hpp"
 #include "Freya/Core/Passes/DeferredCompressedPass.hpp"
-#include "Freya/Core/Vulkan/Device.hpp"
-#include "Freya/Core/Lighting/IBLService.hpp"
-#include "Freya/Core/Vulkan/Image.hpp"
-#include "Freya/Core/Gpu/IndirectDrawSystem.hpp"
-#include "Freya/Core/Vulkan/PhysicalDevice.hpp"
-#include "Freya/Core/Vulkan/RenderTarget.hpp"
 #include "Freya/Core/Passes/ShadowMaskPass.hpp"
 #include "Freya/Core/Passes/ShadowPass.hpp"
 #include "Freya/Core/Passes/SsaoPass.hpp"
+#include "Freya/Core/Vulkan/CommandPool.hpp"
+#include "Freya/Core/Vulkan/Device.hpp"
+#include "Freya/Core/Vulkan/Image.hpp"
+#include "Freya/Core/Vulkan/PhysicalDevice.hpp"
+#include "Freya/Core/Vulkan/RenderTarget.hpp"
 #include "Freya/Core/Vulkan/Surface.hpp"
 #include "Freya/Core/Vulkan/SwapChain.hpp"
-#include "Freya/Core/Passes/TaaPass.hpp"
 #include "Freya/Core/Vulkan/UniformBuffer.hpp"
 #include "Freya/FreyaOptions.hpp"
 #include "Freya/Internal/VulkanCompat.hpp"
@@ -88,35 +86,6 @@ namespace FREYA_NAMESPACE
             return projection;
         }
 
-        float Halton(std::uint32_t index, const std::uint32_t base)
-        {
-            float f      = 1.0f;
-            float result = 0.0f;
-            while (index > 0)
-            {
-                f /= static_cast<float>(base);
-                result += f * static_cast<float>(index % base);
-                index /= base;
-            }
-            return result;
-        }
-
-        void ApplyHaltonJitter(glm::mat4&          projection,
-                               const std::uint32_t frameIndex,
-                               const vk::Extent2D  extent,
-                               const std::uint32_t haltonPeriod)
-        {
-            if (extent.width == 0 || extent.height == 0)
-                return;
-            const auto  period = std::max(1u, haltonPeriod);
-            const auto  sample = (frameIndex % period) + 1;
-            const float jx     = (Halton(sample, 2) - 0.5f) * 2.0f /
-                                 static_cast<float>(extent.width);
-            const float jy     = -(Halton(sample, 3) - 0.5f) * 2.0f /
-                                 static_cast<float>(extent.height);
-            projection[2][0] += jx;
-            projection[2][1] += jy;
-        }
     } // namespace
 
     struct UiModelPreview::Impl
@@ -139,7 +108,6 @@ namespace FREYA_NAMESPACE
         skr::Arc<IndirectDrawSystem>     indirect;
         skr::Arc<SsaoPass>               ssao;
         skr::Arc<ShadowMaskPass>         shadowMask;
-        skr::Arc<TaaPass>                taa;
         skr::Arc<BloomPass>              bloom;
         skr::Arc<Image>                  ssaoFallback;
         skr::Arc<Image>                  bloomStub;
@@ -165,8 +133,7 @@ namespace FREYA_NAMESPACE
 
         ProjectionUniformBuffer projection {};
         glm::mat4               prevViewProjection { 1.f };
-        std::uint32_t           taaFrameIndex = 0;
-        float                   cameraNear    = 0.1f;
+        float                   cameraNear = 0.1f;
 
         void unregisterLive()
         {
@@ -244,12 +211,10 @@ namespace FREYA_NAMESPACE
             indirect.reset();
             ssao.reset();
             shadowMask.reset();
-            taa.reset();
             bloom.reset();
             bloomResults.clear();
             ssaoFallback.reset();
             bloomStub.reset();
-            taaFrameIndex      = 0;
             prevViewProjection = glm::mat4(1.f);
         }
 
@@ -376,21 +341,6 @@ namespace FREYA_NAMESPACE
             else
                 shadowMask.reset();
 
-            if (HasFlag(options->renderFlags, RenderFlags::Taa))
-            {
-                if (!taa)
-                {
-                    taa = serviceProvider->GetService<TaaPassBuilder>()->Build(
-                        swapChain, vkExtent);
-                    if (taa)
-                        taa->ResetHistory();
-                    taaFrameIndex      = 0;
-                    prevViewProjection = glm::mat4(1.f);
-                }
-            }
-            else
-                taa.reset();
-
             if (HasFlag(options->renderFlags, RenderFlags::Bloom))
             {
                 if (!bloom)
@@ -456,12 +406,6 @@ namespace FREYA_NAMESPACE
                 HasFlag(options->renderFlags, RenderFlags::ReverseZ));
             projection.unjitteredProjection = projection.projection;
             projection.prevViewProjection   = prevViewProjection;
-            if (HasFlag(options->renderFlags, RenderFlags::Taa) && taa)
-            {
-                ApplyHaltonJitter(projection.projection, taaFrameIndex,
-                                  vk::Extent2D { extent.x, extent.y },
-                                  options->taaHaltonPeriod);
-            }
             projection.invViewProjection =
                 glm::inverse(projection.projection * projection.view);
             cameraNear = orbit.nearPlane;
@@ -732,16 +676,8 @@ namespace FREYA_NAMESPACE
             deferred->DrawLighting(cmdPool, frameIndex, 0);
             deferred->EndLighting(cmdPool);
 
-            if (taa)
-            {
-                taa->Dispatch(cmdPool, deferred->GetSceneColorImage(frameIndex),
-                              deferred->GetVelocityImage(frameIndex),
-                              deferred->GetDepthImage(frameIndex), frameIndex);
-            }
-
             if (bloom)
             {
-                // Bloom samples pre-TAA scene color (same as main path).
                 bloom->SetThresholdInput(
                     frameIndex, deferred->GetSceneColorImage(frameIndex));
                 const auto bloomExtent =
@@ -773,8 +709,7 @@ namespace FREYA_NAMESPACE
             }
 
             skr::Arc<Image> sceneColor =
-                taa ? taa->GetOutputImage(frameIndex)
-                    : deferred->GetSceneColorImage(frameIndex);
+                deferred->GetSceneColorImage(frameIndex);
             skr::Arc<Image> bloomColor = bloomStub;
             if (bloom && frameIndex < bloomResults.size() &&
                 bloomResults[frameIndex])
@@ -792,8 +727,6 @@ namespace FREYA_NAMESPACE
             composite->End(cmdPool);
 
             prevViewProjection = projection.projection * projection.view;
-            if (HasFlag(options->renderFlags, RenderFlags::Taa) && taa)
-                ++taaFrameIndex;
         }
     };
 

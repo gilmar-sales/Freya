@@ -24,7 +24,6 @@
 #include "Freya/Builders/SsaoPassBuilder.hpp"
 #include "Freya/Builders/SurfaceBuilder.hpp"
 #include "Freya/Builders/SwapChainBuilder.hpp"
-#include "Freya/Builders/TaaPassBuilder.hpp"
 #include "Freya/Builders/TranslucentPassBuilder.hpp"
 #include "Freya/Builders/UiPassBuilder.hpp"
 #include "Freya/Builders/WindowBuilder.hpp"
@@ -36,15 +35,15 @@
 #include "Freya/Asset/MaterialTechniqueRegistry.hpp"
 #include "Freya/Asset/MeshPool.hpp"
 #include "Freya/Asset/TexturePool.hpp"
-#include "Freya/Core/Lighting/IBLService.hpp"
-#include "Freya/Core/IPlatform.hpp"
 #include "Freya/Core/Gpu/IndirectDrawSystem.hpp"
+#include "Freya/Core/IPlatform.hpp"
 #include "Freya/Core/LightService.hpp"
+#include "Freya/Core/Lighting/IBLService.hpp"
 #include "Freya/Core/Passes/PickPass.hpp"
-#include "Freya/Core/Platform/SdlPlatform.hpp"
 #include "Freya/Core/Passes/ShadowPass.hpp"
-#include "Freya/Core/Vulkan/TransferCommandPool.hpp"
+#include "Freya/Core/Platform/SdlPlatform.hpp"
 #include "Freya/Core/Platform/WindowConfigContext.hpp"
+#include "Freya/Core/Vulkan/TransferCommandPool.hpp"
 
 namespace FREYA_NAMESPACE
 {
@@ -100,7 +99,6 @@ namespace FREYA_NAMESPACE
         services.AddTransient<BoneMatrixResourcesBuilder>();
         services.AddTransient<DeferredCompressedPassBuilder>();
         services.AddTransient<BloomPassBuilder>();
-        services.AddTransient<TaaPassBuilder>();
         services.AddTransient<SsaoPassBuilder>();
         services.AddTransient<ShadowMaskPassBuilder>();
         services.AddTransient<CompositePassBuilder>();

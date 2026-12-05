@@ -2,11 +2,11 @@
 
 #include "Freya/Asset/BoneMatrixResources.hpp"
 #include "Freya/Asset/MaterialDescriptorResources.hpp"
+#include "Freya/Core/LightService.hpp"
 #include "Freya/Core/Vulkan/Buffer.hpp"
 #include "Freya/Core/Vulkan/CommandPool.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/Image.hpp"
-#include "Freya/Core/LightService.hpp"
 #include "Freya/Core/Vulkan/Surface.hpp"
 #include "Freya/Core/Vulkan/SwapChain.hpp"
 #include "Freya/Core/Vulkan/UniformBuffer.hpp"
@@ -24,7 +24,7 @@ namespace FREYA_NAMESPACE
      * Subpasses: depth pre-pass → G-buffer (emissive into scene color).
      * SSAO runs after geometry End(). Lighting is a separate render pass
      * (BeginLighting / EndLighting) with additive fullscreen shading.
-     * TAA runs after lighting.
+     * Translucency / bloom / composite run after lighting.
      */
     enum : std::uint32_t
     {

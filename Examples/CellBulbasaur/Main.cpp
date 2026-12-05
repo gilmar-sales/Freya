@@ -1008,7 +1008,6 @@ int main(int, const char**)
                 .SetExposure(0.85f)
                 .SetEnvironmentMapPath("")
                 .SetShadowQuality(fra::ShadowQuality::Ultra)
-                .SetTaaQuality(fra::TaaQuality::Ultra)
                 .SetBloomQuality(fra::BloomQuality::Ultra)
                 .SetSsaoQuality(fra::SsaoQuality::Ultra);
         },

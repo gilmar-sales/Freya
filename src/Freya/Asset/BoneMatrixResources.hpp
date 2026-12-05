@@ -1,8 +1,8 @@
 #pragma once
 
+#include "Freya/Core/SpinLock.hpp"
 #include "Freya/Core/Vulkan/Buffer.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
-#include "Freya/Core/SpinLock.hpp"
 
 #include <atomic>
 #include <cstdint>
@@ -15,7 +15,8 @@
 namespace FREYA_NAMESPACE
 {
     /**
-     * @brief Per-frame bone palette SSBO (current + previous for TAA).
+     * @brief Per-frame bone palette SSBO (current + previous for motion
+     * vectors).
      *
      * Descriptor layout: binding 0 = bones[], binding 1 = prevBones[].
      * Upload (CPU path) copies the previous CPU palette into prevBones, then
@@ -110,8 +111,8 @@ namespace FREYA_NAMESPACE
         void BeginBoneUploads();
         void ReserveBoneUploads(std::uint32_t uploadCount,
                                 std::uint32_t totalMatrices);
-        void UploadBoneUploads(
-            std::uint32_t boneOffset, std::span<const glm::mat4> bones);
+        void UploadBoneUploads(std::uint32_t              boneOffset,
+                               std::span<const glm::mat4> bones);
         void EndBoneUploads(std::uint32_t frameIndex);
 
         /**
@@ -137,7 +138,8 @@ namespace FREYA_NAMESPACE
                                                std::uint32_t frameIndex) const;
 
         /**
-         * @brief GPU: copy bones → prevBones for GPU-owned ranges (TAA).
+         * @brief GPU: copy bones → prevBones for GPU-owned ranges (motion
+         * vectors).
          *
          * Call before a compute pass that overwrites bones[]. CPU spans keep
          * the prevBones written by Upload. Inserts transfer barriers around

@@ -58,7 +58,7 @@ renderer->UploadBoneMatrices(fra::EvaluateSkeletonPose(
 
 Static meshes leave `Vertex::joints/weights` at defaults and
 `SceneInstanceUpload::boneOffset = fra::kNoSkin`. Skinned draws use a
-second/prev bone palette for TAA velocity.
+second/prev bone palette for motion vectors.
 
 Draw submission goes through `Scene::Upload` or
 `Begin`/`Upload`/`EndSceneInstances` (preferred) or the legacy `Draw` /
@@ -191,8 +191,8 @@ bones (`Renderer::BeginBoneMatrixUploads`), and GPU anim instances
 frustum cull atomic-compacts visible instances into multi-draw indirect
 commands.
 
-**Contract:** prefer ascending `entityId` (Freya sorts when needed). TAA
-`prevModel` is matched by `entityId` on the GPU (first frame / new ids:
+**Contract:** prefer ascending `entityId` (Freya sorts when needed). Motion
+vectors: `prevModel` is matched by `entityId` on the GPU (first frame / new ids:
 `prev == model`).
 
 ```cpp

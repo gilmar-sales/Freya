@@ -269,7 +269,6 @@ class MainApp final : public fra::AbstractApplication
             << "Shadow test: 0=all  1=directional  2=warm point  "
                "3=cool point  4=all spots | F3 light gizmos | "
                "F10 secondary window\n"
-            << "TAA check: lamp 0 orbits — ghost trail => bad velocity\n"
             << "F1: Freya Debug overlay (timing / quality / deferred "
                "views / GPU Cull > Show cull AABBs)\n";
 
@@ -323,9 +322,8 @@ class MainApp final : public fra::AbstractApplication
             mLightService->UpdateLight(animated.handle, spot);
         }
 
-        // Orbit lamp 0 so TAA object motion can be validated (lamp 1 + ground
-        // stay static). Ghosting on the moving lamp with TAA on, gone with
-        // TAA off (overlay quality Off), points at bad velocity history.
+        // Orbit lamp 0 so per-object motion vectors are exercised (lamp 1 +
+        // ground stay static).
         {
             constexpr float kOrbitRadius = 4.0f;
             constexpr float kOrbitSpeed  = 0.9f;

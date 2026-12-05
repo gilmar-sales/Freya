@@ -6,7 +6,7 @@ namespace FreyaExamples
 {
     /**
      * @brief Cycle Low → Medium → High → Ultra → Off → Low for quality enums
-     * that share that ordering (Shadow, SSAO, TAA, Bloom, Animation).
+     * that share that ordering (Shadow, SSAO, Bloom, Animation).
      */
     template <typename Quality>
     [[nodiscard]] constexpr Quality CycleQuality(Quality current)

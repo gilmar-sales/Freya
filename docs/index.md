@@ -5,10 +5,10 @@ A Vulkan-based rendering engine powered by [Skirnir](https://github.com/gilmar-s
 ## Features
 
 - **Vulkan-backed rendering** - Modern graphics API with high performance
-- **Deferred rendering** - G-buffer path with SSAO, TAA, bloom, and HDR composite
+- **Deferred rendering** - G-buffer path with SSAO, bloom, and HDR composite
 - **Composable frame stages** - Insert or replace steps via
   `fra::Advanced(renderer)` (`<Freya/Advanced.hpp>`)
-- **Feature flags** - Toggle shadows / SSAO / TAA / Bloom and set `shaderRoot`
+- **Feature flags** - Toggle shadows / SSAO / Bloom and set `shaderRoot`
   via options
 - **Custom render targets** - Offscreen composite via
   `fra::Advanced(renderer).SetViewportTarget` / `ClearOutputTarget`, with
@@ -158,7 +158,7 @@ freya.WithOptions([](fra::FreyaOptionsBuilder& freyaOptions) {
 | `environmentMapPath` | `std::string` | `./Resources/Environments/studio_small_09_4k.hdr` | Radiance `.hdr` (empty = procedural sky) |
 | `ambientColor` | `glm::vec3` | `{1,1,1}` | Flat ambient tint |
 | `ambientIntensity` | `float` | `0.03f` | Flat ambient fill |
-| `renderFlags` | `RenderFlags` | `Shadows \| Ssao \| Taa \| Bloom` | Pipeline features (`SetEnableShadows/Ssao/Taa/Bloom()` / `WithReverseZ()`) |
+| `renderFlags` | `RenderFlags` | `Shadows \| Ssao \| Bloom` | Pipeline features (`SetEnableShadows/Ssao/Bloom()` / `WithReverseZ()`) |
 | `shadowCascadeCount` | `std::uint32_t` | `4` | Directional CSM cascade count (1–4) |
 | `shadowMapResolution` | `std::uint32_t` | `2048` | Shadow map resolution (square) |
 | `shadowBias` | `float` | `0.002f` | Depth bias when sampling shadows |
@@ -185,13 +185,6 @@ freya.WithOptions([](fra::FreyaOptionsBuilder& freyaOptions) {
 | `ssaoPower` | `float` | `1.5f` | Occlusion curve power |
 | `ssaoIntensity` | `float` | `0.5f` | Occlusion strength |
 | `deferredDebugView` | `DeferredDebugView` | `None` | G-buffer / SSAO / shadow visualization |
-| `taaCurrentWeight` | `float` | `0.12f` | TAA blend toward current |
-| `taaHaltonPeriod` | `std::uint32_t` | `16` | Halton jitter sequence length |
-| `taaQualityLevel` | `std::uint32_t` | `2` | Shader feature tier 0=Low … 3=Ultra |
-| `taaVarianceGammaY` | `float` | `1.35f` | Luminance variance AABB scale |
-| `taaVarianceGammaC` | `float` | `1.5f` | Chroma variance AABB scale |
-| `taaDepthRejectThreshold` | `float` | `0.03f` | History depth-reject threshold |
-| `taaSharpen` | `float` | `0.15f` | Post-resolve sharpen (0 = off) |
 | `bloomResolutionDivisor` | `std::uint32_t` | `2` | Bloom res = full / N |
 | `bloomThreshold` | `float` | `0.75f` | Bright-pass threshold |
 | `bloomExtractScale` | `float` | `1.0f` | Extract gain |
@@ -204,7 +197,7 @@ freya.WithOptions([](fra::FreyaOptionsBuilder& freyaOptions) {
 | `animLodEnterDist` | `float[3]` | `{17,32,48}` | Enter-tier distances (hysteresis) |
 | `animBakeHz` | `float` | `30.0f` | Clip bake rate for `BakeClip` callers |
 
-Use `SetShadowQuality` / `SetSsaoQuality` / `SetTaaQuality` /
+Use `SetShadowQuality` / `SetSsaoQuality` /
 `SetBloomQuality` / `SetAnimationQuality` (`Low`–`Ultra`, plus `Off` to
 disable the feature) for presets; individual setters still override fields
 after the preset. Runtime mirrors live on `Renderer`.

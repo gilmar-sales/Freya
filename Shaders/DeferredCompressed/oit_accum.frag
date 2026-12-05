@@ -47,7 +47,7 @@ layout (set = 2, binding = 0) uniform LightBuffer {
     float exposure;
 } lights;
 
-// Opaque HDR (post-TAA) + IBL for transmission / refraction.
+// Opaque HDR + IBL for transmission / refraction.
 layout (set = 4, binding = 0) uniform sampler2D opaqueScene;
 layout (set = 4, binding = 1) uniform sampler2D irradianceMap;
 layout (set = 4, binding = 2) uniform sampler2D prefilterMap;
