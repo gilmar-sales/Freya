@@ -3,7 +3,7 @@
 #include "Freya/Builders/BufferBuilder.hpp"
 #include "Freya/Builders/ShaderModuleBuilder.hpp"
 #include "Freya/Core/DebugDraw.hpp"
-#include "Freya/Core/ShaderModule.hpp"
+#include "Freya/Core/Vulkan/ShaderModule.hpp"
 
 namespace FREYA_NAMESPACE
 {

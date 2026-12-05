@@ -1,10 +1,10 @@
 #pragma once
 
 #include "Freya/Builders/CommandPoolBuilder.hpp"
-#include "Freya/Core/Buffer.hpp"
-#include "Freya/Core/Device.hpp"
-#include "Freya/Core/Image.hpp"
-#include "Freya/Core/Surface.hpp"
+#include "Freya/Core/Vulkan/Buffer.hpp"
+#include "Freya/Core/Vulkan/Device.hpp"
+#include "Freya/Core/Vulkan/Image.hpp"
+#include "Freya/Core/Vulkan/Surface.hpp"
 
 namespace FREYA_NAMESPACE
 {

@@ -1,4 +1,4 @@
-#include "Freya/Core/IndirectDrawSystem.hpp"
+#include "Freya/Core/Gpu/IndirectDrawSystem.hpp"
 
 #include "Freya/Asset/MeshPoolGpu.hpp"
 #include "Freya/Builders/BufferBuilder.hpp"

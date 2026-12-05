@@ -1,6 +1,6 @@
 #include "Freya/Internal/RendererImpl.hpp"
 
-#include "Freya/Core/GpuAnimPass.hpp"
+#include "Freya/Core/Gpu/GpuAnimPass.hpp"
 #include "Freya/Core/RendererAdvanced.hpp"
 
 #include <functional>

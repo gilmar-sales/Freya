@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Freya/Asset/MaterialDescriptorResources.hpp"
-#include "Freya/Core/PhysicalDevice.hpp"
+#include "Freya/Core/Vulkan/PhysicalDevice.hpp"
 #include "Freya/FreyaOptions.hpp"
 
 namespace FREYA_NAMESPACE

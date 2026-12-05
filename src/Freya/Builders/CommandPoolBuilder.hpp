@@ -1,8 +1,8 @@
 #pragma once
 
-#include "Freya/Core/CommandPool.hpp"
-#include "Freya/Core/Device.hpp"
-#include "Freya/Core/SwapChain.hpp"
+#include "Freya/Core/Vulkan/CommandPool.hpp"
+#include "Freya/Core/Vulkan/Device.hpp"
+#include "Freya/Core/Vulkan/SwapChain.hpp"
 
 namespace FREYA_NAMESPACE
 {

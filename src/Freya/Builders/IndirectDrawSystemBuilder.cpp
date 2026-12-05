@@ -1,9 +1,9 @@
 #include "Freya/Builders/IndirectDrawSystemBuilder.hpp"
 
 #include "Freya/Builders/ShaderModuleBuilder.hpp"
-#include "Freya/Core/HiZPyramid.hpp"
-#include "Freya/Core/Image.hpp"
-#include "Freya/Core/ShaderModule.hpp"
+#include "Freya/Core/Gpu/HiZPyramid.hpp"
+#include "Freya/Core/Vulkan/Image.hpp"
+#include "Freya/Core/Vulkan/ShaderModule.hpp"
 
 #include <array>
 

@@ -1,4 +1,4 @@
-#include "WindowBuilder.hpp"
+#include "Freya/Builders/WindowBuilder.hpp"
 
 #include "Freya/Internal/WindowNative.hpp"
 

@@ -1,4 +1,4 @@
-#include "MaterialDescriptorResources.hpp"
+#include "Freya/Asset/MaterialDescriptorResources.hpp"
 
 namespace FREYA_NAMESPACE
 {

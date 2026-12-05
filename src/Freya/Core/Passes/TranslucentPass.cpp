@@ -1,6 +1,6 @@
-#include "Freya/Core/TranslucentPass.hpp"
+#include "Freya/Core/Passes/TranslucentPass.hpp"
 
-#include "Freya/Core/DebugLabels.hpp"
+#include "Freya/Core/Vulkan/DebugLabels.hpp"
 #include "Freya/Internal/LightServiceGpu.hpp"
 
 #include <array>

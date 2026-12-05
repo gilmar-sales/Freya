@@ -1,4 +1,4 @@
-#include "Freya/Core/Surface.hpp"
+#include "Freya/Core/Vulkan/Surface.hpp"
 
 #include "Freya/Internal/WindowNative.hpp"
 

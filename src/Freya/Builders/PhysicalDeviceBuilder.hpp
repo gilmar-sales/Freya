@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Freya/Core/PhysicalDevice.hpp"
+#include "Freya/Core/Vulkan/PhysicalDevice.hpp"
 #include "Freya/FreyaOptions.hpp"
 
 #include <algorithm>

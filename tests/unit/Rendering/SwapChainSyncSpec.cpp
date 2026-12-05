@@ -1,4 +1,4 @@
-#include <Freya/Core/SwapChainSync.hpp>
+#include <Freya/Core/Vulkan/SwapChainSync.hpp>
 
 #include <gtest/gtest.h>
 

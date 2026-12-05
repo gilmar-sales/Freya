@@ -10,13 +10,22 @@ if (WIN32 AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
 endif ()
 
 if (${CMAKE_CURRENT_SOURCE_DIR} STREQUAL ${CMAKE_SOURCE_DIR})
-    find_program(FREYR_CCACHE_PROGRAM ccache)
-    if (FREYR_CCACHE_PROGRAM)
-        message(STATUS "Using ccache: ${FREYR_CCACHE_PROGRAM}")
-        set(CMAKE_C_COMPILER_LAUNCHER "${FREYR_CCACHE_PROGRAM}")
-        set(CMAKE_CXX_COMPILER_LAUNCHER "${FREYR_CCACHE_PROGRAM}")
+    find_program(FREYA_CCACHE_PROGRAM ccache)
+    if (FREYA_CCACHE_PROGRAM)
+      message(STATUS "Using ccache: ${FREYA_CCACHE_PROGRAM}")
+      get_filename_component(_heimdall_c_compiler_name "${CMAKE_C_COMPILER}" NAME)
+      get_filename_component(_heimdall_cxx_compiler_name "${CMAKE_CXX_COMPILER}"
+                             NAME)
+      if (NOT CMAKE_C_COMPILER_LAUNCHER AND NOT _heimdall_c_compiler_name
+          MATCHES "^ccache")
+        set(CMAKE_C_COMPILER_LAUNCHER "${FREYA_CCACHE_PROGRAM}")
+      endif ()
+      if (NOT CMAKE_CXX_COMPILER_LAUNCHER AND NOT _heimdall_cxx_compiler_name
+          MATCHES "^ccache")
+        set(CMAKE_CXX_COMPILER_LAUNCHER "${FREYA_CCACHE_PROGRAM}")
+      endif ()
     else ()
-        message(STATUS "ccache not found; compiling without cache")
+      message(STATUS "ccache not found; compiling without cache")
     endif ()
 endif ()
 

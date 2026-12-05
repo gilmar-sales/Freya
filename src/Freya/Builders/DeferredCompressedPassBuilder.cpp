@@ -1,4 +1,4 @@
-#include "DeferredCompressedPassBuilder.hpp"
+#include "Freya/Builders/DeferredCompressedPassBuilder.hpp"
 
 #include "Freya/Asset/LightingTechniqueRegistry.hpp"
 #include "Freya/Internal/LightServiceGpu.hpp"
@@ -8,9 +8,9 @@
 #include "Freya/Asset/Vertex.hpp"
 #include "Freya/Builders/BufferBuilder.hpp"
 #include "Freya/Builders/ImageBuilder.hpp"
-#include "Freya/Core/ShaderModule.hpp"
-#include "Freya/Core/ShadowPass.hpp"
-#include "Freya/Core/UniformBuffer.hpp"
+#include "Freya/Core/Vulkan/ShaderModule.hpp"
+#include "Freya/Core/Passes/ShadowPass.hpp"
+#include "Freya/Core/Vulkan/UniformBuffer.hpp"
 
 namespace FREYA_NAMESPACE
 {

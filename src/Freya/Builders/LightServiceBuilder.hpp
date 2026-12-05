@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Freya/Core/Device.hpp"
+#include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/LightService.hpp"
 #include "Freya/FreyaOptions.hpp"
 

@@ -1,4 +1,4 @@
-#include "Freya/Core/FrameStages.hpp"
+#include "Freya/Core/Frame/FrameStages.hpp"
 
 #include "Freya/Internal/VulkanCompat.hpp"
 
@@ -13,12 +13,12 @@
 #include "Freya/Builders/TaaPassBuilder.hpp"
 #include "Freya/Builders/TranslucentPassBuilder.hpp"
 #include "Freya/Builders/UiPassBuilder.hpp"
-#include "Freya/Core/BloomPass.hpp"
-#include "Freya/Core/DebugLabels.hpp"
-#include "Freya/Core/Device.hpp"
-#include "Freya/Core/Image.hpp"
-#include "Freya/Core/RenderFrameContext.hpp"
-#include "Freya/Core/RenderTarget.hpp"
+#include "Freya/Core/Passes/BloomPass.hpp"
+#include "Freya/Core/Vulkan/DebugLabels.hpp"
+#include "Freya/Core/Vulkan/Device.hpp"
+#include "Freya/Core/Vulkan/Image.hpp"
+#include "Freya/Core/Frame/RenderFrameContext.hpp"
+#include "Freya/Core/Vulkan/RenderTarget.hpp"
 
 #include <glm/gtc/matrix_inverse.hpp>
 

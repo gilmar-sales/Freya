@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Freya/Core/MemoryAllocator.hpp"
+#include "Freya/Core/Vulkan/MemoryAllocator.hpp"
 
 namespace FREYA_NAMESPACE
 {

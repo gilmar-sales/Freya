@@ -1,8 +1,8 @@
-#include "CompositePassBuilder.hpp"
+#include "Freya/Builders/CompositePassBuilder.hpp"
 
 #include "Freya/Builders/ImageBuilder.hpp"
 #include "Freya/Builders/ShaderModuleBuilder.hpp"
-#include "Freya/Core/ShaderModule.hpp"
+#include "Freya/Core/Vulkan/ShaderModule.hpp"
 
 namespace FREYA_NAMESPACE
 {

@@ -1,7 +1,7 @@
 #include "Freya/Builders/PostProcessBuilder.hpp"
 
 #include "Freya/Builders/BufferBuilder.hpp"
-#include "Freya/Core/Device.hpp"
+#include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Internal/PostProcessImpl.hpp"
 
 #include <memory>

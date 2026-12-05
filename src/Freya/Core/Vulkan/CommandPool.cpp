@@ -1,6 +1,6 @@
-#include "CommandPool.hpp"
+#include "Freya/Core/Vulkan/CommandPool.hpp"
 
-#include "Freya/Core/Device.hpp"
+#include "Freya/Core/Vulkan/Device.hpp"
 
 namespace FREYA_NAMESPACE
 {

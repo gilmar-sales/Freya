@@ -1,4 +1,4 @@
-#include "Device.hpp"
+#include "Freya/Core/Vulkan/Device.hpp"
 
 #include <vulkan/vulkan.h>
 

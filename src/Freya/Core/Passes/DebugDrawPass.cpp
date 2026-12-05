@@ -1,6 +1,6 @@
-#include "Freya/Core/DebugDrawPass.hpp"
+#include "Freya/Core/Passes/DebugDrawPass.hpp"
 
-#include "Freya/Core/DebugLabels.hpp"
+#include "Freya/Core/Vulkan/DebugLabels.hpp"
 
 #include <algorithm>
 #include <array>

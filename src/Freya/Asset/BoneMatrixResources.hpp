@@ -1,7 +1,7 @@
 #pragma once
 
-#include "Freya/Core/Buffer.hpp"
-#include "Freya/Core/Device.hpp"
+#include "Freya/Core/Vulkan/Buffer.hpp"
+#include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/SpinLock.hpp"
 
 #include <atomic>

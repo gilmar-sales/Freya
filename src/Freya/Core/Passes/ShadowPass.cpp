@@ -1,4 +1,4 @@
-#include "Freya/Core/ShadowPass.hpp"
+#include "Freya/Core/Passes/ShadowPass.hpp"
 
 #include <glm/gtc/constants.hpp>
 #include <glm/gtc/matrix_transform.hpp>

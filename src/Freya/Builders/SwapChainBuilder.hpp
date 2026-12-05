@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Freya/Core/SwapChain.hpp"
+#include "Freya/Core/Vulkan/SwapChain.hpp"
 
 #include "Freya/FreyaOptions.hpp"
 

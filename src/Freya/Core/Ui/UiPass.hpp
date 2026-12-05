@@ -1,11 +1,11 @@
 #pragma once
 
 #include "Freya/Asset/MaterialDescriptorResources.hpp"
-#include "Freya/Core/Buffer.hpp"
-#include "Freya/Core/CommandPool.hpp"
-#include "Freya/Core/Device.hpp"
-#include "Freya/Core/Image.hpp"
-#include "Freya/Core/SwapChain.hpp"
+#include "Freya/Core/Vulkan/Buffer.hpp"
+#include "Freya/Core/Vulkan/CommandPool.hpp"
+#include "Freya/Core/Vulkan/Device.hpp"
+#include "Freya/Core/Vulkan/Image.hpp"
+#include "Freya/Core/Vulkan/SwapChain.hpp"
 #include "Freya/Core/UiDraw.hpp"
 #include "Freya/FreyaOptions.hpp"
 

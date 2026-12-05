@@ -1,10 +1,10 @@
-#include "BloomPassBuilder.hpp"
+#include "Freya/Builders/BloomPassBuilder.hpp"
 
 #include "Freya/Internal/VulkanCompat.hpp"
 
 #include "Freya/Builders/ImageBuilder.hpp"
 #include "Freya/Builders/ShaderModuleBuilder.hpp"
-#include "Freya/Core/ShaderModule.hpp"
+#include "Freya/Core/Vulkan/ShaderModule.hpp"
 
 namespace FREYA_NAMESPACE
 {

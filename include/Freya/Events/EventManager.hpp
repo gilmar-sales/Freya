@@ -2,8 +2,8 @@
 
 #include <unordered_map>
 
-#include "Events.hpp"
-#include "Publisher.hpp"
+#include "Freya/Events/Events.hpp"
+#include "Freya/Events/Publisher.hpp"
 
 namespace FREYA_NAMESPACE
 {

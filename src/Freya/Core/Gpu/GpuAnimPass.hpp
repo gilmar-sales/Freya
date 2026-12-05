@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Freya/Asset/GpuAnimDebug.hpp"
+#include "Freya/Debug/GpuAnimDebug.hpp"
 #include "Freya/Asset/GpuAnimation.hpp"
 
 #include <Skirnir/Skirnir.hpp>

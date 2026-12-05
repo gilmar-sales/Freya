@@ -11,7 +11,7 @@
 #include <Freya/Freya.hpp>
 #include <FreyaExamples/CullFrameDumpIo.hpp>
 
-#include "Freya/Core/IndirectDrawSystem.hpp"
+#include "Freya/Core/Gpu/IndirectDrawSystem.hpp"
 
 #include <gtest/gtest.h>
 

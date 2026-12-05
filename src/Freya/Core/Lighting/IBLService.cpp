@@ -1,4 +1,4 @@
-#include "Freya/Core/IBLService.hpp"
+#include "Freya/Core/Lighting/IBLService.hpp"
 
 #include "Freya/Builders/BufferBuilder.hpp"
 #include "Freya/Builders/ImageBuilder.hpp"

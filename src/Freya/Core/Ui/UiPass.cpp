@@ -1,7 +1,7 @@
-#include "Freya/Core/UiPass.hpp"
+#include "Freya/Core/Ui/UiPass.hpp"
 
-#include "Freya/Core/DebugLabels.hpp"
-#include "Freya/Core/UiGpu.hpp"
+#include "Freya/Core/Vulkan/DebugLabels.hpp"
+#include "Freya/Core/Ui/UiGpu.hpp"
 
 #include <algorithm>
 #include <array>

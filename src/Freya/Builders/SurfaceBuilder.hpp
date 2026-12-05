@@ -1,9 +1,9 @@
 #pragma once
 
-#include "Freya/Core/Device.hpp"
-#include "Freya/Core/Instance.hpp"
-#include "Freya/Core/PhysicalDevice.hpp"
-#include "Freya/Core/Surface.hpp"
+#include "Freya/Core/Vulkan/Device.hpp"
+#include "Freya/Core/Vulkan/Instance.hpp"
+#include "Freya/Core/Vulkan/PhysicalDevice.hpp"
+#include "Freya/Core/Vulkan/Surface.hpp"
 #include "Freya/Core/Window.hpp"
 #include "Freya/FreyaOptions.hpp"
 

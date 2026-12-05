@@ -1,5 +1,5 @@
-#include "SwapChain.hpp"
-#include "SwapChainSync.hpp"
+#include "Freya/Core/Vulkan/SwapChain.hpp"
+#include "Freya/Core/Vulkan/SwapChainSync.hpp"
 
 namespace FREYA_NAMESPACE
 {

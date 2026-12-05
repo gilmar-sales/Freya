@@ -1,4 +1,4 @@
-#include "Freya/Asset/AnimDebug.hpp"
+#include "Freya/Debug/AnimDebug.hpp"
 
 #include <algorithm>
 

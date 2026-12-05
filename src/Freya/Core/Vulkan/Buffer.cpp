@@ -1,7 +1,7 @@
-#include "Freya/Core/Buffer.hpp"
+#include "Freya/Core/Vulkan/Buffer.hpp"
 
-#include "Freya/Core/CommandPool.hpp"
-#include "Freya/Core/Device.hpp"
+#include "Freya/Core/Vulkan/CommandPool.hpp"
+#include "Freya/Core/Vulkan/Device.hpp"
 
 #include <cstring>
 

@@ -1,13 +1,13 @@
 #pragma once
 
 #include "Freya/Asset/BoneMatrixResources.hpp"
-#include "Freya/Core/Buffer.hpp"
-#include "Freya/Core/CommandPool.hpp"
-#include "Freya/Core/Device.hpp"
+#include "Freya/Core/Vulkan/Buffer.hpp"
+#include "Freya/Core/Vulkan/CommandPool.hpp"
+#include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/LightService.hpp"
-#include "Freya/Core/MemoryAllocator.hpp"
-#include "Freya/Core/PhysicalDevice.hpp"
-#include "Freya/Core/UniformBuffer.hpp"
+#include "Freya/Core/Vulkan/MemoryAllocator.hpp"
+#include "Freya/Core/Vulkan/PhysicalDevice.hpp"
+#include "Freya/Core/Vulkan/UniformBuffer.hpp"
 #include "Freya/FreyaOptions.hpp"
 
 #include <array>

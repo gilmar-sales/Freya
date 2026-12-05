@@ -1,9 +1,9 @@
 #pragma once
 
-#include "DebugLabels.hpp"
-#include "Freya/Core/MemoryAllocator.hpp"
+#include "Freya/Core/Vulkan/DebugLabels.hpp"
+#include "Freya/Core/Vulkan/MemoryAllocator.hpp"
 #include "Freya/Internal/SynchronizedState.hpp"
-#include "PhysicalDevice.hpp"
+#include "Freya/Core/Vulkan/PhysicalDevice.hpp"
 
 #include <array>
 

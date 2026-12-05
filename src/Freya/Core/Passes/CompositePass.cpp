@@ -1,4 +1,4 @@
-#include "CompositePass.hpp"
+#include "Freya/Core/Passes/CompositePass.hpp"
 
 #include <vulkan/vulkan.h>
 

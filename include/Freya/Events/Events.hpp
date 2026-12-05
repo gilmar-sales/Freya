@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Gamepad.hpp"
-#include "Keyboard.hpp"
-#include "Mouse.hpp"
-#include "Window.hpp"
+#include "Freya/Events/Gamepad.hpp"
+#include "Freya/Events/Keyboard.hpp"
+#include "Freya/Events/Mouse.hpp"
+#include "Freya/Events/Window.hpp"

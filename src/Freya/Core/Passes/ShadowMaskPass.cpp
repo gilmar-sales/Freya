@@ -1,6 +1,6 @@
-#include "Freya/Core/ShadowMaskPass.hpp"
+#include "Freya/Core/Passes/ShadowMaskPass.hpp"
 
-#include "Freya/Core/UniformBuffer.hpp"
+#include "Freya/Core/Vulkan/UniformBuffer.hpp"
 #include "Freya/Internal/LightServiceGpu.hpp"
 
 namespace FREYA_NAMESPACE

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Freya/Core/ShaderModule.hpp"
+#include "Freya/Core/Vulkan/ShaderModule.hpp"
 
 namespace FREYA_NAMESPACE
 {

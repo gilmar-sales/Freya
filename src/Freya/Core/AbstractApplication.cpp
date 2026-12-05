@@ -1,7 +1,7 @@
-#include "AbstractApplication.hpp"
+#include "Freya/Core/AbstractApplication.hpp"
 
 #include "Freya/Core/IPlatform.hpp"
-#include "Freya/Core/WindowConfigContext.hpp"
+#include "Freya/Core/Platform/WindowConfigContext.hpp"
 #include "Freya/Internal/WindowSlot.hpp"
 
 namespace FREYA_NAMESPACE

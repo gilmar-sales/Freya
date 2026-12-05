@@ -6,12 +6,12 @@
 #include "Freya/Asset/TexturePool.hpp"
 #include "Freya/Builders/BufferBuilder.hpp"
 #include "Freya/Containers/MeshSet.hpp"
-#include "Freya/Core/Buffer.hpp"
-#include "Freya/Core/CommandPool.hpp"
-#include "Freya/Core/Device.hpp"
-#include "Freya/Core/PhysicalDevice.hpp"
+#include "Freya/Core/Vulkan/Buffer.hpp"
+#include "Freya/Core/Vulkan/CommandPool.hpp"
+#include "Freya/Core/Vulkan/Device.hpp"
+#include "Freya/Core/Vulkan/PhysicalDevice.hpp"
 #include "Freya/Core/SpinLock.hpp"
-#include "Freya/Core/TransferCommandPool.hpp"
+#include "Freya/Core/Vulkan/TransferCommandPool.hpp"
 
 #ifndef NDEBUG
     #undef __OPTIMIZE__

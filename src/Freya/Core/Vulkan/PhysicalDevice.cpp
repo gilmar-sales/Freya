@@ -1,4 +1,4 @@
-#include "Freya/Core/PhysicalDevice.hpp"
+#include "Freya/Core/Vulkan/PhysicalDevice.hpp"
 
 namespace FREYA_NAMESPACE
 {

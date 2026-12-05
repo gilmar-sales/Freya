@@ -1,4 +1,4 @@
-#include "SdlPlatform.hpp"
+#include "Freya/Core/Platform/SdlPlatform.hpp"
 
 #include "Freya/Internal/WindowNative.hpp"
 

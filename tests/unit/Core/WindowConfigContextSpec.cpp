@@ -1,4 +1,4 @@
-#include "Freya/Core/WindowConfigContext.hpp"
+#include "Freya/Core/Platform/WindowConfigContext.hpp"
 #include <Freya/Builders/FreyaOptionsBuilder.hpp>
 #include <Freya/FreyaOptions.hpp>
 

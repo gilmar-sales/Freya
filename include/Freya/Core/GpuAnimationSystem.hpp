@@ -2,7 +2,7 @@
 
 #include "Freya/Asset/BakedAnimation.hpp"
 
-#include "Freya/Asset/GpuAnimDebug.hpp"
+#include "Freya/Debug/GpuAnimDebug.hpp"
 
 #include "Freya/Asset/GpuAnimation.hpp"
 

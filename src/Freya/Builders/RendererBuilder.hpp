@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Freya/Core/DeferredCompressedPass.hpp"
+#include "Freya/Core/Passes/DeferredCompressedPass.hpp"
 #include "Freya/Core/LightService.hpp"
 #include "Freya/Core/Renderer.hpp"
 #include "Freya/Core/Window.hpp"

@@ -1,4 +1,4 @@
-#include "Freya/Core/PickPass.hpp"
+#include "Freya/Core/Passes/PickPass.hpp"
 
 #include <algorithm>
 #include <array>

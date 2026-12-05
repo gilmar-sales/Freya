@@ -1,4 +1,4 @@
-#include "FreyaExtension.hpp"
+#include "Freya/Core/FreyaExtension.hpp"
 
 #include "Freya/Builders/BillboardPassBuilder.hpp"
 #include "Freya/Builders/BloomPassBuilder.hpp"
@@ -36,15 +36,15 @@
 #include "Freya/Asset/MaterialTechniqueRegistry.hpp"
 #include "Freya/Asset/MeshPool.hpp"
 #include "Freya/Asset/TexturePool.hpp"
-#include "Freya/Core/IBLService.hpp"
+#include "Freya/Core/Lighting/IBLService.hpp"
 #include "Freya/Core/IPlatform.hpp"
-#include "Freya/Core/IndirectDrawSystem.hpp"
+#include "Freya/Core/Gpu/IndirectDrawSystem.hpp"
 #include "Freya/Core/LightService.hpp"
-#include "Freya/Core/PickPass.hpp"
-#include "Freya/Core/SdlPlatform.hpp"
-#include "Freya/Core/ShadowPass.hpp"
-#include "Freya/Core/TransferCommandPool.hpp"
-#include "Freya/Core/WindowConfigContext.hpp"
+#include "Freya/Core/Passes/PickPass.hpp"
+#include "Freya/Core/Platform/SdlPlatform.hpp"
+#include "Freya/Core/Passes/ShadowPass.hpp"
+#include "Freya/Core/Vulkan/TransferCommandPool.hpp"
+#include "Freya/Core/Platform/WindowConfigContext.hpp"
 
 namespace FREYA_NAMESPACE
 {

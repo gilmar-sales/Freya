@@ -1,9 +1,9 @@
 #include "Freya/Builders/SwapChainBuilder.hpp"
 
 #include "Freya/Builders/SurfaceBuilder.hpp"
-#include "Freya/Core/Device.hpp"
-#include "Freya/Core/PhysicalDevice.hpp"
-#include "Freya/Core/SwapChainSync.hpp"
+#include "Freya/Core/Vulkan/Device.hpp"
+#include "Freya/Core/Vulkan/PhysicalDevice.hpp"
+#include "Freya/Core/Vulkan/SwapChainSync.hpp"
 
 #include <vulkan/vulkan_to_string.hpp>
 

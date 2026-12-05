@@ -1,11 +1,11 @@
 #pragma once
 
-#include "Freya/Core/Device.hpp"
-#include "Freya/Core/Image.hpp"
-#include "Freya/Core/PhysicalDevice.hpp"
-#include "Freya/Core/Surface.hpp"
-#include "Freya/Core/SwapChain.hpp"
-#include "Freya/Core/TaaPass.hpp"
+#include "Freya/Core/Vulkan/Device.hpp"
+#include "Freya/Core/Vulkan/Image.hpp"
+#include "Freya/Core/Vulkan/PhysicalDevice.hpp"
+#include "Freya/Core/Vulkan/Surface.hpp"
+#include "Freya/Core/Vulkan/SwapChain.hpp"
+#include "Freya/Core/Passes/TaaPass.hpp"
 #include "Freya/FreyaOptions.hpp"
 
 namespace FREYA_NAMESPACE

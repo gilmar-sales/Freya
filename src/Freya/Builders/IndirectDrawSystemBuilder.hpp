@@ -1,7 +1,7 @@
 #pragma once
 
-#include "Freya/Core/IndirectDrawSystem.hpp"
-#include "Freya/Core/PhysicalDevice.hpp"
+#include "Freya/Core/Gpu/IndirectDrawSystem.hpp"
+#include "Freya/Core/Vulkan/PhysicalDevice.hpp"
 #include "Freya/FreyaOptions.hpp"
 
 namespace FREYA_NAMESPACE

@@ -1,4 +1,4 @@
-#include "BloomPass.hpp"
+#include "Freya/Core/Passes/BloomPass.hpp"
 
 namespace FREYA_NAMESPACE
 {

@@ -1,4 +1,4 @@
-#include "RendererBuilder.hpp"
+#include "Freya/Builders/RendererBuilder.hpp"
 
 #include "Freya/Internal/RendererImpl.hpp"
 
@@ -14,8 +14,8 @@
 #include "Freya/Builders/SurfaceBuilder.hpp"
 #include "Freya/Builders/TaaPassBuilder.hpp"
 #include "Freya/Core/LightService.hpp"
-#include "Freya/Core/PickPass.hpp"
-#include "Freya/Core/ShadowPass.hpp"
+#include "Freya/Core/Passes/PickPass.hpp"
+#include "Freya/Core/Passes/ShadowPass.hpp"
 
 namespace FREYA_NAMESPACE
 {

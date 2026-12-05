@@ -1,10 +1,10 @@
 #pragma once
 
 #include "Freya/Asset/GpuScene.hpp"
-#include "Freya/Core/Buffer.hpp"
-#include "Freya/Core/Device.hpp"
-#include "Freya/Core/MemoryAllocator.hpp"
-#include "Freya/Core/UniformBuffer.hpp"
+#include "Freya/Core/Vulkan/Buffer.hpp"
+#include "Freya/Core/Vulkan/Device.hpp"
+#include "Freya/Core/Vulkan/MemoryAllocator.hpp"
+#include "Freya/Core/Vulkan/UniformBuffer.hpp"
 
 namespace FREYA_NAMESPACE
 {

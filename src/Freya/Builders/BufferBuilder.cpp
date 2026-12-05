@@ -1,9 +1,9 @@
 #include "Freya/Builders/BufferBuilder.hpp"
 
-#include "Freya/Core/Buffer.hpp"
-#include "Freya/Core/Device.hpp"
-#include "Freya/Core/MemoryAllocator.hpp"
-#include "Freya/Core/PhysicalDevice.hpp"
+#include "Freya/Core/Vulkan/Buffer.hpp"
+#include "Freya/Core/Vulkan/Device.hpp"
+#include "Freya/Core/Vulkan/MemoryAllocator.hpp"
+#include "Freya/Core/Vulkan/PhysicalDevice.hpp"
 
 #include <cstring>
 #include <limits>

@@ -1,4 +1,4 @@
-#include "DeferredCompressedPass.hpp"
+#include "Freya/Core/Passes/DeferredCompressedPass.hpp"
 
 #include <algorithm>
 

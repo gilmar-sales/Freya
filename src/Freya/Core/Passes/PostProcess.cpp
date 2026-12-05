@@ -1,15 +1,15 @@
 #include "Freya/Core/PostProcess.hpp"
 #include "Freya/Core/Limits.hpp"
-#include "Freya/Core/PostProcessStage.hpp"
+#include "Freya/Core/Passes/PostProcessStage.hpp"
 
 #include "Freya/Builders/BufferBuilder.hpp"
 #include "Freya/Builders/ImageBuilder.hpp"
 #include "Freya/Builders/ShaderModuleBuilder.hpp"
-#include "Freya/Core/DebugLabels.hpp"
-#include "Freya/Core/DeferredCompressedPass.hpp"
-#include "Freya/Core/RenderFrameContext.hpp"
-#include "Freya/Core/TaaPass.hpp"
-#include "Freya/Core/TranslucentPass.hpp"
+#include "Freya/Core/Vulkan/DebugLabels.hpp"
+#include "Freya/Core/Passes/DeferredCompressedPass.hpp"
+#include "Freya/Core/Frame/RenderFrameContext.hpp"
+#include "Freya/Core/Passes/TaaPass.hpp"
+#include "Freya/Core/Passes/TranslucentPass.hpp"
 
 #include "Freya/Internal/PostProcessImpl.hpp"
 

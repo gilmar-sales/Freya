@@ -1,9 +1,9 @@
 #include <Freya/Advanced.hpp>
 #include <Freya/Freya.hpp>
 
-#include "Freya/Core/Device.hpp"
-#include "Freya/Core/RenderFrameContext.hpp"
-#include "Freya/Core/SwapChain.hpp"
+#include "Freya/Core/Vulkan/Device.hpp"
+#include "Freya/Core/Frame/RenderFrameContext.hpp"
+#include "Freya/Core/Vulkan/SwapChain.hpp"
 
 #include <SDL3/SDL.h>
 #include <gtest/gtest.h>

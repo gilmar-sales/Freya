@@ -1,8 +1,8 @@
-#include "MaterialDescriptorResourcesBuilder.hpp"
+#include "Freya/Builders/MaterialDescriptorResourcesBuilder.hpp"
 
 #include "Freya/Asset/GpuScene.hpp"
 #include "Freya/Builders/BufferBuilder.hpp"
-#include "Freya/Core/UniformBuffer.hpp"
+#include "Freya/Core/Vulkan/UniformBuffer.hpp"
 
 #include <array>
 #include <tuple>

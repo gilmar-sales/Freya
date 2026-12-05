@@ -1,8 +1,8 @@
 #include "Freya/Builders/DeviceBuilder.hpp"
 
-#include "Freya/Core/Device.hpp"
-#include "Freya/Core/MemoryAllocator.hpp"
-#include "Freya/Core/Surface.hpp"
+#include "Freya/Core/Vulkan/Device.hpp"
+#include "Freya/Core/Vulkan/MemoryAllocator.hpp"
+#include "Freya/Core/Vulkan/Surface.hpp"
 
 #include <algorithm>
 

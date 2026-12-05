@@ -1,7 +1,7 @@
-#include "../Support/AnimationFixtures.hpp"
+#include "Support/AnimationFixtures.hpp"
 
 #include <Freya/Asset/AnimGraph.hpp>
-#include <Freya/Asset/AnimGraphDebug.hpp>
+#include <Freya/Debug/AnimGraphDebug.hpp>
 
 #include <stdexcept>
 

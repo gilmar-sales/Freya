@@ -2,13 +2,13 @@
 
 #include "Freya/Asset/BoneMatrixResources.hpp"
 #include "Freya/Asset/MaterialDescriptorResources.hpp"
-#include "Freya/Core/Buffer.hpp"
-#include "Freya/Core/CommandPool.hpp"
-#include "Freya/Core/Device.hpp"
-#include "Freya/Core/IBLService.hpp"
-#include "Freya/Core/Image.hpp"
+#include "Freya/Core/Vulkan/Buffer.hpp"
+#include "Freya/Core/Vulkan/CommandPool.hpp"
+#include "Freya/Core/Vulkan/Device.hpp"
+#include "Freya/Core/Lighting/IBLService.hpp"
+#include "Freya/Core/Vulkan/Image.hpp"
 #include "Freya/Core/LightService.hpp"
-#include "Freya/Core/UniformBuffer.hpp"
+#include "Freya/Core/Vulkan/UniformBuffer.hpp"
 #include "Freya/FreyaOptions.hpp"
 
 #include <vector>

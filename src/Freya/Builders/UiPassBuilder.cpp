@@ -2,9 +2,9 @@
 
 #include "Freya/Builders/BufferBuilder.hpp"
 #include "Freya/Builders/ShaderModuleBuilder.hpp"
-#include "Freya/Core/ShaderModule.hpp"
+#include "Freya/Core/Vulkan/ShaderModule.hpp"
 #include "Freya/Core/UiDraw.hpp"
-#include "Freya/Core/UiGpu.hpp"
+#include "Freya/Core/Ui/UiGpu.hpp"
 
 #include <array>
 #include <glm/glm.hpp>

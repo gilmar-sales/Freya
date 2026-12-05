@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Freya/Core/CommandPool.hpp"
+#include "Freya/Core/Vulkan/CommandPool.hpp"
 
 #include <Skirnir/Skirnir.hpp>
 

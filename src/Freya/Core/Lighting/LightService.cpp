@@ -1,5 +1,5 @@
 #include "Freya/Core/Limits.hpp"
-#include "Freya/Core/UniformBuffer.hpp"
+#include "Freya/Core/Vulkan/UniformBuffer.hpp"
 #include "Freya/FreyaOptions.hpp"
 #include "Freya/Internal/LightServiceGpu.hpp"
 

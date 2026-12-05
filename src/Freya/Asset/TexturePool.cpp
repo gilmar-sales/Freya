@@ -15,9 +15,9 @@
 #include "Freya/Builders/BufferBuilder.hpp"
 #include "Freya/Builders/ImageBuilder.hpp"
 #include "Freya/Containers/SparseSet.hpp" // src/Freya/Containers (internal)
-#include "Freya/Core/Device.hpp"
+#include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/SpinLock.hpp"
-#include "Freya/Core/TransferCommandPool.hpp"
+#include "Freya/Core/Vulkan/TransferCommandPool.hpp"
 
 #include <vulkan/vulkan.hpp>
 

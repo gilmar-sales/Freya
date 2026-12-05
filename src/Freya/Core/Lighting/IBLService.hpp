@@ -1,8 +1,8 @@
 #pragma once
 
-#include "Freya/Core/Buffer.hpp"
-#include "Freya/Core/Device.hpp"
-#include "Freya/Core/Image.hpp"
+#include "Freya/Core/Vulkan/Buffer.hpp"
+#include "Freya/Core/Vulkan/Device.hpp"
+#include "Freya/Core/Vulkan/Image.hpp"
 #include "Freya/FreyaOptions.hpp"
 
 #include <Skirnir/Skirnir.hpp>

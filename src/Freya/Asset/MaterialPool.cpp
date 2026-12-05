@@ -1,4 +1,4 @@
-#include "MaterialPool.hpp"
+#include "Freya/Asset/MaterialPool.hpp"
 
 #include "Freya/Asset/GpuScene.hpp"
 #include "Freya/Asset/MaterialDescriptorResources.hpp"

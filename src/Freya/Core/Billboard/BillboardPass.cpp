@@ -1,7 +1,7 @@
-#include "Freya/Core/BillboardPass.hpp"
+#include "Freya/Core/Billboard/BillboardPass.hpp"
 
-#include "Freya/Core/BillboardGpu.hpp"
-#include "Freya/Core/DebugLabels.hpp"
+#include "Freya/Core/Billboard/BillboardGpu.hpp"
+#include "Freya/Core/Vulkan/DebugLabels.hpp"
 
 #include <algorithm>
 #include <array>

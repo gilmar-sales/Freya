@@ -1,4 +1,4 @@
-#include "SsaoPass.hpp"
+#include "Freya/Core/Passes/SsaoPass.hpp"
 
 namespace FREYA_NAMESPACE
 {

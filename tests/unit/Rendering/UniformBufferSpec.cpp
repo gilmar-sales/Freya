@@ -1,4 +1,4 @@
-#include "Freya/Core/UniformBuffer.hpp"
+#include "Freya/Core/Vulkan/UniformBuffer.hpp"
 
 #include <gtest/gtest.h>
 

@@ -1,8 +1,8 @@
-#include "ShadowMaskPassBuilder.hpp"
+#include "Freya/Builders/ShadowMaskPassBuilder.hpp"
 
 #include "Freya/Builders/ImageBuilder.hpp"
 #include "Freya/Builders/ShaderModuleBuilder.hpp"
-#include "Freya/Core/ShaderModule.hpp"
+#include "Freya/Core/Vulkan/ShaderModule.hpp"
 #include "Freya/FreyaOptions.hpp"
 
 namespace FREYA_NAMESPACE

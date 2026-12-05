@@ -1,4 +1,4 @@
-#include "Freya/Core/Image.hpp"
+#include "Freya/Core/Vulkan/Image.hpp"
 
 namespace FREYA_NAMESPACE
 {

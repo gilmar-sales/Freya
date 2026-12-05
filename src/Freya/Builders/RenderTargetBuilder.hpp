@@ -1,8 +1,8 @@
 #pragma once
 
-#include "Freya/Core/Device.hpp"
-#include "Freya/Core/RenderTarget.hpp"
-#include "Freya/Core/Surface.hpp"
+#include "Freya/Core/Vulkan/Device.hpp"
+#include "Freya/Core/Vulkan/RenderTarget.hpp"
+#include "Freya/Core/Vulkan/Surface.hpp"
 
 namespace FREYA_NAMESPACE
 {

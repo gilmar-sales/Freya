@@ -1,4 +1,4 @@
-#include "Freya/Core/HiZPyramid.hpp"
+#include "Freya/Core/Gpu/HiZPyramid.hpp"
 
 #include "Freya/Builders/BufferBuilder.hpp"
 

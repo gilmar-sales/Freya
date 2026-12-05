@@ -1,5 +1,5 @@
 #define VMA_IMPLEMENTATION
-#include "Freya/Core/MemoryAllocator.hpp"
+#include "Freya/Core/Vulkan/MemoryAllocator.hpp"
 #include <vk_mem_alloc.h>
 
 #include <cassert>

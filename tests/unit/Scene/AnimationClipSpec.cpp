@@ -1,4 +1,4 @@
-#include "../Support/AnimationFixtures.hpp"
+#include "Support/AnimationFixtures.hpp"
 
 namespace
 {

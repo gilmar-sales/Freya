@@ -1,7 +1,7 @@
 #pragma once
 
-#include "Freya/Core/Device.hpp"
-#include "Freya/Core/Image.hpp"
+#include "Freya/Core/Vulkan/Device.hpp"
+#include "Freya/Core/Vulkan/Image.hpp"
 
 #include <vulkan/vulkan.hpp>
 

@@ -8,10 +8,10 @@
 #include "Freya/Builders/BufferBuilder.hpp"
 #include "Freya/Builders/ImageBuilder.hpp"
 #include "Freya/Builders/ShaderModuleBuilder.hpp"
-#include "Freya/Core/IBLService.hpp"
+#include "Freya/Core/Lighting/IBLService.hpp"
 #include "Freya/Core/LightService.hpp"
-#include "Freya/Core/ShaderModule.hpp"
-#include "Freya/Core/UniformBuffer.hpp"
+#include "Freya/Core/Vulkan/ShaderModule.hpp"
+#include "Freya/Core/Vulkan/UniformBuffer.hpp"
 
 #include <array>
 

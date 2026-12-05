@@ -1,17 +1,17 @@
 #pragma once
 
-#include "Freya/Asset/CullFrameDump.hpp"
+#include "Freya/Debug/CullFrameDump.hpp"
 #include "Freya/Asset/GpuScene.hpp"
 #include "Freya/Asset/InstanceTransform.hpp"
 #include "Freya/Asset/MaterialDescriptorResources.hpp"
 #include "Freya/Asset/MeshPool.hpp"
 #include "Freya/Asset/SceneInstanceUpload.hpp"
 #include "Freya/Asset/SceneTransform.hpp"
-#include "Freya/Core/Buffer.hpp"
-#include "Freya/Core/CommandPool.hpp"
-#include "Freya/Core/Device.hpp"
-#include "Freya/Core/HiZPyramid.hpp"
-#include "Freya/Core/Image.hpp"
+#include "Freya/Core/Vulkan/Buffer.hpp"
+#include "Freya/Core/Vulkan/CommandPool.hpp"
+#include "Freya/Core/Vulkan/Device.hpp"
+#include "Freya/Core/Gpu/HiZPyramid.hpp"
+#include "Freya/Core/Vulkan/Image.hpp"
 
 #include "Freya/Core/SpinLock.hpp"
 #include "Freya/Internal/UploadStaging.hpp"

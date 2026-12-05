@@ -1,10 +1,10 @@
 #pragma once
 
-#include "Freya/Core/CommandPool.hpp"
-#include "Freya/Core/Device.hpp"
-#include "Freya/Core/Image.hpp"
+#include "Freya/Core/Vulkan/CommandPool.hpp"
+#include "Freya/Core/Vulkan/Device.hpp"
+#include "Freya/Core/Vulkan/Image.hpp"
 #include "Freya/Core/LightService.hpp"
-#include "Freya/Core/ShadowPass.hpp"
+#include "Freya/Core/Passes/ShadowPass.hpp"
 #include "Freya/FreyaOptions.hpp"
 
 #include <glm/glm.hpp>

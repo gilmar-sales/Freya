@@ -1,8 +1,8 @@
-#include "TaaPassBuilder.hpp"
+#include "Freya/Builders/TaaPassBuilder.hpp"
 
 #include "Freya/Builders/ImageBuilder.hpp"
 #include "Freya/Builders/ShaderModuleBuilder.hpp"
-#include "Freya/Core/ShaderModule.hpp"
+#include "Freya/Core/Vulkan/ShaderModule.hpp"
 
 #include <algorithm>
 

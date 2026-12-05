@@ -1,6 +1,6 @@
 #pragma once
 
-#include <Freya/Asset/CullFrameDump.hpp>
+#include <Freya/Debug/CullFrameDump.hpp>
 
 #include <filesystem>
 #include <string>
