@@ -7,21 +7,25 @@ on:
     paths:
       - "docs/**"
       - ".github/workflows/docs.yml"
-      - "mkdocs.yml"
+      - "zensical.toml"
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -30,11 +34,25 @@ jobs:
           cache: pip
           cache-dependency-path: .github/workflows/docs.yml
 
-      - name: Install MkDocs dependencies
-        run: |
-          pip install \
-            mkdocs-material \
-            mkdocs-minify-plugin
+      - name: Install Zensical
+        run: pip install zensical
 
-      - name: Build and deploy to GitHub Pages
-        run: mkdocs gh-deploy --force --clean --verbose
+      - name: Build site
+        run: zensical build --clean
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

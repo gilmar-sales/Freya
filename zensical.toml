@@ -1,0 +1,85 @@
+[project]
+site_name = "Freya"
+site_description = "Freya is an open-source project, aimed at providing a comprehensive framework for graphics and game development."
+site_url = "https://gilmar-sales.github.io/Freya"
+repo_url = "https://github.com/gilmar-sales/Freya"
+repo_name = "gilmar-sales/Freya"
+edit_uri = "edit/main/docs/"
+
+nav = [
+  { "Home" = "index.md" },
+  { "Core" = "core.md" },
+  { "Flexibility" = "flexibility.md" },
+  { "API boundary" = "api-boundary.md" },
+  { "Builders" = "builders.md" },
+  { "Assets" = "assets.md" },
+  { "Screen UI" = "ui.md" },
+  { "Animation" = "animation.md" },
+  { "Events" = "events.md" },
+  { "Containers" = "containers.md" },
+  { "Examples" = "examples.md" },
+]
+
+[project.theme]
+language = "en"
+features = [
+  "navigation.tabs",
+  "navigation.tabs.sticky",
+  "navigation.sections",
+  "navigation.expand",
+  "navigation.top",
+  "navigation.footer",
+  "search.highlight",
+  "search.suggest",
+  "content.code.copy",
+  "content.code.annotate",
+  "content.tabs.link",
+]
+
+[project.theme.icon]
+repo = "fontawesome/brands/github"
+logo = "material/puzzle-edit"
+
+[project.theme.font]
+text = "Inter"
+code = "JetBrains Mono"
+
+[[project.theme.palette]]
+scheme = "slate"
+primary = "blue"
+accent = "light blue"
+toggle.icon = "material/brightness-4"
+toggle.name = "Switch to light mode"
+
+[[project.theme.palette]]
+scheme = "default"
+primary = "blue"
+accent = "light blue"
+toggle.icon = "material/brightness-7"
+toggle.name = "Switch to dark mode"
+
+[[project.extra.social]]
+icon = "fontawesome/brands/github"
+link = "https://github.com/gilmar-sales/Freya"
+
+[project.markdown_extensions]
+admonition = {}
+attr_list = {}
+md_in_html = {}
+tables = {}
+toc.permalink = true
+pymdownx.details = {}
+pymdownx.inlinehilite = {}
+pymdownx.snippets = {}
+pymdownx.tabbed.alternate_style = true
+pymdownx.emoji.emoji_index = "zensical.extensions.emoji.twemoji"
+pymdownx.emoji.emoji_generator = "zensical.extensions.emoji.to_svg"
+pymdownx.highlight.anchor_linenums = true
+pymdownx.highlight.line_spans = "__span"
+pymdownx.highlight.pygments_lang_class = true
+pymdownx.superfences.custom_fences = [
+  { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
+]
+
+[project.plugins.minify]
+minify_html = true
