@@ -94,7 +94,7 @@ ctest --test-dir build --output-on-failure
 | `Shaders/` | GLSL sources in 12 variant dirs (see Shaders); shared snippets in `Shaders/Include/` (`.inc`). |
 | `Resources/` | IBL environment maps (`*.hdr`: studio + outdoor), copied per-example into `Resources/Environments/`. There is no root-level `textures/` dir; example textures live under each example's own `Resources/`. |
 | `benchmarks/` | google-benchmark suites, opt-in via `-DFREYA_BUILD_BENCHMARKS=OFF` (default off); currently `benchmarks/Animation/`. |
-| `docs/` | MkDocs-material documentation, deployed via `mkdocs gh-deploy`. |
+| `docs/` | Zensical documentation (`zensical.toml`), built with `zensical build` and deployed by `.github/workflows/docs.yml` via GitHub Pages. |
 | `.kilo/` | Kilo CLI config: `agent/`, `command/`, `plans/` (`plans/` is git-ignored). |
 
 ## Key Conventions
