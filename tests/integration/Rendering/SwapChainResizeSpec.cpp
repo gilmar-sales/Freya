@@ -67,10 +67,8 @@ namespace
                 return;
             }
 
-            auto device = GetMainServiceProvider()->GetService<fra::Device>();
             if (mFrame > 0)
             {
-                const auto previous        = state.retained.back();
                 const auto [width, height] = kSizes[mFrame];
                 if (!SDL_SetWindowSize(
                         static_cast<SDL_Window*>(mWindow->NativeWindow()),
@@ -82,31 +80,30 @@ namespace
                 }
                 mWindow->Resize(width, height);
                 mRenderer->RebuildSwapChain();
-
-                // A replacement must retire the previous native swapchain
-                // even while its Arc is retained. Timeout=0 keeps this check
-                // bounded if a regression leaves the previous chain active.
-                const auto    fence  = device->Get().createFence({});
-                std::uint32_t image  = 0;
-                const auto    result = vkAcquireNextImageKHR(
-                    static_cast<VkDevice>(device->Get()),
-                    static_cast<VkSwapchainKHR>(previous->Get()), 0,
-                    VK_NULL_HANDLE, static_cast<VkFence>(fence), &image);
-                if (result == VK_SUCCESS || result == VK_SUBOPTIMAL_KHR)
-                {
-                    (void) device->Get().waitForFences(
-                        1, &fence, true, UINT64_MAX);
-                }
-                device->Get().destroyFence(fence);
-                if (result != VK_ERROR_OUT_OF_DATE_KHR)
-                    state.error = "Previous swapchain was not retired: " +
-                                  std::to_string(result);
-                ++state.replacements;
             }
+
+            const auto previous =
+                state.retained.empty() ? nullptr : state.retained.back();
 
             mRenderer->BeginFrame();
             mScene.Upload(*mRenderer);
             mRenderer->EndFrame();
+
+            // A replacement must retire the previous native swapchain even
+            // while its Arc is retained, i.e. be created with it as
+            // oldSwapchain. (Acquiring from the retired chain to probe this
+            // is invalid usage — VUID-vkAcquireNextImageKHR-swapchain-01285
+            // — and drivers may return VK_SUCCESS.)
+            if (mFrame > 0)
+            {
+                const auto current = state.retained.back();
+                if (!previous || current == previous)
+                    state.error = "Swapchain was not replaced on resize";
+                else if (current->GetRetiredPredecessor() != previous->Get())
+                    state.error = "Previous swapchain was not retired";
+                else
+                    ++state.replacements;
+            }
             ++mFrame;
         }
 
