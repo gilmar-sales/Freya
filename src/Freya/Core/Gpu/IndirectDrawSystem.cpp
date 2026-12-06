@@ -12,22 +12,6 @@ namespace FREYA_NAMESPACE
     namespace
     {
         constexpr std::uint32_t kInitialInstanceCapacity = 256;
-
-        struct UploadSortKey
-        {
-            bool          doubleSided = false;
-            std::uint32_t entityId    = 0;
-            std::uint32_t uploadIndex = 0;
-        };
-
-        bool UploadSortKeyLess(const UploadSortKey& a, const UploadSortKey& b)
-        {
-            if (a.doubleSided != b.doubleSided)
-                return !a.doubleSided;
-            if (a.entityId != b.entityId)
-                return a.entityId < b.entityId;
-            return a.uploadIndex < b.uploadIndex;
-        }
     } // namespace
 
     IndirectDrawSystem::IndirectDrawSystem(
@@ -221,22 +205,27 @@ namespace FREYA_NAMESPACE
             std::max(instanceCount,
                      std::max(frame.capacity * 2, kInitialInstanceCapacity));
 
+        // Cull outputs are written by compute and read by draws only, so
+        // they live in device-local memory (no BAR / system-RAM spill).
         auto makeDrawList = [&]() {
             DrawListResources list;
             list.compactTransforms =
                 BufferBuilder(mDevice)
                     .SetUsage(BufferUsage::Instance)
                     .SetSize(sizeof(InstanceTransform) * capacity)
+                    .SetDeviceLocal()
                     .Build();
             list.indirect =
                 BufferBuilder(mDevice)
                     .SetUsage(BufferUsage::Indirect)
                     .SetSize(sizeof(vk::DrawIndexedIndirectCommand) * capacity)
+                    .SetDeviceLocal()
                     .Build();
             // [0] single-sided range count, [1] double-sided range count.
             list.drawCount = BufferBuilder(mDevice)
                                  .SetUsage(BufferUsage::Indirect)
                                  .SetSize(sizeof(std::uint32_t) * 2)
+                                 .SetDeviceLocal()
                                  .Build();
             return list;
         };
@@ -246,10 +235,12 @@ namespace FREYA_NAMESPACE
                 .SetUsage(BufferUsage::Storage)
                 .SetSize(sizeof(SceneInstance) * capacity)
                 .Build();
+        // Filled by ExpandTransforms on the GPU.
         frame.sourceTransforms =
             BufferBuilder(mDevice)
                 .SetUsage(BufferUsage::Storage)
                 .SetSize(sizeof(InstanceTransform) * capacity)
+                .SetDeviceLocal()
                 .Build();
         frame.sourceTransformsTRS =
             BufferBuilder(mDevice)
@@ -284,6 +275,7 @@ namespace FREYA_NAMESPACE
             BufferBuilder(mDevice)
                 .SetUsage(BufferUsage::Storage)
                 .SetSize(sizeof(InstanceTransform) * capacity)
+                .SetDeviceLocal()
                 .Build();
         mPrevCapacity      = capacity;
         mPrevInstanceCount = 0;
@@ -573,15 +565,6 @@ namespace FREYA_NAMESPACE
             mFrameSceneVersion[mFrameIndex] = mSceneVersion;
     }
 
-    void IndirectDrawSystem::zeroDrawCount(const std::uint32_t techniqueFilter)
-    {
-        auto& list = drawListFor(currentFrame(), techniqueFilter);
-        if (!list.drawCount)
-            return;
-        mCommandPool->GetCommandBuffer().fillBuffer(
-            list.drawCount->Get(), 0, sizeof(std::uint32_t) * 2, 0);
-    }
-
     void IndirectDrawSystem::CommitSceneFrame(const std::uint32_t frameIndex)
     {
         beginFrameUpload(frameIndex);
@@ -652,7 +635,18 @@ namespace FREYA_NAMESPACE
                    mMaterials->IsDoubleSided(up.material.Id());
         };
 
-        std::vector<UploadSortKey> sortKeys(count);
+        const auto UploadSortKeyLess = [](const UploadSortKey& a,
+                                          const UploadSortKey& b) {
+            if (a.doubleSided != b.doubleSided)
+                return !a.doubleSided;
+            if (a.entityId != b.entityId)
+                return a.entityId < b.entityId;
+            return a.uploadIndex < b.uploadIndex;
+        };
+
+        // Reused across frames: no per-frame heap allocation.
+        auto& sortKeys = mSortKeys;
+        sortKeys.resize(count);
         for (std::uint32_t i = 0; i < count; ++i)
         {
             sortKeys[i] = UploadSortKey {
@@ -673,8 +667,9 @@ namespace FREYA_NAMESPACE
         }
         if (!alreadySorted)
         {
-            std::stable_sort(sortKeys.begin(), sortKeys.end(),
-                             UploadSortKeyLess);
+            // uploadIndex makes every key unique, so an unstable sort gives
+            // the same order as stable_sort without its scratch buffer.
+            std::sort(sortKeys.begin(), sortKeys.end(), UploadSortKeyLess);
         }
 
         mInstanceCount    = count;
@@ -734,13 +729,10 @@ namespace FREYA_NAMESPACE
         stampSceneVersion();
     }
 
-    void IndirectDrawSystem::DispatchCull(
+    CullPushConstants IndirectDrawSystem::makeCullPushConstants(
         const glm::mat4& viewProj, const CullMode mode, const bool reverseZ,
         const std::uint32_t techniqueFilter)
     {
-        if (mInstanceCount == 0)
-            return;
-
         if (mode == CullMode::Camera && mHiZMotionSerial != mFrameSerial)
         {
             bool viewChanged = !mHasLastCullViewProj;
@@ -777,10 +769,56 @@ namespace FREYA_NAMESPACE
         pc.maxDraws         = currentFrame().capacity;
         pc.hizDepthBias     = 1e-4f;
 
-        if (mode == CullMode::Camera && techniqueFilter == kTechniqueFilterAll)
-            mLastCullPushConstants = pc;
+        // Cull dumps replay the camera view with the "all techniques" filter.
+        // Every camera cull of a frame (all-technique or per-technique)
+        // carries the same view state, so any of them stands in for it.
+        if (mode == CullMode::Camera)
+        {
+            mLastCullPushConstants                 = pc;
+            mLastCullPushConstants.techniqueFilter = kTechniqueFilterAll;
+        }
+        return pc;
+    }
 
-        recordDispatchCull(pc);
+    void IndirectDrawSystem::DispatchCull(
+        const glm::mat4& viewProj, const CullMode mode, const bool reverseZ,
+        const std::uint32_t techniqueFilter)
+    {
+        const CullRequest request { viewProj, mode, techniqueFilter };
+        DispatchCullBatch(std::span(&request, 1), reverseZ);
+    }
+
+    void IndirectDrawSystem::DispatchCullBatch(
+        const std::span<const CullRequest> requests, const bool reverseZ)
+    {
+        if (mInstanceCount == 0 || requests.empty())
+            return;
+
+        std::array<CullPushConstants, 1u + kMaxMaterialTechniques> batch {};
+        std::uint32_t batchSize = 0;
+        std::uint32_t usedLists = 0; // bit 0 = main, bit 1+t = technique t
+
+        const auto listBit = [](const std::uint32_t filter) {
+            return filter == kTechniqueFilterAll
+                       ? 1u
+                       : 2u << std::min(filter, kMaxMaterialTechniques - 1u);
+        };
+
+        for (const auto& request : requests)
+        {
+            const auto bit = listBit(request.techniqueFilter);
+            if ((usedLists & bit) != 0 || batchSize == batch.size())
+            {
+                recordCullBatch(std::span(batch.data(), batchSize));
+                batchSize = 0;
+                usedLists = 0;
+            }
+            batch[batchSize++] =
+                makeCullPushConstants(request.viewProj, request.mode,
+                                      reverseZ, request.techniqueFilter);
+            usedLists |= bit;
+        }
+        recordCullBatch(std::span(batch.data(), batchSize));
     }
 
     void IndirectDrawSystem::DispatchCullExact(const CullPushConstants& pc)
@@ -805,7 +843,7 @@ namespace FREYA_NAMESPACE
             static_cast<std::uint32_t>(std::max(local.screenSize.y, 1.0f))
         };
 
-        recordDispatchCull(local);
+        recordCullBatch(std::span(&local, 1));
     }
 
     void IndirectDrawSystem::ensureExpandedThisFrame()
@@ -929,139 +967,87 @@ namespace FREYA_NAMESPACE
         mExpandedThisFrame = true;
     }
 
-    void IndirectDrawSystem::recordDispatchCull(const CullPushConstants& pc)
+    void IndirectDrawSystem::recordCullBatch(
+        const std::span<const CullPushConstants> batch)
     {
-        if (mInstanceCount == 0 && pc.instanceCount == 0)
+        if (batch.empty())
+            return;
+
+        std::uint32_t maxCount = mInstanceCount;
+        for (const auto& pc : batch)
+            maxCount = std::max(maxCount, pc.instanceCount);
+        if (maxCount == 0)
             return;
 
         ensureExpandedThisFrame();
         refreshCullDescriptorsIfNeeded();
-        zeroDrawCount(pc.techniqueFilter);
 
-        auto&      frame = currentFrame();
-        auto&      list  = drawListFor(frame, pc.techniqueFilter);
-        auto&      cb    = mCommandPool->GetCommandBuffer();
-        const auto set   = cullSetFor(pc.techniqueFilter);
+        auto& frame = currentFrame();
+        auto& cb    = mCommandPool->GetCommandBuffer();
 
-        const auto toCompute = std::array {
-            vk::BufferMemoryBarrier()
-                .setSrcAccessMask(vk::AccessFlagBits::eHostWrite)
-                .setDstAccessMask(vk::AccessFlagBits::eShaderRead)
-                .setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-                .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-                .setBuffer(mMeshInfoBuffer->Get())
-                .setOffset(0)
-                .setSize(VK_WHOLE_SIZE),
-            vk::BufferMemoryBarrier()
-                .setSrcAccessMask(vk::AccessFlagBits::eHostWrite)
-                .setDstAccessMask(vk::AccessFlagBits::eShaderRead)
-                .setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-                .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-                .setBuffer(mMeshLodBuffer->Get())
-                .setOffset(0)
-                .setSize(VK_WHOLE_SIZE),
-            vk::BufferMemoryBarrier()
-                .setSrcAccessMask(vk::AccessFlagBits::eHostWrite)
-                .setDstAccessMask(vk::AccessFlagBits::eShaderRead)
-                .setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-                .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-                .setBuffer(frame.sceneInstances->Get())
-                .setOffset(0)
-                .setSize(VK_WHOLE_SIZE),
-            vk::BufferMemoryBarrier()
-                .setSrcAccessMask(vk::AccessFlagBits::eHostWrite)
-                .setDstAccessMask(vk::AccessFlagBits::eShaderRead)
-                .setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-                .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-                .setBuffer(frame.sourceTransforms->Get())
-                .setOffset(0)
-                .setSize(VK_WHOLE_SIZE),
-            vk::BufferMemoryBarrier()
-                .setSrcAccessMask(vk::AccessFlagBits::eIndirectCommandRead |
-                                  vk::AccessFlagBits::eHostWrite |
-                                  vk::AccessFlagBits::eShaderWrite)
+        // 1) Earlier draws may still read these lists (indirect args, draw
+        //    counts, compact per-instance attributes) and earlier culls may
+        //    still write them. Order both before the counter reset and the
+        //    new cull writes (WAR + WAW). Host writes need no barrier: they
+        //    are visible to the queue at submit time.
+        const auto beforeReset =
+            vk::MemoryBarrier()
+                .setSrcAccessMask(vk::AccessFlagBits::eShaderWrite |
+                                  vk::AccessFlagBits::eTransferWrite)
+                .setDstAccessMask(vk::AccessFlagBits::eTransferWrite |
+                                  vk::AccessFlagBits::eShaderWrite);
+        cb.pipelineBarrier(vk::PipelineStageFlagBits::eDrawIndirect |
+                               vk::PipelineStageFlagBits::eVertexInput |
+                               vk::PipelineStageFlagBits::eComputeShader |
+                               vk::PipelineStageFlagBits::eTransfer,
+                           vk::PipelineStageFlagBits::eTransfer |
+                               vk::PipelineStageFlagBits::eComputeShader,
+                           {}, beforeReset, nullptr, nullptr);
+
+        for (const auto& pc : batch)
+        {
+            auto& list = drawListFor(frame, pc.techniqueFilter);
+            if (list.drawCount)
+                cb.fillBuffer(list.drawCount->Get(), 0,
+                              sizeof(std::uint32_t) * 2, 0);
+        }
+
+        // 2) Counter reset → cull atomics / reads.
+        const auto resetToCull =
+            vk::MemoryBarrier()
+                .setSrcAccessMask(vk::AccessFlagBits::eTransferWrite)
                 .setDstAccessMask(vk::AccessFlagBits::eShaderRead |
-                                  vk::AccessFlagBits::eShaderWrite)
-                .setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-                .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-                .setBuffer(list.indirect->Get())
-                .setOffset(0)
-                .setSize(VK_WHOLE_SIZE),
-            vk::BufferMemoryBarrier()
-                .setSrcAccessMask(vk::AccessFlagBits::eIndirectCommandRead |
-                                  vk::AccessFlagBits::eTransferWrite |
-                                  vk::AccessFlagBits::eShaderWrite)
-                .setDstAccessMask(vk::AccessFlagBits::eShaderRead |
-                                  vk::AccessFlagBits::eShaderWrite)
-                .setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-                .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-                .setBuffer(list.drawCount->Get())
-                .setOffset(0)
-                .setSize(VK_WHOLE_SIZE),
-            vk::BufferMemoryBarrier()
-                .setSrcAccessMask(vk::AccessFlagBits::eVertexAttributeRead |
-                                  vk::AccessFlagBits::eShaderWrite)
-                .setDstAccessMask(vk::AccessFlagBits::eShaderWrite)
-                .setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-                .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-                .setBuffer(list.compactTransforms->Get())
-                .setOffset(0)
-                .setSize(VK_WHOLE_SIZE),
-        };
+                                  vk::AccessFlagBits::eShaderWrite);
+        cb.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer,
+                           vk::PipelineStageFlagBits::eComputeShader, {},
+                           resetToCull, nullptr, nullptr);
 
-        cb.pipelineBarrier(
-            vk::PipelineStageFlagBits::eHost |
-                vk::PipelineStageFlagBits::eTransfer |
-                vk::PipelineStageFlagBits::eDrawIndirect |
-                vk::PipelineStageFlagBits::eVertexInput |
-                vk::PipelineStageFlagBits::eComputeShader,
-            vk::PipelineStageFlagBits::eComputeShader, vk::DependencyFlags {},
-            0, nullptr, static_cast<std::uint32_t>(toCompute.size()),
-            toCompute.data(), 0, nullptr);
-
+        // 3) All views back to back: they write disjoint lists, so the GPU
+        //    is free to overlap them.
         cb.bindPipeline(vk::PipelineBindPoint::eCompute, mCullPipeline);
-        cb.bindDescriptorSets(vk::PipelineBindPoint::eCompute,
-                              mCullPipelineLayout, 0, 1, &set, 0, nullptr);
-        cb.pushConstants(mCullPipelineLayout, vk::ShaderStageFlagBits::eCompute,
-                         0, sizeof(CullPushConstants), &pc);
+        for (const auto& pc : batch)
+        {
+            const auto set = cullSetFor(pc.techniqueFilter);
+            cb.bindDescriptorSets(vk::PipelineBindPoint::eCompute,
+                                  mCullPipelineLayout, 0, 1, &set, 0, nullptr);
+            cb.pushConstants(mCullPipelineLayout,
+                             vk::ShaderStageFlagBits::eCompute, 0,
+                             sizeof(CullPushConstants), &pc);
+            const auto count  = std::max(pc.instanceCount, mInstanceCount);
+            const auto groups = (count + 63u) / 64u;
+            cb.dispatch(groups, 1, 1);
+        }
 
-        const auto count  = std::max(pc.instanceCount, mInstanceCount);
-        const auto groups = (count + 63u) / 64u;
-        cb.dispatch(groups, 1, 1);
-
-        const auto toDraw = std::array {
-            vk::BufferMemoryBarrier()
+        // 4) Cull outputs → indirect args / per-instance vertex attributes.
+        const auto toDraw =
+            vk::MemoryBarrier()
                 .setSrcAccessMask(vk::AccessFlagBits::eShaderWrite)
-                .setDstAccessMask(vk::AccessFlagBits::eIndirectCommandRead)
-                .setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-                .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-                .setBuffer(list.indirect->Get())
-                .setOffset(0)
-                .setSize(VK_WHOLE_SIZE),
-            vk::BufferMemoryBarrier()
-                .setSrcAccessMask(vk::AccessFlagBits::eShaderWrite)
-                .setDstAccessMask(vk::AccessFlagBits::eIndirectCommandRead)
-                .setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-                .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-                .setBuffer(list.drawCount->Get())
-                .setOffset(0)
-                .setSize(VK_WHOLE_SIZE),
-            vk::BufferMemoryBarrier()
-                .setSrcAccessMask(vk::AccessFlagBits::eShaderWrite)
-                .setDstAccessMask(vk::AccessFlagBits::eVertexAttributeRead)
-                .setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-                .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-                .setBuffer(list.compactTransforms->Get())
-                .setOffset(0)
-                .setSize(VK_WHOLE_SIZE),
-        };
-
+                .setDstAccessMask(vk::AccessFlagBits::eIndirectCommandRead |
+                                  vk::AccessFlagBits::eVertexAttributeRead);
         cb.pipelineBarrier(vk::PipelineStageFlagBits::eComputeShader,
                            vk::PipelineStageFlagBits::eDrawIndirect |
                                vk::PipelineStageFlagBits::eVertexInput,
-                           vk::DependencyFlags {}, 0, nullptr,
-                           static_cast<std::uint32_t>(toDraw.size()),
-                           toDraw.data(), 0, nullptr);
+                           {}, toDraw, nullptr, nullptr);
     }
 
     void IndirectDrawSystem::CaptureCullInputs(CullFrameSnapshot& out) const

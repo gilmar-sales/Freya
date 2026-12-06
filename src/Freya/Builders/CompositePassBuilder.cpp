@@ -43,16 +43,7 @@ namespace FREYA_NAMESPACE
                 .setPName("main"),
         };
 
-        // Bloom result image (full res, used as blit target in Renderer)
         const auto extent = swapChain->GetExtent();
-        auto       bloomResultImage =
-            mServiceProvider->GetService<ImageBuilder>()
-                ->SetUsage(ImageUsage::Color)
-                .SetFormat(vk::Format::eR16G16B16A16Sfloat)
-                .SetWidth(extent.width)
-                .SetHeight(extent.height)
-                .SetSamples(vk::SampleCountFlagBits::e1)
-                .Build();
 
         auto bindings = std::array {
             vk::DescriptorSetLayoutBinding()

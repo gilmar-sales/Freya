@@ -103,13 +103,16 @@ namespace FREYA_NAMESPACE
             texturePool(std::move(inTexturePool)), meshes(4096)
         {
             stagingBuffers.reserve(64);
+            // Filled only through staging copies: keep them in VRAM.
             vertexBuffer = BufferBuilder(device)
                                .SetSize(MinVertexBufferSize)
                                .SetUsage(BufferUsage::Vertex)
+                               .SetDeviceLocal()
                                .Build();
             indexBuffer  = BufferBuilder(device)
                                .SetSize(MinIndexBufferSize)
                                .SetUsage(BufferUsage::Index)
+                               .SetDeviceLocal()
                                .Build();
         }
 
@@ -150,7 +153,11 @@ namespace FREYA_NAMESPACE
                 newSize = std::max(newSize * 2u, minSize);
 
             auto newBuffer =
-                BufferBuilder(device).SetSize(newSize).SetUsage(usage).Build();
+                BufferBuilder(device)
+                    .SetSize(newSize)
+                    .SetUsage(usage)
+                    .SetDeviceLocal()
+                    .Build();
 
             if (buffer && usedBytes > 0)
             {

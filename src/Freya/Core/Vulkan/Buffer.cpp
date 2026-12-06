@@ -52,6 +52,13 @@ namespace FREYA_NAMESPACE
         }
     }
 
+    void Buffer::InvalidateForHostRead() const
+    {
+        if (mHostCoherent || !mInfo.hostVisible)
+            return;
+        mDevice->GetAllocator()->Invalidate(mAllocation, 0, VK_WHOLE_SIZE);
+    }
+
     /**
      * @brief Copies data into buffer memory via the persistent mapping.
      *
@@ -78,6 +85,13 @@ namespace FREYA_NAMESPACE
             std::memcpy(static_cast<std::byte*>(mMapped) + offset, data, size);
             if (!mHostCoherent)
                 allocator->Flush(mAllocation, offset, size);
+            return;
+        }
+
+        if (!mInfo.hostVisible)
+        {
+            assert(false && "Buffer::Copy on a non-mappable (device-local) "
+                            "buffer; upload through a staging copy.");
             return;
         }
 

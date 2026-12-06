@@ -90,6 +90,8 @@ namespace FREYA_NAMESPACE
             static_cast<VmaAllocation>(out.allocation.mHandle), &properties);
         out.info.hostCoherent =
             (properties & VK_MEMORY_PROPERTY_HOST_COHERENT_BIT) != 0;
+        out.info.hostVisible =
+            (properties & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) != 0;
         return out;
     }
 
@@ -136,6 +138,14 @@ namespace FREYA_NAMESPACE
         vmaFlushAllocation(mImpl->allocator,
                            static_cast<VmaAllocation>(allocation.mHandle),
                            offset, size);
+    }
+
+    void MemoryAllocator::Invalidate(MemoryAllocation allocation,
+                                     VkDeviceSize offset, VkDeviceSize size)
+    {
+        vmaInvalidateAllocation(mImpl->allocator,
+                                static_cast<VmaAllocation>(allocation.mHandle),
+                                offset, size);
     }
 
     void* MemoryAllocator::Map(MemoryAllocation allocation)

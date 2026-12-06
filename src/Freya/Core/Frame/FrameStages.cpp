@@ -23,6 +23,8 @@
 #include <glm/gtc/matrix_inverse.hpp>
 
 #include <algorithm>
+#include <array>
+#include <span>
 
 namespace FREYA_NAMESPACE
 {
@@ -132,14 +134,32 @@ namespace FREYA_NAMESPACE
         if (ctx.usedTechniqueMask)
             usedMask = *ctx.usedTechniqueMask;
 
-        if (ctx.DispatchCull && ctx.projection)
+        // Every opaque instance lands in exactly one technique list, so the
+        // per-technique lists together are the full camera-visible set: the
+        // depth prepass draws them instead of a separate all-technique cull.
+        // All lists are culled in one batch (one barrier pair, overlapping
+        // dispatches).
+        if (ctx.projection)
         {
-            ctx.DispatchCull(viewProj, CullMode::Camera, kTechniqueFilterAll);
+            std::array<CullRequest, kMaxMaterialTechniques> requests {};
+            std::uint32_t                                   requestCount = 0;
             for (std::uint32_t t = 0; t < kMaxMaterialTechniques; ++t)
             {
                 if ((usedMask & (1u << t)) == 0)
                     continue;
-                ctx.DispatchCull(viewProj, CullMode::Camera, t);
+                requests[requestCount++] =
+                    CullRequest { viewProj, CullMode::Camera, t };
+            }
+            if (ctx.dispatchCullBatch)
+            {
+                ctx.dispatchCullBatch(
+                    std::span(requests.data(), requestCount));
+            }
+            else if (ctx.DispatchCull)
+            {
+                for (std::uint32_t i = 0; i < requestCount; ++i)
+                    ctx.DispatchCull(viewProj, CullMode::Camera,
+                                     requests[i].techniqueFilter);
             }
         }
 
@@ -151,7 +171,13 @@ namespace FREYA_NAMESPACE
         {
             // Materials are bound: depth.frag alpha-tests Mask materials.
             if (ctx.ExecuteDraws)
-                ctx.ExecuteDraws(true, kTechniqueFilterAll);
+            {
+                for (std::uint32_t t = 0; t < kMaxMaterialTechniques; ++t)
+                {
+                    if ((usedMask & (1u << t)) != 0)
+                        ctx.ExecuteDraws(true, t);
+                }
+            }
             (*ctx.deferred)->NextSubpass(ctx.commandPool);
 
             bool drew = false;
@@ -522,65 +548,10 @@ namespace FREYA_NAMESPACE
     void BloomFrameStage::Execute(StageContext& stageCtx)
     {
         auto& ctx = AsRenderFrameContext(stageCtx);
+        // Bloom off: the composite samples a 1x1 black texture, so there is
+        // no full-res target to clear here.
         if (!ctx.bloom || !*ctx.bloom)
-        {
-            if (ctx.bloomResultImages &&
-                ctx.frameIndex < ctx.bloomResultImages->size() &&
-                (*ctx.bloomResultImages)[ctx.frameIndex])
-            {
-                const auto& bloomResult =
-                    (*ctx.bloomResultImages)[ctx.frameIndex];
-                const auto commandBuffer = ctx.commandPool->GetCommandBuffer();
-                ctx.commandPool->GetDevice()->BeginDebugLabel(
-                    commandBuffer, DebugLabel::BloomClear);
-
-                const auto range =
-                    vk::ImageSubresourceRange()
-                        .setAspectMask(vk::ImageAspectFlagBits::eColor)
-                        .setBaseMipLevel(0)
-                        .setLevelCount(1)
-                        .setBaseArrayLayer(0)
-                        .setLayerCount(1);
-
-                auto barrier =
-                    vk::ImageMemoryBarrier()
-                        .setOldLayout(vk::ImageLayout::eUndefined)
-                        .setNewLayout(vk::ImageLayout::eTransferDstOptimal)
-                        .setSrcAccessMask({})
-                        .setDstAccessMask(vk::AccessFlagBits::eTransferWrite)
-                        .setImage(bloomResult->GetImage())
-                        .setSubresourceRange(range);
-                commandBuffer.pipelineBarrier(
-                    vk::PipelineStageFlagBits::eTopOfPipe,
-                    vk::PipelineStageFlagBits::eTransfer,
-                    {},
-                    nullptr,
-                    nullptr,
-                    barrier);
-
-                constexpr vk::ClearColorValue clearBlack { 0.f, 0.f, 0.f, 0.f };
-                commandBuffer.clearColorImage(
-                    bloomResult->GetImage(),
-                    vk::ImageLayout::eTransferDstOptimal,
-                    clearBlack,
-                    range);
-
-                barrier.setOldLayout(vk::ImageLayout::eTransferDstOptimal)
-                    .setNewLayout(vk::ImageLayout::eShaderReadOnlyOptimal)
-                    .setSrcAccessMask(vk::AccessFlagBits::eTransferWrite)
-                    .setDstAccessMask(vk::AccessFlagBits::eShaderRead);
-                commandBuffer.pipelineBarrier(
-                    vk::PipelineStageFlagBits::eTransfer,
-                    vk::PipelineStageFlagBits::eFragmentShader,
-                    {},
-                    nullptr,
-                    nullptr,
-                    barrier);
-
-                ctx.commandPool->GetDevice()->EndDebugLabel(commandBuffer);
-            }
             return;
-        }
 
         if ((!ctx.translucent || !*ctx.translucent) && ctx.deferred &&
             *ctx.deferred)
@@ -623,9 +594,9 @@ namespace FREYA_NAMESPACE
                              ctx.frameIndex);
         (*ctx.bloom)->DrawFullscreenTriangle(ctx.commandPool);
         (*ctx.bloom)->End(ctx.commandPool);
-
-        if (ctx.blitBloomToFullRes)
-            ctx.blitBloomToFullRes();
+        // The composite samples the half-res up image directly with a
+        // bilinear sampler — equivalent to the former linear blit to a
+        // full-res copy, without the extra full-res write + read.
     }
 
     void CompositeFrameStage::Rebuild(StageContext&         stageCtx,
@@ -638,28 +609,28 @@ namespace FREYA_NAMESPACE
         *ctx.composite =
             sp.GetService<CompositePassBuilder>()->Build(ctx.swapChain);
 
-        if (!ctx.bloomResultImages || !ctx.bloomResultSampler ||
-            ctx.bloomResultImages->empty())
+        if (!ctx.compositeSampler || !*ctx.compositeSampler)
             return;
 
-        for (auto frame = 0; frame < ctx.options->frameCount; frame++)
+        for (std::uint32_t frame = 0; frame < ctx.options->frameCount;
+             frame++)
         {
+            skr::Arc<Image> bloom;
+            if (ctx.bloom && *ctx.bloom)
+                bloom = (*ctx.bloom)->GetBloomUpImage(frame);
+            if (!bloom && ctx.bloomFallbackImage)
+                bloom = *ctx.bloomFallbackImage;
+
             skr::Arc<Image> scene;
             if (ctx.translucent && *ctx.translucent)
                 scene = (*ctx.translucent)->GetSceneWithTranslucency(frame);
             else if (ctx.deferred && *ctx.deferred)
-                scene =
-                    (*ctx.deferred)
-                        ->GetSceneColorImage(static_cast<std::uint32_t>(frame));
-            if (!scene ||
-                static_cast<std::size_t>(frame) >=
-                    ctx.bloomResultImages->size() ||
-                !(*ctx.bloomResultImages)[frame])
+                scene = (*ctx.deferred)->GetSceneColorImage(frame);
+            if (!scene || !bloom)
                 continue;
             (*ctx.composite)
-                ->UpdateDescriptorSet(
-                    frame, scene, (*ctx.bloomResultImages)[frame],
-                    *ctx.bloomResultSampler);
+                ->UpdateDescriptorSet(frame, scene, bloom,
+                                      *ctx.compositeSampler);
         }
     }
 

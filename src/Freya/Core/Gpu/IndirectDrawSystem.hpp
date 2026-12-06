@@ -27,6 +27,20 @@
 namespace FREYA_NAMESPACE
 {
     /**
+     * @brief One view to cull in a DispatchCullBatch call.
+     *
+     * Each request writes the draw list selected by `techniqueFilter`
+     * (kTechniqueFilterAll = main list); requests in a batch that target
+     * distinct lists run concurrently on the GPU.
+     */
+    struct CullRequest
+    {
+        glm::mat4     viewProj { 1.0f };
+        CullMode      mode            = CullMode::Camera;
+        std::uint32_t techniqueFilter = kTechniqueFilterAll;
+    };
+
+    /**
      * @brief GPU-driven scene: TRS expand + Approach B MDI + frustum/Hi-Z +
      * LOD.
      *
@@ -83,6 +97,18 @@ namespace FREYA_NAMESPACE
                           bool          reverseZ        = false,
                           std::uint32_t techniqueFilter = kTechniqueFilterAll);
 
+        /**
+         * @brief Cull several views with one set of barriers.
+         *
+         * Zeroes every target list's counters, then records all dispatches
+         * back to back between a single pre- and post-barrier, so the GPU
+         * can overlap them instead of draining the pipeline per view.
+         * Requests that hit the same draw list are split into successive
+         * sub-batches (a list holds one view's survivors at a time).
+         */
+        void DispatchCullBatch(std::span<const CullRequest> requests,
+                               bool                         reverseZ = false);
+
         void DispatchCullExact(const CullPushConstants& pc);
 
         /**
@@ -137,6 +163,13 @@ namespace FREYA_NAMESPACE
         }
 
       private:
+        struct UploadSortKey
+        {
+            bool          doubleSided = false;
+            std::uint32_t entityId    = 0;
+            std::uint32_t uploadIndex = 0;
+        };
+
         struct ExpandPushConstants
         {
             std::uint32_t instanceCount = 0;
@@ -171,8 +204,10 @@ namespace FREYA_NAMESPACE
         void bumpCullDescVersion();
         void refreshCullDescriptorsIfNeeded();
         void uploadFrameBuffers();
-        void zeroDrawCount(std::uint32_t techniqueFilter);
-        void recordDispatchCull(const CullPushConstants& pc);
+        [[nodiscard]] CullPushConstants makeCullPushConstants(
+            const glm::mat4& viewProj, CullMode mode, bool reverseZ,
+            std::uint32_t techniqueFilter);
+        void recordCullBatch(std::span<const CullPushConstants> batch);
         void ensureExpandedThisFrame();
         void beginFrameUpload(std::uint32_t frameIndex);
         void stampSceneVersion();
@@ -227,6 +262,7 @@ namespace FREYA_NAMESPACE
         std::vector<MeshLodInfo>    mMeshLods;
         std::vector<SceneInstance>  mSceneInstances;
         std::vector<SceneTransform> mSceneTransforms;
+        std::vector<UploadSortKey>  mSortKeys;
 
         UploadStaging<SceneInstanceUpload> mStagingUploads;
         bool                               mStagingOpen = false;

@@ -8,6 +8,7 @@
 #include "Freya/Core/Passes/DebugDrawPass.hpp"
 #include "Freya/Core/Passes/DeferredCompressedPass.hpp"
 #include "Freya/Core/Gpu/GpuAnimPass.hpp"
+#include "Freya/Core/Gpu/IndirectDrawSystem.hpp"
 #include "Freya/Core/LightService.hpp"
 #include "Freya/Core/Passes/PickPass.hpp"
 #include "Freya/Core/Passes/ShadowMaskPass.hpp"
@@ -23,6 +24,7 @@
 #include "Freya/Internal/VulkanCompat.hpp"
 
 #include <functional>
+#include <span>
 
 #include <glm/glm.hpp>
 
@@ -59,9 +61,9 @@ namespace FREYA_NAMESPACE
         skr::Arc<ShadowPass>*             shadow             = nullptr;
         skr::Arc<PickPass>*               pick               = nullptr;
         skr::Arc<LightService>*           lights             = nullptr;
-        std::vector<skr::Arc<Image>>*     bloomResultImages  = nullptr;
+        skr::Arc<Image>*                  bloomFallbackImage = nullptr;
         skr::Arc<Image>*                  ssaoFallbackImage  = nullptr;
-        vk::Sampler*                      bloomResultSampler = nullptr;
+        vk::Sampler*                      compositeSampler   = nullptr;
         skr::Arc<RenderTarget>*           outputTarget       = nullptr;
 
         skr::Arc<DebugDrawPass>* debugDrawPass  = nullptr;
@@ -83,8 +85,9 @@ namespace FREYA_NAMESPACE
         // Internal-only callbacks (public DispatchCull / ExecuteDraws are on
         // StageContext and alias these during makeFrameContext).
         std::function<void()> executePickDraws;
+        /// Several culls behind one barrier pair (see DispatchCullBatch).
+        std::function<void(std::span<const CullRequest>)> dispatchCullBatch;
         std::function<void()> buildHiZ;
-        std::function<void()> blitBloomToFullRes;
         std::function<void(std::uint32_t, const skr::Arc<Image>&, bool)>
                                           beginComposite;
         std::function<void()>             commitTaaHistory;

@@ -57,6 +57,17 @@ namespace FREYA_NAMESPACE
 
         void WaitNextFrame();
 
+        /**
+         * @brief Non-blocking: true once the GPU finished the work last
+         * submitted from flight slot `slot` (its fence is signaled).
+         */
+        [[nodiscard]] bool IsFrameSlotComplete(std::uint32_t slot) const;
+
+        [[nodiscard]] std::uint32_t GetFlightSlotCount() const
+        {
+            return static_cast<std::uint32_t>(mInFlightFences.size());
+        }
+
         void BeginNextFrame();
 
         const SwapChainFrame& GetNextFrame();

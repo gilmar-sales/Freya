@@ -277,6 +277,15 @@ namespace FREYA_NAMESPACE
             1,
             &region);
 
+        // Read on the host once the frame fence signals (no device idle).
+        const auto toHost =
+            vk::MemoryBarrier()
+                .setSrcAccessMask(vk::AccessFlagBits::eTransferWrite)
+                .setDstAccessMask(vk::AccessFlagBits::eHostRead);
+        commandBuffer.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer,
+                                      vk::PipelineStageFlagBits::eHost, {},
+                                      toHost, nullptr, nullptr);
+
         mDevice->EndDebugLabel(commandBuffer);
     }
 
@@ -290,6 +299,8 @@ namespace FREYA_NAMESPACE
         const void* mapped = mStagingBuffer->GetMapped();
         if (!mapped)
             return kPickMissId;
+
+        mStagingBuffer->InvalidateForHostRead();
 
         return *static_cast<const std::uint32_t*>(mapped);
     }
