@@ -387,6 +387,8 @@ namespace FREYA_NAMESPACE
         std::uint32_t mPickFrameSlot        = 0;
         std::uint64_t mPickFrameNumber      = 0;
         std::uint64_t mFrameNumber          = 0;
+        /// Device recording token for the frame command buffer (0 = none).
+        std::uint64_t mRecordingId = 0;
 
         bool              mCullDumpRequested        = false;
         bool              mCullDumpAwaitingReadback = false;

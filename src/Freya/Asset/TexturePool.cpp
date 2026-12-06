@@ -316,12 +316,16 @@ namespace FREYA_NAMESPACE
             return;
         }
 
-        i.device->WaitIdle();
-
+        // In-flight frames may still sample it: release after they retire
+        // instead of idling the device.
         imageToFree.reset();
 
         if (samplerToFree)
-            i.device->Get().destroySampler(samplerToFree);
+        {
+            const vk::Device device = i.device->Get();
+            i.device->Retire(
+                [device, samplerToFree] { device.destroySampler(samplerToFree); });
+        }
 
         i.logger->LogTrace("TexturePool::Destroy id={}", id.Id());
     }

@@ -8,14 +8,22 @@
 namespace FREYA_NAMESPACE
 {
     /**
-     * @brief Destroys the VMA buffer allocation.
+     * @brief Releases the VMA buffer once the GPU no longer uses it.
+     *
+     * Deferred through Device::Retire instead of idling the device, so
+     * growing or replacing a buffer mid-session does not stall the frame.
      */
     Buffer::~Buffer()
     {
-        mDevice->WaitIdle();
         mMapped = nullptr;
-        mDevice->GetAllocator()->DestroyBuffer(
-            static_cast<VkBuffer>(mBuffer), mAllocation);
+        if (!mBuffer)
+            return;
+        MemoryAllocator* allocator  = mDevice->GetAllocator().get();
+        const auto       buffer     = static_cast<VkBuffer>(mBuffer);
+        const auto       allocation = mAllocation;
+        mDevice->Retire([allocator, buffer, allocation] {
+            allocator->DestroyBuffer(buffer, allocation);
+        });
         mAllocation = {};
         mBuffer     = vk::Buffer {};
     }

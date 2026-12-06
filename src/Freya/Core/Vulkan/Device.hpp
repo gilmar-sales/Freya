@@ -6,6 +6,10 @@
 #include "Freya/Core/Vulkan/PhysicalDevice.hpp"
 
 #include <array>
+#include <cstdint>
+#include <functional>
+#include <mutex>
+#include <vector>
 
 namespace FREYA_NAMESPACE
 {
@@ -73,13 +77,7 @@ namespace FREYA_NAMESPACE
                const QueueFamilyIndices&       queueFamilyIndices,
                skr::Arc<MemoryAllocator>       allocator = nullptr);
 
-        ~Device()
-        {
-            WaitIdle();
-            // VMA must die while VkDevice is still valid.
-            mAllocator.reset();
-            mDevice.destroy();
-        }
+        ~Device();
 
         /**
          * @brief Conversion operator to check if device is valid.
@@ -155,6 +153,34 @@ namespace FREYA_NAMESPACE
 
         void SubmitAndWait(vk::Queue queue, vk::SubmitInfo submitInfo) const;
 
+        /**
+         * @name Deferred destruction
+         *
+         * Retire() queues a destroy callback instead of idling the device.
+         * It runs once the GPU is done with everything that could still use
+         * the object: all graphics-queue work submitted so far, plus the
+         * command buffers being recorded right now (see BeginRecording).
+         * Progress is tracked with a timeline semaphore signaled by every
+         * graphics-queue Submit; CollectRetired() frees what has completed
+         * (called each frame and after WaitIdle).
+         *
+         * Thread-safe. The callback must not capture an Arc<Device>.
+         * @{
+         */
+        void Retire(std::function<void()> destroy) const;
+
+        /// Marks a frame command buffer as recording; objects retired until
+        /// the matching EndRecording also wait for that buffer's submission.
+        [[nodiscard]] std::uint64_t BeginRecording() const;
+
+        /// Call right after the recording's submit (or when it is dropped
+        /// without being submitted).
+        void EndRecording(std::uint64_t recordingId) const;
+
+        /// Runs the destroy callbacks whose GPU work has completed.
+        void CollectRetired() const;
+        /** @} */
+
         // All framework queue operations share one host gate, including
         // aliases of the same VkQueue. Native handles require external sync.
         vk::Result Submit(vk::Queue queue, const vk::SubmitInfo& submitInfo,
@@ -184,6 +210,26 @@ namespace FREYA_NAMESPACE
         vk::Queue                 mPresentQueue;
         vk::Queue                 mTransferQueue;
         HostSynchronization       mQueueHostAccess;
+
+        struct RetiredObject
+        {
+            std::function<void()>      destroy;
+            std::uint64_t              retireValue = 0;
+            std::vector<std::uint64_t> pendingRecordings;
+        };
+
+        [[nodiscard]] std::uint64_t completedTimelineValue() const;
+        void collectRetired(bool deviceIdle) const;
+
+        vk::Semaphore mTimeline;
+        /// Last value a graphics-queue submit will signal (guarded by
+        /// mQueueHostAccess for increments; read under mRetireMutex too).
+        mutable std::uint64_t mTimelineSubmitted = 0;
+
+        mutable std::mutex                 mRetireMutex;
+        mutable std::vector<RetiredObject> mRetired;
+        mutable std::vector<std::uint64_t> mOpenRecordings;
+        mutable std::uint64_t              mNextRecordingId = 1;
 
         PFN_vkCmdBeginDebugUtilsLabelEXT mCmdBeginDebugLabel = nullptr;
         PFN_vkCmdEndDebugUtilsLabelEXT   mCmdEndDebugLabel   = nullptr;

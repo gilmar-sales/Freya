@@ -112,6 +112,7 @@ namespace FREYA_NAMESPACE
         auto enabled12 =
             vk::PhysicalDeviceVulkan12Features {}
                 .setDrawIndirectCount(true)
+                .setTimelineSemaphore(true)
                 .setScalarBlockLayout(true)
                 .setDescriptorIndexing(true)
                 .setRuntimeDescriptorArray(true)

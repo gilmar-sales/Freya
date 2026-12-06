@@ -210,6 +210,11 @@ namespace FREYA_NAMESPACE
 
     Renderer::Impl::~Impl()
     {
+        if (mRecordingId != 0)
+        {
+            mDevice->EndRecording(mRecordingId);
+            mRecordingId = 0;
+        }
         mDevice->WaitIdle();
 
         destroyFrameTimestampPool();
@@ -1655,6 +1660,9 @@ namespace FREYA_NAMESPACE
             mPickRequested        = true;
         }
         mSwapChain->WaitNextFrame();
+        // This slot's previous frame has retired: free objects released
+        // while it (or anything earlier) could still use them.
+        mDevice->CollectRetired();
         mDrawCommands.clear();
         mLegacyFlushed = false;
         mDebugDraw.Clear();
@@ -1688,6 +1696,13 @@ namespace FREYA_NAMESPACE
 
         mSwapChain->BeginNextFrame();
         mCommandPool->SetCommandBufferIndex(mSwapChain->GetCurrentFrameIndex());
+
+        // Objects released while this command buffer records must outlive
+        // its submission. A previous recording that never reached Present
+        // was reset unsubmitted, so closing it here is safe.
+        if (mRecordingId != 0)
+            mDevice->EndRecording(mRecordingId);
+        mRecordingId = mDevice->BeginRecording();
 
         const auto commandBuffer = mCommandPool->GetCommandBuffer();
         commandBuffer.reset();
@@ -1925,6 +1940,11 @@ namespace FREYA_NAMESPACE
 
         const auto submittedSlot = mSwapChain->GetCurrentFrameIndex();
         auto       presentResult = mSwapChain->Present(commandBuffers);
+        if (mRecordingId != 0)
+        {
+            mDevice->EndRecording(mRecordingId);
+            mRecordingId = 0;
+        }
 
         if (mPickAwaitingReadback && !mPickSubmitted)
         {

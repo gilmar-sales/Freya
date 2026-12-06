@@ -2,6 +2,8 @@
 
 #include <vulkan/vulkan.h>
 
+#include <algorithm>
+
 namespace FREYA_NAMESPACE
 {
     namespace
@@ -23,6 +25,13 @@ namespace FREYA_NAMESPACE
         mTransferQueue(transferQueue), mQueueFamilyIndices(queueFamilyIndices),
         mAllocator(std::move(allocator))
     {
+        const auto timelineType =
+            vk::SemaphoreTypeCreateInfo()
+                .setSemaphoreType(vk::SemaphoreType::eTimeline)
+                .setInitialValue(0);
+        mTimeline = mDevice.createSemaphore(
+            vk::SemaphoreCreateInfo().setPNext(&timelineType));
+
 #ifndef NDEBUG
         mCmdBeginDebugLabel =
             reinterpret_cast<PFN_vkCmdBeginDebugUtilsLabelEXT>(
@@ -79,13 +88,125 @@ namespace FREYA_NAMESPACE
 #endif
     }
 
+    Device::~Device()
+    {
+        WaitIdle();
+        // Nothing can still be executing: release everything, including
+        // objects tied to recordings that were never submitted.
+        collectRetired(true);
+        if (mTimeline)
+            mDevice.destroySemaphore(mTimeline);
+        // VMA must die while VkDevice is still valid.
+        mAllocator.reset();
+        mDevice.destroy();
+    }
+
     vk::Result Device::Submit(vk::Queue             queue,
                               const vk::SubmitInfo& submitInfo,
                               vk::Fence             fence) const
     {
         return mQueueHostAccess.WithLock([&] {
-            return queue.submit(1, &submitInfo, fence);
+            // Graphics-queue submits also signal the retirement timeline.
+            // Values increase in submission order on one queue, so a
+            // completed value covers every earlier submit.
+            if (!mTimeline || queue != mGraphicsQueue)
+                return queue.submit(1, &submitInfo, fence);
+
+            const std::uint64_t value = mTimelineSubmitted + 1;
+
+            std::vector<vk::Semaphore> signals(
+                submitInfo.pSignalSemaphores,
+                submitInfo.pSignalSemaphores +
+                    submitInfo.signalSemaphoreCount);
+            signals.push_back(mTimeline);
+            // Binary semaphores ignore their value.
+            std::vector<std::uint64_t> values(signals.size(), 0);
+            values.back() = value;
+
+            auto timelineInfo =
+                vk::TimelineSemaphoreSubmitInfo().setSignalSemaphoreValues(
+                    values);
+            timelineInfo.pNext = submitInfo.pNext;
+
+            auto augmented = submitInfo;
+            augmented.setSignalSemaphores(signals).setPNext(&timelineInfo);
+
+            const auto result = queue.submit(1, &augmented, fence);
+            if (result == vk::Result::eSuccess)
+            {
+                std::lock_guard lock(mRetireMutex);
+                mTimelineSubmitted = value;
+            }
+            return result;
         });
+    }
+
+    std::uint64_t Device::completedTimelineValue() const
+    {
+        if (!mTimeline)
+            return 0;
+        return mDevice.getSemaphoreCounterValue(mTimeline);
+    }
+
+    void Device::Retire(std::function<void()> destroy) const
+    {
+        if (!destroy)
+            return;
+        std::lock_guard lock(mRetireMutex);
+        mRetired.push_back(RetiredObject {
+            .destroy           = std::move(destroy),
+            .retireValue       = mTimelineSubmitted,
+            .pendingRecordings = mOpenRecordings,
+        });
+    }
+
+    std::uint64_t Device::BeginRecording() const
+    {
+        std::lock_guard lock(mRetireMutex);
+        const auto      id = mNextRecordingId++;
+        mOpenRecordings.push_back(id);
+        return id;
+    }
+
+    void Device::EndRecording(const std::uint64_t recordingId) const
+    {
+        std::lock_guard lock(mRetireMutex);
+        std::erase(mOpenRecordings, recordingId);
+        // The recording's submit (if any) is at or before the latest
+        // submitted value — later submits only make this conservative.
+        for (auto& object : mRetired)
+        {
+            if (std::erase(object.pendingRecordings, recordingId) > 0)
+                object.retireValue =
+                    std::max(object.retireValue, mTimelineSubmitted);
+        }
+    }
+
+    void Device::CollectRetired() const
+    {
+        collectRetired(false);
+    }
+
+    void Device::collectRetired(const bool deviceIdle) const
+    {
+        std::vector<std::function<void()>> ready;
+        {
+            const auto      completed = completedTimelineValue();
+            std::lock_guard lock(mRetireMutex);
+            if (mRetired.empty())
+                return;
+            std::erase_if(mRetired, [&](RetiredObject& object) {
+                const bool done =
+                    deviceIdle || (object.pendingRecordings.empty() &&
+                                   object.retireValue <= completed);
+                if (done)
+                    ready.push_back(std::move(object.destroy));
+                return done;
+            });
+        }
+        // Outside the lock: a destroy may retire further objects.
+        for (auto& destroy : ready)
+            destroy();
     }
 
     vk::Result Device::Present(const vk::PresentInfoKHR& presentInfo) const
@@ -98,6 +219,9 @@ namespace FREYA_NAMESPACE
     void Device::WaitIdle() const
     {
         mQueueHostAccess.WithLock([&] { mDevice.waitIdle(); });
+        // Everything submitted has completed; recordings still open keep
+        // their objects alive until they are submitted.
+        collectRetired(false);
     }
 
     void Device::SubmitAndWait(vk::Queue queue, vk::SubmitInfo submitInfo) const
