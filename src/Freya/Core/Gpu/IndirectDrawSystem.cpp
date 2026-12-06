@@ -2,6 +2,7 @@
 
 #include "Freya/Asset/MeshPoolGpu.hpp"
 #include "Freya/Builders/BufferBuilder.hpp"
+#include "Freya/Internal/ParallelFor.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -12,6 +13,10 @@ namespace FREYA_NAMESPACE
     namespace
     {
         constexpr std::uint32_t kInitialInstanceCapacity = 256;
+
+        /// Instances per parallel chunk: below this the work stays on the
+        /// calling thread (thread handoff would cost more than it saves).
+        constexpr std::uint32_t kParallelInstanceGrain = 4096;
     } // namespace
 
     IndirectDrawSystem::IndirectDrawSystem(
@@ -543,10 +548,21 @@ namespace FREYA_NAMESPACE
 
         // ExpandTransforms fills InstanceTransform (model/prevModel + meta).
         // Host only uploads scene meta + packed TRS.
-        frame.sceneInstances->Copy(mSceneInstances.data(),
-                                   sizeof(SceneInstance) * mInstanceCount);
-        frame.sourceTransformsTRS->Copy(
-            mSceneTransforms.data(), sizeof(SceneTransform) * mInstanceCount);
+        // Chunked so large scenes stream into the mapped buffers from
+        // several threads (disjoint byte ranges).
+        ParallelFor(mInstanceCount, kParallelInstanceGrain * 4,
+                    [&](const std::uint32_t begin, const std::uint32_t end,
+                        std::uint32_t) {
+                        const auto n = end - begin;
+                        frame.sceneInstances->Copy(
+                            mSceneInstances.data() + begin,
+                            sizeof(SceneInstance) * n,
+                            sizeof(SceneInstance) * begin);
+                        frame.sourceTransformsTRS->Copy(
+                            mSceneTransforms.data() + begin,
+                            sizeof(SceneTransform) * n,
+                            sizeof(SceneTransform) * begin);
+                    });
         mExpandedThisFrame = false;
     }
 
@@ -644,27 +660,45 @@ namespace FREYA_NAMESPACE
             return a.uploadIndex < b.uploadIndex;
         };
 
+        // Large scenes build keys, check order and fill the GPU-side arrays
+        // in parallel chunks; per-chunk partial results avoid any locking.
+        const auto chunks = ParallelForChunkCount(count, kParallelInstanceGrain);
+
         // Reused across frames: no per-frame heap allocation.
         auto& sortKeys = mSortKeys;
         sortKeys.resize(count);
-        for (std::uint32_t i = 0; i < count; ++i)
-        {
-            sortKeys[i] = UploadSortKey {
-                .doubleSided = isDoubleSided(staging[i]),
-                .entityId    = staging[i].entityId,
-                .uploadIndex = i,
-            };
-        }
+        mChunkFlags.assign(chunks, 1u);
+        ParallelFor(count, kParallelInstanceGrain,
+                    [&](const std::uint32_t begin, const std::uint32_t end,
+                        const std::uint32_t chunk) {
+                        for (std::uint32_t i = begin; i < end; ++i)
+                        {
+                            sortKeys[i] = UploadSortKey {
+                                .doubleSided = isDoubleSided(staging[i]),
+                                .entityId    = staging[i].entityId,
+                                .uploadIndex = i,
+                            };
+                        }
+                        (void) chunk;
+                    });
 
-        bool alreadySorted = true;
-        for (std::uint32_t i = 1; i < sortKeys.size(); ++i)
-        {
-            if (UploadSortKeyLess(sortKeys[i], sortKeys[i - 1]))
-            {
-                alreadySorted = false;
-                break;
-            }
-        }
+        // Order check per chunk, including each chunk's left boundary.
+        ParallelFor(count, kParallelInstanceGrain,
+                    [&](const std::uint32_t begin, const std::uint32_t end,
+                        const std::uint32_t chunk) {
+                        for (std::uint32_t i = std::max(begin, 1u); i < end;
+                             ++i)
+                        {
+                            if (UploadSortKeyLess(sortKeys[i],
+                                                  sortKeys[i - 1]))
+                            {
+                                mChunkFlags[chunk] = 0u;
+                                return;
+                            }
+                        }
+                    });
+        const bool alreadySorted =
+            std::ranges::all_of(mChunkFlags, [](auto f) { return f != 0u; });
         if (!alreadySorted)
         {
             // uploadIndex makes every key unique, so an unstable sort gives
@@ -672,38 +706,57 @@ namespace FREYA_NAMESPACE
             std::sort(sortKeys.begin(), sortKeys.end(), UploadSortKeyLess);
         }
 
-        mInstanceCount    = count;
-        mSingleSidedCount = static_cast<std::uint32_t>(std::count_if(
-            sortKeys.begin(), sortKeys.end(),
-            [](const UploadSortKey& k) { return !k.doubleSided; }));
+        mInstanceCount = count;
         mSceneInstances.resize(mInstanceCount);
         mSceneTransforms.resize(mInstanceCount);
         // InstanceTransform is filled on GPU by ExpandTransforms.
 
-        for (std::uint32_t dst = 0; dst < mInstanceCount; ++dst)
+        // Per chunk: OR of technique bits, count of single-sided instances.
+        mChunkMasks.assign(chunks, 0u);
+        mChunkCounts.assign(chunks, 0u);
+        ParallelFor(
+            count, kParallelInstanceGrain,
+            [&](const std::uint32_t begin, const std::uint32_t end,
+                const std::uint32_t chunk) {
+                std::uint32_t mask        = 0;
+                std::uint32_t singleSided = 0;
+                for (std::uint32_t dst = begin; dst < end; ++dst)
+                {
+                    const auto& key = sortKeys[dst];
+                    const auto& src = staging[key.uploadIndex];
+                    singleSided += key.doubleSided ? 0u : 1u;
+
+                    std::uint32_t techniqueId = src.techniqueId;
+                    if (techniqueId >= kMaxMaterialTechniques)
+                        techniqueId = 0;
+
+                    auto flags = src.flags;
+                    if (src.boneOffset != kNoSkin)
+                        flags |= SceneInstanceFlags::Skinned;
+
+                    mask |= (1u << techniqueId);
+
+                    mSceneTransforms[dst] = src.transform;
+
+                    mSceneInstances[dst] = SceneInstance {
+                        .model       = glm::mat4(1.0f),
+                        .meshId      = src.mesh.Id(),
+                        .materialId  = src.material.Id(),
+                        .entityId    = src.entityId,
+                        .flags       = flags,
+                        .techniqueId = techniqueId,
+                        .boneOffset  = src.boneOffset,
+                    };
+                }
+                mChunkMasks[chunk]  = mask;
+                mChunkCounts[chunk] = singleSided;
+            });
+
+        mSingleSidedCount = 0;
+        for (std::uint32_t c = 0; c < chunks; ++c)
         {
-            const auto&   src         = staging[sortKeys[dst].uploadIndex];
-            std::uint32_t techniqueId = src.techniqueId;
-            if (techniqueId >= kMaxMaterialTechniques)
-                techniqueId = 0;
-
-            auto flags = src.flags;
-            if (src.boneOffset != kNoSkin)
-                flags |= SceneInstanceFlags::Skinned;
-
-            mUsedTechniqueMask |= (1u << techniqueId);
-
-            mSceneTransforms[dst] = src.transform;
-
-            mSceneInstances[dst] = SceneInstance {
-                .model       = glm::mat4(1.0f),
-                .meshId      = src.mesh.Id(),
-                .materialId  = src.material.Id(),
-                .entityId    = src.entityId,
-                .flags       = flags,
-                .techniqueId = techniqueId,
-                .boneOffset  = src.boneOffset,
-            };
+            mUsedTechniqueMask |= mChunkMasks[c];
+            mSingleSidedCount += mChunkCounts[c];
         }
     }
 

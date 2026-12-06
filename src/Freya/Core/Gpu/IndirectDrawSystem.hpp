@@ -263,6 +263,10 @@ namespace FREYA_NAMESPACE
         std::vector<SceneInstance>  mSceneInstances;
         std::vector<SceneTransform> mSceneTransforms;
         std::vector<UploadSortKey>  mSortKeys;
+        // Per-chunk partial results of the parallel finalize (reused).
+        std::vector<std::uint32_t> mChunkFlags;
+        std::vector<std::uint32_t> mChunkMasks;
+        std::vector<std::uint32_t> mChunkCounts;
 
         UploadStaging<SceneInstanceUpload> mStagingUploads;
         bool                               mStagingOpen = false;
