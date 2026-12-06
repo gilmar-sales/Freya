@@ -1,6 +1,7 @@
 #include "Freya/Core/Passes/DeferredCompressedPass.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 #include <glm/gtc/matrix_inverse.hpp>
 
@@ -31,7 +32,8 @@ namespace FREYA_NAMESPACE
         const skr::Arc<MaterialDescriptorResources>& materialResources,
         const skr::Arc<BoneMatrixResources>&         boneResources,
         const vk::Sampler                            gbufferSampler,
-        const vk::Extent2D                           extent) :
+        const vk::Extent2D                           extent,
+        LightCullResources                           lightCull) :
         mDevice(device), mFreyaOptions(freyaOptions), mSurface(surface),
         mRenderPass(renderPass), mVertexPipelineLayout(vertexPipelineLayout),
         mFullscreenPipelineLayout(fullscreenPipelineLayout),
@@ -46,7 +48,10 @@ namespace FREYA_NAMESPACE
         mLightingSets(lightingSets), mMaterialResources(materialResources),
         mBoneResources(boneResources), mGbufferSampler(gbufferSampler),
         mBoundSsaoViews(lightingSets.size()),
-        mGBufferTechniques(std::move(gbufferTechniques))
+        mGBufferTechniques(std::move(gbufferTechniques)),
+        mLightCull(std::move(lightCull)),
+        mCullInvProjection(lightingSets.size(), glm::mat4(1.0f)),
+        mCullPerspective(lightingSets.size(), true)
     {
         mPipelines[DefDepthPrePass] = depthPrepassPipeline;
         mPipelines[DefGBufferPass] =
@@ -68,6 +73,12 @@ namespace FREYA_NAMESPACE
 
         vkDevice.destroyDescriptorPool(mLightingDescriptorPool);
         vkDevice.destroyDescriptorSetLayout(mLightingSetLayout);
+
+        vkDevice.destroyPipeline(mLightCull.pipeline);
+        vkDevice.destroyPipelineLayout(mLightCull.pipelineLayout);
+        vkDevice.destroyDescriptorPool(mLightCull.descriptorPool);
+        vkDevice.destroyDescriptorSetLayout(mLightCull.setLayout);
+        mLightCull.tiles.reset();
 
         vkDevice.destroyDescriptorPool(mDescriptorPool);
 
@@ -277,10 +288,10 @@ namespace FREYA_NAMESPACE
         struct LightingPush
         {
             std::uint32_t debugMode;
-            std::uint32_t pad0;
+            std::uint32_t tileCountX;
             std::uint32_t pad1;
             std::uint32_t pad2;
-        } push { lightingDebug, 0u, 0u, 0u };
+        } push { lightingDebug, mLightCull.tileCountX, 0u, 0u };
 
         commandBuffer.pushConstants(
             mFullscreenPipelineLayout, vk::ShaderStageFlagBits::eFragment, 0,
@@ -351,6 +362,8 @@ namespace FREYA_NAMESPACE
 
         mDevice->BeginDebugLabel(commandBuffer, DebugLabel::DeferredLighting);
 
+        cullLights(commandPool, frameIndex);
+
         const auto lightingFbIndex =
             !mLightingFramebuffers.empty()
                 ? std::min(frameIndex,
@@ -368,6 +381,57 @@ namespace FREYA_NAMESPACE
 
         mLightingActive = true;
         BindPipeline(DefLightingPass, commandPool, frameIndex);
+    }
+
+    void DeferredCompressedPass::cullLights(
+        const skr::Arc<CommandPool>& commandPool,
+        const std::uint32_t          frameIndex) const
+    {
+        if (!mLightCull.pipeline || frameIndex >= mLightCull.sets.size())
+            return;
+
+        auto commandBuffer = commandPool->GetCommandBuffer();
+
+        // The tile buffer is shared by every flight slot: wait for the
+        // previous frame's lighting to finish reading it (WAR).
+        commandBuffer.pipelineBarrier(
+            vk::PipelineStageFlagBits::eFragmentShader,
+            vk::PipelineStageFlagBits::eComputeShader, {}, {}, {}, {});
+
+        struct CullPush
+        {
+            glm::mat4     invProjection;
+            std::uint32_t extentX;
+            std::uint32_t extentY;
+            std::uint32_t tileCountX;
+            std::uint32_t flags;
+        } push {
+            mCullInvProjection[frameIndex],
+            mExtent.width,
+            mExtent.height,
+            mLightCull.tileCountX,
+            (HasFlag(mFreyaOptions->renderFlags, RenderFlags::ReverseZ) ? 1u
+                                                                        : 0u) |
+                (mCullPerspective[frameIndex] ? 2u : 0u),
+        };
+
+        commandBuffer.bindPipeline(vk::PipelineBindPoint::eCompute,
+                                   mLightCull.pipeline);
+        commandBuffer.bindDescriptorSets(
+            vk::PipelineBindPoint::eCompute, mLightCull.pipelineLayout, 0, 1,
+            &mLightCull.sets[frameIndex], 0, nullptr);
+        commandBuffer.pushConstants(
+            mLightCull.pipelineLayout, vk::ShaderStageFlagBits::eCompute, 0,
+            sizeof(CullPush), &push);
+        commandBuffer.dispatch(mLightCull.tileCountX, mLightCull.tileCountY, 1);
+
+        const auto toLighting =
+            vk::MemoryBarrier()
+                .setSrcAccessMask(vk::AccessFlagBits::eShaderWrite)
+                .setDstAccessMask(vk::AccessFlagBits::eShaderRead);
+        commandBuffer.pipelineBarrier(
+            vk::PipelineStageFlagBits::eComputeShader,
+            vk::PipelineStageFlagBits::eFragmentShader, {}, toLighting, {}, {});
     }
 
     void DeferredCompressedPass::EndLighting(
@@ -408,6 +472,14 @@ namespace FREYA_NAMESPACE
         auto upload = buffer;
         upload.invViewProjection =
             glm::inverse(buffer.projection * buffer.view);
+
+        if (frameIndex < mCullInvProjection.size())
+        {
+            mCullInvProjection[frameIndex] = glm::inverse(buffer.projection);
+            // Perspective projections carry -z (or +z) into w.
+            mCullPerspective[frameIndex] =
+                std::abs(buffer.projection[2][3]) > 1e-6f;
+        }
 
         const auto offset = frameIndex * sizeof(ProjectionUniformBuffer);
         mUniformBuffer->Copy(&upload, sizeof(ProjectionUniformBuffer), offset);

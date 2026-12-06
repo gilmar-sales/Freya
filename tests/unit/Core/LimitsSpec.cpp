@@ -4,7 +4,7 @@
 
 TEST(Limits, RuntimeLimitsMatchShaderCpuContracts)
 {
-    static_assert(fra::kMaxLights == 64u);
+    static_assert(fra::kMaxLights == 4096u);
     static_assert(fra::kMaxShadowCascades == 4u);
     static_assert(fra::kMaxSpotShadows == 4u);
     static_assert(fra::kMaxPointShadows == 2u);

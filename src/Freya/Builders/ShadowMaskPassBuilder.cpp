@@ -65,8 +65,17 @@ namespace FREYA_NAMESPACE
                 .setStageFlags(vk::ShaderStageFlagBits::eCompute);
         };
 
+        const auto ssbo = [](std::uint32_t b) {
+            return vk::DescriptorSetLayoutBinding()
+                .setBinding(b)
+                .setDescriptorType(vk::DescriptorType::eStorageBuffer)
+                .setDescriptorCount(1)
+                .setStageFlags(vk::ShaderStageFlagBits::eCompute);
+        };
+
         const auto bindings = std::array {
-            cis(0), cis(1), ubo(2), ubo(3), cis(4), cis(5), cis(6), storage(7),
+            cis(0), cis(1), ubo(2),     ubo(3),  cis(4),
+            cis(5), cis(6), storage(7), ssbo(8),
         };
 
         const auto setLayout = mDevice->Get().createDescriptorSetLayout(
@@ -105,6 +114,9 @@ namespace FREYA_NAMESPACE
                 .setDescriptorCount(2),
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eStorageImage)
+                .setDescriptorCount(1),
+            vk::DescriptorPoolSize()
+                .setType(vk::DescriptorType::eStorageBuffer)
                 .setDescriptorCount(1),
         };
         const auto pool = mDevice->Get().createDescriptorPool(

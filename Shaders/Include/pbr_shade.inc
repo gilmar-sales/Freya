@@ -9,14 +9,14 @@
 #endif
 
 vec3 calculateLight(int lightIndex, vec3 lightPos, float lightType,
-                    vec3 lightColor, float radius, vec3 lightDir,
+                    vec3 lightColor, float radius, float range, vec3 lightDir,
                     float innerCutoff, float outerCutoff, float intensity,
                     vec3 worldPos, vec3 N, vec3 V, vec3 albedo,
                     float roughness, float metalness, vec3 F0,
                     bool receiveShadow, float coatSpecAtten) {
     vec3 L;
     float attenuation;
-    resolveLight(lightPos, lightType, radius, lightDir, innerCutoff,
+    resolveLight(lightPos, lightType, radius, range, lightDir, innerCutoff,
                  outerCutoff, worldPos, L, attenuation);
 
     float NdotL = max(dot(N, L), 0.0);
@@ -49,13 +49,14 @@ vec3 calculateLight(int lightIndex, vec3 lightPos, float lightType,
 }
 
 vec3 calculateClearcoatLight(vec3 lightPos, float lightType, vec3 lightColor,
-                             float radius, vec3 lightDir, float innerCutoff,
+                             float radius, float range, vec3 lightDir,
+                             float innerCutoff,
                              float outerCutoff, float intensity, vec3 worldPos,
                              vec3 N, vec3 V, float coatRoughness,
                              float clearcoat) {
     vec3 L;
     float attenuation;
-    resolveLight(lightPos, lightType, radius, lightDir, innerCutoff,
+    resolveLight(lightPos, lightType, radius, range, lightDir, innerCutoff,
                  outerCutoff, worldPos, L, attenuation);
 
     float NdotL = max(dot(N, L), 0.0);

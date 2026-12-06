@@ -28,24 +28,25 @@ layout (set = 1, binding = 0) uniform sampler2D uTextures[];
 
 #include "Include/material_gpu.inc"
 #include "Include/pbr_sample.inc"
-#include "Include/freya_limits.inc"
 
 layout (std430, set = 1, binding = 1) readonly buffer MaterialBuffer {
     MaterialGPU materials[];
 };
 
+#include "Include/light_data.inc"
+
 layout (set = 2, binding = 0) uniform LightBuffer {
-    vec4 lightPositions[FREYA_MAX_LIGHTS];
-    vec4 lightColorsAndRadius[FREYA_MAX_LIGHTS];
-    vec4 lightDirectionsAndCutoff[FREYA_MAX_LIGHTS];
-    vec4 lightOuterCutoffAndIntensity[FREYA_MAX_LIGHTS];
-    vec4 lightAreaTangents[FREYA_MAX_LIGHTS];
     vec4 viewPosition;
     vec4 cameraForward;
     uint lightCount;
+    uint globalLightCount;
     float iblIntensity;
     float exposure;
 } lights;
+
+layout (std430, set = 2, binding = 1) readonly buffer LightDataBuffer {
+    GpuLight items[];
+} lightData;
 
 // Opaque HDR + IBL for transmission / refraction.
 layout (set = 4, binding = 0) uniform sampler2D opaqueScene;
@@ -108,27 +109,30 @@ void main() {
         pub.ambientLight.rgb * pub.ambientLight.a * albedoLin * 0.25 * ao;
     vec3 lit = ambient;
     if ((mat.flags & kMaterialFlagUnlit) == 0u) {
-        uint count = min(lights.lightCount, uint(FREYA_MAX_LIGHTS));
-        for (uint i = 0u; i < count; ++i) {
+        // Translucents are not tile-culled (the tiles bound opaque depth);
+        // a cheap range test skips the lights that cannot reach them.
+        bool hasCoat = clearcoat > 1e-3;
+        for (uint i = 0u; i < lights.lightCount; ++i) {
+            GpuLight light = lightData.items[i];
+            float range = light.tangentRange.w;
+            vec3 toLight = light.positionType.xyz - inWorldPos;
+            if (i >= lights.globalLightCount && range > 0.0 &&
+                dot(toLight, toLight) >= range * range)
+                continue;
             lit += calculateLight(
-                int(i),
-                lights.lightPositions[i].xyz, lights.lightPositions[i].w,
-                lights.lightColorsAndRadius[i].rgb,
-                lights.lightColorsAndRadius[i].w,
-                lights.lightDirectionsAndCutoff[i].xyz,
-                lights.lightDirectionsAndCutoff[i].w,
-                lights.lightOuterCutoffAndIntensity[i].x,
-                lights.lightOuterCutoffAndIntensity[i].y, inWorldPos, N, V,
-                albedoLin, roughness, metalness, F0, false, coatSpecAtten);
-            lit += calculateClearcoatLight(
-                lights.lightPositions[i].xyz, lights.lightPositions[i].w,
-                lights.lightColorsAndRadius[i].rgb,
-                lights.lightColorsAndRadius[i].w,
-                lights.lightDirectionsAndCutoff[i].xyz,
-                lights.lightDirectionsAndCutoff[i].w,
-                lights.lightOuterCutoffAndIntensity[i].x,
-                lights.lightOuterCutoffAndIntensity[i].y, inWorldPos, N, V,
-                coatRoughness, clearcoat);
+                int(i), light.positionType.xyz, light.positionType.w,
+                light.colorRadius.rgb, light.colorRadius.w, range,
+                light.directionInner.xyz, light.directionInner.w,
+                light.outerIntensity.x, light.outerIntensity.y, inWorldPos,
+                N, V, albedoLin, roughness, metalness, F0, false,
+                coatSpecAtten);
+            if (hasCoat)
+                lit += calculateClearcoatLight(
+                    light.positionType.xyz, light.positionType.w,
+                    light.colorRadius.rgb, light.colorRadius.w, range,
+                    light.directionInner.xyz, light.directionInner.w,
+                    light.outerIntensity.x, light.outerIntensity.y,
+                    inWorldPos, N, V, coatRoughness, clearcoat);
         }
 
         lit += calculateIBL(N, V, albedoLin, roughness, metalness, F0,

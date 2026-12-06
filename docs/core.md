@@ -283,11 +283,27 @@ Uniform buffer for shader data.
 ## LightService
 
 Manages analytical lights (point, directional, spot, area) and uploads them
-to a shared UBO used by DeferredCompressed lighting.
+each frame to a small header UBO plus a `GpuLight` storage buffer used by
+DeferredCompressed lighting and translucency.
 
-`FreyaOptions::maxLights` (default 64, see `kMaxLights` / `MAX_LIGHTS`)
-caps how many lights `AddLight` accepts. Shader arrays are fixed at
-`FREYA_MAX_LIGHTS` (64) entries.
+`FreyaOptions::maxLights` (default 1024, clamped to `kMaxLights` = 4096)
+caps how many lights `AddLight` accepts.
+
+### Tiled lighting
+
+Directional and area lights reach every pixel. Point and spot lights have a
+finite **range** (`Light::range`): they fade smoothly to zero there and are
+culled beyond it. Before lighting, `light_cull.comp` splits the screen into
+16x16-pixel tiles, bounds each tile with its opaque depth, and lists the
+point/spot lights whose range touches it (up to 256 per tile). The lighting
+pass then shades only the lights in its pixel's tile, so its cost follows
+the lights that actually reach a pixel, not the total light count.
+
+`Light::range = 0` (default) derives the range from color, intensity and
+radius: the distance where the light falls below 1% of unit radiance. That
+keeps the look of the old unbounded falloff, but bright lights get long
+ranges; set an explicit, smaller range on dense light fields so culling can
+drop them.
 
 ### Light types
 
@@ -304,14 +320,21 @@ The spot factory converts radians for you.
 For area lights, `outerCutoff` stores half-width and `halfHeight` the half-extent
 along the bitangent (`cross(normal, tangent)`).
 
-### GPU packing (`LightUniformBuffer`, std140 SoA)
+### GPU packing
 
-- `lightPositions[i]` — xyz position / area center, **w = LightType**
-- `lightColorsAndRadius[i]` — rgb color, w radius
-- `lightDirectionsAndCutoff[i]` — xyz direction / area normal, w innerCutoff (cos)
-- `lightOuterCutoffAndIntensity[i]` — x outerCutoff (spot cos) or halfWidth (area), y intensity, z halfHeight (area), **w = shadow flag** (1 when the light is on **and** shadows are enabled **and** `castShadows`)
-- `lightAreaTangents[i]` — xyz area tangent
-- `viewPosition`, `cameraForward`, `lightCount`, `iblIntensity`, `exposure`
+`LightUniformBuffer` (std140 header): `viewPosition`, `cameraForward`,
+`lightCount`, `globalLightCount`, `iblIntensity`, `exposure`.
+
+`GpuLight[]` (std430, `Shaders/Include/light_data.inc`). Only live, enabled
+lights are packed: directional / area first (`[0, globalLightCount)`), then
+point / spot.
+
+- `positionType` — xyz position / area center, **w = LightType**
+- `colorRadius` — rgb color, w radius
+- `directionInner` — xyz direction / area normal, w innerCutoff (cos)
+- `outerIntensity` — x outerCutoff (spot cos) or halfWidth (area), y intensity, z halfHeight (area), **w = shadow flag** (1 when shadows are enabled **and** `castShadows`)
+- `tangentRange` — xyz area tangent, w range (0 = unbounded)
+- `idPad` — x stable light id (`LightHandle` index), used to match shadow slots
 
 Set `Light::castShadows = true` on directional / spot / point lights that should
 write shadow maps. Area lights never cast shadows. Shadow budgets and quality

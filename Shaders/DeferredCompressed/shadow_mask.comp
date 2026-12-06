@@ -3,24 +3,24 @@
 
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
-#include "Include/freya_limits.inc"
+#include "Include/light_data.inc"
 #include "Include/gbuffer.inc"
 
 layout(binding = 0) uniform sampler2D inDepth;
 layout(binding = 1) uniform sampler2D inNormal;
 
 layout(binding = 2) uniform LightBuffer {
-    vec4 lightPositions[FREYA_MAX_LIGHTS];
-    vec4 lightColorsAndRadius[FREYA_MAX_LIGHTS];
-    vec4 lightDirectionsAndCutoff[FREYA_MAX_LIGHTS];
-    vec4 lightOuterCutoffAndIntensity[FREYA_MAX_LIGHTS];
-    vec4 lightAreaTangents[FREYA_MAX_LIGHTS];
     vec4 viewPosition;
     vec4 cameraForward;
     uint lightCount;
+    uint globalLightCount;
     float iblIntensity;
     float exposure;
 } lights;
+
+layout(std430, binding = 8) readonly buffer LightDataBuffer {
+    GpuLight items[];
+} lightData;
 
 layout(binding = 3) uniform ShadowBuffer {
     mat4 cascadeViewProj[4];
@@ -80,14 +80,15 @@ void main()
 
     vec3 L = vec3(0.0, 1.0, 0.0);
     bool found = false;
-    for (int i = 0; i < int(lights.lightCount); ++i)
+    // Directional lights are packed among the first globalLightCount.
+    for (int i = 0; i < int(lights.globalLightCount); ++i)
     {
-        float lightType = lights.lightPositions[i].w;
+        float lightType = lightData.items[i].positionType.w;
         if (lightType < 0.5 || lightType >= 1.5)
             continue;
-        if (lights.lightOuterCutoffAndIntensity[i].w < 0.5)
+        if (lightData.items[i].outerIntensity.w < 0.5)
             continue;
-        L = normalize(-lights.lightDirectionsAndCutoff[i].xyz);
+        L = normalize(-lightData.items[i].directionInner.xyz);
         found = true;
         break;
     }

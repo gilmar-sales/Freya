@@ -101,6 +101,8 @@ namespace FREYA_NAMESPACE
                 .setSampler(shadowPass->GetCompareSampler())
                 .setImageView(shadowPass->GetPointView())
                 .setImageLayout(shadowMapLayout);
+        const auto lightData =
+            LightServiceGpu::LightDataInfo(lights, frameIndex);
         const auto maskInfo = vk::DescriptorImageInfo()
                                   .setImageView(mMaskImage->GetImageView())
                                   .setImageLayout(vk::ImageLayout::eGeneral);
@@ -154,6 +156,12 @@ namespace FREYA_NAMESPACE
                 .setDescriptorType(vk::DescriptorType::eStorageImage)
                 .setDescriptorCount(1)
                 .setImageInfo(maskInfo),
+            vk::WriteDescriptorSet()
+                .setDstSet(mSet)
+                .setDstBinding(8)
+                .setDescriptorType(vk::DescriptorType::eStorageBuffer)
+                .setDescriptorCount(1)
+                .setBufferInfo(lightData),
         };
         mDevice->Get().updateDescriptorSets(writes, nullptr);
 

@@ -152,7 +152,7 @@ freya.WithOptions([](fra::FreyaOptionsBuilder& freyaOptions) {
 | `frameCount` | `std::uint32_t` | `3` | Number of frames in flight |
 | `clearColor` | `glm::vec4` | `{0,0,0,0}` | Clear color |
 | `drawDistance` | `float` | `1000.0f` | Render distance |
-| `maxLights` | `std::uint32_t` | `64` | Max analytical lights (`kMaxLights`) |
+| `maxLights` | `std::uint32_t` | `1024` | Max analytical lights (clamped to `kMaxLights` = 4096) |
 | `iblIntensity` | `float` | `0.7f` | Image-based lighting scale |
 | `exposure` | `float` | `0.7f` | HDR exposure before ACES tonemap |
 | `environmentMapPath` | `std::string` | `./Resources/Environments/studio_small_09_4k.hdr` | Radiance `.hdr` (empty = procedural sky) |

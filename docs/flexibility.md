@@ -277,7 +277,7 @@ constants — update each frame via `SetPushConstants`.
 Not in this release (documented for planning):
 
 - IBL cubemap (equirect GGX prefilter is in; cube faces still open)
-- Clustered lighting (naive fullscreen loop; `kMaxLights` = 64)
+- Culled light lists for translucency (WBOIT still range-tests every light)
 - HDR / wide color-space swapchain policy
 - Event unsubscribe API
 

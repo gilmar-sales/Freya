@@ -1,8 +1,10 @@
 #ifndef SHADOWS_INC
 #define SHADOWS_INC
 
-// Requires UBOs `lights` and `shadows`, plus cascade/spot/point shadow
-// samplers declared by the including shader.
+// Requires UBOs `lights` and `shadows`, the `lightData` SSBO
+// (light_data.inc), plus cascade/spot/point shadow samplers declared by the
+// including shader. Shadow slots name lights by their stable id
+// (idPad.x), not by their packed index.
 
 const vec2 kPoissonDisk[16] = vec2[](
     vec2(-0.94201624, -0.39906216), vec2(0.94558609, -0.76890725),
@@ -165,9 +167,10 @@ float ShadowDistanceFade(float dist, float far) {
 }
 
 float SampleSpotShadow(int lightIndex, vec3 worldPos, vec3 N, vec3 L) {
+    int lightId = int(lightData.items[lightIndex].idPad.x);
     int slot = -1;
     for (int s = 0; s < 4; ++s) {
-        if (int(shadows.spotLightIndex[s]) == lightIndex) {
+        if (int(shadows.spotLightIndex[s]) == lightId) {
             slot = s;
             break;
         }
@@ -175,9 +178,9 @@ float SampleSpotShadow(int lightIndex, vec3 worldPos, vec3 N, vec3 L) {
     if (slot < 0)
         return 1.0;
 
-    vec3 lightPos = lights.lightPositions[lightIndex].xyz;
-    vec3 aim = normalize(lights.lightDirectionsAndCutoff[lightIndex].xyz);
-    float outer = lights.lightOuterCutoffAndIntensity[lightIndex].x;
+    vec3 lightPos = lightData.items[lightIndex].positionType.xyz;
+    vec3 aim = normalize(lightData.items[lightIndex].directionInner.xyz);
+    float outer = lightData.items[lightIndex].outerIntensity.x;
     vec3 fromLight = worldPos - lightPos;
     float distHint = length(fromLight);
     if (distHint < 1e-5)
@@ -185,7 +188,7 @@ float SampleSpotShadow(int lightIndex, vec3 worldPos, vec3 N, vec3 L) {
     if (dot(fromLight / distHint, aim) < outer)
         return 1.0;
 
-    float radius = lights.lightColorsAndRadius[lightIndex].w;
+    float radius = lightData.items[lightIndex].colorRadius.w;
     float fade = ShadowDistanceFade(distHint, radius);
     if (fade <= 0.0)
         return 1.0;
@@ -207,9 +210,10 @@ float SampleSpotShadow(int lightIndex, vec3 worldPos, vec3 N, vec3 L) {
 }
 
 float SamplePointShadow(int lightIndex, vec3 worldPos, vec3 N) {
+    int lightId = int(lightData.items[lightIndex].idPad.x);
     int slot = -1;
     for (int s = 0; s < 2; ++s) {
-        if (int(shadows.pointLightIndex[s]) == lightIndex) {
+        if (int(shadows.pointLightIndex[s]) == lightId) {
             slot = s;
             break;
         }
@@ -267,7 +271,7 @@ float SamplePointShadow(int lightIndex, vec3 worldPos, vec3 N) {
 
 float GetShadowFactor(int i, float lightType, vec3 worldPos, vec3 N,
                       vec3 L, bool receiveShadow) {
-    if (!receiveShadow || lights.lightOuterCutoffAndIntensity[i].w < 0.5)
+    if (!receiveShadow || lightData.items[i].outerIntensity.w < 0.5)
         return 1.0;
     float shadow = 1.0;
     if (lightType >= 0.5 && lightType < 1.5) {

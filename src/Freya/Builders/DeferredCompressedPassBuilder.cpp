@@ -8,8 +8,8 @@
 #include "Freya/Asset/Vertex.hpp"
 #include "Freya/Builders/BufferBuilder.hpp"
 #include "Freya/Builders/ImageBuilder.hpp"
-#include "Freya/Core/Vulkan/ShaderModule.hpp"
 #include "Freya/Core/Passes/ShadowPass.hpp"
+#include "Freya/Core/Vulkan/ShaderModule.hpp"
 #include "Freya/Core/Vulkan/UniformBuffer.hpp"
 
 namespace FREYA_NAMESPACE
@@ -32,6 +32,17 @@ namespace FREYA_NAMESPACE
                 .setDescriptorType(vk::DescriptorType::eUniformBuffer)
                 .setDescriptorCount(1)
                 .setStageFlags(vk::ShaderStageFlagBits::eFragment);
+        }
+
+        vk::DescriptorSetLayoutBinding ssboBinding(
+            std::uint32_t        binding,
+            vk::ShaderStageFlags stages = vk::ShaderStageFlagBits::eFragment)
+        {
+            return vk::DescriptorSetLayoutBinding()
+                .setBinding(binding)
+                .setDescriptorType(vk::DescriptorType::eStorageBuffer)
+                .setDescriptorCount(1)
+                .setStageFlags(stages);
         }
 
         vk::AttachmentDescription colorAttachment(
@@ -308,11 +319,12 @@ namespace FREYA_NAMESPACE
                 .setAddressModeW(vk::SamplerAddressMode::eClampToEdge));
 
         auto lightingBindings = std::array {
-            cisBinding(0),  cisBinding(1),  cisBinding(2),  cisBinding(3),
-            uboBinding(4),  uboBinding(5),  cisBinding(6),  cisBinding(7),
-            cisBinding(8),  cisBinding(9),  cisBinding(10), uboBinding(11),
-            cisBinding(12), cisBinding(13), cisBinding(14), cisBinding(15),
-            cisBinding(16), cisBinding(17), uboBinding(18),
+            cisBinding(0),   cisBinding(1),  cisBinding(2),  cisBinding(3),
+            uboBinding(4),   uboBinding(5),  cisBinding(6),  cisBinding(7),
+            cisBinding(8),   cisBinding(9),  cisBinding(10), uboBinding(11),
+            cisBinding(12),  cisBinding(13), cisBinding(14), cisBinding(15),
+            cisBinding(16),  cisBinding(17), uboBinding(18), ssboBinding(19),
+            ssboBinding(20),
         };
 
         auto lightingSetLayout = mDevice->Get().createDescriptorSetLayout(
@@ -325,7 +337,13 @@ namespace FREYA_NAMESPACE
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eUniformBuffer)
                 .setDescriptorCount(4 * mFreyaOptions->frameCount),
+            vk::DescriptorPoolSize()
+                .setType(vk::DescriptorType::eStorageBuffer)
+                .setDescriptorCount(2 * mFreyaOptions->frameCount),
         };
+
+        auto lightCull =
+            createLightCull(extent, slotImages, uniformBuffer, gbufferSampler);
 
         auto lightingDescriptorPool = mDevice->Get().createDescriptorPool(
             vk::DescriptorPoolCreateInfo()
@@ -472,6 +490,27 @@ namespace FREYA_NAMESPACE
                     .setBufferInfo(lightBufferInfo);
             mDevice->Get().updateDescriptorSets(1, &lightWrite, 0, nullptr);
 
+            const auto lightDataInfo =
+                LightServiceGpu::LightDataInfo(*mLightService, frameIndex);
+            const auto tileInfo =
+                vk::DescriptorBufferInfo()
+                    .setBuffer(lightCull.tiles->Get())
+                    .setOffset(0)
+                    .setRange(vk::WholeSize);
+            const std::array lightListWrites {
+                vk::WriteDescriptorSet()
+                    .setDstSet(set)
+                    .setDstBinding(19)
+                    .setDescriptorType(vk::DescriptorType::eStorageBuffer)
+                    .setBufferInfo(lightDataInfo),
+                vk::WriteDescriptorSet()
+                    .setDstSet(set)
+                    .setDstBinding(20)
+                    .setDescriptorType(vk::DescriptorType::eStorageBuffer)
+                    .setBufferInfo(tileInfo),
+            };
+            mDevice->Get().updateDescriptorSets(lightListWrites, nullptr);
+
             auto iblWrites = std::array {
                 vk::WriteDescriptorSet()
                     .setDstSet(set)
@@ -534,10 +573,10 @@ namespace FREYA_NAMESPACE
                     .setOffset(mShadowPass->GetUniformBufferOffset(frameIndex))
                     .setRange(sizeof(ShadowUniformBuffer));
 
-            auto spotInfo = vk::DescriptorImageInfo()
-                                .setSampler(mShadowPass->GetCompareSampler())
-                                .setImageView(mShadowPass->GetSpotView())
-                                .setImageLayout(shadowMapLayout);
+            auto spotInfo  = vk::DescriptorImageInfo()
+                                 .setSampler(mShadowPass->GetCompareSampler())
+                                 .setImageView(mShadowPass->GetSpotView())
+                                 .setImageLayout(shadowMapLayout);
             auto pointInfo = vk::DescriptorImageInfo()
                                  .setSampler(mShadowPass->GetCompareSampler())
                                  .setImageView(mShadowPass->GetPointView())
@@ -745,7 +784,163 @@ namespace FREYA_NAMESPACE
             frameLayouts, descriptorSets, descriptorPool, slotImages,
             framebuffers, lightingRenderPass, lightingFramebuffers,
             lightingSetLayout, lightingDescriptorPool, lightingSets,
-            mMaterialResources, mBoneResources, gbufferSampler, extent);
+            mMaterialResources, mBoneResources, gbufferSampler, extent,
+            std::move(lightCull));
+    }
+
+    LightCullResources DeferredCompressedPassBuilder::createLightCull(
+        const vk::Extent2D                    extent,
+        const std::vector<GBufferSlotImages>& slotImages,
+        const skr::Arc<Buffer>&               uniformBuffer,
+        const vk::Sampler                     depthSampler) const
+    {
+        auto& device = mDevice->Get();
+
+        LightCullResources cull {};
+        cull.tileCountX = (extent.width + kLightTileSize - 1u) / kLightTileSize;
+        cull.tileCountY =
+            (extent.height + kLightTileSize - 1u) / kLightTileSize;
+
+        const vk::DeviceSize tileBytes =
+            static_cast<vk::DeviceSize>(cull.tileCountX) * cull.tileCountY *
+            kLightTileStride * sizeof(std::uint32_t);
+        cull.tiles = BufferBuilder(mDevice)
+                         .SetUsage(BufferUsage::Storage)
+                         .SetDeviceLocal()
+                         .SetSize(std::max<vk::DeviceSize>(tileBytes, 16u))
+                         .Build();
+
+        constexpr auto   compute = vk::ShaderStageFlagBits::eCompute;
+        const std::array bindings {
+            vk::DescriptorSetLayoutBinding()
+                .setBinding(0)
+                .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
+                .setDescriptorCount(1)
+                .setStageFlags(compute),
+            vk::DescriptorSetLayoutBinding()
+                .setBinding(1)
+                .setDescriptorType(vk::DescriptorType::eUniformBuffer)
+                .setDescriptorCount(1)
+                .setStageFlags(compute),
+            vk::DescriptorSetLayoutBinding()
+                .setBinding(2)
+                .setDescriptorType(vk::DescriptorType::eUniformBuffer)
+                .setDescriptorCount(1)
+                .setStageFlags(compute),
+            ssboBinding(3, compute),
+            ssboBinding(4, compute),
+        };
+        cull.setLayout = device.createDescriptorSetLayout(
+            vk::DescriptorSetLayoutCreateInfo().setBindings(bindings));
+
+        const auto       frames = mFreyaOptions->frameCount;
+        const std::array poolSizes {
+            vk::DescriptorPoolSize()
+                .setType(vk::DescriptorType::eCombinedImageSampler)
+                .setDescriptorCount(frames),
+            vk::DescriptorPoolSize()
+                .setType(vk::DescriptorType::eUniformBuffer)
+                .setDescriptorCount(2 * frames),
+            vk::DescriptorPoolSize()
+                .setType(vk::DescriptorType::eStorageBuffer)
+                .setDescriptorCount(2 * frames),
+        };
+        cull.descriptorPool = device.createDescriptorPool(
+            vk::DescriptorPoolCreateInfo().setPoolSizes(poolSizes).setMaxSets(
+                frames));
+
+        const std::vector layouts(frames, cull.setLayout);
+        cull.sets = device.allocateDescriptorSets(
+            vk::DescriptorSetAllocateInfo()
+                .setDescriptorPool(cull.descriptorPool)
+                .setSetLayouts(layouts));
+
+        const auto lightHeader = LightServiceGpu::Buffer(*mLightService);
+        for (std::uint32_t frame = 0; frame < frames; ++frame)
+        {
+            const auto depthInfo =
+                vk::DescriptorImageInfo()
+                    .setSampler(depthSampler)
+                    .setImageView(slotImages[frame].depth->GetImageView())
+                    .setImageLayout(
+                        vk::ImageLayout::eDepthStencilReadOnlyOptimal);
+            const auto cameraInfo =
+                vk::DescriptorBufferInfo()
+                    .setBuffer(uniformBuffer->Get())
+                    .setOffset(sizeof(ProjectionUniformBuffer) * frame)
+                    .setRange(sizeof(ProjectionUniformBuffer));
+            const auto headerInfo =
+                vk::DescriptorBufferInfo()
+                    .setBuffer(lightHeader->Get())
+                    .setOffset(sizeof(LightUniformBuffer) * frame)
+                    .setRange(sizeof(LightUniformBuffer));
+            const auto dataInfo =
+                LightServiceGpu::LightDataInfo(*mLightService, frame);
+            const auto tileInfo =
+                vk::DescriptorBufferInfo()
+                    .setBuffer(cull.tiles->Get())
+                    .setOffset(0)
+                    .setRange(vk::WholeSize);
+
+            const auto       set = cull.sets[frame];
+            const std::array writes {
+                vk::WriteDescriptorSet()
+                    .setDstSet(set)
+                    .setDstBinding(0)
+                    .setDescriptorType(
+                        vk::DescriptorType::eCombinedImageSampler)
+                    .setImageInfo(depthInfo),
+                vk::WriteDescriptorSet()
+                    .setDstSet(set)
+                    .setDstBinding(1)
+                    .setDescriptorType(vk::DescriptorType::eUniformBuffer)
+                    .setBufferInfo(cameraInfo),
+                vk::WriteDescriptorSet()
+                    .setDstSet(set)
+                    .setDstBinding(2)
+                    .setDescriptorType(vk::DescriptorType::eUniformBuffer)
+                    .setBufferInfo(headerInfo),
+                vk::WriteDescriptorSet()
+                    .setDstSet(set)
+                    .setDstBinding(3)
+                    .setDescriptorType(vk::DescriptorType::eStorageBuffer)
+                    .setBufferInfo(dataInfo),
+                vk::WriteDescriptorSet()
+                    .setDstSet(set)
+                    .setDstBinding(4)
+                    .setDescriptorType(vk::DescriptorType::eStorageBuffer)
+                    .setBufferInfo(tileInfo),
+            };
+            device.updateDescriptorSets(writes, nullptr);
+        }
+
+        // invProjection, extent, tile count, flags (light_cull.comp).
+        const auto pushRange =
+            vk::PushConstantRange().setStageFlags(compute).setOffset(0).setSize(
+                sizeof(glm::mat4) + 4 * sizeof(std::uint32_t));
+        cull.pipelineLayout = device.createPipelineLayout(
+            vk::PipelineLayoutCreateInfo()
+                .setSetLayouts(cull.setLayout)
+                .setPushConstantRanges(pushRange));
+
+        const auto shader =
+            mServiceProvider->GetService<ShaderModuleBuilder>()
+                ->SetFilePath(mFreyaOptions->shaderRoot +
+                              "/DeferredCompressed/light_cull.comp.spv")
+                .Build();
+        const auto stage =
+            vk::PipelineShaderStageCreateInfo()
+                .setStage(compute)
+                .setModule(shader->Get())
+                .setPName("main");
+        cull.pipeline =
+            device
+                .createComputePipeline(
+                    nullptr,
+                    vk::ComputePipelineCreateInfo().setStage(stage).setLayout(
+                        cull.pipelineLayout))
+                .value;
+        return cull;
     }
 
     vk::RenderPass DeferredCompressedPassBuilder::createGeometryRenderPass()

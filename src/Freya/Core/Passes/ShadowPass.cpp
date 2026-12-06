@@ -1,5 +1,7 @@
 #include "Freya/Core/Passes/ShadowPass.hpp"
 
+#include "Freya/Internal/LightServiceGpu.hpp"
+
 #include <glm/gtc/constants.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -463,7 +465,7 @@ namespace FREYA_NAMESPACE
                 std::clamp(mFreyaOptions->shadowSampleCount, 1u, 16u)));
 
         const Light* sun = nullptr;
-        for (std::uint32_t i = 0; i < lights.GetLightCount(); ++i)
+        for (std::uint32_t i = 0; i < LightServiceGpu::SlotCount(lights); ++i)
         {
             const auto  handle = LightHandle { i };
             const auto* light  = lights.GetLight(handle);
@@ -557,8 +559,8 @@ namespace FREYA_NAMESPACE
         mActiveSpotCount           = 0;
         mShadowData.spotLightIndex = glm::vec4(-1.0f);
 
-        for (std::uint32_t i = 0;
-             i < lights.GetLightCount() && mActiveSpotCount < mMaxSpotShadows;
+        for (std::uint32_t i = 0; i < LightServiceGpu::SlotCount(lights) &&
+                                  mActiveSpotCount < mMaxSpotShadows;
              ++i)
         {
             const auto  handle = LightHandle { i };
@@ -579,8 +581,8 @@ namespace FREYA_NAMESPACE
         mActivePointCount           = 0;
         mShadowData.pointLightIndex = glm::vec4(-1.0f);
 
-        for (std::uint32_t i = 0;
-             i < lights.GetLightCount() && mActivePointCount < mMaxPointShadows;
+        for (std::uint32_t i = 0; i < LightServiceGpu::SlotCount(lights) &&
+                                  mActivePointCount < mMaxPointShadows;
              ++i)
         {
             const auto  handle = LightHandle { i };
@@ -829,9 +831,9 @@ namespace FREYA_NAMESPACE
             views[viewCount++] = { mCascadeCullViewProj, kCascadeList };
 
         const auto spots = std::min<std::uint32_t>(
-            {mActiveSpotCount,
-             static_cast<std::uint32_t>(mSpotFramebuffers.size()),
-             kMaxSpotShadows});
+            { mActiveSpotCount,
+              static_cast<std::uint32_t>(mSpotFramebuffers.size()),
+              kMaxSpotShadows });
         for (std::uint32_t i = 0; i < spots; ++i)
             views[viewCount++] = { mShadowData.spotViewProj[i],
                                    ShadowListForSpot(i) };

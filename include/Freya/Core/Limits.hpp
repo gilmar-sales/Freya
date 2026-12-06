@@ -6,7 +6,10 @@
 
 namespace FREYA_NAMESPACE
 {
-    constexpr std::uint32_t kMaxLights         = 64;
+    /// Hard cap on analytical lights (FreyaOptions::maxLights is clamped
+    /// to it). Point/spot lights are tile-culled, so the per-pixel cost
+    /// follows the lights that reach a pixel, not this count.
+    constexpr std::uint32_t kMaxLights         = 4096;
     constexpr std::uint32_t kMaxShadowCascades = 4;
     constexpr std::uint32_t kMaxSpotShadows    = 4;
     constexpr std::uint32_t kMaxPointShadows   = 2;
