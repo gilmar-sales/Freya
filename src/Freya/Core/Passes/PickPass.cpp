@@ -282,9 +282,9 @@ namespace FREYA_NAMESPACE
             vk::MemoryBarrier()
                 .setSrcAccessMask(vk::AccessFlagBits::eTransferWrite)
                 .setDstAccessMask(vk::AccessFlagBits::eHostRead);
-        commandBuffer.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer,
-                                      vk::PipelineStageFlagBits::eHost, {},
-                                      toHost, nullptr, nullptr);
+        commandBuffer.pipelineBarrier(
+            vk::PipelineStageFlagBits::eTransfer,
+            vk::PipelineStageFlagBits::eHost, {}, toHost, nullptr, nullptr);
 
         mDevice->EndDebugLabel(commandBuffer);
     }

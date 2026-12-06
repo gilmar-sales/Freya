@@ -5,12 +5,12 @@
  * @brief Advanced Renderer surface (plugins, UI natives, GPU anim, dumps).
  */
 
-#include "Freya/Debug/CullFrameDump.hpp"
 #include "Freya/Asset/SceneInstanceUpload.hpp"
 #include "Freya/Core/GpuAnimationSystem.hpp"
 #include "Freya/Core/IFrameStage.hpp"
 #include "Freya/Core/Renderer.hpp"
 #include "Freya/Core/RendererUi.hpp"
+#include "Freya/Debug/CullFrameDump.hpp"
 
 #include <span>
 

@@ -116,8 +116,7 @@ namespace FREYA_NAMESPACE
 
             std::vector<vk::Semaphore> signals(
                 submitInfo.pSignalSemaphores,
-                submitInfo.pSignalSemaphores +
-                    submitInfo.signalSemaphoreCount);
+                submitInfo.pSignalSemaphores + submitInfo.signalSemaphoreCount);
             signals.push_back(mTimeline);
             // Binary semaphores ignore their value.
             std::vector<std::uint64_t> values(signals.size(), 0);

@@ -1,11 +1,11 @@
 #pragma once
 
 #include "Freya/Asset/MaterialDescriptorResources.hpp"
+#include "Freya/Core/Ui/UiPass.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/PhysicalDevice.hpp"
 #include "Freya/Core/Vulkan/Surface.hpp"
 #include "Freya/Core/Vulkan/SwapChain.hpp"
-#include "Freya/Core/Ui/UiPass.hpp"
 #include "Freya/FreyaOptions.hpp"
 
 namespace FREYA_NAMESPACE

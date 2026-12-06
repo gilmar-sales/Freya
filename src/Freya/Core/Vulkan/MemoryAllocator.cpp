@@ -143,9 +143,9 @@ namespace FREYA_NAMESPACE
     void MemoryAllocator::Invalidate(MemoryAllocation allocation,
                                      VkDeviceSize offset, VkDeviceSize size)
     {
-        vmaInvalidateAllocation(mImpl->allocator,
-                                static_cast<VmaAllocation>(allocation.mHandle),
-                                offset, size);
+        vmaInvalidateAllocation(
+            mImpl->allocator, static_cast<VmaAllocation>(allocation.mHandle),
+            offset, size);
     }
 
     void* MemoryAllocator::Map(MemoryAllocation allocation)

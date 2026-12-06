@@ -24,8 +24,8 @@ namespace FREYA_NAMESPACE
         class WorkerPool
         {
           public:
-            using Body = std::function<void(std::uint32_t, std::uint32_t,
-                                            std::uint32_t)>;
+            using Body = std::function<void(
+                std::uint32_t, std::uint32_t, std::uint32_t)>;
 
             WorkerPool()
             {
@@ -58,9 +58,9 @@ namespace FREYA_NAMESPACE
                 std::lock_guard runLock(mRunMutex);
                 {
                     std::lock_guard lock(mMutex);
-                    mBody      = &body;
-                    mCount     = count;
-                    mChunks    = chunks;
+                    mBody   = &body;
+                    mCount  = count;
+                    mChunks = chunks;
                     mNextChunk.store(0, std::memory_order_relaxed);
                     mRemaining.store(chunks, std::memory_order_relaxed);
                     ++mGeneration;
@@ -90,14 +90,12 @@ namespace FREYA_NAMESPACE
                     if (chunk >= mChunks)
                         return;
                     const auto begin = static_cast<std::uint32_t>(
-                        (static_cast<std::uint64_t>(mCount) * chunk) /
-                        mChunks);
+                        (static_cast<std::uint64_t>(mCount) * chunk) / mChunks);
                     const auto end = static_cast<std::uint32_t>(
                         (static_cast<std::uint64_t>(mCount) * (chunk + 1)) /
                         mChunks);
                     (*mBody)(begin, end, chunk);
-                    if (mRemaining.fetch_sub(1, std::memory_order_acq_rel) ==
-                        1)
+                    if (mRemaining.fetch_sub(1, std::memory_order_acq_rel) == 1)
                     {
                         std::lock_guard lock(mMutex);
                         mDone.notify_all();

@@ -1,9 +1,9 @@
 #pragma once
 
 #include "Freya/Asset/BoneMatrixResources.hpp"
+#include "Freya/Core/Passes/PickPass.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/PhysicalDevice.hpp"
-#include "Freya/Core/Passes/PickPass.hpp"
 #include "Freya/FreyaOptions.hpp"
 
 namespace FREYA_NAMESPACE

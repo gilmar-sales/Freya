@@ -247,7 +247,7 @@ class MainApp final : public fra::AbstractApplication
                 .transmission    = 0.88f,
                 .ior             = 1.52f,
                 .flags           = fra::MaterialFlags::DoubleSided |
-                         fra::MaterialFlags::ReceiveShadow,
+                                   fra::MaterialFlags::ReceiveShadow,
             });
         }
     }

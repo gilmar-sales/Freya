@@ -6,11 +6,11 @@
 #include "Freya/Asset/TexturePool.hpp"
 #include "Freya/Builders/BufferBuilder.hpp"
 #include "Freya/Containers/MeshSet.hpp"
+#include "Freya/Core/SpinLock.hpp"
 #include "Freya/Core/Vulkan/Buffer.hpp"
 #include "Freya/Core/Vulkan/CommandPool.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/PhysicalDevice.hpp"
-#include "Freya/Core/SpinLock.hpp"
 #include "Freya/Core/Vulkan/TransferCommandPool.hpp"
 
 #ifndef NDEBUG
@@ -104,16 +104,17 @@ namespace FREYA_NAMESPACE
         {
             stagingBuffers.reserve(64);
             // Filled only through staging copies: keep them in VRAM.
-            vertexBuffer = BufferBuilder(device)
-                               .SetSize(MinVertexBufferSize)
-                               .SetUsage(BufferUsage::Vertex)
-                               .SetDeviceLocal()
-                               .Build();
-            indexBuffer  = BufferBuilder(device)
-                               .SetSize(MinIndexBufferSize)
-                               .SetUsage(BufferUsage::Index)
-                               .SetDeviceLocal()
-                               .Build();
+            vertexBuffer =
+                BufferBuilder(device)
+                    .SetSize(MinVertexBufferSize)
+                    .SetUsage(BufferUsage::Vertex)
+                    .SetDeviceLocal()
+                    .Build();
+            indexBuffer = BufferBuilder(device)
+                              .SetSize(MinIndexBufferSize)
+                              .SetUsage(BufferUsage::Index)
+                              .SetDeviceLocal()
+                              .Build();
         }
 
         skr::Arc<Buffer> createStagingBuffer(std::uint32_t size)

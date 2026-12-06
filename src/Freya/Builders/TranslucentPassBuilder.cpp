@@ -8,8 +8,8 @@
 #include "Freya/Builders/BufferBuilder.hpp"
 #include "Freya/Builders/ImageBuilder.hpp"
 #include "Freya/Builders/ShaderModuleBuilder.hpp"
-#include "Freya/Core/Lighting/IBLService.hpp"
 #include "Freya/Core/LightService.hpp"
+#include "Freya/Core/Lighting/IBLService.hpp"
 #include "Freya/Core/Vulkan/ShaderModule.hpp"
 #include "Freya/Core/Vulkan/UniformBuffer.hpp"
 
@@ -486,8 +486,8 @@ namespace FREYA_NAMESPACE
         auto vertexBinding = GetVertexBindingDescription();
         auto vertexAttrs   = GetVertexAttributesDescription();
         auto vertexInput   = vk::PipelineVertexInputStateCreateInfo()
-                               .setVertexBindingDescriptions(vertexBinding)
-                               .setVertexAttributeDescriptions(vertexAttrs);
+                                 .setVertexBindingDescriptions(vertexBinding)
+                                 .setVertexAttributeDescriptions(vertexAttrs);
 
         auto inputAssembly =
             vk::PipelineInputAssemblyStateCreateInfo().setTopology(

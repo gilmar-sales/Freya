@@ -22,12 +22,12 @@
 
 #include "Freya/Builders/PostProcessBuilder.hpp"
 
-#include "Freya/Debug/AnimDebug.hpp"
-#include "Freya/Debug/AnimGraphDebug.hpp"
-#include "Freya/Debug/CullFrameDump.hpp"
-#include "Freya/Debug/GpuAnimDebug.hpp"
 #include "Freya/Asset/GpuAnimation.hpp"
 #include "Freya/Asset/GpuScene.hpp"
 #include "Freya/Asset/LightingTechniqueRegistry.hpp"
 #include "Freya/Asset/MaterialTechniqueRegistry.hpp"
 #include "Freya/Asset/SceneInstanceUpload.hpp"
+#include "Freya/Debug/AnimDebug.hpp"
+#include "Freya/Debug/AnimGraphDebug.hpp"
+#include "Freya/Debug/CullFrameDump.hpp"
+#include "Freya/Debug/GpuAnimDebug.hpp"

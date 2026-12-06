@@ -1,9 +1,9 @@
 #pragma once
 
+#include "Freya/Core/Passes/SsaoPass.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/Image.hpp"
 #include "Freya/Core/Vulkan/PhysicalDevice.hpp"
-#include "Freya/Core/Passes/SsaoPass.hpp"
 #include "Freya/Core/Vulkan/Surface.hpp"
 #include "Freya/Core/Vulkan/SwapChain.hpp"
 #include "Freya/FreyaOptions.hpp"

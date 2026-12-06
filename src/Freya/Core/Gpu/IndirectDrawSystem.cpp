@@ -205,11 +205,12 @@ namespace FREYA_NAMESPACE
                     .SetDeviceLocal()
                     .Build();
             // [0] single-sided range count, [1] double-sided range count.
-            list.drawCount = BufferBuilder(mDevice)
-                                 .SetUsage(BufferUsage::Indirect)
-                                 .SetSize(sizeof(std::uint32_t) * 2)
-                                 .SetDeviceLocal()
-                                 .Build();
+            list.drawCount =
+                BufferBuilder(mDevice)
+                    .SetUsage(BufferUsage::Indirect)
+                    .SetSize(sizeof(std::uint32_t) * 2)
+                    .SetDeviceLocal()
+                    .Build();
             return list;
         };
 
@@ -605,18 +606,19 @@ namespace FREYA_NAMESPACE
                    mMaterials->IsDoubleSided(up.material.Id());
         };
 
-        const auto UploadSortKeyLess = [](const UploadSortKey& a,
-                                          const UploadSortKey& b) {
-            if (a.doubleSided != b.doubleSided)
-                return !a.doubleSided;
-            if (a.entityId != b.entityId)
-                return a.entityId < b.entityId;
-            return a.uploadIndex < b.uploadIndex;
-        };
+        const auto UploadSortKeyLess =
+            [](const UploadSortKey& a, const UploadSortKey& b) {
+                if (a.doubleSided != b.doubleSided)
+                    return !a.doubleSided;
+                if (a.entityId != b.entityId)
+                    return a.entityId < b.entityId;
+                return a.uploadIndex < b.uploadIndex;
+            };
 
         // Large scenes build keys, check order and fill the GPU-side arrays
         // in parallel chunks; per-chunk partial results avoid any locking.
-        const auto chunks = ParallelForChunkCount(count, kParallelInstanceGrain);
+        const auto chunks =
+            ParallelForChunkCount(count, kParallelInstanceGrain);
 
         // Reused across frames: no per-frame heap allocation.
         auto& sortKeys = mSortKeys;
@@ -637,20 +639,19 @@ namespace FREYA_NAMESPACE
                     });
 
         // Order check per chunk, including each chunk's left boundary.
-        ParallelFor(count, kParallelInstanceGrain,
-                    [&](const std::uint32_t begin, const std::uint32_t end,
-                        const std::uint32_t chunk) {
-                        for (std::uint32_t i = std::max(begin, 1u); i < end;
-                             ++i)
-                        {
-                            if (UploadSortKeyLess(sortKeys[i],
-                                                  sortKeys[i - 1]))
-                            {
-                                mChunkFlags[chunk] = 0u;
-                                return;
-                            }
-                        }
-                    });
+        ParallelFor(
+            count, kParallelInstanceGrain,
+            [&](const std::uint32_t begin, const std::uint32_t end,
+                const std::uint32_t chunk) {
+                for (std::uint32_t i = std::max(begin, 1u); i < end; ++i)
+                {
+                    if (UploadSortKeyLess(sortKeys[i], sortKeys[i - 1]))
+                    {
+                        mChunkFlags[chunk] = 0u;
+                        return;
+                    }
+                }
+            });
         const bool alreadySorted =
             std::ranges::all_of(mChunkFlags, [](auto f) { return f != 0u; });
         if (!alreadySorted)
@@ -668,43 +669,42 @@ namespace FREYA_NAMESPACE
         // Per chunk: OR of technique bits, count of single-sided instances.
         mChunkMasks.assign(chunks, 0u);
         mChunkCounts.assign(chunks, 0u);
-        ParallelFor(
-            count, kParallelInstanceGrain,
-            [&](const std::uint32_t begin, const std::uint32_t end,
-                const std::uint32_t chunk) {
-                std::uint32_t mask        = 0;
-                std::uint32_t singleSided = 0;
-                for (std::uint32_t dst = begin; dst < end; ++dst)
-                {
-                    const auto& key = sortKeys[dst];
-                    const auto& src = staging[key.uploadIndex];
-                    singleSided += key.doubleSided ? 0u : 1u;
+        ParallelFor(count, kParallelInstanceGrain,
+                    [&](const std::uint32_t begin, const std::uint32_t end,
+                        const std::uint32_t chunk) {
+                        std::uint32_t mask        = 0;
+                        std::uint32_t singleSided = 0;
+                        for (std::uint32_t dst = begin; dst < end; ++dst)
+                        {
+                            const auto& key = sortKeys[dst];
+                            const auto& src = staging[key.uploadIndex];
+                            singleSided += key.doubleSided ? 0u : 1u;
 
-                    std::uint32_t techniqueId = src.techniqueId;
-                    if (techniqueId >= kMaxMaterialTechniques)
-                        techniqueId = 0;
+                            std::uint32_t techniqueId = src.techniqueId;
+                            if (techniqueId >= kMaxMaterialTechniques)
+                                techniqueId = 0;
 
-                    auto flags = src.flags;
-                    if (src.boneOffset != kNoSkin)
-                        flags |= SceneInstanceFlags::Skinned;
+                            auto flags = src.flags;
+                            if (src.boneOffset != kNoSkin)
+                                flags |= SceneInstanceFlags::Skinned;
 
-                    mask |= (1u << techniqueId);
+                            mask |= (1u << techniqueId);
 
-                    mSceneTransforms[dst] = src.transform;
+                            mSceneTransforms[dst] = src.transform;
 
-                    mSceneInstances[dst] = SceneInstance {
-                        .model       = glm::mat4(1.0f),
-                        .meshId      = src.mesh.Id(),
-                        .materialId  = src.material.Id(),
-                        .entityId    = src.entityId,
-                        .flags       = flags,
-                        .techniqueId = techniqueId,
-                        .boneOffset  = src.boneOffset,
-                    };
-                }
-                mChunkMasks[chunk]  = mask;
-                mChunkCounts[chunk] = singleSided;
-            });
+                            mSceneInstances[dst] = SceneInstance {
+                                .model       = glm::mat4(1.0f),
+                                .meshId      = src.mesh.Id(),
+                                .materialId  = src.material.Id(),
+                                .entityId    = src.entityId,
+                                .flags       = flags,
+                                .techniqueId = techniqueId,
+                                .boneOffset  = src.boneOffset,
+                            };
+                        }
+                        mChunkMasks[chunk]  = mask;
+                        mChunkCounts[chunk] = singleSided;
+                    });
 
         mSingleSidedCount = 0;
         for (std::uint32_t c = 0; c < chunks; ++c)
@@ -808,9 +808,9 @@ namespace FREYA_NAMESPACE
 
         for (const auto& request : requests)
         {
-            const auto list = listIndex(request.techniqueFilter,
-                                        request.shadowList);
-            const auto bit  = 1u << list;
+            const auto list =
+                listIndex(request.techniqueFilter, request.shadowList);
+            const auto bit = 1u << list;
             if ((usedLists & bit) != 0)
             {
                 recordCullBatch(std::span(batch.data(), batchSize));
@@ -818,9 +818,8 @@ namespace FREYA_NAMESPACE
                 usedLists = 0;
             }
             batch[batchSize++] = BatchEntry {
-                .pc   = makeCullPushConstants(request.viewProj, request.mode,
-                                              reverseZ,
-                                              request.techniqueFilter),
+                .pc = makeCullPushConstants(request.viewProj, request.mode,
+                                            reverseZ, request.techniqueFilter),
                 .list = list,
             };
             usedLists |= bit;
@@ -995,22 +994,23 @@ namespace FREYA_NAMESPACE
         auto& cb    = mCommandPool->GetCommandBuffer();
 
         // 1) Earlier draws may still read these lists (indirect args, draw
-        //    counts) and earlier culls may still write them. Order both before the counter reset and the
-        //    new cull writes (WAR + WAW). Host writes need no barrier: they
-        //    are visible to the queue at submit time.
+        //    counts) and earlier culls may still write them. Order both before
+        //    the counter reset and the new cull writes (WAR + WAW). Host writes
+        //    need no barrier: they are visible to the queue at submit time.
         const auto beforeReset =
             vk::MemoryBarrier()
                 .setSrcAccessMask(vk::AccessFlagBits::eShaderWrite |
                                   vk::AccessFlagBits::eTransferWrite)
                 .setDstAccessMask(vk::AccessFlagBits::eTransferWrite |
                                   vk::AccessFlagBits::eShaderWrite);
-        cb.pipelineBarrier(vk::PipelineStageFlagBits::eDrawIndirect |
-                               vk::PipelineStageFlagBits::eVertexInput |
-                               vk::PipelineStageFlagBits::eComputeShader |
-                               vk::PipelineStageFlagBits::eTransfer,
-                           vk::PipelineStageFlagBits::eTransfer |
-                               vk::PipelineStageFlagBits::eComputeShader,
-                           {}, beforeReset, nullptr, nullptr);
+        cb.pipelineBarrier(
+            vk::PipelineStageFlagBits::eDrawIndirect |
+                vk::PipelineStageFlagBits::eVertexInput |
+                vk::PipelineStageFlagBits::eComputeShader |
+                vk::PipelineStageFlagBits::eTransfer,
+            vk::PipelineStageFlagBits::eTransfer |
+                vk::PipelineStageFlagBits::eComputeShader,
+            {}, beforeReset, nullptr, nullptr);
 
         for (const auto& entry : batch)
         {
@@ -1041,8 +1041,7 @@ namespace FREYA_NAMESPACE
             cb.pushConstants(mCullPipelineLayout,
                              vk::ShaderStageFlagBits::eCompute, 0,
                              sizeof(CullPushConstants), &entry.pc);
-            const auto count =
-                std::max(entry.pc.instanceCount, mInstanceCount);
+            const auto count = std::max(entry.pc.instanceCount, mInstanceCount);
             const auto groups = (count + 63u) / 64u;
             cb.dispatch(groups, 1, 1);
         }

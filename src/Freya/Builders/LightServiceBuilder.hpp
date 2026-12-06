@@ -1,7 +1,7 @@
 #pragma once
 
-#include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/LightService.hpp"
+#include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/FreyaOptions.hpp"
 
 namespace FREYA_NAMESPACE

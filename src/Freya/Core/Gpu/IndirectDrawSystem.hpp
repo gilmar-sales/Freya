@@ -1,18 +1,18 @@
 #pragma once
 
-#include "Freya/Debug/CullFrameDump.hpp"
 #include "Freya/Asset/GpuScene.hpp"
 #include "Freya/Asset/InstanceTransform.hpp"
 #include "Freya/Asset/MaterialDescriptorResources.hpp"
 #include "Freya/Asset/MeshPool.hpp"
 #include "Freya/Asset/SceneInstanceUpload.hpp"
 #include "Freya/Asset/SceneTransform.hpp"
+#include "Freya/Core/Gpu/HiZPyramid.hpp"
+#include "Freya/Core/Limits.hpp"
 #include "Freya/Core/Vulkan/Buffer.hpp"
 #include "Freya/Core/Vulkan/CommandPool.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
-#include "Freya/Core/Gpu/HiZPyramid.hpp"
-#include "Freya/Core/Limits.hpp"
 #include "Freya/Core/Vulkan/Image.hpp"
+#include "Freya/Debug/CullFrameDump.hpp"
 
 #include "Freya/Core/SpinLock.hpp"
 #include "Freya/Internal/UploadStaging.hpp"
@@ -252,7 +252,7 @@ namespace FREYA_NAMESPACE
         void stampSceneVersion();
         void finalizeStagingToHost();
 
-        [[nodiscard]] FrameResources&    currentFrame();
+        [[nodiscard]] FrameResources&   currentFrame();
         [[nodiscard]] vk::DescriptorSet cullSetFor(std::uint32_t list) const;
 
         skr::Arc<Device>                      mDevice;

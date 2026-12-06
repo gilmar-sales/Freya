@@ -456,7 +456,7 @@ namespace FREYA_NAMESPACE
         ctx.executeShadowDraws = [this](const std::uint32_t shadowList) {
             ExecuteShadowDrawCommands(shadowList);
         };
-        ctx.buildHiZ         = [this]() {
+        ctx.buildHiZ = [this]() {
             if (!mIndirectDraw || !mDeferredPass || !mSwapChain)
                 return;
             mIndirectDraw->BuildHiZ(
@@ -495,11 +495,12 @@ namespace FREYA_NAMESPACE
         const std::uint8_t (&rgba)[4]) const
     {
         std::uint8_t texel[4] = { rgba[0], rgba[1], rgba[2], rgba[3] };
-        auto         staging  = BufferBuilder(mDevice)
-                                   .SetUsage(BufferUsage::Staging)
-                                   .SetSize(sizeof(texel))
-                                   .SetData(texel)
-                                   .Build();
+        auto         staging =
+            BufferBuilder(mDevice)
+                .SetUsage(BufferUsage::Staging)
+                .SetSize(sizeof(texel))
+                .SetData(texel)
+                .Build();
 
         return mServiceProvider->GetService<ImageBuilder>()
             ->SetUsage(ImageUsage::Texture)
@@ -761,9 +762,9 @@ namespace FREYA_NAMESPACE
                                         const skr::Arc<Image>& sceneImage,
                                         const bool             tonemapHdr)
     {
-        mCompositePass->UpdateDescriptorSet(frameIndex, sceneImage,
-                                            compositeBloomImage(frameIndex),
-                                            mCompositeSampler);
+        mCompositePass->UpdateDescriptorSet(
+            frameIndex, sceneImage, compositeBloomImage(frameIndex),
+            mCompositeSampler);
 
         if (mOutputTarget)
         {
@@ -1607,8 +1608,8 @@ namespace FREYA_NAMESPACE
         const auto culling =
             mDrawPipelineLayoutOverride ? DrawCulling::AsBound
                                         : DrawCulling::BackfaceByMaterial;
-        mIndirectDraw->ExecuteShadowDraws(shadowList, true,
-                                          GetActivePipelineLayout(), culling);
+        mIndirectDraw->ExecuteShadowDraws(
+            shadowList, true, GetActivePipelineLayout(), culling);
     }
 
     void Renderer::Impl::ExecutePickDrawCommands()

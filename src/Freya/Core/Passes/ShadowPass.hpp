@@ -3,10 +3,10 @@
 #include <span>
 
 #include "Freya/Asset/BoneMatrixResources.hpp"
+#include "Freya/Core/LightService.hpp"
 #include "Freya/Core/Vulkan/Buffer.hpp"
 #include "Freya/Core/Vulkan/CommandPool.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
-#include "Freya/Core/LightService.hpp"
 #include "Freya/Core/Vulkan/MemoryAllocator.hpp"
 #include "Freya/Core/Vulkan/PhysicalDevice.hpp"
 #include "Freya/Core/Vulkan/UniformBuffer.hpp"
@@ -93,7 +93,7 @@ namespace FREYA_NAMESPACE
 
         /// Shadow draw lists: [0] CSM, [1, 1 + kMaxSpotShadows) spots, then
         /// points. Matches kShadowDrawLists in IndirectDrawSystem.
-        static constexpr std::uint32_t kCascadeList = 0;
+        static constexpr std::uint32_t               kCascadeList = 0;
         [[nodiscard]] static constexpr std::uint32_t ShadowListForSpot(
             const std::uint32_t spot)
         {
@@ -161,10 +161,10 @@ namespace FREYA_NAMESPACE
                             const DrawListFn&            drawScene) const;
 
         void renderSpots(const skr::Arc<CommandPool>& commandPool,
-                            const DrawListFn&            drawScene) const;
+                         const DrawListFn&            drawScene) const;
 
         void renderPoints(const skr::Arc<CommandPool>& commandPool,
-                            const DrawListFn&            drawScene) const;
+                          const DrawListFn&            drawScene) const;
 
         void destroyGpuResources();
         void bindBoneDescriptorSet(vk::CommandBuffer commandBuffer) const;

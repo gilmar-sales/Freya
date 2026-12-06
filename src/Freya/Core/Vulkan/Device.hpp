@@ -2,8 +2,8 @@
 
 #include "Freya/Core/Vulkan/DebugLabels.hpp"
 #include "Freya/Core/Vulkan/MemoryAllocator.hpp"
-#include "Freya/Internal/SynchronizedState.hpp"
 #include "Freya/Core/Vulkan/PhysicalDevice.hpp"
+#include "Freya/Internal/SynchronizedState.hpp"
 
 #include <array>
 #include <cstdint>
@@ -219,7 +219,7 @@ namespace FREYA_NAMESPACE
         };
 
         [[nodiscard]] std::uint64_t completedTimelineValue() const;
-        void collectRetired(bool deviceIdle) const;
+        void                        collectRetired(bool deviceIdle) const;
 
         vk::Semaphore mTimeline;
         /// Last value a graphics-queue submit will signal (guarded by

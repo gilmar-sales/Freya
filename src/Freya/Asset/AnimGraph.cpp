@@ -1,6 +1,6 @@
 #include "Freya/Asset/AnimGraph.hpp"
-#include "Freya/Debug/AnimGraphDebug.hpp"
 #include "Freya/Asset/BakedAnimation.hpp"
+#include "Freya/Debug/AnimGraphDebug.hpp"
 
 #include <algorithm>
 #include <cmath>

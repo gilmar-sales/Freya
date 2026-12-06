@@ -168,8 +168,7 @@ namespace FREYA_NAMESPACE
             }
             if (ctx.dispatchCullBatch)
             {
-                ctx.dispatchCullBatch(
-                    std::span(requests.data(), requestCount));
+                ctx.dispatchCullBatch(std::span(requests.data(), requestCount));
             }
             else if (ctx.DispatchCull)
             {
@@ -597,8 +596,7 @@ namespace FREYA_NAMESPACE
         if (!ctx.compositeSampler || !*ctx.compositeSampler)
             return;
 
-        for (std::uint32_t frame = 0; frame < ctx.options->frameCount;
-             frame++)
+        for (std::uint32_t frame = 0; frame < ctx.options->frameCount; frame++)
         {
             skr::Arc<Image> bloom;
             if (ctx.bloom && *ctx.bloom)

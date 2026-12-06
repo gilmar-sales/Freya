@@ -1,8 +1,8 @@
 #pragma once
 
+#include "Freya/Core/DebugDraw.hpp"
 #include "Freya/Core/Vulkan/Buffer.hpp"
 #include "Freya/Core/Vulkan/CommandPool.hpp"
-#include "Freya/Core/DebugDraw.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/Image.hpp"
 #include "Freya/Core/Vulkan/SwapChain.hpp"

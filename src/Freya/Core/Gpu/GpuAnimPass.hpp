@@ -1,7 +1,7 @@
 #pragma once
 
-#include "Freya/Debug/GpuAnimDebug.hpp"
 #include "Freya/Asset/GpuAnimation.hpp"
+#include "Freya/Debug/GpuAnimDebug.hpp"
 
 #include <Skirnir/Skirnir.hpp>
 
@@ -114,10 +114,10 @@ namespace FREYA_NAMESPACE
         void UploadBoneMask(std::span<const float> weights);
         void UploadRestJoints(std::span<const GpuFloatJoint> joints);
         void UploadRestJoints(std::span<const GpuQuantJoint> joints);
-        void UploadRestJoints(std::uint32_t                  skeletonSlot,
-                              std::span<const GpuFloatJoint> joints);
-        void UploadRestJoints(std::uint32_t                  skeletonSlot,
-                              std::span<const GpuQuantJoint> joints);
+        void UploadRestJoints(
+            std::uint32_t skeletonSlot, std::span<const GpuFloatJoint> joints);
+        void UploadRestJoints(
+            std::uint32_t skeletonSlot, std::span<const GpuQuantJoint> joints);
 
         /**
          * @brief Cumulative GPU anim instance upload (thread-safe Upload).

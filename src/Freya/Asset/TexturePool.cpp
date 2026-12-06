@@ -15,8 +15,8 @@
 #include "Freya/Builders/BufferBuilder.hpp"
 #include "Freya/Builders/ImageBuilder.hpp"
 #include "Freya/Containers/SparseSet.hpp" // src/Freya/Containers (internal)
-#include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/SpinLock.hpp"
+#include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/TransferCommandPool.hpp"
 
 #include <vulkan/vulkan.hpp>
@@ -323,8 +323,9 @@ namespace FREYA_NAMESPACE
         if (samplerToFree)
         {
             const vk::Device device = i.device->Get();
-            i.device->Retire(
-                [device, samplerToFree] { device.destroySampler(samplerToFree); });
+            i.device->Retire([device, samplerToFree] {
+                device.destroySampler(samplerToFree);
+            });
         }
 
         i.logger->LogTrace("TexturePool::Destroy id={}", id.Id());

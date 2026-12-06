@@ -127,7 +127,7 @@ namespace FREYA_NAMESPACE
         BufferAllocationInfo allocInfo {};
         try
         {
-            const auto choice = ChooseBufferMemory(mUsage, mDeviceLocal);
+            const auto choice  = ChooseBufferMemory(mUsage, mDeviceLocal);
             const bool gpuOnly = choice.usage == MemoryUsage::GpuOnly;
             assert((!gpuOnly || mData == nullptr) &&
                    "Device-local buffers cannot take initial data; upload "
