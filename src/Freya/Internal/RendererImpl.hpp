@@ -160,6 +160,7 @@ namespace FREYA_NAMESPACE
             bool          bindMaterials   = true,
             std::uint32_t techniqueFilter = kTechniqueFilterAll);
         void ExecutePickDrawCommands();
+        void ExecuteShadowDrawCommands(std::uint32_t shadowList);
         void DispatchCull(const glm::mat4& viewProj, CullMode mode,
                           std::uint32_t techniqueFilter = kTechniqueFilterAll);
         void DispatchCullBatch(std::span<const CullRequest> requests);

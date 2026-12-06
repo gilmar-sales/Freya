@@ -42,15 +42,6 @@ struct DrawIndexedIndirectCommand {
     uint firstInstance;
 };
 
-struct InstanceTransform {
-    mat4 model;
-    mat4 prevModel;
-    uint materialId;
-    uint entityId;
-    uint flags;
-    uint boneOffset;
-};
-
 layout(push_constant) uniform CullPC {
     mat4 viewProj;
     vec4 cameraPos;
@@ -75,16 +66,12 @@ layout(std430, binding = 1) readonly buffer SceneInstanceBuffer {
     SceneInstance instances[];
 };
 
+// Survivors are written as indirect commands only: firstInstance is the
+// instance's index in the per-frame InstanceTransform array, which draws
+// bind as the per-instance vertex buffer (binding 1). No per-view copy of
+// the 144-byte transforms.
 layout(std430, binding = 2) writeonly buffer IndirectBuffer {
     DrawIndexedIndirectCommand draws[];
-};
-
-layout(std430, binding = 3) readonly buffer SourceTransforms {
-    InstanceTransform sources[];
-};
-
-layout(std430, binding = 4) writeonly buffer CompactTransforms {
-    InstanceTransform compact[];
 };
 
 layout(std430, binding = 5) readonly buffer MeshLodBuffer {
@@ -419,6 +406,5 @@ void main()
     draws[slot].instanceCount = 1u;
     draws[slot].firstIndex    = range.firstIndex;
     draws[slot].vertexOffset  = range.vertexOffset;
-    draws[slot].firstInstance = slot;
-    compact[slot] = sources[id];
+    draws[slot].firstInstance = id;
 }

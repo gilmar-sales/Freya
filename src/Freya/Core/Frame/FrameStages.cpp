@@ -89,19 +89,36 @@ namespace FREYA_NAMESPACE
                      ctx.cameraNear,
                      ctx.options->drawDistance,
                      ctx.frameIndex);
+        // Every shadow view is culled in one batch into its own list, then
+        // each shadow pass draws its list: no compute <-> graphics switch
+        // per light.
         (*ctx.shadow)
             ->Render(
                 ctx.commandPool,
-                [&](const glm::mat4& lightVP) {
-                    if (ctx.DispatchCull)
-                        ctx.DispatchCull(lightVP, CullMode::Shadow,
-                                         kTechniqueFilterAll);
+                [&](const std::span<const ShadowPass::CullView> views) {
+                    std::array<CullRequest, kShadowDrawLists> requests {};
+                    std::uint32_t                             count = 0;
+                    for (const auto& view : views)
+                    {
+                        if (count == requests.size())
+                            break;
+                        requests[count++] = CullRequest {
+                            .viewProj        = view.viewProj,
+                            .mode            = CullMode::Shadow,
+                            .techniqueFilter = kTechniqueFilterAll,
+                            .shadowList      = view.list,
+                        };
+                    }
+                    if (ctx.dispatchCullBatch)
+                        ctx.dispatchCullBatch(
+                            std::span(requests.data(), count));
                 },
-                [&]() {
+                [&](const std::uint32_t list) {
                     auto layout = (*ctx.shadow)->GetPipelineLayout();
                     if (ctx.drawPipelineLayoutOverride)
                         *ctx.drawPipelineLayoutOverride = layout;
-                    ctx.ExecuteDraws(true, kTechniqueFilterAll);
+                    if (ctx.executeShadowDraws)
+                        ctx.executeShadowDraws(list);
                     if (ctx.drawPipelineLayoutOverride)
                         *ctx.drawPipelineLayoutOverride = vk::PipelineLayout {};
                 });

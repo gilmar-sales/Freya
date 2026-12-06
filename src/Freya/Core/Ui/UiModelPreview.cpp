@@ -590,29 +590,48 @@ namespace FREYA_NAMESPACE
                                cameraNear, orbit.farPlane, frameIndex);
                 shadow->Render(
                     cmdPool,
-                    [&](const glm::mat4& lightVP) {
+                    [&](const std::span<const ShadowPass::CullView> views) {
+                        std::array<CullRequest, kShadowDrawLists> requests {};
+                        std::uint32_t                             count = 0;
+                        for (const auto& view : views)
+                        {
+                            if (count == requests.size())
+                                break;
+                            requests[count++] = CullRequest {
+                                .viewProj        = view.viewProj,
+                                .mode            = CullMode::Shadow,
+                                .techniqueFilter = kTechniqueFilterAll,
+                                .shadowList      = view.list,
+                            };
+                        }
                         indirect->SetCullView(cameraPos, vkExtent);
-                        indirect->DispatchCull(lightVP, CullMode::Shadow,
-                                               reverseZ, kTechniqueFilterAll);
+                        indirect->DispatchCullBatch(
+                            std::span(requests.data(), count), reverseZ);
                     },
-                    [&]() {
-                        indirect->ExecuteDraws(
-                            true, shadow->GetPipelineLayout(),
-                            kTechniqueFilterAll);
+                    [&](const std::uint32_t list) {
+                        indirect->ExecuteShadowDraws(
+                            list, true, shadow->GetPipelineLayout());
                     });
             }
 
             const std::uint32_t usedMask = indirect->UsedTechniqueMask();
 
-            indirect->SetCullView(cameraPos, vkExtent);
-            indirect->DispatchCull(
-                viewProj, CullMode::Camera, reverseZ, kTechniqueFilterAll);
+            // Per-technique lists together are the opaque camera set: one
+            // batch, and the depth prepass draws them (no all-technique
+            // cull).
+            std::array<CullRequest, kMaxMaterialTechniques> cameraRequests {};
+            std::uint32_t cameraRequestCount = 0;
             for (std::uint32_t t = 0; t < kMaxMaterialTechniques; ++t)
             {
                 if ((usedMask & (1u << t)) == 0)
                     continue;
-                indirect->DispatchCull(viewProj, CullMode::Camera, reverseZ, t);
+                cameraRequests[cameraRequestCount++] =
+                    CullRequest { viewProj, CullMode::Camera, t };
             }
+            indirect->SetCullView(cameraPos, vkExtent);
+            indirect->DispatchCullBatch(
+                std::span(cameraRequests.data(), cameraRequestCount),
+                reverseZ);
 
             deferred->Begin(sc, cmdPool);
             SetFullViewport(cmdPool, vkExtent);
@@ -620,9 +639,14 @@ namespace FREYA_NAMESPACE
             auto currentSubpass = deferred->GetCurrentSubpass();
             if (currentSubpass == DefDepthPrePass)
             {
-                indirect->ExecuteDraws(
-                    true, deferred->GetVertexPipelineLayout(),
-                    kTechniqueFilterAll, DrawCulling::BackfaceByMaterial);
+                for (std::uint32_t t = 0; t < kMaxMaterialTechniques; ++t)
+                {
+                    if ((usedMask & (1u << t)) == 0)
+                        continue;
+                    indirect->ExecuteDraws(
+                        true, deferred->GetVertexPipelineLayout(), t,
+                        DrawCulling::BackfaceByMaterial);
+                }
                 deferred->NextSubpass(cmdPool);
 
                 bool drew = false;

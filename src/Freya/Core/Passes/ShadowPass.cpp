@@ -812,17 +812,53 @@ namespace FREYA_NAMESPACE
         return proj * view;
     }
 
-    void ShadowPass::Render(
-        const skr::Arc<CommandPool>&                 commandPool,
-        const std::function<void(const glm::mat4&)>& prepareCull,
-        const std::function<void()>&                 drawScene) const
+    void ShadowPass::Render(const skr::Arc<CommandPool>& commandPool,
+                            const CullViewsFn&           cullViews,
+                            const DrawListFn&            drawScene) const
     {
         auto commandBuffer = commandPool->GetCommandBuffer();
         mDevice->BeginDebugLabel(commandBuffer, DebugLabel::Shadow);
 
-        renderCascades(commandPool, prepareCull, drawScene);
-        renderSpots(commandPool, prepareCull, drawScene);
-        renderPoints(commandPool, prepareCull, drawScene);
+        // Gather every view that draws this frame and cull them together,
+        // before any shadow render pass begins.
+        std::array<CullView, 1u + kMaxSpotShadows + kMaxPointShadows> views {};
+        std::uint32_t viewCount = 0;
+
+        if (mCascadeFramebuffer && mCascadeRenderPass &&
+            mHasDirectionalShadow && mCascadesNeedRedraw)
+            views[viewCount++] = { mCascadeCullViewProj, kCascadeList };
+
+        const auto spots = std::min<std::uint32_t>(
+            {mActiveSpotCount,
+             static_cast<std::uint32_t>(mSpotFramebuffers.size()),
+             kMaxSpotShadows});
+        for (std::uint32_t i = 0; i < spots; ++i)
+            views[viewCount++] = { mShadowData.spotViewProj[i],
+                                   ShadowListForSpot(i) };
+
+        if (mPointRenderPass)
+        {
+            const auto points = std::min<std::uint32_t>(
+                static_cast<std::uint32_t>(mPointFramebuffers.size()),
+                kMaxPointShadows);
+            for (std::uint32_t p = 0; p < points; ++p)
+            {
+                if (p >= mActivePointCount || !mPointNeedRedraw[p])
+                    continue;
+                const auto posFar  = mShadowData.pointLightPosFar[p];
+                views[viewCount++] = {
+                    computePointCullViewProj(glm::vec3(posFar), posFar.w),
+                    ShadowListForPoint(p)
+                };
+            }
+        }
+
+        if (viewCount > 0 && cullViews)
+            cullViews(std::span(views.data(), viewCount));
+
+        renderCascades(commandPool, drawScene);
+        renderSpots(commandPool, drawScene);
+        renderPoints(commandPool, drawScene);
 
         mDevice->EndDebugLabel(commandBuffer);
     }
@@ -855,10 +891,8 @@ namespace FREYA_NAMESPACE
             nullptr);
     }
 
-    void ShadowPass::renderCascades(
-        const skr::Arc<CommandPool>&                 commandPool,
-        const std::function<void(const glm::mat4&)>& prepareCull,
-        const std::function<void()>&                 drawScene) const
+    void ShadowPass::renderCascades(const skr::Arc<CommandPool>& commandPool,
+                                    const DrawListFn& drawScene) const
     {
         if (!mCascadeFramebuffer || !mCascadeRenderPass)
             return;
@@ -888,9 +922,6 @@ namespace FREYA_NAMESPACE
                     ? 0.0f
                     : 1.0f));
 
-        if (mHasDirectionalShadow && prepareCull)
-            prepareCull(mCascadeCullViewProj);
-
         commandBuffer.beginRenderPass(
             vk::RenderPassBeginInfo()
                 .setRenderPass(mCascadeRenderPass)
@@ -918,17 +949,15 @@ namespace FREYA_NAMESPACE
                                             vk::ShaderStageFlagBits::eFragment,
                                         0, sizeof(ShadowPushConstant), &pc);
 
-            drawScene();
+            drawScene(kCascadeList);
         }
 
         commandBuffer.endRenderPass();
         mDevice->EndDebugLabel(commandBuffer);
     }
 
-    void ShadowPass::renderSpots(
-        const skr::Arc<CommandPool>&                 commandPool,
-        const std::function<void(const glm::mat4&)>& prepareCull,
-        const std::function<void()>&                 drawScene) const
+    void ShadowPass::renderSpots(const skr::Arc<CommandPool>& commandPool,
+                                 const DrawListFn&            drawScene) const
     {
         // Clear every allocated layer every frame so unused slots leave
         // SHADER_READ_ONLY_OPTIMAL (descriptor samples the full array).
@@ -964,13 +993,6 @@ namespace FREYA_NAMESPACE
             mDevice->BeginDebugLabel(
                 commandBuffer, label, DebugLabel::ShadowColor);
 
-            if (i < mActiveSpotCount)
-            {
-                const auto lightVP = mShadowData.spotViewProj[i];
-                if (prepareCull)
-                    prepareCull(lightVP);
-            }
-
             commandBuffer.beginRenderPass(
                 vk::RenderPassBeginInfo()
                     .setRenderPass(mRenderPass)
@@ -1002,7 +1024,7 @@ namespace FREYA_NAMESPACE
                     sizeof(ShadowPushConstant),
                     &pc);
 
-                drawScene();
+                drawScene(ShadowListForSpot(i));
             }
 
             commandBuffer.endRenderPass();
@@ -1012,10 +1034,8 @@ namespace FREYA_NAMESPACE
         mDevice->EndDebugLabel(commandBuffer);
     }
 
-    void ShadowPass::renderPoints(
-        const skr::Arc<CommandPool>&                 commandPool,
-        const std::function<void(const glm::mat4&)>& prepareCull,
-        const std::function<void()>&                 drawScene) const
+    void ShadowPass::renderPoints(const skr::Arc<CommandPool>& commandPool,
+                                  const DrawListFn&            drawScene) const
     {
         if (mPointFramebuffers.empty() || !mPointRenderPass)
             return;
@@ -1063,9 +1083,6 @@ namespace FREYA_NAMESPACE
             mDevice->BeginDebugLabel(
                 commandBuffer, label, DebugLabel::ShadowColor);
 
-            if (redraw && prepareCull)
-                prepareCull(computePointCullViewProj(position, far));
-
             commandBuffer.beginRenderPass(
                 vk::RenderPassBeginInfo()
                     .setRenderPass(mPointRenderPass)
@@ -1096,7 +1113,7 @@ namespace FREYA_NAMESPACE
                     sizeof(ShadowPushConstant),
                     &pc);
 
-                drawScene();
+                drawScene(ShadowListForPoint(p));
                 mPointHasContent[p] = true;
             }
             else

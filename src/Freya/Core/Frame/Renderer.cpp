@@ -453,6 +453,9 @@ namespace FREYA_NAMESPACE
             [this](const std::span<const CullRequest> requests) {
                 DispatchCullBatch(requests);
             };
+        ctx.executeShadowDraws = [this](const std::uint32_t shadowList) {
+            ExecuteShadowDrawCommands(shadowList);
+        };
         ctx.buildHiZ         = [this]() {
             if (!mIndirectDraw || !mDeferredPass || !mSwapChain)
                 return;
@@ -1592,6 +1595,20 @@ namespace FREYA_NAMESPACE
                                         : DrawCulling::BackfaceByMaterial;
         mIndirectDraw->ExecuteDraws(
             bindMaterials, GetActivePipelineLayout(), techniqueFilter, culling);
+    }
+
+    void Renderer::Impl::ExecuteShadowDrawCommands(
+        const std::uint32_t shadowList)
+    {
+        flushLegacyDrawCommands();
+        if (!mIndirectDraw)
+            return;
+
+        const auto culling =
+            mDrawPipelineLayoutOverride ? DrawCulling::AsBound
+                                        : DrawCulling::BackfaceByMaterial;
+        mIndirectDraw->ExecuteShadowDraws(shadowList, true,
+                                          GetActivePipelineLayout(), culling);
     }
 
     void Renderer::Impl::ExecutePickDrawCommands()

@@ -11,6 +11,7 @@
 #include "Freya/Core/Vulkan/CommandPool.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Gpu/HiZPyramid.hpp"
+#include "Freya/Core/Limits.hpp"
 #include "Freya/Core/Vulkan/Image.hpp"
 
 #include "Freya/Core/SpinLock.hpp"
@@ -26,18 +27,27 @@
 
 namespace FREYA_NAMESPACE
 {
+    /// CullRequest::shadowList value for "not a shadow list".
+    constexpr std::uint32_t kNoShadowList = 0xFFFFFFFFu;
+
+    /// Dedicated shadow draw lists: CSM (one multiview pass) + spots +
+    /// points, so every shadow view can be culled up front in one batch.
+    constexpr std::uint32_t kShadowDrawLists =
+        1u + kMaxSpotShadows + kMaxPointShadows;
+
     /**
      * @brief One view to cull in a DispatchCullBatch call.
      *
-     * Each request writes the draw list selected by `techniqueFilter`
-     * (kTechniqueFilterAll = main list); requests in a batch that target
-     * distinct lists run concurrently on the GPU.
+     * Writes the draw list selected by `shadowList` when set, otherwise by
+     * `techniqueFilter` (kTechniqueFilterAll = main list). Requests in a
+     * batch that target distinct lists run concurrently on the GPU.
      */
     struct CullRequest
     {
         glm::mat4     viewProj { 1.0f };
         CullMode      mode            = CullMode::Camera;
         std::uint32_t techniqueFilter = kTechniqueFilterAll;
+        std::uint32_t shadowList      = kNoShadowList;
     };
 
     /**
@@ -50,6 +60,11 @@ namespace FREYA_NAMESPACE
     class IndirectDrawSystem
     {
       public:
+        /// Draw lists (and cull descriptor sets) per frame: main, one per
+        /// material technique, one per shadow view.
+        static constexpr std::uint32_t kCullSetsPerFrame =
+            1u + kMaxMaterialTechniques + kShadowDrawLists;
+
         IndirectDrawSystem(
             const skr::Arc<Device>&                      device,
             const skr::Arc<CommandPool>&                 commandPool,
@@ -124,6 +139,13 @@ namespace FREYA_NAMESPACE
                           std::uint32_t techniqueFilter = kTechniqueFilterAll,
                           DrawCulling   culling         = DrawCulling::AsBound);
 
+        /// Draws the survivors of a shadow list culled with
+        /// CullRequest::shadowList = `shadowList`.
+        void ExecuteShadowDraws(std::uint32_t      shadowList,
+                                bool               bindMaterials,
+                                vk::PipelineLayout pipelineLayout,
+                                DrawCulling culling = DrawCulling::AsBound);
+
         void CaptureCullInputs(CullFrameSnapshot& out) const;
 
         bool ReadbackCullOutputs(std::uint32_t              frameIndex,
@@ -178,22 +200,36 @@ namespace FREYA_NAMESPACE
             std::uint32_t _pad1         = 0;
         };
 
+        /// Cull output: indirect commands whose firstInstance indexes the
+        /// frame's sourceTransforms (bound as the per-instance vertex
+        /// buffer), plus the two range counters. 20 B per instance.
         struct DrawListResources
         {
-            skr::Arc<Buffer> compactTransforms;
             skr::Arc<Buffer> indirect;
             skr::Arc<Buffer> drawCount;
         };
 
         struct FrameResources
         {
-            skr::Arc<Buffer>  sceneInstances;
-            skr::Arc<Buffer>  sourceTransforms;
-            skr::Arc<Buffer>  sourceTransformsTRS;
-            DrawListResources main;
-            std::array<DrawListResources, kMaxMaterialTechniques> techniques {};
-            std::uint32_t                                         capacity = 0;
+            skr::Arc<Buffer> sceneInstances;
+            /// Expanded InstanceTransforms (GPU-written), read by draws.
+            skr::Arc<Buffer> sourceTransforms;
+            skr::Arc<Buffer> sourceTransformsTRS;
+            /// [0] main, [1 + t] technique t, [1 + kMaxMaterialTechniques
+            /// + s] shadow view s.
+            std::array<DrawListResources, kCullSetsPerFrame> lists {};
+            std::uint32_t                                    capacity = 0;
         };
+
+        struct BatchEntry
+        {
+            CullPushConstants pc;
+            std::uint32_t     list = 0;
+        };
+
+        [[nodiscard]] static std::uint32_t listIndex(
+            std::uint32_t techniqueFilter,
+            std::uint32_t shadowList = kNoShadowList);
 
         void ensureCapacity(std::uint32_t instanceCount);
         void ensureCapacityForFrame(std::uint32_t frameIndex,
@@ -207,20 +243,17 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] CullPushConstants makeCullPushConstants(
             const glm::mat4& viewProj, CullMode mode, bool reverseZ,
             std::uint32_t techniqueFilter);
-        void recordCullBatch(std::span<const CullPushConstants> batch);
+        void recordCullBatch(std::span<const BatchEntry> batch);
+        void executeList(std::uint32_t list, bool bindMaterials,
+                         vk::PipelineLayout pipelineLayout,
+                         DrawCulling        culling);
         void ensureExpandedThisFrame();
         void beginFrameUpload(std::uint32_t frameIndex);
         void stampSceneVersion();
         void finalizeStagingToHost();
 
         [[nodiscard]] FrameResources&    currentFrame();
-        [[nodiscard]] DrawListResources& drawListFor(
-            FrameResources& frame, std::uint32_t techniqueFilter);
-        [[nodiscard]] vk::DescriptorSet cullSetFor(
-            std::uint32_t techniqueFilter) const;
-
-        static constexpr std::uint32_t kCullSetsPerFrame =
-            1u + kMaxMaterialTechniques;
+        [[nodiscard]] vk::DescriptorSet cullSetFor(std::uint32_t list) const;
 
         skr::Arc<Device>                      mDevice;
         skr::Arc<CommandPool>                 mCommandPool;

@@ -83,24 +83,21 @@ namespace FREYA_NAMESPACE
         return mFrames[mFrameIndex % mFrameCount];
     }
 
-    IndirectDrawSystem::DrawListResources& IndirectDrawSystem::drawListFor(
-        FrameResources& frame, const std::uint32_t techniqueFilter)
+    std::uint32_t IndirectDrawSystem::listIndex(
+        const std::uint32_t techniqueFilter, const std::uint32_t shadowList)
     {
+        if (shadowList != kNoShadowList)
+            return 1u + kMaxMaterialTechniques +
+                   std::min(shadowList, kShadowDrawLists - 1u);
         if (techniqueFilter == kTechniqueFilterAll)
-            return frame.main;
-        return frame
-            .techniques[std::min(techniqueFilter, kMaxMaterialTechniques - 1u)];
+            return 0u;
+        return 1u + std::min(techniqueFilter, kMaxMaterialTechniques - 1u);
     }
 
     vk::DescriptorSet IndirectDrawSystem::cullSetFor(
-        const std::uint32_t techniqueFilter) const
+        const std::uint32_t list) const
     {
-        const auto base = mFrameIndex * kCullSetsPerFrame;
-        if (techniqueFilter == kTechniqueFilterAll)
-            return mCullDescriptorSets[base];
-        return mCullDescriptorSets[base + 1u +
-                                   std::min(techniqueFilter,
-                                            kMaxMaterialTechniques - 1u)];
+        return mCullDescriptorSets[mFrameIndex * kCullSetsPerFrame + list];
     }
 
     void IndirectDrawSystem::SetCullView(const glm::vec3&   cameraPos,
@@ -185,26 +182,13 @@ namespace FREYA_NAMESPACE
         if (frameIndex >= mFrames.size())
             return;
 
-        auto& frame      = mFrames[frameIndex];
-        auto  listsReady = [&](const DrawListResources& list) {
-            return list.compactTransforms && list.indirect && list.drawCount;
-        };
+        auto& frame = mFrames[frameIndex];
         if (instanceCount <= frame.capacity && frame.sceneInstances &&
             frame.sourceTransforms && frame.sourceTransformsTRS &&
-            listsReady(frame.main))
-        {
-            bool techReady = true;
-            for (const auto& tech : frame.techniques)
-            {
-                if (!listsReady(tech))
-                {
-                    techReady = false;
-                    break;
-                }
-            }
-            if (techReady)
-                return;
-        }
+            std::ranges::all_of(frame.lists, [](const DrawListResources& l) {
+                return l.indirect && l.drawCount;
+            }))
+            return;
 
         const auto capacity =
             std::max(instanceCount,
@@ -214,12 +198,6 @@ namespace FREYA_NAMESPACE
         // they live in device-local memory (no BAR / system-RAM spill).
         auto makeDrawList = [&]() {
             DrawListResources list;
-            list.compactTransforms =
-                BufferBuilder(mDevice)
-                    .SetUsage(BufferUsage::Instance)
-                    .SetSize(sizeof(InstanceTransform) * capacity)
-                    .SetDeviceLocal()
-                    .Build();
             list.indirect =
                 BufferBuilder(mDevice)
                     .SetUsage(BufferUsage::Indirect)
@@ -240,10 +218,11 @@ namespace FREYA_NAMESPACE
                 .SetUsage(BufferUsage::Storage)
                 .SetSize(sizeof(SceneInstance) * capacity)
                 .Build();
-        // Filled by ExpandTransforms on the GPU.
+        // Filled by ExpandTransforms on the GPU; every draw binds it as the
+        // per-instance vertex buffer (indexed through firstInstance).
         frame.sourceTransforms =
             BufferBuilder(mDevice)
-                .SetUsage(BufferUsage::Storage)
+                .SetUsage(BufferUsage::Instance)
                 .SetSize(sizeof(InstanceTransform) * capacity)
                 .SetDeviceLocal()
                 .Build();
@@ -252,9 +231,8 @@ namespace FREYA_NAMESPACE
                 .SetUsage(BufferUsage::Storage)
                 .SetSize(sizeof(SceneTransform) * capacity)
                 .Build();
-        frame.main = makeDrawList();
-        for (auto& tech : frame.techniques)
-            tech = makeDrawList();
+        for (auto& list : frame.lists)
+            list = makeDrawList();
         frame.capacity = capacity;
 
         bumpCullDescVersion();
@@ -299,9 +277,8 @@ namespace FREYA_NAMESPACE
         }
 
         auto& frame = mFrames[frameIndex];
-        if (!frame.sceneInstances || !frame.sourceTransforms ||
-            !frame.main.compactTransforms || !frame.main.indirect ||
-            !frame.main.drawCount)
+        if (!frame.sceneInstances || !frame.lists[0].indirect ||
+            !frame.lists[0].drawCount)
         {
             return;
         }
@@ -317,11 +294,6 @@ namespace FREYA_NAMESPACE
                 .setBuffer(frame.sceneInstances->Get())
                 .setOffset(0)
                 .setRange(sizeof(SceneInstance) * cap);
-        const auto sourceInfo =
-            vk::DescriptorBufferInfo()
-                .setBuffer(frame.sourceTransforms->Get())
-                .setOffset(0)
-                .setRange(sizeof(InstanceTransform) * cap);
         const auto lodInfo =
             vk::DescriptorBufferInfo()
                 .setBuffer(mMeshLodBuffer->Get())
@@ -338,18 +310,13 @@ namespace FREYA_NAMESPACE
                 .setImageView(hizView)
                 .setImageLayout(vk::ImageLayout::eShaderReadOnlyOptimal);
         auto writeSet = [&](vk::DescriptorSet set, DrawListResources& list) {
-            if (!list.indirect || !list.compactTransforms || !list.drawCount)
+            if (!list.indirect || !list.drawCount)
                 return;
             const auto indirectInfo =
                 vk::DescriptorBufferInfo()
                     .setBuffer(list.indirect->Get())
                     .setOffset(0)
                     .setRange(sizeof(vk::DrawIndexedIndirectCommand) * cap);
-            const auto compactInfo =
-                vk::DescriptorBufferInfo()
-                    .setBuffer(list.compactTransforms->Get())
-                    .setOffset(0)
-                    .setRange(sizeof(InstanceTransform) * cap);
             const auto countInfo =
                 vk::DescriptorBufferInfo()
                     .setBuffer(list.drawCount->Get())
@@ -377,18 +344,6 @@ namespace FREYA_NAMESPACE
                     .setBufferInfo(indirectInfo),
                 vk::WriteDescriptorSet()
                     .setDstSet(set)
-                    .setDstBinding(3)
-                    .setDescriptorType(vk::DescriptorType::eStorageBuffer)
-                    .setDescriptorCount(1)
-                    .setBufferInfo(sourceInfo),
-                vk::WriteDescriptorSet()
-                    .setDstSet(set)
-                    .setDstBinding(4)
-                    .setDescriptorType(vk::DescriptorType::eStorageBuffer)
-                    .setDescriptorCount(1)
-                    .setBufferInfo(compactInfo),
-                vk::WriteDescriptorSet()
-                    .setDstSet(set)
                     .setDstBinding(5)
                     .setDescriptorType(vk::DescriptorType::eStorageBuffer)
                     .setDescriptorCount(1)
@@ -411,9 +366,8 @@ namespace FREYA_NAMESPACE
         };
 
         const auto base = frameIndex * kCullSetsPerFrame;
-        writeSet(mCullDescriptorSets[base], frame.main);
-        for (std::uint32_t t = 0; t < kMaxMaterialTechniques; ++t)
-            writeSet(mCullDescriptorSets[base + 1u + t], frame.techniques[t]);
+        for (std::uint32_t l = 0; l < kCullSetsPerFrame; ++l)
+            writeSet(mCullDescriptorSets[base + l], frame.lists[l]);
     }
 
     void IndirectDrawSystem::updateExpandDescriptors(
@@ -847,28 +801,28 @@ namespace FREYA_NAMESPACE
         if (mInstanceCount == 0 || requests.empty())
             return;
 
-        std::array<CullPushConstants, 1u + kMaxMaterialTechniques> batch {};
-        std::uint32_t batchSize = 0;
-        std::uint32_t usedLists = 0; // bit 0 = main, bit 1+t = technique t
-
-        const auto listBit = [](const std::uint32_t filter) {
-            return filter == kTechniqueFilterAll
-                       ? 1u
-                       : 2u << std::min(filter, kMaxMaterialTechniques - 1u);
-        };
+        static_assert(kCullSetsPerFrame <= 32, "list bitmask is 32-bit");
+        std::array<BatchEntry, kCullSetsPerFrame> batch {};
+        std::uint32_t                             batchSize = 0;
+        std::uint32_t                             usedLists = 0;
 
         for (const auto& request : requests)
         {
-            const auto bit = listBit(request.techniqueFilter);
-            if ((usedLists & bit) != 0 || batchSize == batch.size())
+            const auto list = listIndex(request.techniqueFilter,
+                                        request.shadowList);
+            const auto bit  = 1u << list;
+            if ((usedLists & bit) != 0)
             {
                 recordCullBatch(std::span(batch.data(), batchSize));
                 batchSize = 0;
                 usedLists = 0;
             }
-            batch[batchSize++] =
-                makeCullPushConstants(request.viewProj, request.mode,
-                                      reverseZ, request.techniqueFilter);
+            batch[batchSize++] = BatchEntry {
+                .pc   = makeCullPushConstants(request.viewProj, request.mode,
+                                              reverseZ,
+                                              request.techniqueFilter),
+                .list = list,
+            };
             usedLists |= bit;
         }
         recordCullBatch(std::span(batch.data(), batchSize));
@@ -896,7 +850,9 @@ namespace FREYA_NAMESPACE
             static_cast<std::uint32_t>(std::max(local.screenSize.y, 1.0f))
         };
 
-        recordCullBatch(std::span(&local, 1));
+        const BatchEntry entry { .pc   = local,
+                                 .list = listIndex(local.techniqueFilter) };
+        recordCullBatch(std::span(&entry, 1));
     }
 
     void IndirectDrawSystem::ensureExpandedThisFrame()
@@ -1021,14 +977,14 @@ namespace FREYA_NAMESPACE
     }
 
     void IndirectDrawSystem::recordCullBatch(
-        const std::span<const CullPushConstants> batch)
+        const std::span<const BatchEntry> batch)
     {
         if (batch.empty())
             return;
 
         std::uint32_t maxCount = mInstanceCount;
-        for (const auto& pc : batch)
-            maxCount = std::max(maxCount, pc.instanceCount);
+        for (const auto& entry : batch)
+            maxCount = std::max(maxCount, entry.pc.instanceCount);
         if (maxCount == 0)
             return;
 
@@ -1039,8 +995,7 @@ namespace FREYA_NAMESPACE
         auto& cb    = mCommandPool->GetCommandBuffer();
 
         // 1) Earlier draws may still read these lists (indirect args, draw
-        //    counts, compact per-instance attributes) and earlier culls may
-        //    still write them. Order both before the counter reset and the
+        //    counts) and earlier culls may still write them. Order both before the counter reset and the
         //    new cull writes (WAR + WAW). Host writes need no barrier: they
         //    are visible to the queue at submit time.
         const auto beforeReset =
@@ -1057,9 +1012,9 @@ namespace FREYA_NAMESPACE
                                vk::PipelineStageFlagBits::eComputeShader,
                            {}, beforeReset, nullptr, nullptr);
 
-        for (const auto& pc : batch)
+        for (const auto& entry : batch)
         {
-            auto& list = drawListFor(frame, pc.techniqueFilter);
+            auto& list = frame.lists[entry.list];
             if (list.drawCount)
                 cb.fillBuffer(list.drawCount->Get(), 0,
                               sizeof(std::uint32_t) * 2, 0);
@@ -1078,20 +1033,22 @@ namespace FREYA_NAMESPACE
         // 3) All views back to back: they write disjoint lists, so the GPU
         //    is free to overlap them.
         cb.bindPipeline(vk::PipelineBindPoint::eCompute, mCullPipeline);
-        for (const auto& pc : batch)
+        for (const auto& entry : batch)
         {
-            const auto set = cullSetFor(pc.techniqueFilter);
+            const auto set = cullSetFor(entry.list);
             cb.bindDescriptorSets(vk::PipelineBindPoint::eCompute,
                                   mCullPipelineLayout, 0, 1, &set, 0, nullptr);
             cb.pushConstants(mCullPipelineLayout,
                              vk::ShaderStageFlagBits::eCompute, 0,
-                             sizeof(CullPushConstants), &pc);
-            const auto count  = std::max(pc.instanceCount, mInstanceCount);
+                             sizeof(CullPushConstants), &entry.pc);
+            const auto count =
+                std::max(entry.pc.instanceCount, mInstanceCount);
             const auto groups = (count + 63u) / 64u;
             cb.dispatch(groups, 1, 1);
         }
 
-        // 4) Cull outputs → indirect args / per-instance vertex attributes.
+        // 4) Cull outputs → indirect args; ExpandTransforms output (frame
+        //    sourceTransforms) → per-instance vertex attributes.
         const auto toDraw =
             vk::MemoryBarrier()
                 .setSrcAccessMask(vk::AccessFlagBits::eShaderWrite)
@@ -1154,8 +1111,8 @@ namespace FREYA_NAMESPACE
         mFrameIndex          = frameIndex % mFrameCount;
 
         auto& frame = currentFrame();
-        auto& list  = drawListFor(frame, techniqueFilter);
-        if (!list.drawCount || !list.compactTransforms)
+        auto& list  = frame.lists[listIndex(techniqueFilter)];
+        if (!list.drawCount || !list.indirect)
         {
             mFrameIndex = prevFrame;
             return false;
@@ -1163,8 +1120,10 @@ namespace FREYA_NAMESPACE
 
         const auto countBytes = sizeof(std::uint32_t) * 2;
         const auto maxDraws   = frame.capacity;
-        const auto compactBytes =
-            sizeof(InstanceTransform) * static_cast<std::size_t>(maxDraws);
+        // Survivors are identified through each command's firstInstance
+        // (the source instance index).
+        const auto compactBytes = sizeof(vk::DrawIndexedIndirectCommand) *
+                                  static_cast<std::size_t>(maxDraws);
 
         auto countStaging =
             BufferBuilder(mDevice)
@@ -1201,11 +1160,11 @@ namespace FREYA_NAMESPACE
                 .setSize(VK_WHOLE_SIZE),
             vk::BufferMemoryBarrier()
                 .setSrcAccessMask(vk::AccessFlagBits::eShaderWrite |
-                                  vk::AccessFlagBits::eVertexAttributeRead)
+                                  vk::AccessFlagBits::eIndirectCommandRead)
                 .setDstAccessMask(vk::AccessFlagBits::eTransferRead)
                 .setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
                 .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-                .setBuffer(list.compactTransforms->Get())
+                .setBuffer(list.indirect->Get())
                 .setOffset(0)
                 .setSize(VK_WHOLE_SIZE),
         };
@@ -1218,7 +1177,7 @@ namespace FREYA_NAMESPACE
 
         cb.copyBuffer(list.drawCount->Get(), countStaging->Get(),
                       vk::BufferCopy().setSize(countBytes));
-        cb.copyBuffer(list.compactTransforms->Get(), compactStaging->Get(),
+        cb.copyBuffer(list.indirect->Get(), compactStaging->Get(),
                       vk::BufferCopy().setSize(compactBytes));
         cb.end();
 
@@ -1236,22 +1195,20 @@ namespace FREYA_NAMESPACE
         counts[1]             = std::min(counts[1], maxDraws - singleSize);
         outDrawCount          = counts[0] + counts[1];
 
-        const auto* compact =
-            static_cast<const InstanceTransform*>(compactStaging->GetMapped());
+        const auto* draws = static_cast<const vk::DrawIndexedIndirectCommand*>(
+            compactStaging->GetMapped());
         outSurvivors.resize(outDrawCount);
         for (std::uint32_t i = 0; i < outDrawCount; ++i)
         {
             const auto slot = i < counts[0] ? i : singleSize + (i - counts[0]);
-            outSurvivors[i].entityId = compact[slot].entityId;
+            const auto source        = draws[slot].firstInstance;
             outSurvivors[i].slot     = slot;
+            outSurvivors[i].entityId = kPickMissId;
             outSurvivors[i].meshId   = 0;
-            for (const auto& inst : mSceneInstances)
+            if (source < mSceneInstances.size())
             {
-                if (inst.entityId == compact[slot].entityId)
-                {
-                    outSurvivors[i].meshId = inst.meshId;
-                    break;
-                }
+                outSurvivors[i].entityId = mSceneInstances[source].entityId;
+                outSurvivors[i].meshId   = mSceneInstances[source].meshId;
             }
         }
         mFrameIndex = prevFrame;
@@ -1345,14 +1302,34 @@ namespace FREYA_NAMESPACE
         const bool bindMaterials, const vk::PipelineLayout pipelineLayout,
         const std::uint32_t techniqueFilter, const DrawCulling culling)
     {
+        executeList(listIndex(techniqueFilter), bindMaterials, pipelineLayout,
+                    culling);
+    }
+
+    void IndirectDrawSystem::ExecuteShadowDraws(
+        const std::uint32_t shadowList, const bool bindMaterials,
+        const vk::PipelineLayout pipelineLayout, const DrawCulling culling)
+    {
+        executeList(listIndex(kTechniqueFilterAll, shadowList), bindMaterials,
+                    pipelineLayout, culling);
+    }
+
+    void IndirectDrawSystem::executeList(
+        const std::uint32_t listId, const bool bindMaterials,
+        const vk::PipelineLayout pipelineLayout, const DrawCulling culling)
+    {
         if (mInstanceCount == 0)
             return;
 
         auto& frame = currentFrame();
-        auto& list  = drawListFor(frame, techniqueFilter);
+        auto& list  = frame.lists[listId];
         auto& cb    = mCommandPool->GetCommandBuffer();
+        if (!list.indirect || !list.drawCount || !frame.sourceTransforms)
+            return;
 
-        list.compactTransforms->Bind(mCommandPool);
+        // Per-instance attributes come straight from the expanded transforms:
+        // each indirect command's firstInstance is its source index.
+        frame.sourceTransforms->Bind(mCommandPool);
         mMeshPool->BindGeometry(mCommandPool);
 
         if (bindMaterials && pipelineLayout)

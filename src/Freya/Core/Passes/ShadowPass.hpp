@@ -1,5 +1,7 @@
 #pragma once
 
+#include <span>
+
 #include "Freya/Asset/BoneMatrixResources.hpp"
 #include "Freya/Core/Vulkan/Buffer.hpp"
 #include "Freya/Core/Vulkan/CommandPool.hpp"
@@ -78,9 +80,42 @@ namespace FREYA_NAMESPACE
                     float               drawDistance,
                     std::uint32_t       frameIndex);
 
-        void Render(const skr::Arc<CommandPool>&                 commandPool,
-                    const std::function<void(const glm::mat4&)>& prepareCull,
-                    const std::function<void()>& drawScene) const;
+        /// One shadow view to cull: its light view-projection and the
+        /// dedicated draw list it fills (see ShadowListFor*).
+        struct CullView
+        {
+            glm::mat4     viewProj { 1.0f };
+            std::uint32_t list = 0;
+        };
+
+        using CullViewsFn = std::function<void(std::span<const CullView>)>;
+        using DrawListFn  = std::function<void(std::uint32_t list)>;
+
+        /// Shadow draw lists: [0] CSM, [1, 1 + kMaxSpotShadows) spots, then
+        /// points. Matches kShadowDrawLists in IndirectDrawSystem.
+        static constexpr std::uint32_t kCascadeList = 0;
+        [[nodiscard]] static constexpr std::uint32_t ShadowListForSpot(
+            const std::uint32_t spot)
+        {
+            return 1u + spot;
+        }
+        [[nodiscard]] static constexpr std::uint32_t ShadowListForPoint(
+            const std::uint32_t point)
+        {
+            return 1u + kMaxSpotShadows + point;
+        }
+
+        /**
+         * @brief Renders every shadow map that needs it this frame.
+         *
+         * All views that will draw are handed to `cullViews` at once (one
+         * culling batch, each view into its own list); `drawScene(list)`
+         * then records that view's draws inside its render pass. No
+         * compute/graphics round trip per light.
+         */
+        void Render(const skr::Arc<CommandPool>& commandPool,
+                    const CullViewsFn&           cullViews,
+                    const DrawListFn&            drawScene) const;
 
         skr::Arc<Buffer> GetUniformBuffer() const { return mUniformBuffer; }
 
@@ -122,20 +157,14 @@ namespace FREYA_NAMESPACE
         glm::mat4 computePointCullViewProj(const glm::vec3& position,
                                            float            far) const;
 
-        void renderCascades(
-            const skr::Arc<CommandPool>&                 commandPool,
-            const std::function<void(const glm::mat4&)>& prepareCull,
-            const std::function<void()>&                 drawScene) const;
+        void renderCascades(const skr::Arc<CommandPool>& commandPool,
+                            const DrawListFn&            drawScene) const;
 
-        void renderSpots(
-            const skr::Arc<CommandPool>&                 commandPool,
-            const std::function<void(const glm::mat4&)>& prepareCull,
-            const std::function<void()>&                 drawScene) const;
+        void renderSpots(const skr::Arc<CommandPool>& commandPool,
+                            const DrawListFn&            drawScene) const;
 
-        void renderPoints(
-            const skr::Arc<CommandPool>&                 commandPool,
-            const std::function<void(const glm::mat4&)>& prepareCull,
-            const std::function<void()>&                 drawScene) const;
+        void renderPoints(const skr::Arc<CommandPool>& commandPool,
+                            const DrawListFn&            drawScene) const;
 
         void destroyGpuResources();
         void bindBoneDescriptorSet(vk::CommandBuffer commandBuffer) const;
