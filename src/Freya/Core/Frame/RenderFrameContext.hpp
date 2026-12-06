@@ -2,23 +2,22 @@
 
 #include "Freya/Asset/GpuScene.hpp"
 #include "Freya/Core/Billboard/BillboardPass.hpp"
-#include "Freya/Core/Passes/BloomPass.hpp"
-#include "Freya/Core/Vulkan/CommandPool.hpp"
-#include "Freya/Core/Passes/CompositePass.hpp"
-#include "Freya/Core/Passes/DebugDrawPass.hpp"
-#include "Freya/Core/Passes/DeferredCompressedPass.hpp"
 #include "Freya/Core/Gpu/GpuAnimPass.hpp"
 #include "Freya/Core/Gpu/IndirectDrawSystem.hpp"
 #include "Freya/Core/LightService.hpp"
+#include "Freya/Core/Passes/BloomPass.hpp"
+#include "Freya/Core/Passes/CompositePass.hpp"
+#include "Freya/Core/Passes/DebugDrawPass.hpp"
+#include "Freya/Core/Passes/DeferredCompressedPass.hpp"
 #include "Freya/Core/Passes/PickPass.hpp"
 #include "Freya/Core/Passes/ShadowMaskPass.hpp"
 #include "Freya/Core/Passes/ShadowPass.hpp"
 #include "Freya/Core/Passes/SsaoPass.hpp"
-#include "Freya/Core/StageContext.hpp"
-#include "Freya/Core/Vulkan/SwapChain.hpp"
-#include "Freya/Core/Passes/TaaPass.hpp"
 #include "Freya/Core/Passes/TranslucentPass.hpp"
+#include "Freya/Core/StageContext.hpp"
 #include "Freya/Core/Ui/UiPass.hpp"
+#include "Freya/Core/Vulkan/CommandPool.hpp"
+#include "Freya/Core/Vulkan/SwapChain.hpp"
 #include "Freya/Core/Vulkan/UniformBuffer.hpp"
 #include "Freya/FreyaOptions.hpp"
 #include "Freya/Internal/VulkanCompat.hpp"
@@ -54,7 +53,6 @@ namespace FREYA_NAMESPACE
         skr::Arc<DeferredCompressedPass>* deferred           = nullptr;
         skr::Arc<SsaoPass>*               ssaoPass           = nullptr;
         skr::Arc<ShadowMaskPass>*         shadowMaskPass     = nullptr;
-        skr::Arc<TaaPass>*                taa                = nullptr;
         skr::Arc<TranslucentPass>*        translucent        = nullptr;
         skr::Arc<BloomPass>*              bloom              = nullptr;
         skr::Arc<CompositePass>*          composite          = nullptr;
@@ -90,7 +88,7 @@ namespace FREYA_NAMESPACE
         std::function<void()> buildHiZ;
         std::function<void(std::uint32_t, const skr::Arc<Image>&, bool)>
                                           beginComposite;
-        std::function<void()>             commitTaaHistory;
+        std::function<void()>             commitPrevViewProjection;
         std::function<void(vk::Extent2D)> resizePickPass;
         std::function<skr::Arc<Image>()>  createSsaoFallback;
         std::function<void()>             drawDebugOverlay;

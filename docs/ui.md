@@ -56,7 +56,7 @@ UI-thread; `Record` is render-thread only.
 It no longer exposes a mutable reference to render-thread state.
 
 **Cost:** each preview owns a mini deferred/shadow/composite stack
-(plus SSAO / shadow-mask / TAA / Bloom when those FreyaOptions flags are
+(plus SSAO / shadow-mask / Bloom when those FreyaOptions flags are
 on). Prefer one paper-doll; N stacks scale linearly.
 
 ### Thread-safety contract

@@ -34,8 +34,6 @@ namespace FREYA_NAMESPACE
                                                           1.0f };
         inline constexpr std::array<float, 4> LightingColor { 0.95f, 0.85f,
                                                               0.25f, 1.0f };
-        inline constexpr std::array<float, 4> TaaColor { 0.35f, 0.85f, 0.40f,
-                                                         1.0f };
         inline constexpr std::array<float, 4> BloomColor { 0.72f, 0.42f, 0.95f,
                                                            1.0f };
         inline constexpr std::array<float, 4> TranslucentColor { 0.45f, 0.70f,
@@ -77,8 +75,6 @@ namespace FREYA_NAMESPACE
 
         inline constexpr DebugRegion DeferredLighting { "Deferred Lighting",
                                                         LightingColor };
-
-        inline constexpr DebugRegion Taa { "TAA", TaaColor };
 
         inline constexpr DebugRegion Bloom { "Bloom", BloomColor };
         inline constexpr DebugRegion BloomThreshold { "Bloom Threshold",
@@ -123,8 +119,6 @@ namespace FREYA_NAMESPACE
                 return { "Shadow Mask", ShadowColor };
             if (view == "Lighting")
                 return { "Lighting", SsaoColor };
-            if (view == "Taa")
-                return { "TAA", TaaColor };
             if (view == "Translucent")
                 return { "Translucent WBOIT", TranslucentColor };
             if (view == "BillboardVfx")

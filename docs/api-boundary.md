@@ -27,7 +27,7 @@ Treat as **app-stable**:
   `GetRenderer` / `GetWindowServices`, `GetMainServiceProvider`)
 - `IPlatform` (process-wide window/event backend; default `SdlPlatform`)
 - `Renderer` frame loop (`BeginFrame` / `EndScene` / `Present` / `EndFrame`),
-  quality knobs (`SetShadowQuality` / `SetSsaoQuality` / `SetTaaQuality` /
+  quality knobs (`SetShadowQuality` / `SetSsaoQuality` /
   `SetBloomQuality`), pick, debug draw, billboards, scene-instance upload
 - `RendererAdvanced` (`<Freya/Advanced.hpp>`, via `fra::Advanced(renderer)`):
   `InsertFrameStage` / `ReplaceFrameStage`, scene-instance upload trio,

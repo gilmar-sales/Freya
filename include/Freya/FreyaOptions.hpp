@@ -64,18 +64,6 @@ namespace FREYA_NAMESPACE
     [[nodiscard]] bool IsDeferredDebugActive(DeferredDebugView view);
 
     /**
-     * @brief TAA responsiveness vs stability preset.
-     */
-    enum class TaaQuality
-    {
-        Low,    ///< cross AABB RGB, bilinear, Halton-4
-        Medium, ///< 3×3 variance RGB, depth reject, soft sharpen
-        High,   ///< YCoCg variance, Catmull-Rom, CAS-like sharpen
-        Ultra,  ///< Gaussian YCoCg + directional clip, HQ Catmull-Rom
-        Off     ///< no temporal resolve / Halton jitter
-    };
-
-    /**
      * @brief Bloom resolution + extract / composite strength preset.
      */
     enum class BloomQuality
@@ -137,7 +125,6 @@ namespace FREYA_NAMESPACE
         None       = 0,
         Shadows    = 1u,
         Ssao       = 2u,
-        Taa        = 4u,
         Bloom      = 8u,
         ShadowMask = 16u,
         ReverseZ   = 32u
@@ -214,8 +201,8 @@ namespace FREYA_NAMESPACE
         /// Off by default: lighting samples cascades directly (same PCF as
         /// spot/point). The mask looked softer and could lag with camera
         /// motion.
-        RenderFlags   renderFlags = RenderFlags::Shadows | RenderFlags::Ssao |
-                                    RenderFlags::Taa | RenderFlags::Bloom;
+        RenderFlags renderFlags =
+            RenderFlags::Shadows | RenderFlags::Ssao | RenderFlags::Bloom;
         std::uint32_t shadowMaskResolutionDivisor = 2;
         /// Kept for API compat; directional CSM may skip redraw when the
         /// camera/sun are stable, but only while reusing the committed VPs
@@ -251,21 +238,6 @@ namespace FREYA_NAMESPACE
         float             ssaoIntensity     = 0.5f;
         DeferredDebugView deferredDebugView = DeferredDebugView::None;
 
-        /// Blend weight toward current frame (0–1). Higher = less ghosting.
-        float taaCurrentWeight = 0.12f;
-        /// Halton jitter sequence length used with TAA.
-        std::uint32_t taaHaltonPeriod = 16;
-        /// Shader feature tier: 0=Low … 3=Ultra (set by ApplyTaaQuality).
-        std::uint32_t taaQualityLevel = 2;
-        /// YCoCg / RGB variance AABB scale for luminance (or RGB on Medium).
-        float taaVarianceGammaY = 1.35f;
-        /// YCoCg variance AABB scale for chroma (Co/Cg); High/Ultra only.
-        float taaVarianceGammaC = 1.5f;
-        /// Soft-reject history when |currDepth - histDepth| exceeds this.
-        float taaDepthRejectThreshold = 0.03f;
-        /// Post-resolve sharpen strength (0 = off). High+ only.
-        float taaSharpen = 0.15f;
-
         std::uint32_t bloomResolutionDivisor = 2;
         float         bloomThreshold         = 0.75f;
         float         bloomExtractScale      = 1.0f;
@@ -287,8 +259,6 @@ namespace FREYA_NAMESPACE
     void ApplyShadowQuality(FreyaOptions& options, ShadowQuality quality);
 
     void ApplySsaoQuality(FreyaOptions& options, SsaoQuality quality);
-
-    void ApplyTaaQuality(FreyaOptions& options, TaaQuality quality);
 
     void ApplyBloomQuality(FreyaOptions& options, BloomQuality quality);
 

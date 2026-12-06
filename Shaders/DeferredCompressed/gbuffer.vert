@@ -85,7 +85,7 @@ void main() {
     outMaterialId = inInstanceIds.x;
 
     // Motion in UV space from UNJITTERED projections only. Including the
-    // Halton jitter here would contaminate velocity and cause shimmer.
+    // Sub-pixel jitter here would contaminate velocity and cause shimmer.
     // Rasterization still uses pub.proj (jittered) via gl_Position above.
     // Clip xyw go to the fragment shader, which divides per pixel (see
     // Include/velocity.inc); a per-vertex divide breaks across the near plane.

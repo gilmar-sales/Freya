@@ -12,7 +12,6 @@
 #include "Freya/Builders/PhysicalDeviceBuilder.hpp"
 #include "Freya/Builders/SsaoPassBuilder.hpp"
 #include "Freya/Builders/SurfaceBuilder.hpp"
-#include "Freya/Builders/TaaPassBuilder.hpp"
 #include "Freya/Core/LightService.hpp"
 #include "Freya/Core/Passes/PickPass.hpp"
 #include "Freya/Core/Passes/ShadowPass.hpp"
@@ -56,13 +55,6 @@ namespace FREYA_NAMESPACE
                 deferredPass->GetSceneColorImage(0));
         }
 
-        skr::Arc<TaaPass> taaPass;
-        if (HasFlag(mFreyaOptions->renderFlags, RenderFlags::Taa))
-        {
-            taaPass = mServiceProvider->GetService<TaaPassBuilder>()->Build(
-                mSwapChain);
-        }
-
         skr::Arc<SsaoPass> ssaoPass;
         if (HasFlag(mFreyaOptions->renderFlags, RenderFlags::Ssao))
         {
@@ -93,7 +85,6 @@ namespace FREYA_NAMESPACE
             mSwapChain,
             deferredPass,
             bloomPass,
-            taaPass,
             ssaoPass,
             compositePass,
             debugDrawPass,

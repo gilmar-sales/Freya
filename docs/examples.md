@@ -49,7 +49,7 @@ Cell + edge post-process, custom G-buffer techniques (cell / triplanar /
 unlit), and toggleable posts (`outline`, `color_grade`, `underwater`,
 `heat_haze`, `glow`). World-space `HealthBar` / `Text` nameplates demo
 `BillboardAlign::Screen` (Cell) vs `Cylindrical` (PBR). Hotkeys: `F4`–`F11`.
-Ground uses a tiled albedo for triplanar (`F10`). TAA/bloom stay available
+Ground uses a tiled albedo for triplanar (`F10`). Bloom stays available
 from options.
 
 ```bash
@@ -189,7 +189,7 @@ shows:
   `IFrameStage` from `Renderer::PollFrameGpuTiming` (Vulkan timestamps on
   desktop). This is **not** Mali HWCPipe (`PTILES` / late-ZS); those
   counters are Arm-only.
-- **Quality** — Shadow / SSAO / TAA / Bloom / VSync
+- **Quality** — Shadow / SSAO / Bloom / VSync
 - **Debug views** — deferred G-buffer / SSAO / shadows (`DeferredDebugView`),
   debug draw, SSAO knobs
 

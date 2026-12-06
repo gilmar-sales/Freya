@@ -232,12 +232,6 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
-    FreyaOptionsBuilder& FreyaOptionsBuilder::SetTaaQuality(TaaQuality quality)
-    {
-        ApplyTaaQuality(*mFreyaOptions, quality);
-        return *this;
-    }
-
     FreyaOptionsBuilder& FreyaOptionsBuilder::SetBloomQuality(
         BloomQuality quality)
     {
@@ -321,44 +315,6 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
-    FreyaOptionsBuilder& FreyaOptionsBuilder::SetTaaCurrentWeight(float weight)
-    {
-        mFreyaOptions->taaCurrentWeight = weight;
-        return *this;
-    }
-
-    FreyaOptionsBuilder& FreyaOptionsBuilder::SetTaaHaltonPeriod(
-        std::uint32_t period)
-    {
-        mFreyaOptions->taaHaltonPeriod = std::max(1u, period);
-        return *this;
-    }
-
-    FreyaOptionsBuilder& FreyaOptionsBuilder::SetTaaVarianceGammaY(float gamma)
-    {
-        mFreyaOptions->taaVarianceGammaY = gamma;
-        return *this;
-    }
-
-    FreyaOptionsBuilder& FreyaOptionsBuilder::SetTaaVarianceGammaC(float gamma)
-    {
-        mFreyaOptions->taaVarianceGammaC = gamma;
-        return *this;
-    }
-
-    FreyaOptionsBuilder& FreyaOptionsBuilder::SetTaaDepthRejectThreshold(
-        float threshold)
-    {
-        mFreyaOptions->taaDepthRejectThreshold = threshold;
-        return *this;
-    }
-
-    FreyaOptionsBuilder& FreyaOptionsBuilder::SetTaaSharpen(float sharpen)
-    {
-        mFreyaOptions->taaSharpen = sharpen;
-        return *this;
-    }
-
     FreyaOptionsBuilder& FreyaOptionsBuilder::SetBloomResolutionDivisor(
         std::uint32_t divisor)
     {
@@ -424,12 +380,6 @@ namespace FREYA_NAMESPACE
     FreyaOptionsBuilder& FreyaOptionsBuilder::SetEnableSsao(bool enable)
     {
         SetFlag(mFreyaOptions->renderFlags, RenderFlags::Ssao, enable);
-        return *this;
-    }
-
-    FreyaOptionsBuilder& FreyaOptionsBuilder::SetEnableTaa(bool enable)
-    {
-        SetFlag(mFreyaOptions->renderFlags, RenderFlags::Taa, enable);
         return *this;
     }
 

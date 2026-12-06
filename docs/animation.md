@@ -15,7 +15,7 @@ page is the full animation stack.
 
 There is **no CPU vertex skinning**. Bind-pose vertices stay on the GPU;
 shaders apply Linear Blend Skinning (4 influences) from a bone palette SSBO
-(`bones[]` / `prevBones[]` for TAA).
+(`bones[]` / `prevBones[]` for motion vectors).
 
 ```mermaid
 flowchart LR
@@ -203,7 +203,7 @@ renderer->UploadBoneMatrixUploads(boneOffset, matSpan);
 renderer->EndBoneMatrixUploads();
 ```
 
-`BoneMatrixResources` holds current + previous palettes (TAA). Default
+`BoneMatrixResources` holds current + previous palettes (motion vectors). Default
 capacity **32768** `mat4`s. `UploadBoneMatrices` writes only the provided
 span (optional `boneOffset`); it does not identity-fill the rest of the
 palette. The written span is unmarked from GPU-owned FiF carry ranges.

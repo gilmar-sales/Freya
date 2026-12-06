@@ -5,11 +5,10 @@
 #include "Freya/Builders/BufferBuilder.hpp"
 #include "Freya/Builders/ImageBuilder.hpp"
 #include "Freya/Builders/ShaderModuleBuilder.hpp"
-#include "Freya/Core/Vulkan/DebugLabels.hpp"
-#include "Freya/Core/Passes/DeferredCompressedPass.hpp"
 #include "Freya/Core/Frame/RenderFrameContext.hpp"
-#include "Freya/Core/Passes/TaaPass.hpp"
+#include "Freya/Core/Passes/DeferredCompressedPass.hpp"
 #include "Freya/Core/Passes/TranslucentPass.hpp"
+#include "Freya/Core/Vulkan/DebugLabels.hpp"
 
 #include "Freya/Internal/PostProcessImpl.hpp"
 
@@ -181,8 +180,6 @@ namespace FREYA_NAMESPACE
                                ->GetSceneWithTranslucency(ctx.frameIndex))
                 return img;
         }
-        if (ctx.taa && *ctx.taa)
-            return (*ctx.taa)->GetOutputImage(ctx.frameIndex);
         if (ctx.deferred && *ctx.deferred)
             return (*ctx.deferred)->GetSceneColorImage(ctx.frameIndex);
         return {};

@@ -85,12 +85,6 @@ namespace FREYA_NAMESPACE
                                    vk::ImageUsageFlagBits::eTransferSrc |
                                    vk::ImageUsageFlagBits::eTransferDst);
                 break;
-            case ImageUsage::TaaHistory:
-            case ImageUsage::TaaDepthHistory:
-                imageInfo.setUsage(vk::ImageUsageFlagBits::eStorage |
-                                   vk::ImageUsageFlagBits::eSampled |
-                                   vk::ImageUsageFlagBits::eTransferDst);
-                break;
             case ImageUsage::HiZDepth:
                 imageInfo.setUsage(vk::ImageUsageFlagBits::eStorage |
                                    vk::ImageUsageFlagBits::eSampled |
@@ -432,8 +426,6 @@ namespace FREYA_NAMESPACE
             case ImageUsage::GBufferPbr:
             case ImageUsage::GBufferSceneColor:
             case ImageUsage::GBufferVelocity:
-            case ImageUsage::TaaHistory:
-            case ImageUsage::TaaDepthHistory:
             case ImageUsage::HiZDepth:
             case ImageUsage::Ssao:
                 aspect = vk::ImageAspectFlagBits::eColor;
@@ -507,12 +499,6 @@ namespace FREYA_NAMESPACE
                 break;
             case ImageUsage::GBufferVelocity:
                 mFormat = RenderFormats::GBufferVelocity;
-                break;
-            case ImageUsage::TaaHistory:
-                mFormat = vk::Format::eR16G16B16A16Sfloat;
-                break;
-            case ImageUsage::TaaDepthHistory:
-                mFormat = vk::Format::eR16Sfloat;
                 break;
             case ImageUsage::HiZDepth:
                 mFormat = vk::Format::eR32Sfloat;
