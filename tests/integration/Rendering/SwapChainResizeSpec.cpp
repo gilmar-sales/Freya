@@ -54,7 +54,7 @@ namespace
             if (!fra::RendererAdvanced(*mRenderer)
                      .InsertFrameStage(
                          "GpuAnim",
-                         std::make_shared<RetainSwapChainStage>(*gResizeState)))
+                         skr::MakeArc<RetainSwapChainStage>(*gResizeState)))
                 gResizeState->error = "Failed to insert retention stage";
         }
 

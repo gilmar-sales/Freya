@@ -2,47 +2,48 @@
 
 ## Build
 
-- CMake 3.29+, requires Vulkan SDK and **GCC 16+** (C++26;
-  Clang/MSVC are not supported yet). Most deps fetched via
-  `FetchContent`: SDL3, glm, assimp, skirnir, meshoptimizer
-  (Dear ImGui and nlohmann_json only for examples, via
-  `Examples/Common/`).
+- CMake 3.29+, Vulkan SDK, and **GCC 16.2** (C++26 with `-freflection`; Clang and
+  MSVC are not supported). CI enforces GCC 16.2 exactly on Linux and uses the
+  MinGW-w64 GCC 16.2 toolchain on Windows.
+- Dependencies are fetched via `FetchContent`. Dear ImGui and nlohmann_json are
+  only needed for examples (and nlohmann_json for the GPU tests).
 - Pinned dependency versions:
 
-  | Dependency      | Version / Tag | Declared in |
-  |-----------------|---------------|-------------|
-  | SDL3            | `release-3.4.16` | root `CMakeLists.txt` |
-  | glm             | `1.0.3` | root `CMakeLists.txt` |
-  | assimp          | `v6.0.5` | root `CMakeLists.txt` |
-  | skirnir         | `v0.23.3` | root `CMakeLists.txt` |
-  | meshoptimizer   | `v0.25` | root `CMakeLists.txt` |
+  | Dependency | Version / Tag | Declared in |
+  |---|---|---|
+  | SDL3 | `release-3.4.16` | root `CMakeLists.txt` |
+  | glm | `1.0.3` | root `CMakeLists.txt` |
+  | assimp | `v6.0.5` | root `CMakeLists.txt` |
+  | skirnir | `v0.24.0` | root `CMakeLists.txt` |
+  | meshoptimizer | `v0.25` | root `CMakeLists.txt` |
   | VMA (VulkanMemoryAllocator) | `v3.4.0` | root `CMakeLists.txt` |
-  | Dear ImGui      | `v1.91.8` | `Examples/Common/CMakeLists.txt` |
-  | nlohmann_json   | `v3.11.3` | `Examples/Common/CMakeLists.txt` (also `tests/` for GPU tests) |
-  | googletest      | `v1.17.0` | `tests/CMakeLists.txt` |
+  | Dear ImGui | `v1.91.8` | `Examples/Common/CMakeLists.txt` |
+  | nlohmann_json | `v3.11.3` | `Examples/Common/CMakeLists.txt`, `tests/integration/CMakeLists.txt` |
+  | googletest | `v1.17.0` | `tests/CMakeLists.txt` |
   | google-benchmark | `v1.9.5` | `benchmarks/CMakeLists.txt` |
   | stb_image.h / stb_truetype.h | vendored in `src/Freya/Vendor/` | — |
-- Static lib only (`BUILD_SHARED_LIBS OFF`).
-- `build/` is the active build directory (Ninja, used by CI). It is
-  **git-ignored** (`.gitignore:1`; `git ls-files build` is empty), so a
-  fresh clone has no `build/` — create it with CMake.
-- Generator: CI configures with `-G Ninja` (and installs Ninja on all
-  runners), but `cmake/CompileShaders.cmake` only uses generic
-  `add_custom_command`/`add_custom_target`, so any generator works.
-- `cmake -B build -S . -G Ninja && cmake --build build --parallel`
-- Examples auto-enable when building from root (detected via `CMAKE_SOURCE_DIR == CMAKE_CURRENT_SOURCE_DIR`);
-  disable with `-DFREYA_BUILD_EXAMPLES=OFF`.
-- CI builds on ubuntu/windows (GCC 16) with **Debug only**; Linux requires `xorg`/Wayland
-  dev packages (see CI workflow). macOS/Clang/MSVC are excluded.
-- `compile_commands.json` is generated in `build/` only
-  (`CMAKE_EXPORT_COMPILE_COMMANDS ON` in the root `CMakeLists.txt`).
-- Validation layers: enabled in Debug, disabled in Release (`NDEBUG` guard in `src/Freya/Pch.hpp`).
 
-## Running the Example
+- Static library only (`BUILD_SHARED_LIBS OFF`).
+- `build/` is the active build directory and is git-ignored (`.gitignore:1`).
+  A fresh clone has no `build/`; create it with CMake.
+- Configure and build: `cmake -B build -S . -G Ninja && cmake --build build --parallel`.
+  Ninja is used by CI, but `cmake/CompileShaders.cmake` uses only generic custom
+  commands, so any generator works.
+- Examples are enabled automatically when Freya is the top-level project
+  (`FREYA_BUILD_EXAMPLES`); tests too (`FREYA_BUILD_TESTS`); benchmarks are off by
+  default (`FREYA_BUILD_BENCHMARKS`).
+- CI (`.github/workflows/cmake-multi-platform.yml`) builds Ubuntu and Windows in
+  **Debug only**, then runs `ctest`. Linux needs the X11/Wayland dev packages listed
+  in the workflow. macOS, Clang and MSVC are not built.
+- `compile_commands.json` is written to `build/` (`CMAKE_EXPORT_COMPILE_COMMANDS ON`).
+- Validation layers are enabled in Debug and disabled when `NDEBUG` is defined
+  (`src/Freya/Pch.hpp:5`).
 
-- **Always `cd` to the example's target binary directory before running.** Examples load
-  shaders/textures/models via relative paths (`./Resources/Shaders/...`, `./Resources/Textures/...`,
-  `./Resources/Models/...`), so the working directory must be the executable's own directory.
+## Running the Examples
+
+- **Always `cd` to the example's binary directory before running.** Examples load
+  shaders, textures and models through relative paths (`./Resources/...`), so the
+  working directory must be the executable's own directory.
   ```sh
   cd build/Examples/IndustrialPipeLamp
   ./IndustrialPipeLamp
@@ -50,92 +51,105 @@
 
 ## Shaders
 
-- **Do NOT manually compile with glslc.** The build system (`cmake/CompileShaders.cmake`)
-  compiles every `.vert`/`.frag`/`.comp` under `Shaders/` to `.spv` at build time
-  (staging dir: `${CMAKE_BINARY_DIR}/Resources/Shaders`). `.inc` files are tracked as
-  dependencies, both per-shader-directory and shared (`Shaders/Include/`). Only changed
-  sources are recompiled. Edit the GLSL and rebuild.
-- If `glslc` is missing, a warning is emitted and the shader sources are copied as-is
-  at configure time as fallback (there is no pre-compiled `.spv` fallback).
-- The `Shaders` CMake target is a dependency of `Freya`, so shaders compile before the library.
-- Shader variants (12 dirs): `Anim/`, `Billboard/`, `Cell/`, `Debug/`,
-  `DeferredCompressed/`, `GpuDriven/`, `Include/`, `Material/`, `Pick/`,
+- **Do NOT compile shaders manually with glslc.** `cmake/CompileShaders.cmake`
+  compiles every `.vert`/`.frag`/`.comp` under `Shaders/` to `.spv` at build time,
+  into `${CMAKE_BINARY_DIR}/Resources/Shaders`. `.inc` files are tracked as
+  dependencies, both per-variant directory and shared (`Shaders/Include/`). Only
+  changed sources are recompiled. Edit the GLSL and rebuild.
+- If `glslc` is missing, a warning is emitted and the sources are copied as-is at
+  configure time. There is no precompiled `.spv` fallback.
+- The `Shaders` target is a dependency of `Freya`, so shaders build before the library.
+- Shader variants (12 directories under `Shaders/`): `Anim/`, `Billboard/`, `Cell/`,
+  `Debug/`, `DeferredCompressed/`, `GpuDriven/`, `Include/`, `Material/`, `Pick/`,
   `Post/`, `Shadow/`, `Ui/`.
-- Each example receives compiled shaders via the centralized helper
-  `add_freya_example()` in `Examples/Common/AddFreyaExample.cmake:30-33`, which calls
-  `add_shader_outputs(Shaders <example_binary_dir>/Resources/Shaders)` then
-  `add_dependencies(<ExampleTarget> ${Shaders_OUTPUT_TARGETS})`.
-  This creates a per-example copy target that lands `.spv` files in the example's
-  binary dir, preserving the `<variant>/` sub-directory layout. The helper also copies
-  the example's `Resources/` dir and the requested IBL `.hdr` files.
+- Each example gets the compiled shaders from `add_freya_example()`
+  (`Examples/Common/AddFreyaExample.cmake`). It calls `add_shader_outputs(...)` into
+  `<example_binary_dir>/Resources/Shaders`, keeping the `<variant>/` layout, and
+  copies the example's `Resources/` plus the requested IBL `.hdr` files.
 
 ## Tests
 
-- GoogleTest unit tests live in `tests/` (18 `*Spec.cpp` files: header-only public API +
-  UBO layouts). They do **not** create a Vulkan device.
-- Enable with `-DFREYA_BUILD_TESTS=ON` (default when Freya is the top-level
-  project). Disable with `-DFREYA_BUILD_TESTS=OFF`.
-```sh
-cmake -B build -S . -G Ninja
-cmake --build build --parallel --target FreyaTests
-ctest --test-dir build --output-on-failure
-```
-- GPU tests (`tests/gpu/`, fixtures in `tests/fixtures/gpu_cull/`) build as `FreyaGpuTests`,
-  opt-in via `-DFREYA_BUILD_GPU_TESTS=ON` (default `OFF` in `tests/CMakeLists.txt`;
-  requires a Vulkan ICD).
+- Test sources: 38 `*Spec.cpp` files under `tests/unit/` and `tests/integration/`.
+  The unit tests (`tests/README.md`) do **not** create a window, Vulkan device or
+  GPU resources.
+- Unit tests:
+  ```sh
+  cmake -B build -S . -G Ninja -DFREYA_BUILD_TESTS=ON
+  cmake --build build --parallel --target FreyaTests FreyaSceneTests
+  ctest --test-dir build -L unit --output-on-failure
+  ```
+  `FreyaSceneTests` is a separate target because `Scene.cpp` links the renderer
+  upload path, which conflicts with the UI stubs used by `FreyaTests`.
+- GPU integration tests (`FreyaGpuTests`, sources in `tests/integration/Rendering/`,
+  fixtures in `tests/fixtures/gpu_cull/`) are opt-in with
+  `-DFREYA_BUILD_GPU_TESTS=ON` (default `OFF`). They need a Vulkan ICD.
+- `-freflection` is added only for GCC, and only to the test and benchmark targets,
+  never to the `Freya` library.
 
 ## Project Layout
 
 | Path | Purpose |
 |---|---|
-| `include/Freya/` | Public headers. Umbrella `Freya.hpp` (app surface). Public `Builders/` holds only `FreyaOptionsBuilder.hpp` + `PostProcessBuilder.hpp`; every other builder is private under `src/`. |
-| `src/Freya/` | Library `.cpp` plus private headers, split into `Asset/`, `Builders/`, `Containers/`, `Core/`, `Internal/`, `Scene/`, and `Vendor/` (`stb_image.h`, `stb_truetype.h`). Private PCH: `src/Freya/Pch.hpp`. |
-| `Examples/` | 10 demo apps (`IndustrialPipeLamp`, `SsaoDebug`, `SkinnedFox`, `CellBulbasaur`, `GameUiShowcase`, `ParticleShowcase`, `BillboardShowcase`, `ChurchShowcase`, `TranslucencyShowcase`, `LightStressShowcase`) plus shared `Examples/Common/` (`FreyaExamplesCommon`, `add_freya_example()` helper). |
-| `Shaders/` | GLSL sources in 12 variant dirs (see Shaders); shared snippets in `Shaders/Include/` (`.inc`). |
-| `Resources/` | IBL environment maps (`*.hdr`: studio + outdoor), copied per-example into `Resources/Environments/`. There is no root-level `textures/` dir; example textures live under each example's own `Resources/`. |
-| `benchmarks/` | google-benchmark suites, opt-in via `-DFREYA_BUILD_BENCHMARKS=OFF` (default off); currently `benchmarks/Animation/`. |
-| `docs/` | Zensical documentation (`zensical.toml`), built with `zensical build` and deployed by `.github/workflows/docs.yml` via GitHub Pages. |
-| `.kilo/` | Kilo CLI config: `agent/`, `command/`, `plans/` (`plans/` is git-ignored). |
+| `include/Freya/` | Public headers. Umbrella `Freya.hpp` is the app surface. Public `Builders/` holds only `FreyaOptionsBuilder.hpp` and `PostProcessBuilder.hpp`; every other builder is private under `src/`. |
+| `src/Freya/` | Library sources and private headers, split into `Asset/`, `Builders/`, `Containers/`, `Core/`, `Debug/`, `Internal/`, `Scene/`, and `Vendor/` (`stb_image.h`, `stb_truetype.h`). Private PCH: `src/Freya/Pch.hpp`. |
+| `Examples/` | 10 demo apps (`IndustrialPipeLamp`, `SsaoDebug`, `SkinnedFox`, `CellBulbasaur`, `GameUiShowcase`, `ParticleShowcase`, `BillboardShowcase`, `ChurchShowcase`, `TranslucencyShowcase`, `LightStressShowcase`) plus the shared `Examples/Common/` (`FreyaExamplesCommon`, `add_freya_example()`). |
+| `Shaders/` | GLSL sources in 12 variant directories; shared snippets in `Shaders/Include/` (`.inc`). |
+| `Resources/` | IBL environment maps (`*.hdr`). Each example copies them into its own `Resources/Environments/`. Example textures and models live under each example's `Resources/`. |
+| `tests/` | `unit/` (`FreyaTests`, `FreyaSceneTests`), `integration/` (`FreyaGpuTests`), `fixtures/`. See [Tests](#tests). |
+| `benchmarks/` | google-benchmark suites, opt-in with `-DFREYA_BUILD_BENCHMARKS=ON`; currently `benchmarks/Animation/`. |
+| `cmake/` | Build helpers, including `CompileShaders.cmake`. |
+| `scripts/` | `format.sh` / `format.ps1` (see [Code Formatting](#code-formatting)). |
+| `docs/` | Zensical documentation (`zensical.toml`), built with `zensical build` and deployed by `.github/workflows/docs.yml` to GitHub Pages. |
 
 ## Key Conventions
 
-- Namespace: `FREYA_NAMESPACE` expands to `fra`.
-- Builder pattern for internal GPU objects (`src/Freya/Builders/`); the public builder
-  surface is just `FreyaOptionsBuilder` + `PostProcessBuilder`.
-- `FREYA_NAMESPACE` and the GLM config (`GLM_FORCE_RADIANS`, `GLM_FORCE_DEPTH_ZERO_TO_ONE`,
-  `GLM_ENABLE_EXPERIMENTAL`) live in `include/Freya/Config.hpp:8-20`; `src/Freya/Pch.hpp`
-  only includes it and adds the validation-layer flag.
-- Column limit: 80 (`.clang-format` — Microsoft base style, `NamespaceIndentation: All`).
-- C++26 throughout (`cxx_std_26`). `-freflection` (GCC) is applied only to the
-  `tests`/`benchmarks` targets, not to the `Freya` library itself.
+- Namespace: `FREYA_NAMESPACE` expands to `fra` (`include/Freya/Config.hpp`, lines 8–20,
+  together with the GLM defines `GLM_FORCE_RADIANS`, `GLM_FORCE_DEPTH_ZERO_TO_ONE`
+  and `GLM_ENABLE_EXPERIMENTAL`). `src/Freya/Pch.hpp` only includes it and adds the
+  validation-layer flag.
+- Builder pattern for internal GPU objects (`src/Freya/Builders/`). The public builder
+  surface is `FreyaOptionsBuilder` and `PostProcessBuilder`.
+- Column limit: 80 (`.clang-format`, Microsoft base style, `NamespaceIndentation: All`).
+- C++26 throughout (`cxx_std_26`).
+- **Shared ownership uses `skr::Arc` (Skirnir), never `std::shared_ptr`.**
+  - Create with `skr::MakeArc<T>(...)`, not `std::make_shared`.
+  - Use `skr::WeakArc<T>` for non-owning references, `skr::enable_arc_from_this<T>`
+    with `shared_from_this()` for self-references, and `skr::ArcCast<To>(arc)` for
+    explicit casts. Conversion from `Arc<Derived>` to `Arc<Base>` is implicit.
+  - `skr::Arc` has no custom deleter, no `reset(ptr)` and no array support. Do not
+    wrap raw pointers that need special release logic in it.
+- `std::unique_ptr` is kept only for single ownership, in particular the pimpl
+  `mImpl` members. Do not replace it with `skr::Arc`, and do not introduce
+  `std::shared_ptr` or `std::make_shared` in new code.
 
 ## Code Formatting
 
 - Style is enforced by `.clang-format` at the repo root.
-- Format every tracked C/C++ file: `bash scripts/format.sh` (PowerShell: `scripts/format.ps1`).
-- Verify without modifying: `bash scripts/format.sh --check`.
-- Exclusions (`Shaders/`, `src/Freya/Vendor/`) are hard-coded inline in
-  `scripts/format.sh:12-13` (mirrored in `format.ps1`); the `.clang-ignore` file at the
-  repo root exists but is not consumed by the scripts. No format-check CI workflow exists.
-- Optional local pre-commit hook: `pip install pre-commit && pre-commit install`
-  (uses `.pre-commit-config.yaml`, which runs `bash scripts/format.sh --check` on staged files).
+- Format all tracked C/C++ files: `bash scripts/format.sh` (PowerShell: `scripts/format.ps1`).
+- Check without modifying: `bash scripts/format.sh --check`.
+- `Shaders/` and `src/Freya/Vendor/` are excluded (`scripts/format.sh:12-13`, mirrored
+  in `format.ps1`). `.clang-ignore` exists but the scripts do not read it.
+- No format-check CI workflow exists. The optional local hook is
+  `pip install pre-commit && pre-commit install`, which runs
+  `bash scripts/format.sh --check` on staged files (`.pre-commit-config.yaml`).
 
 ## Application Structure
 
-- Extend `fra::AbstractApplication`; `StartUp()`/`ShutDown()` default to no-ops and only
-  `Update()` is pure virtual (`include/Freya/Core/AbstractApplication.hpp:39-43`).
-- Prefer the `fra::RunApp<AppT>(configureOptions, configureLogging)` helper
-  (`include/Freya/Core/FreyaApp.hpp`) over hand-rolling `skr::ApplicationBuilder` with
-  `WithExtension<fra::FreyaExtension>()`.
-- Resolve **scoped** services (LightService, FreyaOptions, EventManager) via
-  `GetMainServiceProvider()` (or `GetWindowServices(*window)` for secondary
-  windows). Shared pools (`MeshPool` / `TexturePool` / `MaterialPool`) remain
-  root singletons and can still be taken from the constructor `serviceProvider`.
-- Open extra windows with `CreateWindow`; close with `Window::Close()`.
-  Override `UpdateSecondaryWindow` and use `GetRenderer(*window)` to draw
-  (IndustrialPipeLamp: F10).
-- FreyaOptions: title, dimensions, windowFlags (VSync/Fullscreen),
-  sampleCount, frameCount, clearColor, drawDistance, maxLights, renderFlags
-  (Shadows/Ssao/Bloom/ReverseZ; ShadowMask is a no-op), animFlags (Lod/
-  QuantizeJoints), shaderRoot.
-- Application types: `#include <Freya/Freya.hpp>`.
+- Extend `fra::AbstractApplication`. `StartUp()` and `ShutDown()` default to no-ops;
+  only `Update()` is pure virtual (`include/Freya/Core/AbstractApplication.hpp`).
+- Prefer `fra::RunApp<AppT>(configureOptions, configureLogging)`
+  (`include/Freya/Core/FreyaApp.hpp`) over building `skr::ApplicationBuilder` by hand
+  with `WithExtension<fra::FreyaExtension>()`.
+- Resolve **scoped** services (LightService, FreyaOptions, EventManager) through
+  `GetMainServiceProvider()`, or `GetWindowServices(*window)` for secondary windows.
+  The shared pools (`MeshPool`, `TexturePool`, `MaterialPool`) are root singletons
+  and can also be taken from the constructor's `serviceProvider`.
+- Open extra windows with `CreateWindow` and close them with `Window::Close()`.
+  Override `UpdateSecondaryWindow` and draw with `GetRenderer(*window)`
+  (see IndustrialPipeLamp, F10).
+- `FreyaOptions` fields: title, dimensions, `windowFlags` (VSync/Fullscreen),
+  `sampleCount`, `frameCount`, `clearColor`, `drawDistance`, `maxLights`, `renderFlags`
+  (Shadows, Ssao, Bloom, ReverseZ, ShadowMask), `animFlags` (Lod, QuantizeJoints)
+  and `shaderRoot`.
+- Application code includes `<Freya/Freya.hpp>`.
+</content>

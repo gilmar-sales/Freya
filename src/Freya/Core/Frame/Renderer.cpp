@@ -311,20 +311,20 @@ namespace FREYA_NAMESPACE
     void Renderer::Impl::registerDefaultFrameStages()
     {
         mFrameStages = {
-            std::make_shared<GpuAnimFrameStage>(),
-            std::make_shared<PickFrameStage>(),
-            std::make_shared<DeferredGeometryFrameStage>(),
-            std::make_shared<SsaoFrameStage>(),
-            std::make_shared<VirtualShadowFrameStage>(),
-            std::make_shared<LightingFrameStage>(),
-            std::make_shared<TranslucentFrameStage>(),
-            std::make_shared<BillboardVfxFrameStage>(),
-            std::make_shared<BloomFrameStage>(),
-            std::make_shared<CompositeFrameStage>(),
-            std::make_shared<BillboardUiFrameStage>(),
-            std::make_shared<ModelPreviewFrameStage>(),
-            std::make_shared<ScreenUiFrameStage>(),
-            std::make_shared<DebugDrawFrameStage>(),
+            skr::MakeArc<GpuAnimFrameStage>(),
+            skr::MakeArc<PickFrameStage>(),
+            skr::MakeArc<DeferredGeometryFrameStage>(),
+            skr::MakeArc<SsaoFrameStage>(),
+            skr::MakeArc<VirtualShadowFrameStage>(),
+            skr::MakeArc<LightingFrameStage>(),
+            skr::MakeArc<TranslucentFrameStage>(),
+            skr::MakeArc<BillboardVfxFrameStage>(),
+            skr::MakeArc<BloomFrameStage>(),
+            skr::MakeArc<CompositeFrameStage>(),
+            skr::MakeArc<BillboardUiFrameStage>(),
+            skr::MakeArc<ModelPreviewFrameStage>(),
+            skr::MakeArc<ScreenUiFrameStage>(),
+            skr::MakeArc<DebugDrawFrameStage>(),
         };
     }
 
@@ -534,8 +534,8 @@ namespace FREYA_NAMESPACE
         if (!stage || !beforeName)
             return false;
 
-        const auto it = std::ranges::find_if(
-            mFrameStages, [&](const std::shared_ptr<IFrameStage>& s) {
+        const auto it =
+            std::ranges::find_if(mFrameStages, [&](const FrameStagePtr& s) {
                 return std::strcmp(s->Name(), beforeName) == 0;
             });
         if (it == mFrameStages.end())
@@ -555,8 +555,8 @@ namespace FREYA_NAMESPACE
         if (!stage || !name)
             return false;
 
-        const auto it = std::ranges::find_if(
-            mFrameStages, [&](const std::shared_ptr<IFrameStage>& s) {
+        const auto it =
+            std::ranges::find_if(mFrameStages, [&](const FrameStagePtr& s) {
                 return std::strcmp(s->Name(), name) == 0;
             });
         if (it == mFrameStages.end())

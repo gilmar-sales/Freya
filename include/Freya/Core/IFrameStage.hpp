@@ -39,6 +39,6 @@ namespace FREYA_NAMESPACE
         virtual void Execute(StageContext& ctx) = 0;
     };
 
-    using FrameStagePtr = std::shared_ptr<IFrameStage>;
+    using FrameStagePtr = skr::Arc<IFrameStage>;
 
 } // namespace FREYA_NAMESPACE

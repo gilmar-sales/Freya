@@ -114,7 +114,7 @@ namespace FREYA_NAMESPACE
 
     FrameStagePtr PostProcess::MakeStage()
     {
-        return std::make_shared<PostProcessStage>(shared_from_this());
+        return skr::MakeArc<PostProcessStage>(shared_from_this());
     }
 
     void PostProcess::Impl::destroyGpu()
