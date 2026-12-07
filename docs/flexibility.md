@@ -118,7 +118,7 @@ window. Secondary windows use `GetWindowServices(*window)` /
 `Renderer::EndScene` runs an ordered list of `IFrameStage` adapters
 (16 stages):
 
-`GpuAnim → Pick → Shadow → DeferredGeometry → Ssao → VirtualShadow → Lighting → Translucent → BillboardVfx → Bloom → Composite → BillboardUi → ModelPreview → ScreenUi → DebugDraw`
+`GpuAnim → Pick → DeferredGeometry → Ssao → VirtualShadow → Lighting → Translucent → BillboardVfx → Bloom → Composite → BillboardUi → ModelPreview → ScreenUi → DebugDraw`
 
 ```cpp
 #include <Freya/Advanced.hpp>

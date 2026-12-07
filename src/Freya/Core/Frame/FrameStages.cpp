@@ -1,4 +1,5 @@
 #include "Freya/Core/Frame/FrameStages.hpp"
+#include "Freya/Internal/LightServiceGpu.hpp"
 
 #include "Freya/Internal/VulkanCompat.hpp"
 
@@ -68,59 +69,6 @@ namespace FREYA_NAMESPACE
         (*ctx.pick)->CopyPixel(ctx.commandPool, *ctx.pickX, *ctx.pickY);
         *ctx.pickRequested        = false;
         *ctx.pickAwaitingReadback = true;
-    }
-
-    void ShadowFrameStage::Execute(StageContext& stageCtx)
-    {
-        auto& ctx = AsRenderFrameContext(stageCtx);
-        if (!HasFlag(ctx.options->renderFlags, RenderFlags::Shadows))
-            return;
-
-        if (!ctx.shadow || !*ctx.shadow || !ctx.lights || !*ctx.lights)
-            return;
-
-        (*ctx.shadow)
-            ->Update(**ctx.lights,
-                     ctx.projection->view,
-                     // Stable frustum fit — never a jittered matrix.
-                     ctx.projection->unjitteredProjection,
-                     glm::vec3(glm::inverse(ctx.projection->view)[3]),
-                     ctx.cameraNear,
-                     ctx.options->drawDistance,
-                     ctx.frameIndex);
-        // Every shadow view is culled in one batch into its own list, then
-        // each shadow pass draws its list: no compute <-> graphics switch
-        // per light.
-        (*ctx.shadow)
-            ->Render(
-                ctx.commandPool,
-                [&](const std::span<const ShadowPass::CullView> views) {
-                    std::array<CullRequest, kShadowDrawLists> requests {};
-                    std::uint32_t                             count = 0;
-                    for (const auto& view : views)
-                    {
-                        if (count == requests.size())
-                            break;
-                        requests[count++] = CullRequest {
-                            .viewProj        = view.viewProj,
-                            .mode            = CullMode::Shadow,
-                            .techniqueFilter = kTechniqueFilterAll,
-                            .shadowList      = view.list,
-                        };
-                    }
-                    if (ctx.dispatchCullBatch)
-                        ctx.dispatchCullBatch(
-                            std::span(requests.data(), count));
-                },
-                [&](const std::uint32_t list) {
-                    auto layout = (*ctx.shadow)->GetPipelineLayout();
-                    if (ctx.drawPipelineLayoutOverride)
-                        *ctx.drawPipelineLayoutOverride = layout;
-                    if (ctx.executeShadowDraws)
-                        ctx.executeShadowDraws(list);
-                    if (ctx.drawPipelineLayoutOverride)
-                        *ctx.drawPipelineLayoutOverride = vk::PipelineLayout {};
-                });
     }
 
     void DeferredGeometryFrameStage::Rebuild(StageContext&         stageCtx,
@@ -273,18 +221,31 @@ namespace FREYA_NAMESPACE
         if (!HasFlag(ctx.options->renderFlags, RenderFlags::Shadows))
             return;
         if (!ctx.shadow || !*ctx.shadow || !ctx.deferred || !*ctx.deferred ||
-            !ctx.indirectDraw || !ctx.projection)
+            !ctx.indirectDraw || !ctx.projection || !ctx.lights ||
+            !*ctx.lights)
             return;
         const auto& vsm = (*ctx.shadow)->GetVirtualShadowMap();
         if (!vsm)
             return;
-        vsm->Render(
-            ctx.commandPool, *ctx.indirectDraw,
-            (*ctx.deferred)->GetDepthImage(ctx.frameIndex),
-            (*ctx.deferred)->GetNormalImage(ctx.frameIndex),
-            ctx.projection->view, ctx.projection->projection, ctx.VkExtent(),
-            HasFlag(ctx.options->renderFlags, RenderFlags::ReverseZ),
-            ctx.frameIndex);
+
+        const auto& deferred  = *ctx.deferred;
+        const auto  cameraPos = glm::vec3(glm::inverse(ctx.projection->view)[3]);
+        (*ctx.shadow)->Update(**ctx.lights, cameraPos);
+
+        // Local lights mark their pages through the light tiles.
+        deferred->CullLights(ctx.commandPool, ctx.frameIndex);
+        const VirtualShadowMap::LightInputs lightInputs {
+            LightServiceGpu::LightDataInfo(**ctx.lights, ctx.frameIndex),
+            deferred->GetLightTileBuffer(),
+            deferred->GetLightTileCountX(),
+        };
+        vsm->Render(ctx.commandPool, *ctx.indirectDraw,
+                    deferred->GetDepthImage(ctx.frameIndex),
+                    deferred->GetNormalImage(ctx.frameIndex), lightInputs,
+                    ctx.projection->view, ctx.projection->projection,
+                    ctx.VkExtent(),
+                    HasFlag(ctx.options->renderFlags, RenderFlags::ReverseZ),
+                    ctx.frameIndex);
     }
 
     void LightingFrameStage::Execute(StageContext& stageCtx)

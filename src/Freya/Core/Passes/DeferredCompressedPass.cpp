@@ -289,9 +289,13 @@ namespace FREYA_NAMESPACE
         {
             std::uint32_t debugMode;
             std::uint32_t tileCountX;
-            std::uint32_t pad1;
+            std::uint32_t reverseZ;
             std::uint32_t pad2;
-        } push { lightingDebug, mLightCull.tileCountX, 0u, 0u };
+        } push { lightingDebug, mLightCull.tileCountX,
+                 HasFlag(mFreyaOptions->renderFlags, RenderFlags::ReverseZ)
+                     ? 1u
+                     : 0u,
+                 0u };
 
         commandBuffer.pushConstants(
             mFullscreenPipelineLayout, vk::ShaderStageFlagBits::eFragment, 0,
@@ -362,7 +366,8 @@ namespace FREYA_NAMESPACE
 
         mDevice->BeginDebugLabel(commandBuffer, DebugLabel::DeferredLighting);
 
-        cullLights(commandPool, frameIndex);
+        if (!mLightsCulled)
+            CullLights(commandPool, frameIndex);
 
         const auto lightingFbIndex =
             !mLightingFramebuffers.empty()
@@ -383,13 +388,14 @@ namespace FREYA_NAMESPACE
         BindPipeline(DefLightingPass, commandPool, frameIndex);
     }
 
-    void DeferredCompressedPass::cullLights(
+    void DeferredCompressedPass::CullLights(
         const skr::Arc<CommandPool>& commandPool,
         const std::uint32_t          frameIndex) const
     {
         if (!mLightCull.pipeline || frameIndex >= mLightCull.sets.size())
             return;
 
+        mLightsCulled = true;
         auto commandBuffer = commandPool->GetCommandBuffer();
 
         // The tile buffer is shared by every flight slot: wait for the
@@ -448,6 +454,7 @@ namespace FREYA_NAMESPACE
         commandBuffer.endRenderPass();
         mDevice->EndDebugLabel(commandBuffer);
         mLightingActive = false;
+        mLightsCulled   = false;
     }
 
     void DeferredCompressedPass::End(

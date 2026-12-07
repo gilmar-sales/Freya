@@ -330,9 +330,6 @@ namespace FREYA_NAMESPACE
             cisBinding(8),
             cisBinding(9),
             cisBinding(10),
-            uboBinding(11),
-            cisBinding(13),
-            cisBinding(14),
             cisBinding(15),
             cisBinding(16),
             cisBinding(17),
@@ -347,6 +344,8 @@ namespace FREYA_NAMESPACE
                 .setDescriptorCount(1)
                 .setStageFlags(vk::ShaderStageFlagBits::eFragment),
             cisBinding(24),
+            ssboBinding(25),
+            ssboBinding(26),
         };
 
         auto lightingSetLayout = mDevice->Get().createDescriptorSetLayout(
@@ -355,13 +354,13 @@ namespace FREYA_NAMESPACE
         std::array lightingPoolSizes = {
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eCombinedImageSampler)
-                .setDescriptorCount(15 * mFreyaOptions->frameCount),
+                .setDescriptorCount(13 * mFreyaOptions->frameCount),
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eUniformBuffer)
-                .setDescriptorCount(5 * mFreyaOptions->frameCount),
+                .setDescriptorCount(4 * mFreyaOptions->frameCount),
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eStorageBuffer)
-                .setDescriptorCount(3 * mFreyaOptions->frameCount),
+                .setDescriptorCount(5 * mFreyaOptions->frameCount),
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eStorageImage)
                 .setDescriptorCount(mFreyaOptions->frameCount),
@@ -431,9 +430,6 @@ namespace FREYA_NAMESPACE
                 .setSampler(mIblService->GetLtcSampler())
                 .setImageView(mIblService->GetLtcAmplMap()->GetImageView())
                 .setImageLayout(vk::ImageLayout::eShaderReadOnlyOptimal);
-
-        constexpr auto shadowMapLayout =
-            vk::ImageLayout::eShaderReadOnlyOptimal;
 
         for (std::uint32_t frameIndex = 0;
              frameIndex < mFreyaOptions->frameCount;
@@ -544,7 +540,19 @@ namespace FREYA_NAMESPACE
             const auto vsmPoolTex = vk::DescriptorImageInfo(
                 vsmMap->PoolSampler(), vsmMap->PoolView(),
                 vk::ImageLayout::eGeneral);
+            const auto vsmLevels = vsmMap->LevelsInfo(frameIndex);
+            const auto vsmViews  = vsmMap->LightViewsInfo(frameIndex);
             const std::array vsmWrites {
+                vk::WriteDescriptorSet()
+                    .setDstSet(set)
+                    .setDstBinding(25)
+                    .setDescriptorType(vk::DescriptorType::eStorageBuffer)
+                    .setBufferInfo(vsmLevels),
+                vk::WriteDescriptorSet()
+                    .setDstSet(set)
+                    .setDstBinding(26)
+                    .setDescriptorType(vk::DescriptorType::eStorageBuffer)
+                    .setBufferInfo(vsmViews),
                 vk::WriteDescriptorSet()
                     .setDstSet(set)
                     .setDstBinding(24)
@@ -625,45 +633,6 @@ namespace FREYA_NAMESPACE
             mDevice->Get().updateDescriptorSets(
                 1, &irradianceShWrite, 0, nullptr);
 
-            auto shadowUboInfo =
-                vk::DescriptorBufferInfo()
-                    .setBuffer(mShadowPass->GetUniformBuffer()->Get())
-                    .setOffset(mShadowPass->GetUniformBufferOffset(frameIndex))
-                    .setRange(sizeof(ShadowUniformBuffer));
-
-            auto spotInfo  = vk::DescriptorImageInfo()
-                                 .setSampler(mShadowPass->GetCompareSampler())
-                                 .setImageView(mShadowPass->GetSpotView())
-                                 .setImageLayout(shadowMapLayout);
-            auto pointInfo = vk::DescriptorImageInfo()
-                                 .setSampler(mShadowPass->GetCompareSampler())
-                                 .setImageView(mShadowPass->GetPointView())
-                                 .setImageLayout(shadowMapLayout);
-            auto shadowWrites = std::array {
-                vk::WriteDescriptorSet()
-                    .setDstSet(set)
-                    .setDstBinding(11)
-                    .setDescriptorType(vk::DescriptorType::eUniformBuffer)
-                    .setDescriptorCount(1)
-                    .setBufferInfo(shadowUboInfo),
-                vk::WriteDescriptorSet()
-                    .setDstSet(set)
-                    .setDstBinding(13)
-                    .setDescriptorType(
-                        vk::DescriptorType::eCombinedImageSampler)
-                    .setDescriptorCount(1)
-                    .setImageInfo(spotInfo),
-                vk::WriteDescriptorSet()
-                    .setDstSet(set)
-                    .setDstBinding(14)
-                    .setDescriptorType(
-                        vk::DescriptorType::eCombinedImageSampler)
-                    .setDescriptorCount(1)
-                    .setImageInfo(pointInfo),
-            };
-            mDevice->Get().updateDescriptorSets(
-                static_cast<std::uint32_t>(shadowWrites.size()),
-                shadowWrites.data(), 0, nullptr);
         }
 
         auto lightingPushRange =

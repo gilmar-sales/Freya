@@ -97,6 +97,13 @@ namespace FREYA_NAMESPACE
         Light       light {};
     };
 
+    /**
+     * @brief Influence range of a point / spot light: Light::range, or the
+     * automatic range when that is 0 (where it falls below 1% of unit
+     * radiance). Directional and area lights are unbounded (returns 0).
+     */
+    [[nodiscard]] float EffectiveLightRange(const Light& light);
+
     Light MakePointLight(const glm::vec3& position, const glm::vec3& color,
                          float radius, float intensity = 1.0f);
 

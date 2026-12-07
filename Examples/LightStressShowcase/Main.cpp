@@ -29,7 +29,8 @@
 // Scene knobs: FREYA_STRESS_GRID=1..32 (grid x grid point lights,
 //              default 16; the field keeps its size, so denser grids get
 //              smaller, closer lights)
-//              FREYA_STRESS_SHADOWS=1 (enable the shadow pass)
+//              FREYA_STRESS_SHADOWS=1 (virtual shadow maps for the lights
+//              nearest the camera)
 // See GpuTimingCapture.hpp for the FREYA_BENCH_* variables.
 
 namespace

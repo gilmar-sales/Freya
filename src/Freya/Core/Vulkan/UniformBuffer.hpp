@@ -61,49 +61,11 @@ namespace FREYA_NAMESPACE
     /// uints per tile: count + indices packed two per uint.
     constexpr std::uint32_t kLightTileStride = 1 + kMaxLightsPerTile / 2;
 
-    struct ShadowPushConstant
-    {
-        glm::mat4 lightVP {};
-        glm::vec4 lightPosFar {};
-        glm::vec4 reverseZAndPad {};
-    };
-
-    struct alignas(256) ShadowUniformBuffer
-    {
-        glm::mat4 cascadeViewProj[MAX_SHADOW_CASCADES] {};
-        glm::vec4 cascadeSplits {};
-        glm::vec4 params {};
-        glm::mat4 spotViewProj[MAX_SPOT_SHADOWS] {};
-        glm::vec4 spotLightIndex {};
-        glm::vec4 pointLightPosFar[MAX_POINT_SHADOWS] {};
-        glm::vec4 pointLightIndex {};
-        glm::vec4 reverseZ {};
-        glm::vec4 pcss {};
-        glm::vec4 cascadeTexelSize {};
-        /// Per point-slot face VPs (slot * 6 + face); shadow generation only.
-        glm::mat4 pointFaceViewProj[MAX_POINT_SHADOWS * 6] {};
-    };
-
-    static_assert(offsetof(ShadowUniformBuffer, cascadeViewProj) == 0);
-    static_assert(offsetof(ShadowUniformBuffer, cascadeSplits) == 256);
-    static_assert(offsetof(ShadowUniformBuffer, params) == 272);
-    static_assert(offsetof(ShadowUniformBuffer, spotViewProj) == 288);
-    static_assert(offsetof(ShadowUniformBuffer, spotLightIndex) == 544);
-    static_assert(offsetof(ShadowUniformBuffer, pointLightPosFar) == 560);
-    static_assert(offsetof(ShadowUniformBuffer, pointLightIndex) == 592);
-    static_assert(offsetof(ShadowUniformBuffer, reverseZ) == 608);
-    static_assert(offsetof(ShadowUniformBuffer, pcss) == 624);
-    static_assert(offsetof(ShadowUniformBuffer, cascadeTexelSize) == 640);
-    static_assert(offsetof(ShadowUniformBuffer, pointFaceViewProj) == 656);
-
     static_assert(sizeof(ProjectionUniformBuffer) % 256 == 0,
                   "ProjectionUniformBuffer must be 256-byte aligned for UBO "
                   "ring offsets");
     static_assert(sizeof(LightUniformBuffer) % 256 == 0,
                   "LightUniformBuffer must be 256-byte aligned for UBO ring "
-                  "offsets");
-    static_assert(sizeof(ShadowUniformBuffer) % 256 == 0,
-                  "ShadowUniformBuffer must be 256-byte aligned for UBO ring "
                   "offsets");
 
 } // namespace FREYA_NAMESPACE

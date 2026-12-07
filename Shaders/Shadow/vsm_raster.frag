@@ -22,6 +22,16 @@ layout(std430, set = 2, binding = 1) readonly buffer VsmPageTable
 
 layout(set = 2, binding = 8, r32ui) uniform uimage2D vsmPool;
 
+layout(std430, set = 2, binding = 17) readonly buffer VsmLevels
+{
+    VsmLevel vsmLevels[];
+};
+
+layout(std430, set = 2, binding = 18) readonly buffer VsmLightViews
+{
+    uint vsmLightViews[];
+};
+
 #include "Include/vsm_lookup.inc"
 
 layout(location = 0) in float inLightDepth;
@@ -33,7 +43,9 @@ void main()
 {
     ivec2 texel     = ivec2(gl_FragCoord.xy);
     ivec2 localPage = texel >> int(kVsmPageShift);
-    uint  entry     = vsmPages[VsmEntryIndex(inLevel, localPage)];
+    if (!VsmPageInLevel(inLevel, localPage))
+        return;
+    uint entry = vsmPages[VsmEntryIndex(inLevel, localPage)];
     if ((entry & (kVsmValid | kVsmDirty)) != (kVsmValid | kVsmDirty))
         return;
 

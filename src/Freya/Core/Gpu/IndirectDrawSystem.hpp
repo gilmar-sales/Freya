@@ -27,28 +27,18 @@
 
 namespace FREYA_NAMESPACE
 {
-    /// CullRequest::shadowList value for "not a shadow list".
-    constexpr std::uint32_t kNoShadowList = 0xFFFFFFFFu;
-
-    /// Dedicated shadow draw lists: spots + points, so every shadow view
-    /// can be culled up front in one batch. (The sun uses the virtual
-    /// shadow map, which builds its own draws.)
-    constexpr std::uint32_t kShadowDrawLists =
-        kMaxSpotShadows + kMaxPointShadows;
-
     /**
      * @brief One view to cull in a DispatchCullBatch call.
      *
-     * Writes the draw list selected by `shadowList` when set, otherwise by
-     * `techniqueFilter` (kTechniqueFilterAll = main list). Requests in a
-     * batch that target distinct lists run concurrently on the GPU.
+     * Writes the draw list selected by `techniqueFilter`
+     * (kTechniqueFilterAll = main list). Requests in a batch that target
+     * distinct lists run concurrently on the GPU.
      */
     struct CullRequest
     {
         glm::mat4     viewProj { 1.0f };
         CullMode      mode            = CullMode::Camera;
         std::uint32_t techniqueFilter = kTechniqueFilterAll;
-        std::uint32_t shadowList      = kNoShadowList;
     };
 
     /**
@@ -61,10 +51,11 @@ namespace FREYA_NAMESPACE
     class IndirectDrawSystem
     {
       public:
-        /// Draw lists (and cull descriptor sets) per frame: main, one per
-        /// material technique, one per shadow view.
+        /// Draw lists (and cull descriptor sets) per frame: main and one
+        /// per material technique. (Shadows build their own draws in the
+        /// virtual shadow map.)
         static constexpr std::uint32_t kCullSetsPerFrame =
-            1u + kMaxMaterialTechniques + kShadowDrawLists;
+            1u + kMaxMaterialTechniques;
 
         IndirectDrawSystem(
             const skr::Arc<Device>&                      device,
@@ -139,13 +130,6 @@ namespace FREYA_NAMESPACE
                           vk::PipelineLayout pipelineLayout,
                           std::uint32_t techniqueFilter = kTechniqueFilterAll,
                           DrawCulling   culling         = DrawCulling::AsBound);
-
-        /// Draws the survivors of a shadow list culled with
-        /// CullRequest::shadowList = `shadowList`.
-        void ExecuteShadowDraws(std::uint32_t      shadowList,
-                                bool               bindMaterials,
-                                vk::PipelineLayout pipelineLayout,
-                                DrawCulling culling = DrawCulling::AsBound);
 
         /// Current frame's GPU scene buffers, for passes that build their
         /// own indirect draws (e.g. the virtual shadow map).
@@ -248,8 +232,7 @@ namespace FREYA_NAMESPACE
         };
 
         [[nodiscard]] static std::uint32_t listIndex(
-            std::uint32_t techniqueFilter,
-            std::uint32_t shadowList = kNoShadowList);
+            std::uint32_t techniqueFilter);
 
         void ensureCapacity(std::uint32_t instanceCount);
         void ensureCapacityForFrame(std::uint32_t frameIndex,

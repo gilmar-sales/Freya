@@ -1,4 +1,5 @@
 #include "Freya/Core/UiModelPreview.hpp"
+#include "Freya/Internal/LightServiceGpu.hpp"
 #include "Freya/Internal/SynchronizedState.hpp"
 
 #include "Freya/Asset/BoneMatrixResources.hpp"
@@ -571,37 +572,6 @@ namespace FREYA_NAMESPACE
 
             uploadScene(frameIndex);
 
-            if (HasFlag(options->renderFlags, RenderFlags::Shadows))
-            {
-                shadow->Update(*lights, projection.view,
-                               projection.unjitteredProjection, cameraPos,
-                               cameraNear, orbit.farPlane, frameIndex);
-                shadow->Render(
-                    cmdPool,
-                    [&](const std::span<const ShadowPass::CullView> views) {
-                        std::array<CullRequest, kShadowDrawLists> requests {};
-                        std::uint32_t                             count = 0;
-                        for (const auto& view : views)
-                        {
-                            if (count == requests.size())
-                                break;
-                            requests[count++] = CullRequest {
-                                .viewProj        = view.viewProj,
-                                .mode            = CullMode::Shadow,
-                                .techniqueFilter = kTechniqueFilterAll,
-                                .shadowList      = view.list,
-                            };
-                        }
-                        indirect->SetCullView(cameraPos, vkExtent);
-                        indirect->DispatchCullBatch(
-                            std::span(requests.data(), count), reverseZ);
-                    },
-                    [&](const std::uint32_t list) {
-                        indirect->ExecuteShadowDraws(
-                            list, true, shadow->GetPipelineLayout());
-                    });
-            }
-
             const std::uint32_t usedMask = indirect->UsedTechniqueMask();
 
             // Per-technique lists together are the opaque camera set: one
@@ -667,10 +637,18 @@ namespace FREYA_NAMESPACE
             if (HasFlag(options->renderFlags, RenderFlags::Shadows) &&
                 shadow->GetVirtualShadowMap())
             {
+                shadow->Update(*lights, cameraPos);
+                deferred->CullLights(cmdPool, frameIndex);
+                const VirtualShadowMap::LightInputs lightInputs {
+                    LightServiceGpu::LightDataInfo(*lights, frameIndex),
+                    deferred->GetLightTileBuffer(),
+                    deferred->GetLightTileCountX(),
+                };
                 shadow->GetVirtualShadowMap()->Render(
                     cmdPool, *indirect, deferred->GetDepthImage(frameIndex),
-                    deferred->GetNormalImage(frameIndex), projection.view,
-                    projection.projection, vkExtent, reverseZ, frameIndex);
+                    deferred->GetNormalImage(frameIndex), lightInputs,
+                    projection.view, projection.projection, vkExtent,
+                    reverseZ, frameIndex);
             }
 
             auto ssaoImage = ssao ? ssao->GetOutputImage() : ssaoFallback;

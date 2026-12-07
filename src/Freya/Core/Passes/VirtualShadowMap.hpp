@@ -1,9 +1,9 @@
 #pragma once
 
 #include "Freya/Asset/BoneMatrixResources.hpp"
-#include "Freya/Core/Passes/VirtualShadowMapLayout.hpp"
 #include "Freya/Asset/MaterialDescriptorResources.hpp"
 #include "Freya/Core/LightService.hpp"
+#include "Freya/Core/Passes/VirtualShadowMapLayout.hpp"
 #include "Freya/Core/Vulkan/Buffer.hpp"
 #include "Freya/Core/Vulkan/CommandPool.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
@@ -24,18 +24,22 @@ namespace FREYA_NAMESPACE
     class IndirectDrawSystem;
 
     /**
-     * @brief Virtual shadow map for the directional light.
+     * @brief Virtual shadow maps for every shadowed light.
      *
-     * kVsmLevelCount clipmap levels centered on the camera, each a
-     * kVsmVirtualSize^2 virtual depth map in kVsmPageSize^2 pages. Every
-     * frame the visible pixels request the pages they need; requested pages
-     * get a physical page from a fixed pool and are rendered once, then
-     * stay cached until they scroll out, go unused, or a caster moves over
-     * them. Casters are rasterized only inside the dirty pages of each
-     * level (one indirect draw for all levels).
+     * The sun gets kVsmLevelCount clipmap levels centered on the camera;
+     * each shadowed spot light one perspective view and each point light
+     * six (cube faces), with a mip chain of page grids, up to
+     * kVsmMaxLocalViews views chosen by distance to the camera. All levels
+     * share one page table and one physical page pool.
      *
-     * Needs the frame's depth and G-buffer normal, so it runs after the
-     * geometry pass and before lighting.
+     * Every frame the visible pixels request the pages they need; requested
+     * pages get a physical page and are rendered once, then stay cached
+     * until they scroll out, go unused, their light changes, or a caster
+     * moves over them. Casters are rasterized only inside the dirty pages
+     * of each level (one indirect draw for all levels).
+     *
+     * Needs the frame's depth, G-buffer normal and light tiles, so it runs
+     * after the geometry pass and the light culling, before lighting.
      */
     class VirtualShadowMap
     {
@@ -53,21 +57,38 @@ namespace FREYA_NAMESPACE
         VirtualShadowMap(const VirtualShadowMap&)            = delete;
         VirtualShadowMap& operator=(const VirtualShadowMap&) = delete;
 
-        /// The shadow-casting directional light, or nullptr for none.
-        void SetLight(const Light* sun, std::uint32_t lightId);
+        /**
+         * @brief Picks the shadowed lights for this frame: the first
+         * shadow-casting directional light, and the spot / point lights
+         * closest to the camera that fit the local view budget.
+         */
+        void SetLights(const LightService& lights, const glm::vec3& cameraPos,
+                       bool shadowsEnabled);
 
         /// Drops every cached page (next Render re-renders what it needs).
         void InvalidateAll() { mResetPending = true; }
+
+        /// Light tiles of the frame (DeferredCompressedPass::CullLights).
+        struct LightInputs
+        {
+            vk::DescriptorBufferInfo lightData; ///< GpuLight array
+            vk::Buffer               tiles;
+            std::uint32_t            tileCountX = 0;
+        };
 
         void Render(const skr::Arc<CommandPool>& commandPool,
                     IndirectDrawSystem&          indirect,
                     const skr::Arc<Image>&       depthImage,
                     const skr::Arc<Image>&       normalImage,
-                    const glm::mat4& view, const glm::mat4& projection,
-                    vk::Extent2D extent, bool reverseZ,
-                    std::uint32_t frameIndex);
+                    const LightInputs& lightInputs, const glm::mat4& view,
+                    const glm::mat4& projection, vk::Extent2D extent,
+                    bool reverseZ, std::uint32_t frameIndex);
 
         [[nodiscard]] vk::DescriptorBufferInfo UniformInfo(
+            std::uint32_t frameIndex) const;
+        [[nodiscard]] vk::DescriptorBufferInfo LevelsInfo(
+            std::uint32_t frameIndex) const;
+        [[nodiscard]] vk::DescriptorBufferInfo LightViewsInfo(
             std::uint32_t frameIndex) const;
         [[nodiscard]] vk::DescriptorBufferInfo PageTableInfo() const;
         [[nodiscard]] vk::ImageView            PoolView() const
@@ -77,10 +98,32 @@ namespace FREYA_NAMESPACE
         /// Nearest sampler for gathering the pool (layout GENERAL).
         [[nodiscard]] vk::Sampler PoolSampler() const { return mSampler; }
 
-        /// Pool pages that could not be allocated last frame (debug).
         [[nodiscard]] std::uint32_t PoolPages() const { return mPoolPages; }
 
+        /// Local views in use this frame (debug / stats).
+        [[nodiscard]] std::uint32_t ActiveLocalViews() const;
+
       private:
+        /// Owner of a local view slot.
+        struct LocalView
+        {
+            std::uint32_t lightId = kVsmNoView; ///< kVsmNoView = free
+            std::uint32_t face    = 0;
+            bool          reset   = true;
+        };
+
+        /// Shadow-relevant state of a light with local views.
+        struct LocalLight
+        {
+            std::uint32_t lightId = 0;
+            std::uint32_t base    = 0; ///< first view slot
+            std::uint32_t views   = 0; ///< 1 spot, 6 point
+            glm::vec3     position {};
+            glm::vec3     direction {};
+            float         outerCutoff = 0.0f;
+            float         range       = 0.0f;
+        };
+
         void createBuffers();
         void createPool();
         void initPoolLayout(skr::ServiceProvider& serviceProvider);
@@ -89,7 +132,11 @@ namespace FREYA_NAMESPACE
         void writeFrameDescriptors(IndirectDrawSystem&    indirect,
                                    const skr::Arc<Image>& depthImage,
                                    const skr::Arc<Image>& normalImage,
+                                   const LightInputs&     lightInputs,
                                    std::uint32_t          frameIndex);
+        void writeLevels(const glm::vec2& cameraLight,
+                         const glm::mat4& lightView,
+                         std::uint32_t    frameIndex);
         void dispatch(vk::CommandBuffer cb, std::uint32_t mode,
                       std::uint32_t groupsX, std::uint32_t groupsY,
                       std::uint32_t frameIndex) const;
@@ -102,16 +149,27 @@ namespace FREYA_NAMESPACE
         std::uint32_t                         mPoolPages  = 0;
         std::uint32_t                         mMaxDraws   = 0;
 
-        // Light state.
+        // Sun.
         bool          mHasLight = false;
         glm::vec3     mLightDir { 0.0f, -1.0f, 0.0f };
         glm::vec3     mLastLightDir { 0.0f };
         std::uint32_t mLightId = 0;
-        bool          mResetPending   = true;
+
+        // Spot / point views.
+        std::array<LocalView, kVsmMaxLocalViews> mViews {};
+        std::vector<LocalLight>                  mLocalLights;
+        std::vector<std::uint32_t>               mLightViews; ///< by id
+
+        /// Resolution bias (log2) raised while the page pool runs out and
+        /// eased back when it has room, so pages never go missing for long.
+        float         mPoolLodBias       = 0.0f;
+        bool          mResetPending      = true;
         std::uint32_t mLastInstanceCount = ~0u;
         std::uint32_t mFrameCounter      = 0;
 
-        skr::Arc<Buffer> mUniforms; ///< VsmUniformBuffer ring
+        skr::Arc<Buffer> mUniforms;   ///< VsmUniformBuffer ring
+        skr::Arc<Buffer> mLevels;     ///< VsmLevelGpu ring
+        skr::Arc<Buffer> mLightViewTable; ///< light id -> view ring
         skr::Arc<Buffer> mPageTable;
         skr::Arc<Buffer> mPageAbs;
         skr::Arc<Buffer> mPageLastUsed;
@@ -121,6 +179,7 @@ namespace FREYA_NAMESPACE
         skr::Arc<Buffer> mDirtyList;
         skr::Arc<Buffer> mDraws;
         skr::Arc<Buffer> mDrawRecords;
+        skr::Arc<Buffer> mStatsReadback; ///< VsmState head per frame
 
         vk::Image        mPool;
         MemoryAllocation mPoolMemory {};
@@ -131,12 +190,12 @@ namespace FREYA_NAMESPACE
         vk::DescriptorPool             mDescriptorPool;
         std::vector<vk::DescriptorSet> mSets;
 
-        vk::PipelineLayout                      mComputeLayout;
-        std::array<vk::Pipeline, 8>             mComputePipelines {};
-        vk::PipelineLayout                      mRasterLayout;
-        vk::Pipeline                            mRasterPipeline;
-        vk::RenderPass                          mRenderPass;
-        vk::Framebuffer                         mFramebuffer;
+        vk::PipelineLayout          mComputeLayout;
+        std::array<vk::Pipeline, 8> mComputePipelines {};
+        vk::PipelineLayout          mRasterLayout;
+        vk::Pipeline                mRasterPipeline;
+        vk::RenderPass              mRenderPass;
+        vk::Framebuffer             mFramebuffer;
     };
 
 } // namespace FREYA_NAMESPACE

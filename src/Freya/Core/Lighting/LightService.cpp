@@ -12,6 +12,22 @@
 
 namespace FREYA_NAMESPACE
 {
+    float EffectiveLightRange(const Light& light)
+    {
+        if (light.type == LightType::Directional ||
+            light.type == LightType::Area)
+            return 0.0f;
+        if (light.range > 0.0f)
+            return light.range;
+        // radius / (d^2 + 1) * peak = cutoff  ->  d
+        constexpr float kAutoRangeCutoff = 0.01f;
+        const float     peak =
+            std::max({ light.color.r, light.color.g, light.color.b }) *
+            light.intensity * light.radius;
+        const float d2 = peak / kAutoRangeCutoff - 1.0f;
+        return d2 > 0.0f ? std::sqrt(d2) : 1e-3f;
+    }
+
     LightService::LightService(
         const skr::Arc<skr::ServiceProvider>& serviceProvider) :
         mImpl(std::make_unique<Impl>())
@@ -78,19 +94,6 @@ namespace FREYA_NAMESPACE
 
     namespace
     {
-        /// Radiance (color * intensity) below which the automatic range
-        /// cuts a light off; the shader window fades it out before that.
-        constexpr float kAutoRangeCutoff = 0.01f;
-
-        float AutoRange(const Light& light)
-        {
-            const float peak =
-                std::max({ light.color.r, light.color.g, light.color.b }) *
-                light.intensity * light.radius;
-            // radius / (d^2 + 1) * peak = cutoff  ->  d
-            const float d2 = peak / kAutoRangeCutoff - 1.0f;
-            return d2 > 0.0f ? std::sqrt(d2) : 1e-3f;
-        }
 
         bool IsGlobal(const LightType type)
         {
@@ -133,9 +136,7 @@ namespace FREYA_NAMESPACE
                         continue;
 
                     const float range =
-                        globalPass ? 0.0f
-                                   : (light.range > 0.0f ? light.range
-                                                         : AutoRange(light));
+                        globalPass ? 0.0f : EffectiveLightRange(light);
                     const bool castShadows =
                         shadowsEnabled &&
                         HasFlag(light.flags, LightFlags::CastShadows);

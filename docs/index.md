@@ -160,25 +160,25 @@ freya.WithOptions([](fra::FreyaOptionsBuilder& freyaOptions) {
 | `ambientIntensity` | `float` | `0.03f` | Flat ambient fill |
 | `renderFlags` | `RenderFlags` | `Shadows \| Ssao \| Bloom` | Pipeline features (`SetEnableShadows/Ssao/Bloom()` / `WithReverseZ()`) |
 | `shadowCascadeCount` | `std::uint32_t` | `4` | Unused (sun uses the virtual shadow map) |
-| `shadowMapResolution` | `std::uint32_t` | `2048` | Shadow map resolution (square) |
-| `shadowBias` | `float` | `0.002f` | Depth bias when sampling shadows |
-| `shadowLightSize` | `float` | `0.03f` | World-space penumbra radius hint |
-| `shadowMaxSoftness` | `float` | `8.0f` | Soft-shadow kernel clamp (texels) |
+| `shadowMapResolution` | `std::uint32_t` | `2048` | Unused (virtual shadow maps) |
+| `shadowBias` | `float` | `0.002f` | Unused (VSM biases scale with texel size) |
+| `shadowLightSize` | `float` | `0.03f` | Unused |
+| `shadowMaxSoftness` | `float` | `8.0f` | Unused |
 | `shadowMinVisibility` | `float` | `0.0f` | Minimum shadow visibility floor |
-| `maxSpotShadows` | `std::uint32_t` | `4` | Max concurrent spot shadow maps |
-| `maxPointShadows` | `std::uint32_t` | `2` | Max concurrent point cube shadows |
-| `shadowSampleCount` | `std::uint32_t` | `16` | Soft-shadow Poisson taps (1–16) |
+| `maxSpotShadows` | `std::uint32_t` | `4` | Unused (up to 64 VSM views, nearest lights first) |
+| `maxPointShadows` | `std::uint32_t` | `2` | Unused (a point light takes 6 VSM views) |
+| `shadowSampleCount` | `std::uint32_t` | `16` | < 9: 2x2 PCF; otherwise 4x4 tent PCF |
 | `shadowCascadeBlend` | `float` | `0.0f` | Unused |
 | `shadowCascadeDistance` | `float` | `80.0f` | Unused |
 | `shadowMaskResolutionDivisor` | `std::uint32_t` | `2` | Unused |
 | `shadowCascadeUpdatePeriod` | `std::uint32_t` | `2` | Unused |
-| `vsmPhysicalPages` | `std::uint32_t` | `2048` | Sun virtual shadow map page pool (64 KiB/page, 64–4096) |
+| `vsmPhysicalPages` | `std::uint32_t` | `2048` | Virtual shadow map page pool, shared by all lights (64 KiB/page, 64–4096) |
 | `vsmResolutionScale` | `float` | `1.0f` | VSM texel size vs. screen pixel (2 = half res) |
-| `shadowPointResolution` | `std::uint32_t` | `0` | Point cube face size (0 = map res / divisor) |
-| `shadowPointResolutionDivisor` | `std::uint32_t` | `2` | Point res divisor when absolute is 0 |
-| `shadowSpotResolution` | `std::uint32_t` | `0` | Spot map size (0 = map res / divisor) |
-| `shadowSpotResolutionDivisor` | `std::uint32_t` | `2` | Spot res divisor when absolute is 0 |
-| `shadowPointUpdatePeriod` | `std::uint32_t` | `2` | Rebuild point cubes every N frames |
+| `shadowPointResolution` | `std::uint32_t` | `0` | Unused |
+| `shadowPointResolutionDivisor` | `std::uint32_t` | `2` | Unused |
+| `shadowSpotResolution` | `std::uint32_t` | `0` | Unused |
+| `shadowSpotResolutionDivisor` | `std::uint32_t` | `2` | Unused |
+| `shadowPointUpdatePeriod` | `std::uint32_t` | `2` | Unused (pages are cached) |
 | `depthPrecision` | `DepthPrecision` | `Standard` | D24 default; `Low` for D16, `High` for D32F via `SetDepthPrecision()` / `SetHighPrecisionDepth()` |
 | `shaderRoot` | `std::string` | `./Resources/Shaders` | SPIR-V directory root |
 | `ssaoResolutionDivisor` | `std::uint32_t` | `2` | SSAO res = full / N (1,2,4) |

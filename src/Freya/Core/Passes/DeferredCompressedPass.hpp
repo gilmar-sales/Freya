@@ -181,6 +181,24 @@ namespace FREYA_NAMESPACE
 
         void EndLighting(const skr::Arc<CommandPool>& commandPool) const;
 
+        /**
+         * @brief Builds this frame's per-tile light lists from its depth.
+         * BeginLighting does it if nobody did; passes that need the lists
+         * earlier (the virtual shadow map) call it first.
+         */
+        void CullLights(const skr::Arc<CommandPool>& commandPool,
+                        std::uint32_t                frameIndex) const;
+
+        /// Per-tile light lists (valid after CullLights this frame).
+        [[nodiscard]] vk::Buffer GetLightTileBuffer() const
+        {
+            return mLightCull.tiles ? mLightCull.tiles->Get() : vk::Buffer {};
+        }
+        [[nodiscard]] std::uint32_t GetLightTileCountX() const
+        {
+            return mLightCull.tileCountX;
+        }
+
         void End(const skr::Arc<CommandPool> commandPool) const;
 
         void UpdateProjection(const ProjectionUniformBuffer& buffer,
@@ -257,9 +275,7 @@ namespace FREYA_NAMESPACE
         /// by UpdateProjection, consumed by the light culling dispatch.
         mutable std::vector<glm::mat4> mCullInvProjection;
         mutable std::vector<bool>      mCullPerspective;
-
-        void cullLights(const skr::Arc<CommandPool>& commandPool,
-                        std::uint32_t                frameIndex) const;
+        mutable bool                   mLightsCulled = false;
 
         static const char* GetSubpassLabel(std::uint32_t subpass);
         static DebugRegion GetSubpassRegion(std::uint32_t subpass);

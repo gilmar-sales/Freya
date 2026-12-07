@@ -132,7 +132,7 @@ light and bone upload windows.
 
 Default order:
 
-`GpuAnim → Pick → Shadow → DeferredGeometry → Ssao → VirtualShadow → Lighting → Translucent → BillboardVfx → Bloom → Composite → BillboardUi → ModelPreview → ScreenUi → DebugDraw`
+`GpuAnim → Pick → DeferredGeometry → Ssao → VirtualShadow → Lighting → Translucent → BillboardVfx → Bloom → Composite → BillboardUi → ModelPreview → ScreenUi → DebugDraw`
 
 ```cpp
 #include <Freya/Advanced.hpp>
@@ -336,8 +336,8 @@ point / spot.
 - `tangentRange` — xyz area tangent, w range (0 = unbounded)
 - `idPad` — x stable light id (`LightHandle` index), used to match shadow slots
 
-Set `Light::castShadows = true` on directional / spot / point lights that should
-write shadow maps. Area lights never cast shadows. Shadow budgets and quality
+Set `LightFlags::CastShadows` on directional / spot / point lights that should
+cast shadows (virtual shadow maps). Area lights never cast shadows. Shadow budgets and quality
 come from `FreyaOptions` (see Shadows below).
 
 ### Usage
@@ -435,56 +435,56 @@ Configure with `SetIblIntensity` / `SetEnvironmentMapPath` on
 
 ## Shadows
 
-| Target | Technique | Limit |
-|--------|-----------|--------|
-| Directional | Virtual shadow map (clipmap, cached pages) | first shadow-casting directional light |
-| Spot | Perspective depth map (2D array) | `maxSpotShadows` (0–4) |
-| Point | Cube array (multiview 6 faces) | `maxPointShadows` (0–2) |
+Every shadowed light uses a **virtual shadow map** (`VirtualShadowMap`,
+owned by `ShadowPass`), rendered in the `VirtualShadow` frame stage after
+the geometry pass and the light culling, because it needs the frame's
+depth, normals and light tiles.
 
-### Directional: virtual shadow map
+| Light | Virtual map | Budget |
+|-------|-------------|--------|
+| Directional | 12 camera-centered clipmap levels, `8 m · 2^k` wide, 64×64 pages each (8192²) | first shadow-casting directional light |
+| Spot | one perspective view, mips of 32×32 … 1×1 pages (4096² at mip 0) | 1 view |
+| Point | six cube-face views, same mip chain | 6 views |
 
-`VirtualShadowMap` (owned by `ShadowPass`) shadows the first enabled,
-shadow-casting directional light. It runs in the `VirtualShadow` frame
-stage, after the geometry pass, because it needs the frame's depth:
+Up to 64 spot/point views per frame go to the shadow-casting lights
+nearest the camera (a light reaching the camera first). A light keeps its
+view slots while it stays selected, so its cached pages survive.
 
-- 12 clipmap levels centered on the camera; level *k* covers
-  `8 m · 2^k` and is an 8192² virtual depth map split into 64×64 pages of
-  128² texels. Each pixel picks the coarsest level whose texels are no
-  larger than its own footprint (`vsmResolutionScale` scales that).
-- Visible, sun-facing pixels **mark** the pages their filter reads. Marked
-  pages get a physical page from a fixed pool (`vsmPhysicalPages`, default
-  2048 × 64 KiB = 128 MiB) and are rendered once.
-- Pages stay **cached** across frames. A page is re-rendered only when
-  a shadow caster moved over it (or is skinned), the clipmap scrolled it
-  out, or it went unused for a while. Changing the sun direction or the
-  instance set drops the whole cache.
-- Casters are drawn with one indirect draw for all levels, clipped to the
-  dirty pages of each level; the fragment shader `atomicMin`s depth into
-  the physical page.
-- Lighting samples it with a 4×4-texel tent PCF; a page that is not
-  resident falls back to a coarser level.
+How it works:
 
-### Spot and point
+- Visible pixels **mark** the pages their filter reads: the sun's level
+  that matches the pixel footprint, and for each shadowed spot/point light
+  in the pixel's light tile, its view (cube face) and mip.
+- Marked pages get a physical 128² page from one pool shared by all lights
+  (`vsmPhysicalPages`, default 2048 × 64 KiB = 128 MiB) and are rendered
+  once.
+- Pages stay **cached**. A page is re-rendered only when a caster moved
+  over it (or is skinned), the clipmap scrolled it out, it went unused for
+  a while, or its light moved / turned / grew its range. Changing the sun
+  direction or the instance set drops the whole cache.
+- Casters are drawn with one indirect draw for all levels and views,
+  clipped to the dirty pages of each; the fragment shader `atomicMin`s
+  depth into the physical page.
+- If the pool runs out of pages, every shadow's resolution is lowered a
+  little (feedback from the failed allocations) and raised again slowly
+  once the pool has room, so pages do not stay missing. Spot / point views
+  use one texel per two pixels; the sun one per pixel.
+- Lighting filters with a 4×4 tent PCF (`shadowSampleCount` < 9: a 2×2
+  PCF); a page that is not resident falls back to a coarser level or mip.
 
-`ShadowPass` renders spot/point maps before deferred geometry. Spot/point
-map size defaults to `shadowMapResolution` / divisor. Point cubes rebuild
-every `shadowPointUpdatePeriod` frames when the light is stable.
+Configure via `FreyaOptionsBuilder` (`SetShadowQuality` presets or
+`SetShadowSampleCount`, `SetShadowMinVisibility`) and `FreyaOptions`
+(`vsmPhysicalPages`, `vsmResolutionScale`). `Off` clears
+`RenderFlags::Shadows`; lighting then ignores `castShadows`.
 
-Configure via `FreyaOptionsBuilder`: `SetShadowQuality` presets
-(`Off` / `Low` / `Medium` / `High` / `Ultra`) or individual setters
-(`SetShadowMapResolution`, `SetShadowBias`, `SetMaxSpotShadows`,
-`SetMaxPointShadows`, `SetShadowSampleCount`,
-`SetShadowPointResolutionDivisor`, `SetShadowSpotResolutionDivisor`,
-`SetShadowPointUpdatePeriod`). `Off` skips shadows entirely
-(`RenderFlags::Shadows` cleared); lighting then ignores `castShadows`.
+The shadow-map options of the previous renderer (`shadowMapResolution`,
+`shadowBias`, `shadowLightSize`, `shadowMaxSoftness`, `maxSpotShadows`,
+`maxPointShadows`, the cascade / mask / spot / point resolution and update
+options) and `RenderFlags::ShadowMask` are kept for source compatibility but
+no longer have any effect.
 
-The cascade options (`shadowCascadeCount`, `shadowCascadeDistance`,
-`shadowCascadeBlend`, `shadowCascadeUpdatePeriod`),
-`shadowMaskResolutionDivisor` and `RenderFlags::ShadowMask` are kept for
-source compatibility but no longer have any effect.
-
-Lighting binds the shadow UBO and spot / point maps (11, 13, 14) and the
-virtual shadow map's uniforms, page table and pool (21–24).
+Lighting binds the virtual shadow map's uniforms, page table, pool,
+levels and light-to-view table (21–26).
 
 ## DeferredCompressedPass (internal, src-only)
 

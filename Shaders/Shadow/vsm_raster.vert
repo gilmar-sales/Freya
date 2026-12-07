@@ -2,10 +2,12 @@
 #extension GL_GOOGLE_include_directive : require
 #extension GL_ARB_shader_draw_parameters : require
 
-// Renders one caster into one VSM clipmap level. Each indirect draw has a
-// record (gl_DrawIDARB) with its level and the rect of dirty pages it may
-// touch; clip distances keep rasterization inside that rect, so a large
-// caster only costs fragments where pages actually need re-rendering.
+// Renders one caster into one VSM level (a sun clipmap level or a mip of a
+// spot / point view). Each indirect draw has a record (gl_DrawIDARB) with
+// its level and the rect of dirty pages it may touch; clip distances keep
+// rasterization inside that rect, so a large caster only costs fragments
+// where pages actually need re-rendering. A level whose virtual size is
+// smaller than the 8192^2 viewport is mapped onto its top-left corner.
 
 #include "Include/vsm.inc"
 
@@ -14,6 +16,11 @@ layout(std140, set = 2, binding = 0) uniform VsmBuffer
     VSM_UNIFORM_BODY
 }
 vsm;
+
+layout(std430, set = 2, binding = 17) readonly buffer VsmLevels
+{
+    VsmLevel vsmLevels[];
+};
 
 layout(std430, set = 2, binding = 16) readonly buffer DrawRecordBuffer
 {
@@ -67,24 +74,31 @@ void main()
     uint  level  = record.x;
 
     vec3 world = (inModel * vec4(SkinPosition(inInstanceIds.w), 1.0)).xyz;
-    vec2 light = (vsm.lightView * vec4(world, 1.0)).xy;
+    vec4 clip  = vsmLevels[level].viewProj * vec4(world, 1.0);
 
-    float windowWorld = vsm.levels[level].origin.z * float(kVsmVirtualSize);
-    vec2  ndc = (light - vsm.levels[level].origin.xy) / windowWorld * 2.0 - 1.0;
-    gl_Position = vec4(ndc, 0.5, 1.0);
+    // Level NDC -> raster NDC: the level covers `scale` of the viewport.
+    // Affine in clip space, so it stays correct for perspective views.
+    float levelSize = float(vsmLevels[level].info.x * int(kVsmPageSize));
+    float scale     = levelSize / float(kVsmRasterSize);
+    vec2  xy        = scale * (clip.xy + clip.w) - clip.w;
+    gl_Position     = vec4(xy, 0.5 * clip.w, clip.w);
 
-    // Dirty page rect in NDC: [x0, x1 + 1) pages.
-    vec4 rect = vec4(float(record.y & 0xFFu), float((record.y >> 8u) & 0xFFu),
-                     float((record.y >> 16u) & 0xFFu) + 1.0,
-                     float(record.y >> 24u) + 1.0) /
-                    float(kVsmPagesPerAxis) * 2.0 -
+    // Dirty page rect, [x0, x1 + 1) pages, in raster NDC.
+    vec4 pages = vec4(float(record.y & 0xFFu), float((record.y >> 8u) & 0xFFu),
+                      float((record.y >> 16u) & 0xFFu) + 1.0,
+                      float(record.y >> 24u) + 1.0);
+    vec4 rect  = pages * float(kVsmPageSize) / float(kVsmRasterSize) * 2.0 -
                 1.0;
-    gl_ClipDistance[0] = ndc.x - rect.x;
-    gl_ClipDistance[1] = rect.z - ndc.x;
-    gl_ClipDistance[2] = ndc.y - rect.y;
-    gl_ClipDistance[3] = rect.w - ndc.y;
+    gl_ClipDistance[0] = xy.x - rect.x * clip.w;
+    gl_ClipDistance[1] = rect.z * clip.w - xy.x;
+    gl_ClipDistance[2] = xy.y - rect.y * clip.w;
+    gl_ClipDistance[3] = rect.w * clip.w - xy.y;
 
-    outLightDepth = dot(world, vsm.lightDir.xyz);
+    if (vsmLevels[level].info.z == kVsmLevelDirectional)
+        outLightDepth = dot(world, vsm.lightDir.xyz);
+    else
+        outLightDepth = dot(world - vsmLevels[level].origin.xyz,
+                            vsmLevels[level].axis.xyz);
     outTexCoord   = inTexCoord;
     outMaterialId = inInstanceIds.x;
     outLevel      = level;

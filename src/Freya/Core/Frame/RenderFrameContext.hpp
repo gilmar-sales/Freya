@@ -84,8 +84,6 @@ namespace FREYA_NAMESPACE
         std::function<void()> executePickDraws;
         /// Several culls behind one barrier pair (see DispatchCullBatch).
         std::function<void(std::span<const CullRequest>)> dispatchCullBatch;
-        /// Draws one dedicated shadow list with the active layout override.
-        std::function<void(std::uint32_t shadowList)> executeShadowDraws;
         std::function<void()>                         buildHiZ;
         std::function<void(std::uint32_t, const skr::Arc<Image>&, bool)>
                                           beginComposite;

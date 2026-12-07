@@ -84,11 +84,8 @@ namespace FREYA_NAMESPACE
     }
 
     std::uint32_t IndirectDrawSystem::listIndex(
-        const std::uint32_t techniqueFilter, const std::uint32_t shadowList)
+        const std::uint32_t techniqueFilter)
     {
-        if (shadowList != kNoShadowList)
-            return 1u + kMaxMaterialTechniques +
-                   std::min(shadowList, kShadowDrawLists - 1u);
         if (techniqueFilter == kTechniqueFilterAll)
             return 0u;
         return 1u + std::min(techniqueFilter, kMaxMaterialTechniques - 1u);
@@ -809,7 +806,7 @@ namespace FREYA_NAMESPACE
         for (const auto& request : requests)
         {
             const auto list =
-                listIndex(request.techniqueFilter, request.shadowList);
+                listIndex(request.techniqueFilter);
             const auto bit = 1u << list;
             if ((usedLists & bit) != 0)
             {
@@ -1303,14 +1300,6 @@ namespace FREYA_NAMESPACE
     {
         executeList(listIndex(techniqueFilter), bindMaterials, pipelineLayout,
                     culling);
-    }
-
-    void IndirectDrawSystem::ExecuteShadowDraws(
-        const std::uint32_t shadowList, const bool bindMaterials,
-        const vk::PipelineLayout pipelineLayout, const DrawCulling culling)
-    {
-        executeList(listIndex(kTechniqueFilterAll, shadowList), bindMaterials,
-                    pipelineLayout, culling);
     }
 
     IndirectDrawSystem::SceneGpuView IndirectDrawSystem::PrepareSceneGpuView()

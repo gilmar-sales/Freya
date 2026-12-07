@@ -53,23 +53,7 @@ layout(set = 0, binding = 8) uniform sampler2D brdfLUT;
 layout(set = 0, binding = 9) uniform sampler2D ltcMatrixMap;
 layout(set = 0, binding = 10) uniform sampler2D ltcAmplMap;
 
-layout(set = 0, binding = 11) uniform ShadowBuffer
-{
-    mat4 cascadeViewProj[4];
-    vec4 cascadeSplits;
-    vec4 params; // x=bias y=normalBias(texels) z=cascadeCount w=softScale
-    mat4 spotViewProj[4];
-    vec4 spotLightIndex;
-    vec4 pointLightPosFar[2];
-    vec4 pointLightIndex;
-    vec4 reverseZ; // x=Reverse-Z y=cascadeRes z=cascadeBlend w=useMask
-    vec4 pcss;     // x=lightSize(world) y=maxSoft(texels) z=minVis w=tapCount
-    vec4 cascadeTexelSize; // world-space texel size per cascade
-}
-shadows;
 
-layout(set = 0, binding = 13) uniform sampler2DArrayShadow spotShadowMap;
-layout(set = 0, binding = 14) uniform samplerCubeArrayShadow pointShadowMap;
 layout(set = 0, binding = 15) uniform sampler2D inSsao;
 layout(set = 0, binding = 16) uniform sampler2D inVelocity;
 layout(set = 0, binding = 17) uniform sampler2D directionalShadowMask;
@@ -83,7 +67,7 @@ layout(push_constant) uniform LightingPush
 {
     uint debugMode;  // DeferredDebugView (0 = lit)
     uint tileCountX; // light tiles per row
-    uint _pad1;
+    uint reverseZ;   // 1 = Reverse-Z depth
     uint _pad2;
 }
 push;
@@ -92,7 +76,7 @@ layout(location = 0) out vec4 outColor;
 
 vec2 gLightingUV;
 
-// Sun shadows: virtual shadow map (see vsm.inc).
+// Shadows: virtual shadow maps for every light (see vsm.inc).
 #define VSM_SAMPLING
 #include "Include/vsm.inc"
 
@@ -110,7 +94,18 @@ layout(std430, set = 0, binding = 22) readonly buffer VsmPageTable
 layout(set = 0, binding = 23, r32ui) readonly uniform uimage2D vsmPool;
 layout(set = 0, binding = 24) uniform usampler2D vsmPoolTex;
 
+layout(std430, set = 0, binding = 25) readonly buffer VsmLevels
+{
+    VsmLevel vsmLevels[];
+};
+
+layout(std430, set = 0, binding = 26) readonly buffer VsmLightViews
+{
+    uint vsmLightViews[];
+};
+
 #include "Include/vsm_lookup.inc"
+
 
 #define PBR_WITH_SHADOWS
 #define FREYA_IBL_SH
@@ -202,7 +197,7 @@ void main()
 {
     gLightingUV    = inUV;
     float depth    = texture(inDepth, inUV).r;
-    bool  reverseZ = shadows.reverseZ.x > 0.5;
+    bool  reverseZ = push.reverseZ != 0u;
     bool  sky      = reverseZ ? (depth <= 1e-6) : (depth >= 0.999999);
 
     // DeferredDebugView — LDR output, composite skips ACES.
