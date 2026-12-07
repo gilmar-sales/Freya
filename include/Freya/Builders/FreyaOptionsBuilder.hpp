@@ -222,6 +222,20 @@ namespace FREYA_NAMESPACE
 
         FreyaOptionsBuilder& SetShaderRoot(const std::string& shaderRoot);
 
+        /**
+         * @brief GLSL source tree compiled at runtime in place of the
+         * matching `.spv` under the shader root (see
+         * FreyaOptions::shaderSourceRoot).
+         */
+        FreyaOptionsBuilder& SetShaderSourceRoot(
+            const std::string& shaderSourceRoot);
+
+        /**
+         * @brief Rebuild pipelines when a loaded shader file changes
+         * (see FreyaOptions::shaderHotReload).
+         */
+        FreyaOptionsBuilder& SetShaderHotReload(bool enabled = true);
+
         FreyaOptionsBuilder& SetEnableShadows(bool enable);
 
         FreyaOptionsBuilder& SetEnableSsao(bool enable);

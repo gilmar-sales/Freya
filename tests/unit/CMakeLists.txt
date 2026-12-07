@@ -24,6 +24,9 @@ target_include_directories(FreyaTests PRIVATE
 
 target_link_libraries(FreyaTests PRIVATE GTest::gtest_main Freya::Freya)
 target_precompile_headers(FreyaTests PRIVATE <Freya/Config.hpp>)
+# ShaderCompilerSpec compiles every stock GLSL shader through the runtime path.
+target_compile_definitions(FreyaTests PRIVATE
+        FREYA_SHADER_SOURCE_DIR="${PROJECT_SOURCE_DIR}/Shaders")
 
 gtest_discover_tests(FreyaTests PROPERTIES LABELS "unit")
 

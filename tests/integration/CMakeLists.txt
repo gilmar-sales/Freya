@@ -12,7 +12,7 @@ if (NOT TARGET nlohmann_json::nlohmann_json)
             GIT_REPOSITORY https://github.com/nlohmann/json.git
             GIT_TAG v3.11.3
             GIT_SHALLOW TRUE)
-    FetchContent_MakeAvailable(nlohmann_json)
+    freya_make_available(nlohmann_json)
 endif ()
 
 add_executable(FreyaGpuTests

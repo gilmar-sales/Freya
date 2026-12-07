@@ -224,6 +224,17 @@ namespace FREYA_NAMESPACE
         DepthPrecision depthPrecision = DepthPrecision::Standard;
 
         std::string shaderRoot = "./Resources/Shaders";
+        /// GLSL source tree mirroring shaderRoot (e.g. the repo's
+        /// `Shaders/`). When set, a request for `<shaderRoot>/X/y.frag.spv`
+        /// compiles `<shaderSourceRoot>/X/y.frag` at runtime if that file
+        /// exists. Empty = load SPIR-V as built. Process-wide: read from
+        /// the options the application starts with.
+        std::string shaderSourceRoot;
+        /// Watch every loaded shader (GLSL sources, their includes and
+        /// `.spv` files) and rebuild the renderers' pipelines when one
+        /// changes and recompiles cleanly. Process-wide like
+        /// shaderSourceRoot.
+        bool shaderHotReload = false;
 
         /// Screen-space diameter (px) at which cull keeps LOD0. Lower =
         /// switch to coarser LODs sooner.

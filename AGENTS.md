@@ -14,9 +14,12 @@
   | SDL3 | `release-3.4.16` | root `CMakeLists.txt` |
   | glm | `1.0.3` | root `CMakeLists.txt` |
   | assimp | `v6.0.5` | root `CMakeLists.txt` |
-  | skirnir | `v0.24.0` | root `CMakeLists.txt` |
+  | skirnir | `v0.25.0` | root `CMakeLists.txt` |
   | meshoptimizer | `v0.25` | root `CMakeLists.txt` |
   | VMA (VulkanMemoryAllocator) | `v3.4.0` | root `CMakeLists.txt` |
+  | shaderc | `v2026.4` | `cmake/FetchShaderc.cmake` |
+  | glslang / SPIRV-Tools | `vulkan-sdk-1.4.363.0` | `cmake/FetchShaderc.cmake` |
+  | SPIRV-Headers | `04fd3caa` (shaderc DEPS pin) | `cmake/FetchShaderc.cmake` |
   | Dear ImGui | `v1.91.8` | `Examples/Common/CMakeLists.txt` |
   | nlohmann_json | `v3.11.3` | `Examples/Common/CMakeLists.txt`, `tests/integration/CMakeLists.txt` |
   | googletest | `v1.17.0` | `tests/CMakeLists.txt` |
@@ -24,6 +27,11 @@
   | stb_image.h / stb_truetype.h | vendored in `src/Freya/Vendor/` | — |
 
 - Static library only (`BUILD_SHARED_LIBS OFF`).
+- Fetch dependencies with `freya_make_available(<name>)` (`cmake/FreyaDependencies.cmake`),
+  not `FetchContent_MakeAvailable`. In Debug it builds the dependency with `-O2 -g0`
+  (assimp 315 → 29 MB, example executables ~430 → ~260 MB). Freya, tests and examples
+  keep full Debug flags. Opt out with `-DFREYA_OPTIMIZE_DEPENDENCIES=OFF`, or keep
+  one dependency debuggable with `-DFREYA_DEBUGGABLE_DEPENDENCIES=skirnir`.
 - `build/` is the active build directory and is git-ignored (`.gitignore:1`).
   A fresh clone has no `build/`; create it with CMake.
 - Configure and build: `cmake -B build -S . -G Ninja && cmake --build build --parallel`.
@@ -33,7 +41,11 @@
   (`FREYA_BUILD_EXAMPLES`); tests too (`FREYA_BUILD_TESTS`); benchmarks are off by
   default (`FREYA_BUILD_BENCHMARKS`).
 - CI (`.github/workflows/cmake-multi-platform.yml`) builds Ubuntu and Windows in
-  **Debug only**, then runs `ctest`. Linux needs the X11/Wayland dev packages listed
+  **Debug only**, then runs `ctest`. Compiles are cached with ccache
+  (`hendrikmuhs/ccache-action`, one cache per OS). The root `CMakeLists.txt` uses
+  ccache as the compiler launcher when it is on `PATH`, passing the PCH
+  `sloppiness` it needs (ccache >= 4.8). `CMAKE_CXX_SCAN_FOR_MODULES` defaults to
+  `OFF`: nothing uses C++20 modules, and the scan makes compiles uncacheable. Linux needs the X11/Wayland dev packages listed
   in the workflow. macOS, Clang and MSVC are not built.
 - `compile_commands.json` is written to `build/` (`CMAKE_EXPORT_COMPILE_COMMANDS ON`).
 - Validation layers are enabled in Debug and disabled when `NDEBUG` is defined
@@ -58,6 +70,15 @@
   changed sources are recompiled. Edit the GLSL and rebuild.
 - If `glslc` is missing, a warning is emitted and the sources are copied as-is at
   configure time. There is no precompiled `.spv` fallback.
+- Runtime compilation: `FREYA_ENABLE_SHADER_COMPILER` (default `ON`) builds
+  shaderc from source (`cmake/FetchShaderc.cmake`) and links it `PRIVATE` into `Freya`. Public API:
+  `fra::ShaderCompiler` (`include/Freya/Asset/ShaderCompiler.hpp`). Every
+  `ShaderModuleBuilder` load goes through the private `ShaderLibrary`
+  (`src/Freya/Asset/`), which accepts `.spv` or GLSL paths, caches SPIR-V and
+  drives hot reload (`FreyaOptions::shaderSourceRoot` / `shaderHotReload`,
+  polled in `AbstractApplication::Run`). See `docs/shaders.md`.
+- Examples opt into hot reload with `FREYA_SHADER_HOT_RELOAD=1`
+  (IndustrialPipeLamp, CellBulbasaur; `FreyaExamples/ShaderHotReload.hpp`).
 - The `Shaders` target is a dependency of `Freya`, so shaders build before the library.
 - Shader variants (12 directories under `Shaders/`): `Anim/`, `Billboard/`, `Cell/`,
   `Debug/`, `DeferredCompressed/`, `GpuDriven/`, `Include/`, `Material/`, `Pick/`,
@@ -69,7 +90,7 @@
 
 ## Tests
 
-- Test sources: 38 `*Spec.cpp` files under `tests/unit/` and `tests/integration/`.
+- Test sources: 39 `*Spec.cpp` files under `tests/unit/` and `tests/integration/`.
   The unit tests (`tests/README.md`) do **not** create a window, Vulkan device or
   GPU resources.
 - Unit tests:
@@ -150,6 +171,6 @@
 - `FreyaOptions` fields: title, dimensions, `windowFlags` (VSync/Fullscreen),
   `sampleCount`, `frameCount`, `clearColor`, `drawDistance`, `maxLights`, `renderFlags`
   (Shadows, Ssao, Bloom, ReverseZ, ShadowMask), `animFlags` (Lod, QuantizeJoints)
-  and `shaderRoot`.
+  `shaderRoot`, `shaderSourceRoot` and `shaderHotReload`.
 - Application code includes `<Freya/Freya.hpp>`.
 </content>
