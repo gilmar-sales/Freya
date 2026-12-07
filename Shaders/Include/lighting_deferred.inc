@@ -1,6 +1,8 @@
 // Shared deferred lighting body. Define FREYA_CEL_LIGHTING before include
 // for gbuffer_cell cel banding (PBR.a > 0.5 marks cel, not clearcoat).
 
+#include "Include/light_data.inc"
+
 layout(location = 0) in vec2 inUV;
 
 layout(set = 0, binding = 0) uniform sampler2D inDepth;
@@ -23,18 +25,27 @@ camera;
 
 layout(set = 0, binding = 5) uniform LightBuffer
 {
-    vec4  lightPositions[FREYA_MAX_LIGHTS];
-    vec4  lightColorsAndRadius[FREYA_MAX_LIGHTS];
-    vec4  lightDirectionsAndCutoff[FREYA_MAX_LIGHTS];
-    vec4  lightOuterCutoffAndIntensity[FREYA_MAX_LIGHTS];
-    vec4  lightAreaTangents[FREYA_MAX_LIGHTS];
     vec4  viewPosition;
     vec4  cameraForward;
-    uint  lightCount;
+    uint  lightCount;       // packed lights in lightData
+    uint  globalLightCount; // [0, global): directional + area, never culled
     float iblIntensity;
     float exposure;
 }
 lights;
+
+layout(std430, set = 0, binding = 19) readonly buffer LightDataBuffer
+{
+    GpuLight items[];
+}
+lightData;
+
+// Per-tile point/spot lists from light_cull.comp (see light_data.inc).
+layout(std430, set = 0, binding = 20) readonly buffer LightTileBuffer
+{
+    uint data[];
+}
+lightTiles;
 
 layout(set = 0, binding = 6) uniform sampler2D irradianceMap;
 layout(set = 0, binding = 7) uniform sampler2D prefilterMap;
@@ -42,24 +53,7 @@ layout(set = 0, binding = 8) uniform sampler2D brdfLUT;
 layout(set = 0, binding = 9) uniform sampler2D ltcMatrixMap;
 layout(set = 0, binding = 10) uniform sampler2D ltcAmplMap;
 
-layout(set = 0, binding = 11) uniform ShadowBuffer
-{
-    mat4 cascadeViewProj[4];
-    vec4 cascadeSplits;
-    vec4 params; // x=bias y=normalBias(texels) z=cascadeCount w=softScale
-    mat4 spotViewProj[4];
-    vec4 spotLightIndex;
-    vec4 pointLightPosFar[2];
-    vec4 pointLightIndex;
-    vec4 reverseZ; // x=Reverse-Z y=cascadeRes z=cascadeBlend w=useMask
-    vec4 pcss;     // x=lightSize(world) y=maxSoft(texels) z=minVis w=tapCount
-    vec4 cascadeTexelSize; // world-space texel size per cascade
-}
-shadows;
 
-layout(set = 0, binding = 12) uniform sampler2DArrayShadow cascadeShadowMap;
-layout(set = 0, binding = 13) uniform sampler2DArrayShadow spotShadowMap;
-layout(set = 0, binding = 14) uniform samplerCubeArrayShadow pointShadowMap;
 layout(set = 0, binding = 15) uniform sampler2D inSsao;
 layout(set = 0, binding = 16) uniform sampler2D inVelocity;
 layout(set = 0, binding = 17) uniform sampler2D directionalShadowMask;
@@ -71,9 +65,9 @@ layout(set = 0, binding = 18) uniform IrradianceShBuffer
 
 layout(push_constant) uniform LightingPush
 {
-    uint debugMode; // DeferredDebugView (0 = lit)
-    uint _pad0;
-    uint _pad1;
+    uint debugMode;  // DeferredDebugView (0 = lit)
+    uint tileCountX; // light tiles per row
+    uint reverseZ;   // 1 = Reverse-Z depth
     uint _pad2;
 }
 push;
@@ -81,6 +75,37 @@ push;
 layout(location = 0) out vec4 outColor;
 
 vec2 gLightingUV;
+
+// Shadows: virtual shadow maps for every light (see vsm.inc).
+#define VSM_SAMPLING
+#include "Include/vsm.inc"
+
+layout(std140, set = 0, binding = 21) uniform VsmBuffer
+{
+    VSM_UNIFORM_BODY
+}
+vsm;
+
+layout(std430, set = 0, binding = 22) readonly buffer VsmPageTable
+{
+    uint vsmPages[];
+};
+
+layout(set = 0, binding = 23, r32ui) readonly uniform uimage2D vsmPool;
+layout(set = 0, binding = 24) uniform usampler2D vsmPoolTex;
+
+layout(std430, set = 0, binding = 25) readonly buffer VsmLevels
+{
+    VsmLevel vsmLevels[];
+};
+
+layout(std430, set = 0, binding = 26) readonly buffer VsmLightViews
+{
+    uint vsmLightViews[];
+};
+
+#include "Include/vsm_lookup.inc"
+
 
 #define PBR_WITH_SHADOWS
 #define FREYA_IBL_SH
@@ -96,6 +121,64 @@ vec3 ReconstructWorldPos(vec2 uv, float depth)
     vec4 clip  = vec4(uv * 2.0 - 1.0, depth, 1.0);
     vec4 world = camera.invViewProjection * clip;
     return world.xyz / world.w;
+}
+
+// Lights touching this pixel: the global ones (directional, area), then
+// the point/spot lights light_cull.comp kept for the pixel's 16x16 tile.
+uint gTileBase;
+
+uint LoadLightTile()
+{
+    gTileBase = LightTileBase(uvec2(gl_FragCoord.xy), push.tileCountX);
+    return lights.globalLightCount +
+           min(lightTiles.data[gTileBase], kMaxLightsPerTile);
+}
+
+uint PixelLightIndex(uint n)
+{
+    if (n < lights.globalLightCount)
+        return n;
+    uint k    = n - lights.globalLightCount;
+    uint pair = lightTiles.data[gTileBase + 1u + (k >> 1u)];
+    return ((k & 1u) == 0u) ? (pair & 0xFFFFu) : (pair >> 16u);
+}
+
+vec3 ShadeLight(uint i, vec3 fragPos, vec3 N, vec3 V, vec3 albedo,
+                float roughness, float metalness, vec3 F0, bool receiveShadow,
+                float coatSpecAtten, bool hasCoat, float coatRoughness,
+                float clearcoat)
+{
+    GpuLight light     = lightData.items[i];
+    float    lightType = light.positionType.w;
+    vec3     result;
+    if (lightType >= 2.5)
+    {
+        result = calculateAreaLight(
+            light.positionType.xyz, light.colorRadius.rgb,
+            light.directionInner.xyz, light.tangentRange.xyz,
+            light.outerIntensity.x, light.outerIntensity.z,
+            light.outerIntensity.y, fragPos, N, V, albedo, roughness,
+            metalness, F0, coatSpecAtten);
+    }
+    else
+    {
+        result = calculateLight(
+            int(i), light.positionType.xyz, lightType, light.colorRadius.rgb,
+            light.colorRadius.w, light.tangentRange.w,
+            light.directionInner.xyz, light.directionInner.w,
+            light.outerIntensity.x, light.outerIntensity.y, fragPos, N, V,
+            albedo, roughness, metalness, F0, receiveShadow, coatSpecAtten);
+    }
+    if (hasCoat)
+    {
+        result += calculateClearcoatLight(
+            light.positionType.xyz, lightType, light.colorRadius.rgb,
+            light.colorRadius.w, light.tangentRange.w,
+            light.directionInner.xyz, light.directionInner.w,
+            light.outerIntensity.x, light.outerIntensity.y, fragPos, N, V,
+            coatRoughness, clearcoat);
+    }
+    return result;
 }
 
 // Linearize depth for visualization (works for Reverse-Z and standard).
@@ -114,7 +197,7 @@ void main()
 {
     gLightingUV    = inUV;
     float depth    = texture(inDepth, inUV).r;
-    bool  reverseZ = shadows.reverseZ.x > 0.5;
+    bool  reverseZ = push.reverseZ != 0u;
     bool  sky      = reverseZ ? (depth <= 1e-6) : (depth >= 0.999999);
 
     // DeferredDebugView — LDR output, composite skips ACES.
@@ -188,20 +271,21 @@ void main()
             uint  flags   = GBufferUnpackFlags(nrm);
             bool  receiveShadow = (flags == kGBufferFlagReceiveShadow);
             float minShadow     = 1.0;
-            for (int i = 0; i < int(lights.lightCount); i++)
+            uint lightTotal = LoadLightTile();
+            for (uint n = 0u; n < lightTotal; ++n)
             {
-                float lightType = lights.lightPositions[i].w;
+                uint     i     = PixelLightIndex(n);
+                GpuLight light = lightData.items[i];
+                float    lightType = light.positionType.w;
                 if (lightType >= 2.5)
                     continue;
-                vec3 lightPos = lights.lightPositions[i].xyz;
-                vec3 lightDir = lights.lightDirectionsAndCutoff[i].xyz;
                 vec3 L;
                 if (lightType >= 0.5 && lightType < 1.5)
-                    L = normalize(-lightDir);
+                    L = normalize(-light.directionInner.xyz);
                 else
-                    L = normalize(lightPos - fragPos);
-                float s =
-                    GetShadowFactor(i, lightType, fragPos, N, L, receiveShadow);
+                    L = normalize(light.positionType.xyz - fragPos);
+                float s = GetShadowFactor(int(i), lightType, fragPos, N, L,
+                                          receiveShadow);
                 minShadow = min(minShadow, s);
             }
             outColor = vec4(vec3(minShadow), 0.0);
@@ -274,50 +358,14 @@ void main()
         ao;
     totalLighting += calculateClearcoatIBL(N, V, coatRoughness, clearcoat) * ao;
 
-    for (int i = 0; i < int(lights.lightCount); i++)
+    bool hasCoat    = clearcoat > 1e-3;
+    uint lightTotal = LoadLightTile();
+    for (uint n = 0u; n < lightTotal; ++n)
     {
-        float lightType = lights.lightPositions[i].w;
-        if (lightType >= 2.5)
-        {
-            totalLighting += calculateAreaLight(
-                lights.lightPositions[i].xyz,
-                lights.lightColorsAndRadius[i].rgb,
-                lights.lightDirectionsAndCutoff[i].xyz,
-                lights.lightAreaTangents[i].xyz,
-                lights.lightOuterCutoffAndIntensity[i].x,
-                lights.lightOuterCutoffAndIntensity[i].z,
-                lights.lightOuterCutoffAndIntensity[i].y, fragPos, N, V, albedo,
-                roughness, metalness, F0, coatSpecAtten);
-            totalLighting += calculateClearcoatLight(
-                lights.lightPositions[i].xyz, lightType,
-                lights.lightColorsAndRadius[i].rgb,
-                lights.lightColorsAndRadius[i].w,
-                lights.lightDirectionsAndCutoff[i].xyz,
-                lights.lightDirectionsAndCutoff[i].w,
-                lights.lightOuterCutoffAndIntensity[i].x,
-                lights.lightOuterCutoffAndIntensity[i].y, fragPos, N, V,
-                coatRoughness, clearcoat);
-            continue;
-        }
-
-        totalLighting += calculateLight(
-            i, lights.lightPositions[i].xyz, lightType,
-            lights.lightColorsAndRadius[i].rgb,
-            lights.lightColorsAndRadius[i].w,
-            lights.lightDirectionsAndCutoff[i].xyz,
-            lights.lightDirectionsAndCutoff[i].w,
-            lights.lightOuterCutoffAndIntensity[i].x,
-            lights.lightOuterCutoffAndIntensity[i].y, fragPos, N, V, albedo,
-            roughness, metalness, F0, receiveShadow, coatSpecAtten);
-        totalLighting += calculateClearcoatLight(
-            lights.lightPositions[i].xyz, lightType,
-            lights.lightColorsAndRadius[i].rgb,
-            lights.lightColorsAndRadius[i].w,
-            lights.lightDirectionsAndCutoff[i].xyz,
-            lights.lightDirectionsAndCutoff[i].w,
-            lights.lightOuterCutoffAndIntensity[i].x,
-            lights.lightOuterCutoffAndIntensity[i].y, fragPos, N, V,
-            coatRoughness, clearcoat);
+        totalLighting += ShadeLight(PixelLightIndex(n), fragPos, N, V,
+                                    albedo, roughness, metalness, F0,
+                                    receiveShadow, coatSpecAtten, hasCoat,
+                                    coatRoughness, clearcoat);
     }
 
 #ifdef FREYA_CEL_LIGHTING

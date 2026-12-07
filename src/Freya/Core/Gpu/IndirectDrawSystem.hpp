@@ -1,17 +1,18 @@
 #pragma once
 
-#include "Freya/Debug/CullFrameDump.hpp"
 #include "Freya/Asset/GpuScene.hpp"
 #include "Freya/Asset/InstanceTransform.hpp"
 #include "Freya/Asset/MaterialDescriptorResources.hpp"
 #include "Freya/Asset/MeshPool.hpp"
 #include "Freya/Asset/SceneInstanceUpload.hpp"
 #include "Freya/Asset/SceneTransform.hpp"
+#include "Freya/Core/Gpu/HiZPyramid.hpp"
+#include "Freya/Core/Limits.hpp"
 #include "Freya/Core/Vulkan/Buffer.hpp"
 #include "Freya/Core/Vulkan/CommandPool.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
-#include "Freya/Core/Gpu/HiZPyramid.hpp"
 #include "Freya/Core/Vulkan/Image.hpp"
+#include "Freya/Debug/CullFrameDump.hpp"
 
 #include "Freya/Core/SpinLock.hpp"
 #include "Freya/Internal/UploadStaging.hpp"
@@ -27,6 +28,20 @@
 namespace FREYA_NAMESPACE
 {
     /**
+     * @brief One view to cull in a DispatchCullBatch call.
+     *
+     * Writes the draw list selected by `techniqueFilter`
+     * (kTechniqueFilterAll = main list). Requests in a batch that target
+     * distinct lists run concurrently on the GPU.
+     */
+    struct CullRequest
+    {
+        glm::mat4     viewProj { 1.0f };
+        CullMode      mode            = CullMode::Camera;
+        std::uint32_t techniqueFilter = kTechniqueFilterAll;
+    };
+
+    /**
      * @brief GPU-driven scene: TRS expand + Approach B MDI + frustum/Hi-Z +
      * LOD.
      *
@@ -36,6 +51,12 @@ namespace FREYA_NAMESPACE
     class IndirectDrawSystem
     {
       public:
+        /// Draw lists (and cull descriptor sets) per frame: main and one
+        /// per material technique. (Shadows build their own draws in the
+        /// virtual shadow map.)
+        static constexpr std::uint32_t kCullSetsPerFrame =
+            1u + kMaxMaterialTechniques;
+
         IndirectDrawSystem(
             const skr::Arc<Device>&                      device,
             const skr::Arc<CommandPool>&                 commandPool,
@@ -83,6 +104,18 @@ namespace FREYA_NAMESPACE
                           bool          reverseZ        = false,
                           std::uint32_t techniqueFilter = kTechniqueFilterAll);
 
+        /**
+         * @brief Cull several views with one set of barriers.
+         *
+         * Zeroes every target list's counters, then records all dispatches
+         * back to back between a single pre- and post-barrier, so the GPU
+         * can overlap them instead of draining the pipeline per view.
+         * Requests that hit the same draw list are split into successive
+         * sub-batches (a list holds one view's survivors at a time).
+         */
+        void DispatchCullBatch(std::span<const CullRequest> requests,
+                               bool                         reverseZ = false);
+
         void DispatchCullExact(const CullPushConstants& pc);
 
         /**
@@ -97,6 +130,25 @@ namespace FREYA_NAMESPACE
                           vk::PipelineLayout pipelineLayout,
                           std::uint32_t techniqueFilter = kTechniqueFilterAll,
                           DrawCulling   culling         = DrawCulling::AsBound);
+
+        /// Current frame's GPU scene buffers, for passes that build their
+        /// own indirect draws (e.g. the virtual shadow map).
+        struct SceneGpuView
+        {
+            vk::Buffer    meshInfo;
+            vk::Buffer    meshLods;
+            vk::Buffer    instances;
+            vk::Buffer    transforms; ///< expanded InstanceTransforms
+            std::uint32_t instanceCount = 0;
+        };
+
+        /// Records the transform expansion if this frame has not yet, and
+        /// returns the buffers. instanceCount is 0 when there is no scene.
+        [[nodiscard]] SceneGpuView PrepareSceneGpuView();
+
+        /// Binds the expanded transforms (vertex binding 1, indexed by
+        /// firstInstance) and the mesh pool geometry.
+        void BindInstanceGeometry();
 
         void CaptureCullInputs(CullFrameSnapshot& out) const;
 
@@ -137,6 +189,13 @@ namespace FREYA_NAMESPACE
         }
 
       private:
+        struct UploadSortKey
+        {
+            bool          doubleSided = false;
+            std::uint32_t entityId    = 0;
+            std::uint32_t uploadIndex = 0;
+        };
+
         struct ExpandPushConstants
         {
             std::uint32_t instanceCount = 0;
@@ -145,22 +204,35 @@ namespace FREYA_NAMESPACE
             std::uint32_t _pad1         = 0;
         };
 
+        /// Cull output: indirect commands whose firstInstance indexes the
+        /// frame's sourceTransforms (bound as the per-instance vertex
+        /// buffer), plus the two range counters. 20 B per instance.
         struct DrawListResources
         {
-            skr::Arc<Buffer> compactTransforms;
             skr::Arc<Buffer> indirect;
             skr::Arc<Buffer> drawCount;
         };
 
         struct FrameResources
         {
-            skr::Arc<Buffer>  sceneInstances;
-            skr::Arc<Buffer>  sourceTransforms;
-            skr::Arc<Buffer>  sourceTransformsTRS;
-            DrawListResources main;
-            std::array<DrawListResources, kMaxMaterialTechniques> techniques {};
-            std::uint32_t                                         capacity = 0;
+            skr::Arc<Buffer> sceneInstances;
+            /// Expanded InstanceTransforms (GPU-written), read by draws.
+            skr::Arc<Buffer> sourceTransforms;
+            skr::Arc<Buffer> sourceTransformsTRS;
+            /// [0] main, [1 + t] technique t, [1 + kMaxMaterialTechniques
+            /// + s] shadow view s.
+            std::array<DrawListResources, kCullSetsPerFrame> lists {};
+            std::uint32_t                                    capacity = 0;
         };
+
+        struct BatchEntry
+        {
+            CullPushConstants pc;
+            std::uint32_t     list = 0;
+        };
+
+        [[nodiscard]] static std::uint32_t listIndex(
+            std::uint32_t techniqueFilter);
 
         void ensureCapacity(std::uint32_t instanceCount);
         void ensureCapacityForFrame(std::uint32_t frameIndex,
@@ -171,21 +243,20 @@ namespace FREYA_NAMESPACE
         void bumpCullDescVersion();
         void refreshCullDescriptorsIfNeeded();
         void uploadFrameBuffers();
-        void zeroDrawCount(std::uint32_t techniqueFilter);
-        void recordDispatchCull(const CullPushConstants& pc);
+        [[nodiscard]] CullPushConstants makeCullPushConstants(
+            const glm::mat4& viewProj, CullMode mode, bool reverseZ,
+            std::uint32_t techniqueFilter);
+        void recordCullBatch(std::span<const BatchEntry> batch);
+        void executeList(std::uint32_t list, bool bindMaterials,
+                         vk::PipelineLayout pipelineLayout,
+                         DrawCulling        culling);
         void ensureExpandedThisFrame();
         void beginFrameUpload(std::uint32_t frameIndex);
         void stampSceneVersion();
         void finalizeStagingToHost();
 
-        [[nodiscard]] FrameResources&    currentFrame();
-        [[nodiscard]] DrawListResources& drawListFor(
-            FrameResources& frame, std::uint32_t techniqueFilter);
-        [[nodiscard]] vk::DescriptorSet cullSetFor(
-            std::uint32_t techniqueFilter) const;
-
-        static constexpr std::uint32_t kCullSetsPerFrame =
-            1u + kMaxMaterialTechniques;
+        [[nodiscard]] FrameResources&   currentFrame();
+        [[nodiscard]] vk::DescriptorSet cullSetFor(std::uint32_t list) const;
 
         skr::Arc<Device>                      mDevice;
         skr::Arc<CommandPool>                 mCommandPool;
@@ -227,6 +298,11 @@ namespace FREYA_NAMESPACE
         std::vector<MeshLodInfo>    mMeshLods;
         std::vector<SceneInstance>  mSceneInstances;
         std::vector<SceneTransform> mSceneTransforms;
+        std::vector<UploadSortKey>  mSortKeys;
+        // Per-chunk partial results of the parallel finalize (reused).
+        std::vector<std::uint32_t> mChunkFlags;
+        std::vector<std::uint32_t> mChunkMasks;
+        std::vector<std::uint32_t> mChunkCounts;
 
         UploadStaging<SceneInstanceUpload> mStagingUploads;
         bool                               mStagingOpen = false;

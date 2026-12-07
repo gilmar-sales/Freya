@@ -14,8 +14,9 @@ namespace FREYA_NAMESPACE
      */
     enum class MemoryUsage
     {
-        GpuOnly, ///< Device-local, no CPU access (attachments, textures)
-        Upload,  ///< CPU-to-GPU, persistently mapped (all Buffer writes)
+        GpuOnly, ///< Device-local, no CPU access (attachments, textures,
+                 ///< GPU-produced or staging-uploaded buffers)
+        Upload,  ///< CPU-to-GPU, persistently mapped (CPU-written buffers)
         Readback ///< GPU-to-CPU, persistently mapped (pick/cull readback)
     };
 
@@ -40,6 +41,7 @@ namespace FREYA_NAMESPACE
     {
         void* mappedData   = nullptr;
         bool  hostCoherent = true;
+        bool  hostVisible  = true;
     };
 
     /** @brief Result of a buffer allocation. */
@@ -96,9 +98,11 @@ namespace FREYA_NAMESPACE
         void DestroyBuffer(VkBuffer buffer, MemoryAllocation allocation);
         void DestroyImage(VkImage image, MemoryAllocation allocation);
 
-        void                Flush(MemoryAllocation allocation,
-                                  VkDeviceSize     offset,
-                                  VkDeviceSize     size);
+        void Flush(MemoryAllocation allocation,
+                   VkDeviceSize     offset,
+                   VkDeviceSize     size);
+        void Invalidate(MemoryAllocation allocation, VkDeviceSize offset,
+                        VkDeviceSize size);
         [[nodiscard]] void* Map(MemoryAllocation allocation);
         void                Unmap(MemoryAllocation allocation);
 

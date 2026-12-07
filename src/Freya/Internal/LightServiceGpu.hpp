@@ -1,9 +1,10 @@
 #pragma once
 
-#include "Freya/Core/Vulkan/Buffer.hpp"
-#include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/LightService.hpp"
 #include "Freya/Core/SpinLock.hpp"
+#include "Freya/Core/Vulkan/Buffer.hpp"
+#include "Freya/Core/Vulkan/Device.hpp"
+#include "Freya/Core/Vulkan/UniformBuffer.hpp"
 
 #include <atomic>
 #include <vector>
@@ -29,7 +30,10 @@ namespace FREYA_NAMESPACE
 
         std::vector<Light>        mLights;
         std::vector<std::uint8_t> mAlive;
-        skr::Arc<Buffer>          mBuffer;
+        skr::Arc<Buffer>          mBuffer;    ///< LightUniformBuffer ring
+        skr::Arc<Buffer>          mLightData; ///< GpuLight ring (SSBO)
+        vk::DeviceSize            mLightDataStride {}; ///< bytes per frame
+        std::vector<GpuLight>     mPacked;
 
         vk::DescriptorSetLayout        mLayout;
         vk::DescriptorPool             mPool;
@@ -54,9 +58,36 @@ namespace FREYA_NAMESPACE
             return lights.mImpl->mSets[frameIndex];
         }
 
+        /// LightUniformBuffer ring, one entry per frame.
         static skr::Arc<fra::Buffer> Buffer(const LightService& lights)
         {
             return lights.mImpl->mBuffer;
+        }
+
+        /// GpuLight storage ring; frame n starts at n * LightDataStride.
+        static skr::Arc<fra::Buffer> LightData(const LightService& lights)
+        {
+            return lights.mImpl->mLightData;
+        }
+
+        static vk::DeviceSize LightDataStride(const LightService& lights)
+        {
+            return lights.mImpl->mLightDataStride;
+        }
+
+        static vk::DescriptorBufferInfo LightDataInfo(
+            const LightService& lights, const std::uint32_t frameIndex)
+        {
+            return vk::DescriptorBufferInfo()
+                .setBuffer(lights.mImpl->mLightData->Get())
+                .setOffset(frameIndex * lights.mImpl->mLightDataStride)
+                .setRange(lights.mImpl->mLightDataStride);
+        }
+
+        /// One past the highest LightHandle index ever handed out.
+        static std::uint32_t SlotCount(const LightService& lights)
+        {
+            return static_cast<std::uint32_t>(lights.mImpl->mAlive.size());
         }
     };
 } // namespace FREYA_NAMESPACE

@@ -59,6 +59,23 @@ namespace FREYA_NAMESPACE
         skr::Arc<Image> depth;
     };
 
+    /**
+     * @brief Tiled light culling (light_cull.comp) owned by the deferred
+     * pass: one 16x16-pixel tile list of point/spot lights per screen tile,
+     * rebuilt from the frame's depth right before lighting.
+     */
+    struct LightCullResources
+    {
+        vk::Pipeline                   pipeline;
+        vk::PipelineLayout             pipelineLayout;
+        vk::DescriptorSetLayout        setLayout;
+        vk::DescriptorPool             descriptorPool;
+        std::vector<vk::DescriptorSet> sets; ///< one per flight slot
+        skr::Arc<Buffer>               tiles;
+        std::uint32_t                  tileCountX = 0;
+        std::uint32_t                  tileCountY = 0;
+    };
+
     class DeferredCompressedPass
     {
       public:
@@ -87,7 +104,8 @@ namespace FREYA_NAMESPACE
             const skr::Arc<MaterialDescriptorResources>& materialResources,
             const skr::Arc<BoneMatrixResources>&         boneResources,
             const vk::Sampler                            gbufferSampler,
-            vk::Extent2D                                 extent);
+            vk::Extent2D                                 extent,
+            LightCullResources                           lightCull);
 
         ~DeferredCompressedPass();
 
@@ -163,6 +181,24 @@ namespace FREYA_NAMESPACE
 
         void EndLighting(const skr::Arc<CommandPool>& commandPool) const;
 
+        /**
+         * @brief Builds this frame's per-tile light lists from its depth.
+         * BeginLighting does it if nobody did; passes that need the lists
+         * earlier (the virtual shadow map) call it first.
+         */
+        void CullLights(const skr::Arc<CommandPool>& commandPool,
+                        std::uint32_t                frameIndex) const;
+
+        /// Per-tile light lists (valid after CullLights this frame).
+        [[nodiscard]] vk::Buffer GetLightTileBuffer() const
+        {
+            return mLightCull.tiles ? mLightCull.tiles->Get() : vk::Buffer {};
+        }
+        [[nodiscard]] std::uint32_t GetLightTileCountX() const
+        {
+            return mLightCull.tileCountX;
+        }
+
         void End(const skr::Arc<CommandPool> commandPool) const;
 
         void UpdateProjection(const ProjectionUniformBuffer& buffer,
@@ -233,6 +269,13 @@ namespace FREYA_NAMESPACE
         mutable std::uint32_t              mCurrentSubpass = DefDepthPrePass;
         mutable std::vector<vk::ImageView> mBoundSsaoViews;
         mutable std::vector<vk::ImageView> mBoundShadowMaskViews;
+
+        LightCullResources mLightCull;
+        /// Per flight slot: inverse projection + perspective flag recorded
+        /// by UpdateProjection, consumed by the light culling dispatch.
+        mutable std::vector<glm::mat4> mCullInvProjection;
+        mutable std::vector<bool>      mCullPerspective;
+        mutable bool                   mLightsCulled = false;
 
         static const char* GetSubpassLabel(std::uint32_t subpass);
         static DebugRegion GetSubpassRegion(std::uint32_t subpass);

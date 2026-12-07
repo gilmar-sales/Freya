@@ -3,10 +3,10 @@
 #include "Freya/Core/Gpu/GpuAnimPass.hpp"
 
 #include "Freya/Asset/BoneMatrixResources.hpp"
+#include "Freya/Core/SpinLock.hpp"
 #include "Freya/Core/Vulkan/Buffer.hpp"
 #include "Freya/Core/Vulkan/CommandPool.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
-#include "Freya/Core/SpinLock.hpp"
 #include "Freya/Internal/FrameUploadLayout.hpp"
 #include "Freya/Internal/UploadStaging.hpp"
 

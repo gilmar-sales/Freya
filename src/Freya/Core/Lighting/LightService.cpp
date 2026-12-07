@@ -6,10 +6,28 @@
 #include "Freya/Builders/BufferBuilder.hpp"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <glm/glm.hpp>
 
 namespace FREYA_NAMESPACE
 {
+    float EffectiveLightRange(const Light& light)
+    {
+        if (light.type == LightType::Directional ||
+            light.type == LightType::Area)
+            return 0.0f;
+        if (light.range > 0.0f)
+            return light.range;
+        // radius / (d^2 + 1) * peak = cutoff  ->  d
+        constexpr float kAutoRangeCutoff = 0.01f;
+        const float     peak =
+            std::max({ light.color.r, light.color.g, light.color.b }) *
+            light.intensity * light.radius;
+        const float d2 = peak / kAutoRangeCutoff - 1.0f;
+        return d2 > 0.0f ? std::sqrt(d2) : 1e-3f;
+    }
+
     LightService::LightService(
         const skr::Arc<skr::ServiceProvider>& serviceProvider) :
         mImpl(std::make_unique<Impl>())
@@ -33,6 +51,19 @@ namespace FREYA_NAMESPACE
                              .SetUsage(BufferUsage::Uniform)
                              .SetSize(bufferSize)
                              .Build();
+
+        // Storage offsets must honour minStorageBufferOffsetAlignment
+        // (<= 256 on every conformant device).
+        const vk::DeviceSize lightBytes =
+            std::max<vk::DeviceSize>(1u, mImpl->mMaxLights) * sizeof(GpuLight);
+        mImpl->mLightDataStride =
+            (lightBytes + 255u) & ~vk::DeviceSize { 255u };
+        mImpl->mLightData =
+            BufferBuilder(mImpl->mDevice)
+                .SetUsage(BufferUsage::Storage)
+                .SetSize(mImpl->mLightDataStride * options->frameCount)
+                .Build();
+        mImpl->mPacked.reserve(mImpl->mMaxLights);
 
         mImpl->createDescriptorResources();
     }
@@ -63,46 +94,72 @@ namespace FREYA_NAMESPACE
 
     namespace
     {
-        void PackLights(const std::vector<Light>&        lights,
-                        const std::vector<std::uint8_t>& alive,
-                        const std::uint32_t              maxPacked,
-                        const RenderFlags                renderFlags,
-                        const LightFlags                 typeFlags[4],
-                        LightUniformBuffer&              data)
+
+        bool IsGlobal(const LightType type)
+        {
+            return type == LightType::Directional || type == LightType::Area;
+        }
+
+        /// Packs the live, enabled lights: directional / area first (they
+        /// reach every pixel), then point / spot (tile-culled). Returns the
+        /// global count.
+        std::uint32_t PackLights(const std::vector<Light>&        lights,
+                                 const std::vector<std::uint8_t>& alive,
+                                 const std::uint32_t              maxPacked,
+                                 const RenderFlags                renderFlags,
+                                 const LightFlags                 typeFlags[4],
+                                 std::vector<GpuLight>&           out)
         {
             const bool shadowsEnabled =
                 HasFlag(renderFlags, RenderFlags::Shadows);
-            std::uint32_t packed = 0;
-            for (std::uint32_t n = 0; n < lights.size() && packed < maxPacked;
-                 ++n)
-            {
-                if (n >= alive.size() || !alive[n])
-                    continue;
-                const auto typeIndex =
-                    static_cast<std::uint32_t>(lights[n].type);
-                const bool typeOn =
-                    typeIndex < 4u &&
-                    HasFlag(typeFlags[typeIndex], LightFlags::Enabled);
-                const bool on =
-                    typeOn && HasFlag(lights[n].flags, LightFlags::Enabled);
-                const float intensity       = on ? lights[n].intensity : 0.0f;
-                data.lightPositions[packed] = glm::vec4(
-                    lights[n].position, static_cast<float>(lights[n].type));
-                data.lightColorsAndRadius[packed] =
-                    glm::vec4(lights[n].color, lights[n].radius);
-                data.lightDirectionsAndCutoff[packed] =
-                    glm::vec4(lights[n].direction, lights[n].innerCutoff);
-                data.lightOuterCutoffAndIntensity[packed] = glm::vec4(
-                    lights[n].outerCutoff, intensity, lights[n].halfHeight,
-                    (on && shadowsEnabled &&
-                     HasFlag(lights[n].flags, LightFlags::CastShadows))
-                        ? 1.0f
-                        : 0.0f);
-                data.lightAreaTangents[packed] =
-                    glm::vec4(lights[n].tangent, 0.0f);
-                ++packed;
-            }
-            data.lightCount = packed;
+            out.clear();
+            std::uint32_t globals = 0;
+
+            const auto pack = [&](const bool globalPass) {
+                for (std::uint32_t n = 0;
+                     n < lights.size() && out.size() < maxPacked;
+                     ++n)
+                {
+                    if (n >= alive.size() || !alive[n])
+                        continue;
+                    const auto& light = lights[n];
+                    if (IsGlobal(light.type) != globalPass)
+                        continue;
+                    const auto typeIndex =
+                        static_cast<std::uint32_t>(light.type);
+                    const bool on =
+                        typeIndex < 4u &&
+                        HasFlag(typeFlags[typeIndex], LightFlags::Enabled) &&
+                        HasFlag(light.flags, LightFlags::Enabled) &&
+                        light.intensity > 0.0f;
+                    if (!on)
+                        continue;
+
+                    const float range =
+                        globalPass ? 0.0f : EffectiveLightRange(light);
+                    const bool castShadows =
+                        shadowsEnabled &&
+                        HasFlag(light.flags, LightFlags::CastShadows);
+                    out.push_back(GpuLight {
+                        .positionType = glm::vec4(
+                            light.position, static_cast<float>(light.type)),
+                        .colorRadius = glm::vec4(light.color, light.radius),
+                        .directionInner =
+                            glm::vec4(light.direction, light.innerCutoff),
+                        .outerIntensity = glm::vec4(
+                            light.outerCutoff, light.intensity,
+                            light.halfHeight, castShadows ? 1.0f : 0.0f),
+                        .tangentRange = glm::vec4(light.tangent, range),
+                        .idPad =
+                            glm::vec4(static_cast<float>(n), 0.f, 0.f, 0.f),
+                    });
+                    if (globalPass)
+                        ++globals;
+                }
+            };
+            pack(true);
+            pack(false);
+            return globals;
         }
     } // namespace
 
@@ -330,17 +387,23 @@ namespace FREYA_NAMESPACE
         auto&         i = *mImpl;
         if (frameIndex >= i.mFrameCount)
             return;
-        LightUniformBuffer data = {};
 
-        data.iblIntensity  = i.mIblIntensity;
-        data.exposure      = i.mExposure;
-        data.viewPosition  = glm::vec4(viewPosition, 1.0f);
-        data.cameraForward = glm::vec4(cameraForward, 0.0f);
-        PackLights(i.mLights, i.mAlive, i.mMaxLights, i.mRenderFlags,
-                   i.mTypeFlags, data);
+        LightUniformBuffer header = {};
+        header.iblIntensity       = i.mIblIntensity;
+        header.exposure           = i.mExposure;
+        header.viewPosition       = glm::vec4(viewPosition, 1.0f);
+        header.cameraForward      = glm::vec4(cameraForward, 0.0f);
+        header.globalLightCount =
+            PackLights(i.mLights, i.mAlive, i.mMaxLights, i.mRenderFlags,
+                       i.mTypeFlags, i.mPacked);
+        header.lightCount = static_cast<std::uint32_t>(i.mPacked.size());
 
-        const auto offset = frameIndex * sizeof(LightUniformBuffer);
-        i.mBuffer->Copy(&data, sizeof(LightUniformBuffer), offset);
+        i.mBuffer->Copy(&header, sizeof(LightUniformBuffer),
+                        frameIndex * sizeof(LightUniformBuffer));
+        if (!i.mPacked.empty())
+            i.mLightData->Copy(i.mPacked.data(),
+                               i.mPacked.size() * sizeof(GpuLight),
+                               frameIndex * i.mLightDataStride);
     }
 
     std::uint32_t LightService::GetLightCount() const
@@ -437,57 +500,69 @@ namespace FREYA_NAMESPACE
     {
         auto& vkDevice = mDevice->Get();
 
-        auto binding =
+        const auto       stages = vk::ShaderStageFlagBits::eVertex |
+                                  vk::ShaderStageFlagBits::eFragment;
+        const std::array bindings {
             vk::DescriptorSetLayoutBinding()
                 .setBinding(0)
                 .setDescriptorType(vk::DescriptorType::eUniformBuffer)
                 .setDescriptorCount(1)
-                .setStageFlags(vk::ShaderStageFlagBits::eVertex |
-                               vk::ShaderStageFlagBits::eFragment);
+                .setStageFlags(stages),
+            vk::DescriptorSetLayoutBinding()
+                .setBinding(1)
+                .setDescriptorType(vk::DescriptorType::eStorageBuffer)
+                .setDescriptorCount(1)
+                .setStageFlags(stages),
+        };
 
-        auto layoutInfo =
-            vk::DescriptorSetLayoutCreateInfo().setBindings(binding);
+        mLayout = vkDevice.createDescriptorSetLayout(
+            vk::DescriptorSetLayoutCreateInfo().setBindings(bindings));
 
-        mLayout = vkDevice.createDescriptorSetLayout(layoutInfo);
+        const std::array poolSizes {
+            vk::DescriptorPoolSize()
+                .setType(vk::DescriptorType::eUniformBuffer)
+                .setDescriptorCount(mFrameCount),
+            vk::DescriptorPoolSize()
+                .setType(vk::DescriptorType::eStorageBuffer)
+                .setDescriptorCount(mFrameCount),
+        };
 
-        auto poolSize = vk::DescriptorPoolSize()
-                            .setType(vk::DescriptorType::eUniformBuffer)
-                            .setDescriptorCount(mFrameCount);
-
-        auto poolInfo = vk::DescriptorPoolCreateInfo()
-                            .setPoolSizeCount(1)
-                            .setPPoolSizes(&poolSize)
-                            .setMaxSets(mFrameCount);
-
-        mPool = vkDevice.createDescriptorPool(poolInfo);
+        mPool = vkDevice.createDescriptorPool(
+            vk::DescriptorPoolCreateInfo().setPoolSizes(poolSizes).setMaxSets(
+                mFrameCount));
 
         auto layouts =
             std::vector<vk::DescriptorSetLayout>(mFrameCount, mLayout);
 
-        auto allocInfo = vk::DescriptorSetAllocateInfo()
-                             .setDescriptorPool(mPool)
-                             .setSetLayouts(layouts);
-
-        mSets = vkDevice.allocateDescriptorSets(allocInfo);
+        mSets = vkDevice.allocateDescriptorSets(vk::DescriptorSetAllocateInfo()
+                                                    .setDescriptorPool(mPool)
+                                                    .setSetLayouts(layouts));
 
         for (std::uint32_t n = 0; n < mFrameCount; ++n)
         {
-            auto bufferInfo =
+            const auto headerInfo =
                 vk::DescriptorBufferInfo()
                     .setBuffer(mBuffer->Get())
                     .setOffset(n * sizeof(LightUniformBuffer))
                     .setRange(sizeof(LightUniformBuffer));
-
-            auto writer =
+            const auto dataInfo =
+                vk::DescriptorBufferInfo()
+                    .setBuffer(mLightData->Get())
+                    .setOffset(n * mLightDataStride)
+                    .setRange(mLightDataStride);
+            const std::array writes {
                 vk::WriteDescriptorSet()
                     .setDstSet(mSets[n])
                     .setDstBinding(0)
-                    .setDstArrayElement(0)
                     .setDescriptorType(vk::DescriptorType::eUniformBuffer)
-                    .setDescriptorCount(1)
-                    .setBufferInfo(bufferInfo);
-
-            vkDevice.updateDescriptorSets(1, &writer, 0, nullptr);
+                    .setBufferInfo(headerInfo),
+                vk::WriteDescriptorSet()
+                    .setDstSet(mSets[n])
+                    .setDstBinding(1)
+                    .setDescriptorType(vk::DescriptorType::eStorageBuffer)
+                    .setBufferInfo(dataInfo),
+            };
+            vkDevice.updateDescriptorSets(writes, nullptr);
         }
     }
 

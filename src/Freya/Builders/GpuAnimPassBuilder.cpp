@@ -102,15 +102,18 @@ namespace FREYA_NAMESPACE
                            .SetUsage(BufferUsage::Storage)
                            .SetSize(restBytes)
                            .Build();
+        // Compute-only intermediates: never mapped, keep them in VRAM.
         auto localScratchBuf =
             BufferBuilder(mDevice)
                 .SetUsage(BufferUsage::Storage)
                 .SetSize(localScratchBytes)
+                .SetDeviceLocal()
                 .Build();
         auto globalScratchBuf =
             BufferBuilder(mDevice)
                 .SetUsage(BufferUsage::Storage)
                 .SetSize(globalScratchBytes)
+                .SetDeviceLocal()
                 .Build();
         auto readbackBuf =
             BufferBuilder(mDevice)

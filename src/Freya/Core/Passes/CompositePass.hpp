@@ -71,7 +71,7 @@ namespace FREYA_NAMESPACE
 
         void UpdateDescriptorSet(std::uint32_t          frameIndex,
                                  const skr::Arc<Image>& sceneImage,
-                                 const skr::Arc<Image>& bloomResultImage,
+                                 const skr::Arc<Image>& bloomImage,
                                  vk::Sampler            sampler);
 
       private:

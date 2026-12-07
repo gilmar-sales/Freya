@@ -132,7 +132,7 @@ light and bone upload windows.
 
 Default order:
 
-`GpuAnim → Pick → Shadow → DeferredGeometry → Ssao → ShadowMask → Lighting → Translucent → BillboardVfx → Bloom → Composite → BillboardUi → ModelPreview → ScreenUi → DebugDraw`
+`GpuAnim → Pick → DeferredGeometry → Ssao → VirtualShadow → Lighting → Translucent → BillboardVfx → Bloom → Composite → BillboardUi → ModelPreview → ScreenUi → DebugDraw`
 
 ```cpp
 #include <Freya/Advanced.hpp>
@@ -283,11 +283,27 @@ Uniform buffer for shader data.
 ## LightService
 
 Manages analytical lights (point, directional, spot, area) and uploads them
-to a shared UBO used by DeferredCompressed lighting.
+each frame to a small header UBO plus a `GpuLight` storage buffer used by
+DeferredCompressed lighting and translucency.
 
-`FreyaOptions::maxLights` (default 64, see `kMaxLights` / `MAX_LIGHTS`)
-caps how many lights `AddLight` accepts. Shader arrays are fixed at
-`FREYA_MAX_LIGHTS` (64) entries.
+`FreyaOptions::maxLights` (default 1024, clamped to `kMaxLights` = 4096)
+caps how many lights `AddLight` accepts.
+
+### Tiled lighting
+
+Directional and area lights reach every pixel. Point and spot lights have a
+finite **range** (`Light::range`): they fade smoothly to zero there and are
+culled beyond it. Before lighting, `light_cull.comp` splits the screen into
+16x16-pixel tiles, bounds each tile with its opaque depth, and lists the
+point/spot lights whose range touches it (up to 256 per tile). The lighting
+pass then shades only the lights in its pixel's tile, so its cost follows
+the lights that actually reach a pixel, not the total light count.
+
+`Light::range = 0` (default) derives the range from color, intensity and
+radius: the distance where the light falls below 1% of unit radiance. That
+keeps the look of the old unbounded falloff, but bright lights get long
+ranges; set an explicit, smaller range on dense light fields so culling can
+drop them.
 
 ### Light types
 
@@ -304,17 +320,24 @@ The spot factory converts radians for you.
 For area lights, `outerCutoff` stores half-width and `halfHeight` the half-extent
 along the bitangent (`cross(normal, tangent)`).
 
-### GPU packing (`LightUniformBuffer`, std140 SoA)
+### GPU packing
 
-- `lightPositions[i]` — xyz position / area center, **w = LightType**
-- `lightColorsAndRadius[i]` — rgb color, w radius
-- `lightDirectionsAndCutoff[i]` — xyz direction / area normal, w innerCutoff (cos)
-- `lightOuterCutoffAndIntensity[i]` — x outerCutoff (spot cos) or halfWidth (area), y intensity, z halfHeight (area), **w = shadow flag** (1 when the light is on **and** shadows are enabled **and** `castShadows`)
-- `lightAreaTangents[i]` — xyz area tangent
-- `viewPosition`, `cameraForward`, `lightCount`, `iblIntensity`, `exposure`
+`LightUniformBuffer` (std140 header): `viewPosition`, `cameraForward`,
+`lightCount`, `globalLightCount`, `iblIntensity`, `exposure`.
 
-Set `Light::castShadows = true` on directional / spot / point lights that should
-write shadow maps. Area lights never cast shadows. Shadow budgets and quality
+`GpuLight[]` (std430, `Shaders/Include/light_data.inc`). Only live, enabled
+lights are packed: directional / area first (`[0, globalLightCount)`), then
+point / spot.
+
+- `positionType` — xyz position / area center, **w = LightType**
+- `colorRadius` — rgb color, w radius
+- `directionInner` — xyz direction / area normal, w innerCutoff (cos)
+- `outerIntensity` — x outerCutoff (spot cos) or halfWidth (area), y intensity, z halfHeight (area), **w = shadow flag** (1 when shadows are enabled **and** `castShadows`)
+- `tangentRange` — xyz area tangent, w range (0 = unbounded)
+- `idPad` — x stable light id (`LightHandle` index), used to match shadow slots
+
+Set `LightFlags::CastShadows` on directional / spot / point lights that should
+cast shadows (virtual shadow maps). Area lights never cast shadows. Shadow budgets and quality
 come from `FreyaOptions` (see Shadows below).
 
 ### Usage
@@ -412,49 +435,56 @@ Configure with `SetIblIntensity` / `SetEnvironmentMapPath` on
 
 ## Shadows
 
-`ShadowPass` runs before deferred geometry each frame and produces:
+Every shadowed light uses a **virtual shadow map** (`VirtualShadowMap`,
+owned by `ShadowPass`), rendered in the `VirtualShadow` frame stage after
+the geometry pass and the light culling, because it needs the frame's
+depth, normals and light tiles.
 
-| Target | Technique | Limit |
-|--------|-----------|--------|
-| Directional | Cascaded shadow maps (2D array, multiview) | `shadowCascadeCount` (1–4) |
-| Spot | Perspective depth map (2D array) | `maxSpotShadows` (0–4) |
-| Point | Cube array (multiview 6 faces) | `maxPointShadows` (0–2) |
+| Light | Virtual map | Budget |
+|-------|-------------|--------|
+| Directional | 12 camera-centered clipmap levels, `8 m · 2^k` wide, 64×64 pages each (8192²) | first shadow-casting directional light |
+| Spot | one perspective view, mips of 32×32 … 1×1 pages (4096² at mip 0) | 1 view |
+| Point | six cube-face views, same mip chain | 6 views |
 
-Configure via `FreyaOptionsBuilder`: `SetShadowQuality` presets
-(`Off` / `Low` / `Medium` / `High` / `Ultra`) or individual setters
-(`SetShadowCascadeCount`, `SetShadowMapResolution`, `SetShadowBias`,
-`SetMaxSpotShadows`, `SetMaxPointShadows`, `SetShadowSampleCount`,
-`SetShadowPointResolutionDivisor`, `SetShadowSpotResolutionDivisor`,
-`SetShadowPointUpdatePeriod`). `Off` skips shadow maps entirely
-(`RenderFlags::Shadows` cleared); lighting then ignores `castShadows`.
+Up to 64 spot/point views per frame go to the shadow-casting lights
+nearest the camera (a light reaching the camera first). A light keeps its
+view slots while it stays selected, so its cached pages survive.
 
-Spot/point map size defaults to cascade resolution / 2. Point cubes
-rebuild every `shadowPointUpdatePeriod` frames when the light is stable.
-Directional CSM range is `shadowCascadeDistance` (default 80, Ultra 120),
-independent of `drawDistance` — stretching it too far enlarges near-cascade
-texels and world bias until contact shadows vanish.
-| Preset | Resolution | Cascades | Spot | Point | Soft taps | CSM range |
-|--------|------------|----------|------|-------|-----------|-----------|
-| Low | 512² | 2 | 2 | 2 | 4 | 40 |
-| Medium | 1024² | 3 | 4 | 2 | 8 | 60 |
-| High | 2048² | 4 | 4 | 2 | 16 | 80 |
-| Ultra | 4096² | 4 | 4 | 2 | 16 | 120 |
+How it works:
 
-`Ultra` also rebuilds stable cascades / point cubes every frame (High keeps
-a 2-frame update period). High/Ultra use the same atlas resolution for
-cascade, spot, and point maps; Low/Medium keep half-res locals for cost.
+- Visible pixels **mark** the pages their filter reads: the sun's level
+  that matches the pixel footprint, and for each shadowed spot/point light
+  in the pixel's light tile, its view (cube face) and mip.
+- Marked pages get a physical 128² page from one pool shared by all lights
+  (`vsmPhysicalPages`, default 2048 × 64 KiB = 128 MiB) and are rendered
+  once.
+- Pages stay **cached**. A page is re-rendered only when a caster moved
+  over it (or is skinned), the clipmap scrolled it out, it went unused for
+  a while, or its light moved / turned / grew its range. Changing the sun
+  direction or the instance set drops the whole cache.
+- Casters are drawn with one indirect draw for all levels and views,
+  clipped to the dirty pages of each; the fragment shader `atomicMin`s
+  depth into the physical page.
+- If the pool runs out of pages, every shadow's resolution is lowered a
+  little (feedback from the failed allocations) and raised again slowly
+  once the pool has room, so pages do not stay missing. Spot / point views
+  use one texel per two pixels; the sun one per pixel.
+- Lighting filters with a 4×4 tent PCF (`shadowSampleCount` < 9: a 2×2
+  PCF); a page that is not resident falls back to a coarser level or mip.
 
-`RenderFlags::ShadowMask` defaults to unset in every preset (including the
-no-preset defaults) — the directional shadow mask stage only runs when
-explicitly enabled.
+Configure via `FreyaOptionsBuilder` (`SetShadowQuality` presets or
+`SetShadowSampleCount`, `SetShadowMinVisibility`) and `FreyaOptions`
+(`vsmPhysicalPages`, `vsmResolutionScale`). `Off` clears
+`RenderFlags::Shadows`; lighting then ignores `castShadows`.
 
-Defaults without a preset: 4 cascades, 2048², bias `0.002`, 4 spot /
-2 point slots, 16 soft-shadow taps. Spot/point budgets of `0` keep a 1×1
-descriptor stub instead of a full-resolution atlas.
+The shadow-map options of the previous renderer (`shadowMapResolution`,
+`shadowBias`, `shadowLightSize`, `shadowMaxSoftness`, `maxSpotShadows`,
+`maxPointShadows`, the cascade / mask / spot / point resolution and update
+options) and `RenderFlags::ShadowMask` are kept for source compatibility but
+no longer have any effect.
 
-Lighting shaders multiply each light’s radiance by a PCF shadow factor
-(hardware compare samplers). Deferred lighting bindings 12–15 hold the shadow
-UBO and cascade / spot / point maps.
+Lighting binds the virtual shadow map's uniforms, page table, pool,
+levels and light-to-view table (21–26).
 
 ## DeferredCompressedPass (internal, src-only)
 

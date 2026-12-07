@@ -28,6 +28,8 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <glm/gtc/matrix_inverse.hpp>
 
@@ -104,21 +106,13 @@ namespace FREYA_NAMESPACE
             });
         mUiContext.BindEvents(*mEventManager);
 
-        const auto extent = getRenderExtent();
-        mBloomResultImages.resize(mFreyaOptions->frameCount);
-        for (std::uint32_t i = 0; i < mFreyaOptions->frameCount; ++i)
-        {
-            mBloomResultImages[i] =
-                mServiceProvider->GetService<ImageBuilder>()
-                    ->SetUsage(ImageUsage::Color)
-                    .SetFormat(vk::Format::eR16G16B16A16Sfloat)
-                    .SetWidth(extent.width)
-                    .SetHeight(extent.height)
-                    .SetSamples(vk::SampleCountFlagBits::e1)
-                    .Build();
-        }
+        // Composite samples the half-res bloom output directly with this
+        // bilinear sampler (same filter the old full-res blit used); when
+        // bloom is off it samples a 1x1 black texture instead of a cleared
+        // full-res target.
+        mBloomFallbackImage = createSolidImage({ 0, 0, 0, 0 });
 
-        mBloomResultSampler = mDevice->Get().createSampler(
+        mCompositeSampler = mDevice->Get().createSampler(
             vk::SamplerCreateInfo()
                 .setMagFilter(vk::Filter::eLinear)
                 .setMinFilter(vk::Filter::eLinear)
@@ -218,12 +212,17 @@ namespace FREYA_NAMESPACE
 
     Renderer::Impl::~Impl()
     {
+        if (mRecordingId != 0)
+        {
+            mDevice->EndRecording(mRecordingId);
+            mRecordingId = 0;
+        }
         mDevice->WaitIdle();
 
         destroyFrameTimestampPool();
 
-        mDevice->Get().destroySampler(mBloomResultSampler);
-        mBloomResultImages.clear();
+        mDevice->Get().destroySampler(mCompositeSampler);
+        mBloomFallbackImage.reset();
         mSsaoPass.reset();
         mTranslucentPass.reset();
         mBillboardPass.reset();
@@ -289,20 +288,6 @@ namespace FREYA_NAMESPACE
         extent.width  = std::max<std::uint32_t>(extent.width, 1);
         extent.height = std::max<std::uint32_t>(extent.height, 1);
 
-        mBloomResultImages.clear();
-        mBloomResultImages.resize(mFreyaOptions->frameCount);
-        for (std::uint32_t i = 0; i < mFreyaOptions->frameCount; ++i)
-        {
-            mBloomResultImages[i] =
-                mServiceProvider->GetService<ImageBuilder>()
-                    ->SetUsage(ImageUsage::Color)
-                    .SetFormat(vk::Format::eR16G16B16A16Sfloat)
-                    .SetWidth(extent.width)
-                    .SetHeight(extent.height)
-                    .SetSamples(vk::SampleCountFlagBits::e1)
-                    .Build();
-        }
-
         mPrevViewProjection = glm::mat4(1.0f);
 
         auto ctx = makeFrameContext();
@@ -328,10 +313,9 @@ namespace FREYA_NAMESPACE
         mFrameStages = {
             std::make_shared<GpuAnimFrameStage>(),
             std::make_shared<PickFrameStage>(),
-            std::make_shared<ShadowFrameStage>(),
             std::make_shared<DeferredGeometryFrameStage>(),
             std::make_shared<SsaoFrameStage>(),
-            std::make_shared<ShadowMaskFrameStage>(),
+            std::make_shared<VirtualShadowFrameStage>(),
             std::make_shared<LightingFrameStage>(),
             std::make_shared<TranslucentFrameStage>(),
             std::make_shared<BillboardVfxFrameStage>(),
@@ -394,7 +378,6 @@ namespace FREYA_NAMESPACE
         ctx.projection                 = &mCurrentProjection;
         ctx.deferred                   = &mDeferredPass;
         ctx.ssaoPass                   = &mSsaoPass;
-        ctx.shadowMaskPass             = &mShadowMaskPass;
         ctx.translucent                = &mTranslucentPass;
         ctx.bloom                      = &mBloomPass;
         ctx.composite                  = &mCompositePass;
@@ -405,12 +388,13 @@ namespace FREYA_NAMESPACE
         ctx.uiDraw                     = &mUiDraw;
         ctx.uiLogicalScale             = &mUiLogicalScale;
         ctx.gpuAnim                    = &mGpuAnimPass;
+        ctx.indirectDraw               = mIndirectDraw.get();
         ctx.shadow                     = &mShadowPass;
         ctx.pick                       = &mPickPass;
         ctx.lights                     = &mLightService;
-        ctx.bloomResultImages          = &mBloomResultImages;
+        ctx.bloomFallbackImage         = &mBloomFallbackImage;
         ctx.ssaoFallbackImage          = &mSsaoFallbackImage;
-        ctx.bloomResultSampler         = &mBloomResultSampler;
+        ctx.compositeSampler           = &mCompositeSampler;
         ctx.outputTarget               = &mOutputTarget;
         ctx.pickRequested              = &mPickRequested;
         ctx.pickX                      = &mPickX;
@@ -466,17 +450,17 @@ namespace FREYA_NAMESPACE
             DispatchCull(viewProj, mode, techniqueFilter);
         };
         ctx.executePickDraws = [this]() { ExecutePickDrawCommands(); };
-        ctx.buildHiZ         = [this]() {
+        ctx.dispatchCullBatch =
+            [this](const std::span<const CullRequest> requests) {
+                DispatchCullBatch(requests);
+            };
+        ctx.buildHiZ = [this]() {
             if (!mIndirectDraw || !mDeferredPass || !mSwapChain)
                 return;
             mIndirectDraw->BuildHiZ(
                 mDeferredPass->GetDepthImage(
                     mSwapChain->GetCurrentFrameIndex()),
                 HasFlag(mFreyaOptions->renderFlags, RenderFlags::ReverseZ));
-        };
-        ctx.blitBloomToFullRes = [this]() {
-            blitBloomToFullRes(mCommandPool,
-                               mSwapChain->GetCurrentFrameIndex());
         };
         ctx.beginComposite =
             [this](std::uint32_t frameIndex, const skr::Arc<Image>& scene,
@@ -505,14 +489,15 @@ namespace FREYA_NAMESPACE
         return ctx;
     }
 
-    skr::Arc<Image> Renderer::Impl::createSsaoFallbackImage() const
+    skr::Arc<Image> Renderer::Impl::createSolidImage(
+        const std::uint8_t (&rgba)[4]) const
     {
-        constexpr std::uint8_t kWhite[] = { 255, 255, 255, 255 };
-        auto                   staging =
+        std::uint8_t texel[4] = { rgba[0], rgba[1], rgba[2], rgba[3] };
+        auto         staging =
             BufferBuilder(mDevice)
                 .SetUsage(BufferUsage::Staging)
-                .SetSize(sizeof(kWhite))
-                .SetData(const_cast<std::uint8_t*>(kWhite))
+                .SetSize(sizeof(texel))
+                .SetData(texel)
                 .Build();
 
         return mServiceProvider->GetService<ImageBuilder>()
@@ -522,8 +507,25 @@ namespace FREYA_NAMESPACE
             .SetHeight(1)
             .SetChannels(4)
             .SetStagingBuffer(staging)
-            .SetData(const_cast<std::uint8_t*>(kWhite))
+            .SetData(texel)
             .Build();
+    }
+
+    skr::Arc<Image> Renderer::Impl::createSsaoFallbackImage() const
+    {
+        return createSolidImage({ 255, 255, 255, 255 });
+    }
+
+    skr::Arc<Image> Renderer::Impl::compositeBloomImage(
+        const std::uint32_t frameIndex) const
+    {
+        if (mBloomPass &&
+            HasFlag(mFreyaOptions->renderFlags, RenderFlags::Bloom))
+        {
+            if (auto up = mBloomPass->GetBloomUpImage(frameIndex))
+                return up;
+        }
+        return mBloomFallbackImage;
     }
 
     bool Renderer::Impl::InsertFrameStage(const char*   beforeName,
@@ -759,8 +761,8 @@ namespace FREYA_NAMESPACE
                                         const bool             tonemapHdr)
     {
         mCompositePass->UpdateDescriptorSet(
-            frameIndex, sceneImage, mBloomResultImages[frameIndex],
-            mBloomResultSampler);
+            frameIndex, sceneImage, compositeBloomImage(frameIndex),
+            mCompositeSampler);
 
         if (mOutputTarget)
         {
@@ -1093,124 +1095,6 @@ namespace FREYA_NAMESPACE
         if (!preview)
             return;
         mModelPreviews.Remove(preview);
-    }
-
-    void Renderer::Impl::blitBloomToFullRes(
-        const skr::Arc<CommandPool>& commandPool,
-        const std::uint32_t          frameIndex) const
-    {
-        auto commandBuffer = commandPool->GetCommandBuffer();
-        mDevice->BeginDebugLabel(commandBuffer, DebugLabel::BloomBlit);
-
-        auto bloomUpImage = mBloomPass->GetBloomUpImage(frameIndex);
-        auto bloomResult  = mBloomResultImages[frameIndex];
-        if (!bloomUpImage || !bloomResult)
-            return;
-
-        const auto extent = getRenderExtent();
-        const auto bloomExtent =
-            ScaledExtent(extent, mFreyaOptions->bloomResolutionDivisor);
-        const auto srcW = static_cast<int32_t>(bloomExtent.width);
-        const auto srcH = static_cast<int32_t>(bloomExtent.height);
-
-        // Transition bloom up to transfer source
-        auto srcBarrier =
-            vk::ImageMemoryBarrier()
-                .setImage(bloomUpImage->GetImage())
-                .setSrcAccessMask(vk::AccessFlagBits::eShaderRead)
-                .setDstAccessMask(vk::AccessFlagBits::eTransferRead)
-                .setOldLayout(vk::ImageLayout::eShaderReadOnlyOptimal)
-                .setNewLayout(vk::ImageLayout::eTransferSrcOptimal)
-                .setSubresourceRange(
-                    vk::ImageSubresourceRange()
-                        .setAspectMask(vk::ImageAspectFlagBits::eColor)
-                        .setBaseMipLevel(0)
-                        .setLevelCount(1)
-                        .setBaseArrayLayer(0)
-                        .setLayerCount(1));
-
-        commandBuffer.pipelineBarrier(
-            vk::PipelineStageFlagBits::eFragmentShader,
-            vk::PipelineStageFlagBits::eTransfer, vk::DependencyFlags(),
-            nullptr, nullptr, srcBarrier);
-
-        // Transition bloom result to transfer destination
-        auto dstBarrier =
-            vk::ImageMemoryBarrier()
-                .setImage(bloomResult->GetImage())
-                .setSrcAccessMask(vk::AccessFlagBits::eNone)
-                .setDstAccessMask(vk::AccessFlagBits::eTransferWrite)
-                .setOldLayout(vk::ImageLayout::eUndefined)
-                .setNewLayout(vk::ImageLayout::eTransferDstOptimal)
-                .setSubresourceRange(
-                    vk::ImageSubresourceRange()
-                        .setAspectMask(vk::ImageAspectFlagBits::eColor)
-                        .setBaseMipLevel(0)
-                        .setLevelCount(1)
-                        .setBaseArrayLayer(0)
-                        .setLayerCount(1));
-
-        commandBuffer.pipelineBarrier(
-            vk::PipelineStageFlagBits::eTopOfPipe,
-            vk::PipelineStageFlagBits::eTransfer, vk::DependencyFlags(),
-            nullptr, nullptr, dstBarrier);
-
-        // Blit: bloom resolution → full-res bloom result
-        auto blitRegion =
-            vk::ImageBlit {}
-                .setSrcSubresource(
-                    vk::ImageSubresourceLayers {}
-                        .setAspectMask(vk::ImageAspectFlagBits::eColor)
-                        .setMipLevel(0)
-                        .setBaseArrayLayer(0)
-                        .setLayerCount(1))
-                .setDstSubresource(
-                    vk::ImageSubresourceLayers {}
-                        .setAspectMask(vk::ImageAspectFlagBits::eColor)
-                        .setMipLevel(0)
-                        .setBaseArrayLayer(0)
-                        .setLayerCount(1));
-
-        auto srcOffsets = std::array { vk::Offset3D { 0, 0, 0 },
-                                       vk::Offset3D { srcW, srcH, 1 } };
-        auto dstOffsets = std::array {
-            vk::Offset3D { 0, 0, 0 },
-            vk::Offset3D { static_cast<int32_t>(extent.width),
-                           static_cast<int32_t>(extent.height), 1 }
-        };
-
-        blitRegion.setSrcOffsets(srcOffsets);
-        blitRegion.setDstOffsets(dstOffsets);
-
-        auto blitRegions = std::array { blitRegion };
-
-        commandBuffer.blitImage(
-            bloomUpImage->GetImage(), vk::ImageLayout::eTransferSrcOptimal,
-            bloomResult->GetImage(), vk::ImageLayout::eTransferDstOptimal,
-            blitRegions, vk::Filter::eLinear);
-
-        // Transition bloom result to shader read-only
-        auto finalBarrier =
-            vk::ImageMemoryBarrier()
-                .setImage(bloomResult->GetImage())
-                .setSrcAccessMask(vk::AccessFlagBits::eTransferWrite)
-                .setDstAccessMask(vk::AccessFlagBits::eShaderRead)
-                .setOldLayout(vk::ImageLayout::eTransferDstOptimal)
-                .setNewLayout(vk::ImageLayout::eShaderReadOnlyOptimal)
-                .setSubresourceRange(
-                    vk::ImageSubresourceRange()
-                        .setAspectMask(vk::ImageAspectFlagBits::eColor)
-                        .setBaseMipLevel(0)
-                        .setLevelCount(1)
-                        .setBaseArrayLayer(0)
-                        .setLayerCount(1));
-
-        commandBuffer.pipelineBarrier(
-            vk::PipelineStageFlagBits::eTransfer,
-            vk::PipelineStageFlagBits::eFragmentShader, vk::DependencyFlags(),
-            nullptr, nullptr, finalBarrier);
-
-        mDevice->EndDebugLabel(commandBuffer);
     }
 
     vk::PipelineLayout Renderer::Impl::GetActivePipelineLayout() const
@@ -1608,6 +1492,7 @@ namespace FREYA_NAMESPACE
                               const SceneInstanceFlags flags)
     {
         mDrawCommands.push_back({ meshId, materialId, 1, 0, entityId, flags });
+        mLegacyFlushed = false;
     }
 
     void Renderer::Impl::DrawInstanced(const std::uint32_t      meshId,
@@ -1620,6 +1505,7 @@ namespace FREYA_NAMESPACE
         mDrawCommands.push_back(
             { meshId, materialId, static_cast<std::uint32_t>(instanceCount),
               static_cast<std::uint32_t>(firstInstance), entityId, flags });
+        mLegacyFlushed = false;
     }
 
     void Renderer::Impl::ClearDrawCommands()
@@ -1627,12 +1513,18 @@ namespace FREYA_NAMESPACE
         mDrawCommands.clear();
         mLegacyUploads.clear();
         mUsedUploadApi = false;
+        mLegacyFlushed = false;
     }
 
     void Renderer::Impl::flushLegacyDrawCommands()
     {
-        if (mUsedUploadApi || !mIndirectDraw || mDrawCommands.empty())
+        // Upload once per frame: re-uploading on every cull/draw call would
+        // re-sort the scene and re-run ExpandTransforms, which overwrites the
+        // previous-frame transforms (zeroing the velocity buffer).
+        if (mLegacyFlushed || mUsedUploadApi || !mIndirectDraw ||
+            mDrawCommands.empty())
             return;
+        mLegacyFlushed = true;
 
         mLegacyUploads.clear();
         for (const auto& cmd : mDrawCommands)
@@ -1660,23 +1552,34 @@ namespace FREYA_NAMESPACE
         mIndirectDraw->EndSceneInstances(mSwapChain->GetCurrentFrameIndex());
     }
 
-    void Renderer::Impl::DispatchCull(const glm::mat4&    viewProj,
-                                      const CullMode      mode,
-                                      const std::uint32_t techniqueFilter)
+    void Renderer::Impl::prepareCullView()
     {
-        flushLegacyDrawCommands();
-        if (!mIndirectDraw)
-            return;
-
         const auto cameraPos =
             glm::vec3(glm::inverse(mCurrentProjection.view)[3]);
         mIndirectDraw->SetCullView(cameraPos, getRenderExtent());
         mIndirectDraw->SetMeshLodCull(mFreyaOptions->meshLodPixelRef,
                                       mFreyaOptions->meshLodStep);
-        mIndirectDraw->DispatchCull(
-            viewProj, mode,
-            HasFlag(mFreyaOptions->renderFlags, RenderFlags::ReverseZ),
-            techniqueFilter);
+    }
+
+    void Renderer::Impl::DispatchCull(const glm::mat4&    viewProj,
+                                      const CullMode      mode,
+                                      const std::uint32_t techniqueFilter)
+    {
+        const CullRequest request { viewProj, mode, techniqueFilter };
+        DispatchCullBatch(std::span(&request, 1));
+    }
+
+    void Renderer::Impl::DispatchCullBatch(
+        const std::span<const CullRequest> requests)
+    {
+        flushLegacyDrawCommands();
+        if (!mIndirectDraw || requests.empty())
+            return;
+
+        prepareCullView();
+        mIndirectDraw->DispatchCullBatch(
+            requests,
+            HasFlag(mFreyaOptions->renderFlags, RenderFlags::ReverseZ));
     }
 
     void Renderer::Impl::ExecuteDrawCommands(
@@ -1692,6 +1595,7 @@ namespace FREYA_NAMESPACE
         mIndirectDraw->ExecuteDraws(
             bindMaterials, GetActivePipelineLayout(), techniqueFilter, culling);
     }
+
 
     void Renderer::Impl::ExecutePickDrawCommands()
     {
@@ -1712,14 +1616,23 @@ namespace FREYA_NAMESPACE
 
     bool Renderer::Impl::TryConsumePickResult(std::uint32_t& outEntityId)
     {
-        if (!mPickAwaitingReadback || !mPickPass)
-        {
+        if (!mPickAwaitingReadback || !mPickPass || !mPickSubmitted)
             return false;
-        }
 
-        mDevice->WaitIdle();
+        // Non-blocking: the result is ready once the frame that copied the
+        // pixel has retired. If that flight slot was already reused,
+        // BeginFrame waited on it; otherwise poll its fence instead of
+        // idling the whole device.
+        const auto slots =
+            std::max<std::uint64_t>(1u, mSwapChain->GetFlightSlotCount());
+        const bool retired = mFrameNumber >= mPickFrameNumber + slots ||
+                             mSwapChain->IsFrameSlotComplete(mPickFrameSlot);
+        if (!retired)
+            return false;
+
         outEntityId           = mPickPass->ReadPixel();
         mPickAwaitingReadback = false;
+        mPickSubmitted        = false;
         return true;
     }
 
@@ -1741,8 +1654,20 @@ namespace FREYA_NAMESPACE
 
     void Renderer::Impl::BeginFrame()
     {
+        ++mFrameNumber;
+        // A pick recorded into a frame that was never presented is lost with
+        // its command buffer: request it again.
+        if (mPickAwaitingReadback && !mPickSubmitted)
+        {
+            mPickAwaitingReadback = false;
+            mPickRequested        = true;
+        }
         mSwapChain->WaitNextFrame();
+        // This slot's previous frame has retired: free objects released
+        // while it (or anything earlier) could still use them.
+        mDevice->CollectRetired();
         mDrawCommands.clear();
+        mLegacyFlushed = false;
         mDebugDraw.Clear();
         mBillboardDraw.Clear();
         mUiDraw.Clear();
@@ -1774,6 +1699,13 @@ namespace FREYA_NAMESPACE
 
         mSwapChain->BeginNextFrame();
         mCommandPool->SetCommandBufferIndex(mSwapChain->GetCurrentFrameIndex());
+
+        // Objects released while this command buffer records must outlive
+        // its submission. A previous recording that never reached Present
+        // was reset unsubmitted, so closing it here is safe.
+        if (mRecordingId != 0)
+            mDevice->EndRecording(mRecordingId);
+        mRecordingId = mDevice->BeginRecording();
 
         const auto commandBuffer = mCommandPool->GetCommandBuffer();
         commandBuffer.reset();
@@ -1844,6 +1776,9 @@ namespace FREYA_NAMESPACE
                 ? mUiContext.Scale()
                 : mUiContext.ScaleForExtent(
                       { mFreyaOptions->width, mFreyaOptions->height });
+        // Upload legacy Draw() commands before the frame context snapshots
+        // the used-technique mask the stages cull/draw with.
+        flushLegacyDrawCommands();
         auto       ctx           = makeFrameContext();
         const auto commandBuffer = mCommandPool->GetCommandBuffer();
         const auto frameIndex    = mSwapChain->GetCurrentFrameIndex();
@@ -1929,6 +1864,8 @@ namespace FREYA_NAMESPACE
 
         constexpr auto kTsStage = vk::PipelineStageFlagBits::eBottomOfPipe;
 
+        const bool pickWasRequested = mPickRequested;
+
         for (std::uint32_t i = 0; i < mFrameStages.size(); ++i)
         {
             auto& stage = mFrameStages[i];
@@ -1952,6 +1889,11 @@ namespace FREYA_NAMESPACE
             mDevice->EndDebugLabel(commandBuffer);
         }
         mDevice->EndDebugLabel(commandBuffer);
+
+        // The Pick stage recorded a new copy this frame: it is not readable
+        // until this frame's submission retires.
+        if (pickWasRequested && !mPickRequested)
+            mPickSubmitted = false;
 
         if (mCullDumpRequested && mIndirectDraw)
         {
@@ -1995,11 +1937,27 @@ namespace FREYA_NAMESPACE
         }
 
         auto commandBuffer = mCommandPool->GetCommandBuffer();
+        recordFrameCapture(commandBuffer);
         commandBuffer.end();
 
         std::vector<vk::CommandBuffer> commandBuffers = { commandBuffer };
 
-        auto presentResult = mSwapChain->Present(commandBuffers);
+        const auto submittedSlot = mSwapChain->GetCurrentFrameIndex();
+        auto       presentResult = mSwapChain->Present(commandBuffers);
+        if (mRecordingId != 0)
+        {
+            mDevice->EndRecording(mRecordingId);
+            mRecordingId = 0;
+        }
+
+        if (mPickAwaitingReadback && !mPickSubmitted)
+        {
+            mPickSubmitted   = true;
+            mPickFrameSlot   = submittedSlot;
+            mPickFrameNumber = mFrameNumber;
+        }
+
+        writeFrameCapture();
 
         if (presentResult == vk::Result::eErrorOutOfDateKHR ||
             presentResult == vk::Result::eSuboptimalKHR)
@@ -2036,6 +1994,107 @@ namespace FREYA_NAMESPACE
             }
             mCullDumpAwaitingReadback = false;
         }
+    }
+
+    void Renderer::Impl::recordFrameCapture(
+        const vk::CommandBuffer commandBuffer)
+    {
+        static const char* path = std::getenv("FREYA_CAPTURE_PATH");
+        if (!path || !mSwapChain)
+            return;
+        static const std::uint64_t frame = [] {
+            const char* value = std::getenv("FREYA_CAPTURE_FRAME");
+            return value ? std::strtoull(value, nullptr, 10) : 240ull;
+        }();
+        if (mFrameNumber != frame)
+            return;
+
+        const auto& frames = mSwapChain->GetFrames();
+        const auto  index  = mSwapChain->GetCurrentImageIndex();
+        if (index >= frames.size())
+            return;
+        const auto image = frames[index].image;
+        mCaptureExtent   = mSwapChain->GetExtent();
+        mCaptureBuffer =
+            BufferBuilder(mDevice)
+                .SetUsage(BufferUsage::Readback)
+                .SetSize(vk::DeviceSize { mCaptureExtent.width } *
+                         mCaptureExtent.height * 4)
+                .Build();
+
+        const auto range = vk::ImageSubresourceRange(
+            vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1);
+        const auto toCopy =
+            vk::ImageMemoryBarrier()
+                .setSrcAccessMask(vk::AccessFlagBits::eColorAttachmentWrite)
+                .setDstAccessMask(vk::AccessFlagBits::eTransferRead)
+                .setOldLayout(vk::ImageLayout::ePresentSrcKHR)
+                .setNewLayout(vk::ImageLayout::eTransferSrcOptimal)
+                .setImage(image)
+                .setSubresourceRange(range);
+        commandBuffer.pipelineBarrier(
+            vk::PipelineStageFlagBits::eColorAttachmentOutput,
+            vk::PipelineStageFlagBits::eTransfer, {}, {}, {}, toCopy);
+        const auto region =
+            vk::BufferImageCopy()
+                .setImageSubresource(vk::ImageSubresourceLayers(
+                    vk::ImageAspectFlagBits::eColor, 0, 0, 1))
+                .setImageExtent(vk::Extent3D(
+                    mCaptureExtent.width, mCaptureExtent.height, 1));
+        commandBuffer.copyImageToBuffer(
+            image, vk::ImageLayout::eTransferSrcOptimal, mCaptureBuffer->Get(),
+            region);
+        const auto toPresent =
+            vk::ImageMemoryBarrier()
+                .setSrcAccessMask(vk::AccessFlagBits::eTransferRead)
+                .setDstAccessMask({})
+                .setOldLayout(vk::ImageLayout::eTransferSrcOptimal)
+                .setNewLayout(vk::ImageLayout::ePresentSrcKHR)
+                .setImage(image)
+                .setSubresourceRange(range);
+        commandBuffer.pipelineBarrier(
+            vk::PipelineStageFlagBits::eTransfer,
+            vk::PipelineStageFlagBits::eBottomOfPipe, {}, {}, {}, toPresent);
+        mCapturePending = true;
+    }
+
+    void Renderer::Impl::writeFrameCapture()
+    {
+        if (!mCapturePending || !mCaptureBuffer)
+            return;
+        mCapturePending = false;
+        mDevice->WaitIdle();
+        mCaptureBuffer->InvalidateForHostRead();
+
+        const auto* pixels =
+            static_cast<const std::uint8_t*>(mCaptureBuffer->GetMapped());
+        const char* path = std::getenv("FREYA_CAPTURE_PATH");
+        if (!pixels || !path)
+            return;
+        const auto format = mSurface->QuerySurfaceFormat().format;
+        const bool bgra   = format == vk::Format::eB8G8R8A8Srgb ||
+                            format == vk::Format::eB8G8R8A8Unorm;
+
+        std::FILE* file = std::fopen(path, "wb");
+        if (!file)
+            return;
+        std::fprintf(file, "P6\n%u %u\n255\n", mCaptureExtent.width,
+                     mCaptureExtent.height);
+        std::vector<std::uint8_t> row(mCaptureExtent.width * 3u);
+        for (std::uint32_t y = 0; y < mCaptureExtent.height; ++y)
+        {
+            const auto* src =
+                pixels + std::size_t { y } * mCaptureExtent.width * 4u;
+            for (std::uint32_t x = 0; x < mCaptureExtent.width; ++x)
+            {
+                row[x * 3 + 0] = src[x * 4 + (bgra ? 2 : 0)];
+                row[x * 3 + 1] = src[x * 4 + 1];
+                row[x * 3 + 2] = src[x * 4 + (bgra ? 0 : 2)];
+            }
+            std::fwrite(row.data(), 1, row.size(), file);
+        }
+        std::fclose(file);
+        mCaptureBuffer.reset();
     }
 
     void Renderer::Impl::EndFrame()

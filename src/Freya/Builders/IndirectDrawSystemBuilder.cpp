@@ -80,16 +80,9 @@ namespace FREYA_NAMESPACE
                 .setDescriptorType(vk::DescriptorType::eStorageBuffer)
                 .setDescriptorCount(1)
                 .setStageFlags(vk::ShaderStageFlagBits::eCompute),
-            vk::DescriptorSetLayoutBinding()
-                .setBinding(3)
-                .setDescriptorType(vk::DescriptorType::eStorageBuffer)
-                .setDescriptorCount(1)
-                .setStageFlags(vk::ShaderStageFlagBits::eCompute),
-            vk::DescriptorSetLayoutBinding()
-                .setBinding(4)
-                .setDescriptorType(vk::DescriptorType::eStorageBuffer)
-                .setDescriptorCount(1)
-                .setStageFlags(vk::ShaderStageFlagBits::eCompute),
+            // 3/4 (source/compact transforms) retired: cull lists hold only
+            // indirect commands whose firstInstance indexes the frame's
+            // InstanceTransform array.
             vk::DescriptorSetLayoutBinding()
                 .setBinding(5)
                 .setDescriptorType(vk::DescriptorType::eStorageBuffer)
@@ -165,16 +158,15 @@ namespace FREYA_NAMESPACE
 
         const auto frameCount = std::max(1u, mFreyaOptions->frameCount);
 
-        const auto cullPoolSizes = std::array {
+        const auto cullSetsPerFrame = IndirectDrawSystem::kCullSetsPerFrame;
+        const auto cullPoolSizes    = std::array {
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eStorageBuffer)
-                .setDescriptorCount(
-                    7 * frameCount * (1u + kMaxMaterialTechniques)),
+                .setDescriptorCount(5 * frameCount * cullSetsPerFrame),
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eCombinedImageSampler)
-                .setDescriptorCount(frameCount * (1u + kMaxMaterialTechniques)),
+                .setDescriptorCount(frameCount * cullSetsPerFrame),
         };
-        const auto cullSetsPerFrame   = 1u + kMaxMaterialTechniques;
         const auto cullDescriptorPool = mDevice->Get().createDescriptorPool(
             vk::DescriptorPoolCreateInfo()
                 .setPoolSizes(cullPoolSizes)

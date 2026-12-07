@@ -8,14 +8,22 @@
 namespace FREYA_NAMESPACE
 {
     /**
-     * @brief Destroys the VMA buffer allocation.
+     * @brief Releases the VMA buffer once the GPU no longer uses it.
+     *
+     * Deferred through Device::Retire instead of idling the device, so
+     * growing or replacing a buffer mid-session does not stall the frame.
      */
     Buffer::~Buffer()
     {
-        mDevice->WaitIdle();
         mMapped = nullptr;
-        mDevice->GetAllocator()->DestroyBuffer(
-            static_cast<VkBuffer>(mBuffer), mAllocation);
+        if (!mBuffer)
+            return;
+        MemoryAllocator* allocator  = mDevice->GetAllocator().get();
+        const auto       buffer     = static_cast<VkBuffer>(mBuffer);
+        const auto       allocation = mAllocation;
+        mDevice->Retire([allocator, buffer, allocation] {
+            allocator->DestroyBuffer(buffer, allocation);
+        });
         mAllocation = {};
         mBuffer     = vk::Buffer {};
     }
@@ -52,6 +60,13 @@ namespace FREYA_NAMESPACE
         }
     }
 
+    void Buffer::InvalidateForHostRead() const
+    {
+        if (mHostCoherent || !mInfo.hostVisible)
+            return;
+        mDevice->GetAllocator()->Invalidate(mAllocation, 0, VK_WHOLE_SIZE);
+    }
+
     /**
      * @brief Copies data into buffer memory via the persistent mapping.
      *
@@ -78,6 +93,13 @@ namespace FREYA_NAMESPACE
             std::memcpy(static_cast<std::byte*>(mMapped) + offset, data, size);
             if (!mHostCoherent)
                 allocator->Flush(mAllocation, offset, size);
+            return;
+        }
+
+        if (!mInfo.hostVisible)
+        {
+            assert(false && "Buffer::Copy on a non-mappable (device-local) "
+                            "buffer; upload through a staging copy.");
             return;
         }
 

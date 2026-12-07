@@ -122,10 +122,12 @@ namespace FREYA_NAMESPACE
      */
     enum class RenderFlags : std::uint32_t
     {
-        None       = 0,
-        Shadows    = 1u,
-        Ssao       = 2u,
-        Bloom      = 8u,
+        None    = 0,
+        Shadows = 1u,
+        Ssao    = 2u,
+        Bloom   = 8u,
+        /// No effect: the directional shadow mask was replaced by the
+        /// virtual shadow map. Kept for source compatibility.
         ShadowMask = 16u,
         ReverseZ   = 32u
     };
@@ -171,7 +173,7 @@ namespace FREYA_NAMESPACE
         std::uint32_t frameCount   = 3;
         glm::vec4     clearColor   = { 0.0f, 0.0f, 0.0f, 0.0f };
         float         drawDistance = 1000.0f;
-        std::uint32_t maxLights    = 64;
+        std::uint32_t maxLights    = 1024;
         float         iblIntensity = 0.7f;
         float         exposure     = 0.7f;
         std::string   environmentMapPath =
@@ -180,6 +182,7 @@ namespace FREYA_NAMESPACE
         float     ambientIntensity = 0.03f;
 
         // --- Shadow maps (prefer SetShadowQuality presets) ---
+        /// No effect: the sun uses the virtual shadow map.
         std::uint32_t shadowCascadeCount  = 4;
         std::uint32_t shadowMapResolution = 2048;
         float         shadowBias          = 0.002f;
@@ -191,24 +194,17 @@ namespace FREYA_NAMESPACE
         std::uint32_t maxSpotShadows      = 4;
         std::uint32_t maxPointShadows     = 2;
         std::uint32_t shadowSampleCount   = 16;
-        /// Fraction of cascade split used for blend into next (0 = off).
+        /// No effect (cascades were replaced by the virtual shadow map).
         float shadowCascadeBlend = 0.0f;
-        /// Max view-space distance covered by directional CSM (not draw
-        /// distance). Larger values enlarge near cascades and inflate
-        /// world-space bias until contact shadows disappear.
-        float shadowCascadeDistance = 80.0f;
-        /// Half-res directional CSM mask before fullscreen lighting.
-        /// Off by default: lighting samples cascades directly (same PCF as
-        /// spot/point). The mask looked softer and could lag with camera
-        /// motion.
+        /// No effect (cascades were replaced by the virtual shadow map).
+        float       shadowCascadeDistance = 80.0f;
         RenderFlags renderFlags =
             RenderFlags::Shadows | RenderFlags::Ssao | RenderFlags::Bloom;
+        /// No effect (the directional shadow mask was removed).
         std::uint32_t shadowMaskResolutionDivisor = 2;
-        /// Kept for API compat; directional CSM may skip redraw when the
-        /// camera/sun are stable, but only while reusing the committed VPs
-        /// that match the depth maps (1 = every frame).
+        /// No effect (the virtual shadow map caches pages instead).
         std::uint32_t shadowCascadeUpdatePeriod = 2;
-        /// Absolute point cube face size; 0 = cascade res / divisor.
+        /// Absolute point cube face size; 0 = shadowMapResolution / divisor.
         std::uint32_t shadowPointResolution        = 0;
         std::uint32_t shadowPointResolutionDivisor = 2;
         /// Absolute spot map size; 0 = cascade res / divisor.
@@ -216,6 +212,13 @@ namespace FREYA_NAMESPACE
         std::uint32_t shadowSpotResolutionDivisor = 2;
         /// When >1, rebuild a stable point cube every N frames.
         std::uint32_t shadowPointUpdatePeriod = 2;
+        /// Physical 128x128 pages of the sun's virtual shadow map
+        /// (64 KiB each; 2048 = 128 MiB). Clamped to [64, 4096].
+        std::uint32_t vsmPhysicalPages = 2048;
+        /// Virtual shadow map texel size relative to a screen pixel: 1 =
+        /// about one texel per pixel, 2 = half the resolution (fewer
+        /// pages, softer), 0.5 = sharper.
+        float vsmResolutionScale = 1.0f;
         /// Depth buffer precision.
         DepthPrecision depthPrecision = DepthPrecision::Standard;
 

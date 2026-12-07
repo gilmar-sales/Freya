@@ -93,6 +93,13 @@ namespace FREYA_NAMESPACE
         mLogger->Assert(vulkan11Features.multiview,
                         "Physical device does not support multiview "
                         "(required for CSM shadow maps)");
+        mLogger->Assert(features2.features.fragmentStoresAndAtomics &&
+                            features2.features.shaderClipDistance &&
+                            vulkan11Features.shaderDrawParameters,
+                        "Physical device does not support "
+                        "fragmentStoresAndAtomics / shaderClipDistance / "
+                        "shaderDrawParameters (required for virtual shadow "
+                        "maps)");
         mLogger->Assert(vulkan13Features.shaderDemoteToHelperInvocation,
                         "Physical device does not support "
                         "shaderDemoteToHelperInvocation "
@@ -112,6 +119,7 @@ namespace FREYA_NAMESPACE
         auto enabled12 =
             vk::PhysicalDeviceVulkan12Features {}
                 .setDrawIndirectCount(true)
+                .setTimelineSemaphore(true)
                 .setScalarBlockLayout(true)
                 .setDescriptorIndexing(true)
                 .setRuntimeDescriptorArray(true)
@@ -121,8 +129,9 @@ namespace FREYA_NAMESPACE
                 .setDescriptorBindingStorageBufferUpdateAfterBind(true);
         enabled12.setPNext(&enabled13);
 
-        auto enabled11 =
-            vk::PhysicalDeviceVulkan11Features {}.setMultiview(true);
+        auto enabled11 = vk::PhysicalDeviceVulkan11Features {}
+                             .setMultiview(true)
+                             .setShaderDrawParameters(true);
         enabled11.setPNext(&enabled12);
 
         auto enabledFeatures =
@@ -133,7 +142,9 @@ namespace FREYA_NAMESPACE
                 .setImageCubeArray(true)
                 .setMultiDrawIndirect(true)
                 .setDrawIndirectFirstInstance(true)
-                .setIndependentBlend(true);
+                .setIndependentBlend(true)
+                .setFragmentStoresAndAtomics(true)
+                .setShaderClipDistance(true);
 
         auto features2Enable = vk::PhysicalDeviceFeatures2 {}
                                    .setFeatures(enabledFeatures)

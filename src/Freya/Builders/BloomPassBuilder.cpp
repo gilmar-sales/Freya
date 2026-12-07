@@ -415,15 +415,16 @@ namespace FREYA_NAMESPACE
                 .setSrcAccessMask(vk::AccessFlagBits::eColorAttachmentWrite)
                 .setDstAccessMask(vk::AccessFlagBits::eInputAttachmentRead)
                 .setDependencyFlags(vk::DependencyFlagBits::eByRegion),
+            // Composite samples the up image directly (no full-res blit),
+            // so make its writes visible to later fragment-shader reads.
             vk::SubpassDependency()
                 .setSrcSubpass(BloomUpsampleSubpass)
                 .setDstSubpass(vk::SubpassExternal)
                 .setSrcStageMask(
                     vk::PipelineStageFlagBits::eColorAttachmentOutput)
-                .setDstStageMask(vk::PipelineStageFlagBits::eBottomOfPipe)
+                .setDstStageMask(vk::PipelineStageFlagBits::eFragmentShader)
                 .setSrcAccessMask(vk::AccessFlagBits::eColorAttachmentWrite)
-                .setDstAccessMask(vk::AccessFlagBits::eNone)
-                .setDependencyFlags(vk::DependencyFlagBits::eByRegion),
+                .setDstAccessMask(vk::AccessFlagBits::eShaderRead),
         };
 
         auto renderPassInfo =

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "Freya/Debug/GpuAnimDebug.hpp"
 #include "Freya/Asset/GpuAnimation.hpp"
+#include "Freya/Debug/GpuAnimDebug.hpp"
 
 #include <Skirnir/Skirnir.hpp>
 

@@ -17,15 +17,20 @@
 // ── Light Stress Showcase ────────────────────────────────────────────────────
 //
 // A deliberately dense analytical-light scene for profiling deferred and
-// tiled lighting.  The 8x8 point-light field is animated every frame, while
-// the low-poly blocks make the per-pixel lighting cost easy to see.
+// tiled lighting.  The point-light field is animated every frame, while
+// the low-poly blocks make the per-pixel lighting cost easy to see. Every
+// light has a finite range, so the tiled culling only shades the lights
+// that reach each 16x16 tile.
 //
 // Controls: RMB + WASD fly | Space toggles light animation
 //
 // Baseline capture (headless, prints per-stage GPU ms and exits):
 //   FREYA_BENCH_FRAMES=600 FREYA_BENCH_OUT=bench.csv ./LightStressShowcase
-// Scene knobs: FREYA_STRESS_GRID=1..8 (grid x grid point lights, default 8)
-//              FREYA_STRESS_SHADOWS=1 (enable the shadow pass)
+// Scene knobs: FREYA_STRESS_GRID=1..32 (grid x grid point lights,
+//              default 16; the field keeps its size, so denser grids get
+//              smaller, closer lights)
+//              FREYA_STRESS_SHADOWS=1 (virtual shadow maps for the lights
+//              nearest the camera)
 // See GpuTimingCapture.hpp for the FREYA_BENCH_* variables.
 
 namespace
@@ -94,8 +99,8 @@ namespace
         return value != nullptr
                    ? std::clamp(
                          static_cast<int>(std::strtol(value, nullptr, 10)), 1,
-                         8)
-                   : 8;
+                         32)
+                   : 16;
     }
 
     bool StressShadows()
@@ -166,24 +171,33 @@ class MainApp final : public fra::AbstractApplication
         mLightService->AddLight(fra::MakeDirectionalLight(
             { -0.3f, -1.f, -0.2f }, { 0.28f, 0.31f, 0.38f }, 0.25f));
 
-        const int       kGrid    = StressGrid();
-        constexpr float kSpacing = 4.5f;
-        const float     kHalf    = static_cast<float>(kGrid - 1) * 0.5f;
-        const float     kSpan    = static_cast<float>(std::max(kGrid - 1, 1));
+        const int   kGrid    = StressGrid();
+        const float kSpan    = static_cast<float>(std::max(kGrid - 1, 1));
+        const float kSpacing = std::min(4.5f, 32.f / kSpan);
+        const float kHalf    = static_cast<float>(kGrid - 1) * 0.5f;
+        // Lights shrink with the spacing so every pixel sees about the same
+        // number of them (~12) whatever the grid size.
+        const float kScale  = kSpacing / 4.5f;
+        const float kHeight = std::max(3.0f * kScale, 1.2f);
+        mLightRange         = 9.0f * kScale;
+        mLightRadius        = 5.0f * kScale * kScale;
+        mBobAmplitude       = 1.2f * kScale;
         mLightHandles.reserve(kGrid * kGrid);
         mBasePositions.reserve(kGrid * kGrid);
         for (int z = 0; z < kGrid; ++z)
             for (int x = 0; x < kGrid; ++x)
             {
-                const glm::vec3 position { (x - kHalf) * kSpacing, 3.0f,
+                const glm::vec3 position { (x - kHalf) * kSpacing, kHeight,
                                            (z - kHalf) * kSpacing };
                 const glm::vec3 color {
                     0.35f + 0.65f * static_cast<float>(x) / kSpan,
                     0.25f + 0.70f * static_cast<float>(z) / kSpan,
                     1.0f - 0.55f * static_cast<float>(x + z) / (2.f * kSpan),
                 };
-                mLightHandles.push_back(mLightService->AddLight(
-                    fra::MakePointLight(position, color, 5.f, 7.f)));
+                auto light =
+                    fra::MakePointLight(position, color, mLightRadius, 14.f);
+                light.range = mLightRange;
+                mLightHandles.push_back(mLightService->AddLight(light));
                 mBasePositions.push_back(position);
             }
 
@@ -221,9 +235,10 @@ class MainApp final : public fra::AbstractApplication
                 auto        light = *current;
                 const float phase =
                     mTime * 1.2f + static_cast<float>(i) * 0.37f;
-                light.position  = mBasePositions[i] +
-                                  glm::vec3(0.f, std::sin(phase) * 1.2f, 0.f);
-                light.intensity = 6.0f + std::sin(phase * 1.7f) * 1.5f;
+                light.position =
+                    mBasePositions[i] +
+                    glm::vec3(0.f, std::sin(phase) * mBobAmplitude, 0.f);
+                light.intensity = 12.0f + std::sin(phase * 1.7f) * 3.0f;
                 mLightService->UpdateLight(mLightHandles[i], light);
             }
 
@@ -260,6 +275,9 @@ class MainApp final : public fra::AbstractApplication
     std::vector<fra::LightHandle>   mLightHandles;
     std::vector<glm::vec3>          mBasePositions;
     float                           mTime          = 0.f;
+    float                           mLightRange    = 9.f;
+    float                           mLightRadius   = 5.f;
+    float                           mBobAmplitude  = 1.2f;
     bool                            mAnimateLights = true;
 };
 
@@ -272,7 +290,7 @@ int main(int, const char**)
                 .SetHeight(1080)
                 .SetVSync(false)
                 .SetSampleCount(1)
-                .SetMaxLights(64)
+                .SetMaxLights(1024)
                 .SetEnableShadows(StressShadows())
                 .SetEnableBloom(false)
                 .SetIblIntensity(0.04f)

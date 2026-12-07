@@ -6,11 +6,11 @@
 #include "Freya/Asset/TexturePool.hpp"
 #include "Freya/Builders/BufferBuilder.hpp"
 #include "Freya/Containers/MeshSet.hpp"
+#include "Freya/Core/SpinLock.hpp"
 #include "Freya/Core/Vulkan/Buffer.hpp"
 #include "Freya/Core/Vulkan/CommandPool.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/PhysicalDevice.hpp"
-#include "Freya/Core/SpinLock.hpp"
 #include "Freya/Core/Vulkan/TransferCommandPool.hpp"
 
 #ifndef NDEBUG
@@ -103,14 +103,18 @@ namespace FREYA_NAMESPACE
             texturePool(std::move(inTexturePool)), meshes(4096)
         {
             stagingBuffers.reserve(64);
-            vertexBuffer = BufferBuilder(device)
-                               .SetSize(MinVertexBufferSize)
-                               .SetUsage(BufferUsage::Vertex)
-                               .Build();
-            indexBuffer  = BufferBuilder(device)
-                               .SetSize(MinIndexBufferSize)
-                               .SetUsage(BufferUsage::Index)
-                               .Build();
+            // Filled only through staging copies: keep them in VRAM.
+            vertexBuffer =
+                BufferBuilder(device)
+                    .SetSize(MinVertexBufferSize)
+                    .SetUsage(BufferUsage::Vertex)
+                    .SetDeviceLocal()
+                    .Build();
+            indexBuffer = BufferBuilder(device)
+                              .SetSize(MinIndexBufferSize)
+                              .SetUsage(BufferUsage::Index)
+                              .SetDeviceLocal()
+                              .Build();
         }
 
         skr::Arc<Buffer> createStagingBuffer(std::uint32_t size)
@@ -150,7 +154,11 @@ namespace FREYA_NAMESPACE
                 newSize = std::max(newSize * 2u, minSize);
 
             auto newBuffer =
-                BufferBuilder(device).SetSize(newSize).SetUsage(usage).Build();
+                BufferBuilder(device)
+                    .SetSize(newSize)
+                    .SetUsage(usage)
+                    .SetDeviceLocal()
+                    .Build();
 
             if (buffer && usedBytes > 0)
             {

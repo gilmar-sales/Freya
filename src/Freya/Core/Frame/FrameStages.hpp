@@ -11,13 +11,6 @@ namespace FREYA_NAMESPACE
         void                      Execute(StageContext& ctx) override;
     };
 
-    class ShadowFrameStage : public IFrameStage
-    {
-      public:
-        [[nodiscard]] const char* Name() const override { return "Shadow"; }
-        void                      Execute(StageContext& ctx) override;
-    };
-
     class DeferredGeometryFrameStage : public IFrameStage
     {
       public:
@@ -37,11 +30,16 @@ namespace FREYA_NAMESPACE
         void Execute(StageContext& ctx) override;
     };
 
-    class ShadowMaskFrameStage : public IFrameStage
+    /// Shadows of every light: picks the shadowed lights, culls the light
+    /// tiles, then updates and renders the virtual shadow maps. Needs the
+    /// frame's depth, so it runs after the geometry pass.
+    class VirtualShadowFrameStage : public IFrameStage
     {
       public:
-        [[nodiscard]] const char* Name() const override { return "ShadowMask"; }
-        void Rebuild(StageContext& ctx, skr::ServiceProvider& sp) override;
+        [[nodiscard]] const char* Name() const override
+        {
+            return "VirtualShadow";
+        }
         void Execute(StageContext& ctx) override;
     };
 

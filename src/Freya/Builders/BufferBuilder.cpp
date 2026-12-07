@@ -18,14 +18,16 @@ namespace FREYA_NAMESPACE
             bool        hostCoherent = true;
         };
 
-        MemoryChoice ChooseBufferMemory(const BufferUsage usage)
+        MemoryChoice ChooseBufferMemory(const BufferUsage usage,
+                                        const bool        deviceLocal)
         {
-            // Every Freya buffer is CPU-written at least once
-            // (initial data + Copy ring updates), so keep them
-            // host-visible via VMA CPU_TO_GPU / GPU_TO_CPU.
-            // VMA sub-allocates from host-visible blocks (ReBAR
-            // device-local when available) — no more 1:1
-            // vkAllocateMemory per buffer.
+            // CPU-written buffers stay host-visible via VMA CPU_TO_GPU /
+            // GPU_TO_CPU (ReBAR device-local when available). Buffers the
+            // CPU never touches after creation opt into GpuOnly so they do
+            // not compete for the 256 MiB BAR heap or spill to system RAM.
+            if (deviceLocal && usage != BufferUsage::Staging &&
+                usage != BufferUsage::Readback)
+                return { MemoryUsage::GpuOnly, true };
             if (usage == BufferUsage::Readback)
                 return { MemoryUsage::Readback, true };
             return { MemoryUsage::Upload, true };
@@ -125,7 +127,11 @@ namespace FREYA_NAMESPACE
         BufferAllocationInfo allocInfo {};
         try
         {
-            const auto choice = ChooseBufferMemory(mUsage);
+            const auto choice  = ChooseBufferMemory(mUsage, mDeviceLocal);
+            const bool gpuOnly = choice.usage == MemoryUsage::GpuOnly;
+            assert((!gpuOnly || mData == nullptr) &&
+                   "Device-local buffers cannot take initial data; upload "
+                   "through a staging buffer.");
 
             auto& allocator = mDevice->GetAllocator();
             assert(allocator && "Device has no VMA MemoryAllocator.");
@@ -141,13 +147,16 @@ namespace FREYA_NAMESPACE
             assert(buffer && "VMA failed to create vk::Buffer.");
 
             void* mapped = allocInfo.mappedData;
-            if (mSize > 0)
+            if (mSize > 0 && !gpuOnly)
             {
                 assert(mapped && "VMA did not persistently map buffer.");
                 if (mapped == nullptr)
                     throw vk::SystemError(vk::Result::eErrorMemoryMapFailed,
                                           "Failed to map buffer memory.");
             }
+
+            if (gpuOnly)
+                mapped = nullptr;
 
             const bool hostCoherent = allocInfo.hostCoherent;
 

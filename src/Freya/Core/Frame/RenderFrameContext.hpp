@@ -3,13 +3,13 @@
 #include "Freya/Asset/GpuScene.hpp"
 #include "Freya/Core/Billboard/BillboardPass.hpp"
 #include "Freya/Core/Gpu/GpuAnimPass.hpp"
+#include "Freya/Core/Gpu/IndirectDrawSystem.hpp"
 #include "Freya/Core/LightService.hpp"
 #include "Freya/Core/Passes/BloomPass.hpp"
 #include "Freya/Core/Passes/CompositePass.hpp"
 #include "Freya/Core/Passes/DebugDrawPass.hpp"
 #include "Freya/Core/Passes/DeferredCompressedPass.hpp"
 #include "Freya/Core/Passes/PickPass.hpp"
-#include "Freya/Core/Passes/ShadowMaskPass.hpp"
 #include "Freya/Core/Passes/ShadowPass.hpp"
 #include "Freya/Core/Passes/SsaoPass.hpp"
 #include "Freya/Core/Passes/TranslucentPass.hpp"
@@ -22,6 +22,7 @@
 #include "Freya/Internal/VulkanCompat.hpp"
 
 #include <functional>
+#include <span>
 
 #include <glm/glm.hpp>
 
@@ -50,16 +51,15 @@ namespace FREYA_NAMESPACE
 
         skr::Arc<DeferredCompressedPass>* deferred           = nullptr;
         skr::Arc<SsaoPass>*               ssaoPass           = nullptr;
-        skr::Arc<ShadowMaskPass>*         shadowMaskPass     = nullptr;
         skr::Arc<TranslucentPass>*        translucent        = nullptr;
         skr::Arc<BloomPass>*              bloom              = nullptr;
         skr::Arc<CompositePass>*          composite          = nullptr;
         skr::Arc<ShadowPass>*             shadow             = nullptr;
         skr::Arc<PickPass>*               pick               = nullptr;
         skr::Arc<LightService>*           lights             = nullptr;
-        std::vector<skr::Arc<Image>>*     bloomResultImages  = nullptr;
+        skr::Arc<Image>*                  bloomFallbackImage = nullptr;
         skr::Arc<Image>*                  ssaoFallbackImage  = nullptr;
-        vk::Sampler*                      bloomResultSampler = nullptr;
+        vk::Sampler*                      compositeSampler   = nullptr;
         skr::Arc<RenderTarget>*           outputTarget       = nullptr;
 
         skr::Arc<DebugDrawPass>* debugDrawPass  = nullptr;
@@ -69,6 +69,7 @@ namespace FREYA_NAMESPACE
         UiDraw*                  uiDraw         = nullptr;
         float*                   uiLogicalScale = nullptr;
         skr::Arc<GpuAnimPass>*   gpuAnim        = nullptr;
+        IndirectDrawSystem*      indirectDraw   = nullptr;
 
         bool*          pickRequested        = nullptr;
         std::uint32_t* pickX                = nullptr;
@@ -81,8 +82,9 @@ namespace FREYA_NAMESPACE
         // Internal-only callbacks (public DispatchCull / ExecuteDraws are on
         // StageContext and alias these during makeFrameContext).
         std::function<void()> executePickDraws;
-        std::function<void()> buildHiZ;
-        std::function<void()> blitBloomToFullRes;
+        /// Several culls behind one barrier pair (see DispatchCullBatch).
+        std::function<void(std::span<const CullRequest>)> dispatchCullBatch;
+        std::function<void()>                         buildHiZ;
         std::function<void(std::uint32_t, const skr::Arc<Image>&, bool)>
                                           beginComposite;
         std::function<void()>             commitPrevViewProjection;

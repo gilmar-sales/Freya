@@ -1,0 +1,193 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+
+// Tiled light culling (2.5D): one workgroup per 16x16 screen tile. The
+// tile's opaque depth bounds plus its side planes form a view-space volume;
+// every point/spot light whose influence sphere touches it is appended to
+// the tile's list, which the deferred lighting pass then iterates instead
+// of the whole light set.
+
+#include "Include/light_data.inc"
+
+layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
+
+layout(set = 0, binding = 0) uniform sampler2D inDepth;
+
+layout(set = 0, binding = 1) uniform CameraBuffer
+{
+    mat4 view;
+    mat4 projection;
+}
+camera;
+
+layout(set = 0, binding = 2) uniform LightBuffer
+{
+    vec4  viewPosition;
+    vec4  cameraForward;
+    uint  lightCount;
+    uint  globalLightCount;
+    float iblIntensity;
+    float exposure;
+}
+lights;
+
+layout(std430, set = 0, binding = 3) readonly buffer LightDataBuffer
+{
+    GpuLight items[];
+}
+lightData;
+
+layout(std430, set = 0, binding = 4) writeonly buffer LightTileBuffer
+{
+    uint data[];
+}
+lightTiles;
+
+layout(push_constant) uniform CullPush
+{
+    mat4  invProjection;
+    uvec2 extent;
+    uint  tileCountX;
+    uint  flags; // bit0 Reverse-Z, bit1 perspective projection
+}
+pc;
+
+shared uint sMinDepth;
+shared uint sMaxDepth;
+shared uint sCount;
+shared vec3 sBoxMin;
+shared vec3 sBoxMax;
+shared vec4 sPlanes[4];
+shared uint sIndices[kMaxLightsPerTile];
+
+vec3 ViewPoint(vec2 ndc, float depth)
+{
+    vec4 v = pc.invProjection * vec4(ndc, depth, 1.0);
+    return v.xyz / v.w;
+}
+
+void main()
+{
+    uint local = gl_LocalInvocationIndex;
+    if (local == 0u)
+    {
+        sMinDepth = 0xFFFFFFFFu;
+        sMaxDepth = 0u;
+        sCount    = 0u;
+    }
+    barrier();
+
+    // Depth bounds of the tile's opaque (non-sky) pixels. Depth is in
+    // [0, 1], so its float bits order like the values.
+    uvec2 pixel    = gl_GlobalInvocationID.xy;
+    bool  reverseZ = (pc.flags & 1u) != 0u;
+    if (all(lessThan(pixel, pc.extent)))
+    {
+        float depth = texelFetch(inDepth, ivec2(pixel), 0).r;
+        bool  sky   = reverseZ ? (depth <= 1e-6) : (depth >= 0.999999);
+        if (!sky)
+        {
+            atomicMin(sMinDepth, floatBitsToUint(depth));
+            atomicMax(sMaxDepth, floatBitsToUint(depth));
+        }
+    }
+    barrier();
+
+    // All-sky tiles shade nothing, so they get an empty list.
+    bool hasGeometry = sMinDepth <= sMaxDepth;
+    if (hasGeometry && local == 0u)
+    {
+        float d0 = uintBitsToFloat(sMinDepth);
+        float d1 = uintBitsToFloat(sMaxDepth);
+
+        vec2 tileMin = vec2(gl_WorkGroupID.xy * kLightTileSize);
+        vec2 tileMax = min(tileMin + vec2(kLightTileSize), vec2(pc.extent));
+        vec2 ndcMin  = tileMin / vec2(pc.extent) * 2.0 - 1.0;
+        vec2 ndcMax  = tileMax / vec2(pc.extent) * 2.0 - 1.0;
+
+        vec2 corners[4] = vec2[](vec2(ndcMin.x, ndcMin.y),
+                                 vec2(ndcMax.x, ndcMin.y),
+                                 vec2(ndcMax.x, ndcMax.y),
+                                 vec2(ndcMin.x, ndcMax.y));
+
+        vec3 boxMin = vec3(1e30);
+        vec3 boxMax = vec3(-1e30);
+        vec3 farCorners[4];
+        vec3 center = vec3(0.0);
+        for (int c = 0; c < 4; ++c)
+        {
+            vec3 a = ViewPoint(corners[c], d0);
+            vec3 b = ViewPoint(corners[c], d1);
+            boxMin = min(boxMin, min(a, b));
+            boxMax = max(boxMax, max(a, b));
+            // The corner farther from the eye spans the widest section.
+            farCorners[c] = dot(b, b) > dot(a, a) ? b : a;
+            center += a + b;
+        }
+        center *= 0.125;
+        sBoxMin = boxMin;
+        sBoxMax = boxMax;
+
+        // Side planes through the eye bound perspective tiles much tighter
+        // than the box when the depth range is long. Orthographic tiles are
+        // already boxes, so their planes are disabled.
+        bool perspective = (pc.flags & 2u) != 0u;
+        for (int c = 0; c < 4; ++c)
+        {
+            vec3 n = cross(farCorners[c], farCorners[(c + 1) & 3]);
+            float len = length(n);
+            if (!perspective || len < 1e-12)
+            {
+                sPlanes[c] = vec4(0.0, 0.0, 0.0, 1e30);
+                continue;
+            }
+            n /= len;
+            if (dot(n, center) < 0.0)
+                n = -n;
+            sPlanes[c] = vec4(n, 0.0);
+        }
+    }
+    barrier();
+
+    if (hasGeometry)
+    {
+        for (uint i = lights.globalLightCount + local; i < lights.lightCount;
+             i += kLightTileSize * kLightTileSize)
+        {
+            GpuLight light = lightData.items[i];
+            float    range = light.tangentRange.w;
+            vec3     c     = (camera.view * vec4(light.positionType.xyz, 1.0)).xyz;
+
+            bool visible = true;
+            if (range > 0.0)
+            {
+                vec3 nearest = clamp(c, sBoxMin, sBoxMax);
+                vec3 delta   = c - nearest;
+                visible      = dot(delta, delta) <= range * range;
+                for (int p = 0; p < 4 && visible; ++p)
+                    visible = dot(sPlanes[p].xyz, c) + sPlanes[p].w >= -range;
+            }
+
+            if (visible)
+            {
+                uint slot = atomicAdd(sCount, 1u);
+                if (slot < kMaxLightsPerTile)
+                    sIndices[slot] = i;
+            }
+        }
+    }
+    barrier();
+
+    uint tile  = gl_WorkGroupID.y * pc.tileCountX + gl_WorkGroupID.x;
+    uint base  = tile * kLightTileStride;
+    uint count = min(sCount, kMaxLightsPerTile);
+    if (local == 0u)
+        lightTiles.data[base] = count;
+    uint pairs = (count + 1u) / 2u;
+    for (uint p = local; p < pairs; p += kLightTileSize * kLightTileSize)
+    {
+        uint lo = sIndices[2u * p];
+        uint hi = (2u * p + 1u < count) ? sIndices[2u * p + 1u] : 0u;
+        lightTiles.data[base + 1u + p] = lo | (hi << 16u);
+    }
+}

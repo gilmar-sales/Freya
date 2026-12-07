@@ -74,6 +74,15 @@ namespace FREYA_NAMESPACE
         glm::vec3  tangent     = glm::vec3(1.0f, 0.0f, 0.0f);
         float      halfHeight  = 0.0f;
         LightFlags flags       = LightFlags::CastShadows | LightFlags::Enabled;
+        /**
+         * @brief Influence range of point / spot lights in world units.
+         *
+         * The light fades smoothly to zero at this distance and is culled
+         * beyond it, so smaller ranges make lights cheaper. 0 (default)
+         * derives it from color, intensity and radius: the distance where
+         * the light falls below 1% of unit radiance.
+         */
+        float range = 0.0f;
     };
 
     /**
@@ -87,6 +96,13 @@ namespace FREYA_NAMESPACE
         LightHandle handle {};
         Light       light {};
     };
+
+    /**
+     * @brief Influence range of a point / spot light: Light::range, or the
+     * automatic range when that is 0 (where it falls below 1% of unit
+     * radiance). Directional and area lights are unbounded (returns 0).
+     */
+    [[nodiscard]] float EffectiveLightRange(const Light& light);
 
     Light MakePointLight(const glm::vec3& position, const glm::vec3& color,
                          float radius, float intensity = 1.0f);

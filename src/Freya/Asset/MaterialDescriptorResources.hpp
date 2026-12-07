@@ -80,11 +80,11 @@ namespace FREYA_NAMESPACE
       private:
         skr::Arc<Device> mDevice;
 
-        vk::DescriptorSetLayout mBindlessLayout;
-        vk::DescriptorPool      mBindlessPool;
-        vk::DescriptorSet       mBindlessSet;
-        skr::Arc<Buffer>        mMaterialsBuffer;
-        std::uint32_t           mMaterialCapacity = MAX_MATERIAL_SETS;
+        vk::DescriptorSetLayout   mBindlessLayout;
+        vk::DescriptorPool        mBindlessPool;
+        vk::DescriptorSet         mBindlessSet;
+        skr::Arc<Buffer>          mMaterialsBuffer;
+        std::uint32_t             mMaterialCapacity = MAX_MATERIAL_SETS;
         std::vector<std::uint8_t> mDoubleSided; ///< per material, see above
 
         vk::Image        mFallbackImage;

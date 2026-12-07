@@ -14,8 +14,7 @@ namespace FreyaExamples
             const char* value = std::getenv(name);
             if (value == nullptr || *value == '\0')
                 return fallback;
-            return static_cast<std::uint32_t>(
-                std::strtoul(value, nullptr, 10));
+            return static_cast<std::uint32_t>(std::strtoul(value, nullptr, 10));
         }
 
         std::string EnvString(const char* name)
@@ -62,7 +61,7 @@ namespace FreyaExamples
     {
     }
 
-    bool GpuTimingCapture::Tick(fra::Renderer&      renderer,
+    bool GpuTimingCapture::Tick(fra::Renderer&     renderer,
                                 const std::string& extra)
     {
         if (!Active())
@@ -107,8 +106,8 @@ namespace FreyaExamples
 
         std::printf("\n=== GPU stage timing (%zu frames, warmup %u) %s ===\n",
                     mTotals.size(), mWarmup, label.c_str());
-        std::printf("%-24s %8s %8s %8s %8s %8s\n", "stage", "avg", "min",
-                    "p50", "p95", "max");
+        std::printf("%-24s %8s %8s %8s %8s %8s\n", "stage", "avg", "min", "p50",
+                    "p95", "max");
 
         FILE* csv = nullptr;
         if (!mOutPath.empty())

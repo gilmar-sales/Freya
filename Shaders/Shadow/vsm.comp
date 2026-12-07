@@ -1,0 +1,700 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#extension GL_KHR_shader_subgroup_basic : require
+#extension GL_KHR_shader_subgroup_vote : require
+
+// Virtual shadow map page management, for the sun's clipmap levels and the
+// spot / point views alike. One source, one pipeline per MODE
+// (specialization constant), all sharing one descriptor set. Per frame:
+//   BEGIN      reset per-frame counters / requests (and the whole cache on
+//              reset)
+//   MARK       every lit pixel requests the pages its filter footprint reads
+//              (sun, plus each shadowed local light of its light tile)
+//   UPDATE     drop pages that scrolled out, belong to a reset / unused
+//              view, or were not used for a while
+//   INVALIDATE pages under casters that moved (or are skinned) get dirty
+//   ALLOC      requested pages without a physical page get one (dirty)
+//   FINALIZE   pop the allocated pages off the free list
+//   CLEAR      dirty pages are cleared to "no caster"
+//   CULL       casters touching a dirty page of a level emit a draw
+
+layout(constant_id = 0) const uint MODE = 0u;
+
+const uint kModeBegin      = 0u;
+const uint kModeMark       = 1u;
+const uint kModeUpdate     = 2u;
+const uint kModeInvalidate = 3u;
+const uint kModeAlloc      = 4u;
+const uint kModeFinalize   = 5u;
+const uint kModeClear      = 6u;
+const uint kModeCull       = 7u;
+
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+#include "Include/gbuffer.inc"
+#include "Include/light_data.inc"
+#include "Include/vsm.inc"
+
+layout(std140, set = 0, binding = 0) uniform VsmBuffer
+{
+    VSM_UNIFORM_BODY
+}
+vsm;
+
+layout(std430, set = 0, binding = 1) buffer VsmPageTable
+{
+    uint vsmPages[];
+};
+
+layout(std430, set = 0, binding = 2) buffer VsmPageAbs
+{
+    uint pageAbs[];
+};
+
+layout(std430, set = 0, binding = 3) buffer VsmPageLastUsed
+{
+    uint pageLastUsed[];
+};
+
+layout(std430, set = 0, binding = 4) buffer VsmRequests
+{
+    uint requests[];
+};
+
+layout(std430, set = 0, binding = 5) buffer VsmFreeList
+{
+    uint freeList[];
+};
+
+layout(std430, set = 0, binding = 6) buffer VsmState
+{
+    int   freeTop;
+    uint  allocCount;
+    uint  dirtyCount;
+    uint  drawCount; // offset 12: indirect draw count
+    uint  allocFail;
+    uint  _pad0;
+    uint  _pad1;
+    uint  _pad2;
+    ivec4 dirtyRect[kVsmMaxLevels]; // pages: min.xy, max.xy
+}
+state;
+
+layout(std430, set = 0, binding = 7) buffer VsmDirtyList
+{
+    uint dirtyList[];
+};
+
+layout(set = 0, binding = 8, r32ui) uniform uimage2D vsmPool;
+
+layout(set = 0, binding = 9) uniform sampler2D inDepth;
+layout(set = 0, binding = 10) uniform sampler2D inNormal;
+
+layout(std430, set = 0, binding = 17) readonly buffer VsmLevels
+{
+    VsmLevel vsmLevels[];
+};
+
+layout(std430, set = 0, binding = 18) readonly buffer VsmLightViews
+{
+    uint vsmLightViews[];
+};
+
+layout(std430, set = 0, binding = 19) readonly buffer LightDataBuffer
+{
+    GpuLight items[];
+}
+lightData;
+
+layout(std430, set = 0, binding = 20) readonly buffer LightTileBuffer
+{
+    uint data[];
+}
+lightTiles;
+
+#include "Include/vsm_lookup.inc"
+
+struct MeshInfo
+{
+    uint lodCount;
+    uint lodBase;
+    uint _pad0, _pad1, _pad2, _pad3, _pad4, _pad5;
+    vec4 aabbMin;
+    vec4 aabbMax;
+};
+
+struct MeshLodInfo
+{
+    uint indexCount;
+    uint firstIndex;
+    int  vertexOffset;
+    uint _pad;
+};
+
+struct SceneInstance
+{
+    mat4 model;
+    uint meshId;
+    uint materialId;
+    uint entityId;
+    uint flags;
+    uint techniqueId;
+    uint boneOffset;
+    uint _pad1;
+    uint _pad2;
+};
+
+struct InstanceTransform
+{
+    mat4 model;
+    mat4 prevModel;
+    uint materialId;
+    uint entityId;
+    uint flags;
+    uint boneOffset;
+};
+
+struct DrawIndexedIndirectCommand
+{
+    uint indexCount;
+    uint instanceCount;
+    uint firstIndex;
+    int  vertexOffset;
+    uint firstInstance;
+};
+
+layout(std430, set = 0, binding = 11) readonly buffer MeshInfoBuffer
+{
+    MeshInfo meshes[];
+};
+
+layout(std430, set = 0, binding = 12) readonly buffer MeshLodBuffer
+{
+    MeshLodInfo lods[];
+};
+
+layout(std430, set = 0, binding = 13) readonly buffer SceneInstanceBuffer
+{
+    SceneInstance instances[];
+};
+
+layout(std430, set = 0, binding = 14) readonly buffer TransformBuffer
+{
+    InstanceTransform transforms[];
+};
+
+layout(std430, set = 0, binding = 15) writeonly buffer DrawBuffer
+{
+    DrawIndexedIndirectCommand draws[];
+};
+
+// x level, y packed page rect (x0 | y0 << 8 | x1 << 16 | y1 << 24).
+layout(std430, set = 0, binding = 16) writeonly buffer DrawRecordBuffer
+{
+    uvec4 drawRecords[];
+};
+
+const uint kFlagCastShadows = 1u;
+const uint kFlagSkinned     = 4u;
+
+// Pages unused for this many frames go back to the free list.
+const uint kEvictAge = 60u;
+// Below this many free pages, every unrequested page is evicted.
+const int kLowFreePages = 64;
+
+// Level and page of a page-table entry. Sun pages report the page the slot
+// holds for the current window position.
+void EntryLevelPage(uint entry, out uint level, out ivec2 page)
+{
+    if (entry < kVsmDirectionalEntries)
+    {
+        level        = entry / (kVsmPagesPerAxis * kVsmPagesPerAxis);
+        uint  local  = entry % (kVsmPagesPerAxis * kVsmPagesPerAxis);
+        ivec2 slot   = ivec2(int(local % kVsmPagesPerAxis),
+                             int(local / kVsmPagesPerAxis));
+        ivec2 origin = vsmLevels[level].originPage.xy;
+        page         = (slot - origin) & ivec2(int(kVsmPagesPerAxis) - 1);
+        return;
+    }
+    uint rest   = entry - kVsmDirectionalEntries;
+    uint view   = rest / kVsmLocalViewEntries;
+    uint offset = rest % kVsmLocalViewEntries;
+    uint mip    = 0u;
+    uint pages  = kVsmLocalPagesPerAxis;
+    while (offset >= pages * pages)
+    {
+        offset -= pages * pages;
+        pages >>= 1u;
+        ++mip;
+    }
+    level = VsmLocalLevel(view, mip);
+    page  = ivec2(int(offset % pages), int(offset / pages));
+}
+
+uint PackAbs(ivec2 abs)
+{
+    return uint(abs.x & 0xFFFF) | (uint(abs.y & 0xFFFF) << 16u);
+}
+
+void AppendDirty(uint entryIndex, uint level, ivec2 page)
+{
+    uint d       = atomicAdd(state.dirtyCount, 1u);
+    dirtyList[d] = entryIndex;
+    atomicMin(state.dirtyRect[level].x, page.x);
+    atomicMin(state.dirtyRect[level].y, page.y);
+    atomicMax(state.dirtyRect[level].z, page.x);
+    atomicMax(state.dirtyRect[level].w, page.y);
+}
+
+void MarkEntry(uint entry)
+{
+    // Neighbouring pixels nearly always want the same page: one lane of the
+    // subgroup writes, and only if the request is not already set.
+    if (subgroupAllEqual(entry))
+    {
+        if (subgroupElect() && requests[entry] == 0u)
+            requests[entry] = 1u;
+        return;
+    }
+    if (requests[entry] == 0u)
+        requests[entry] = 1u;
+}
+
+// Requests the pages the 4x4 filter footprint around texel t reads (it can
+// straddle a page edge or corner). `margin` also covers the receiver's
+// normal offset, so callers can project the unbiased point.
+void MarkTexelFootprint(uint level, vec2 t, float margin)
+{
+    ivec2 lo = ivec2(floor(t - margin)) >> int(kVsmPageShift);
+    ivec2 hi = ivec2(floor(t + margin)) >> int(kVsmPageShift);
+    for (int y = lo.y; y <= hi.y; ++y)
+        for (int x = lo.x; x <= hi.x; ++x)
+            if (VsmPageInLevel(level, ivec2(x, y)))
+                MarkEntry(VsmEntryIndex(level, ivec2(x, y)));
+}
+
+// Mesh AABB corner c (0..7) under a model matrix.
+vec3 Corner(mat4 model, MeshInfo mesh, int c)
+{
+    vec3 p = vec3((c & 1) != 0 ? mesh.aabbMax.x : mesh.aabbMin.x,
+                  (c & 2) != 0 ? mesh.aabbMax.y : mesh.aabbMin.y,
+                  (c & 4) != 0 ? mesh.aabbMax.z : mesh.aabbMin.z);
+    return (model * vec4(p, 1.0)).xyz;
+}
+
+// Sun light-space XY bounds of a mesh AABB under `model`.
+void LightBounds(mat4 model, MeshInfo mesh, inout vec2 lo, inout vec2 hi)
+{
+    for (int c = 0; c < 8; ++c)
+    {
+        vec2 l = (vsm.lightView * vec4(Corner(model, mesh, c), 1.0)).xy;
+        lo     = min(lo, l);
+        hi     = max(hi, l);
+    }
+}
+
+// Page rect of sun light-space bounds in a clipmap level, clamped to the
+// window. False when it misses the window.
+bool DirectionalPageRect(uint level, vec2 lo, vec2 hi, out ivec4 rect)
+{
+    rect           = ivec4(0);
+    vec2  origin   = vsmLevels[level].origin.xy;
+    float pageSize = vsmLevels[level].origin.w;
+    ivec2 a        = ivec2(floor((lo - origin) / pageSize));
+    ivec2 b        = ivec2(floor((hi - origin) / pageSize));
+    int   last     = int(kVsmPagesPerAxis) - 1;
+    if (any(greaterThan(a, ivec2(last))) || any(lessThan(b, ivec2(0))))
+        return false;
+    rect = ivec4(clamp(a, ivec2(0), ivec2(last)),
+                 clamp(b, ivec2(0), ivec2(last)));
+    return true;
+}
+
+// Mip-0 page rect and uv extent of a mesh in a local view (both models
+// when `withPrev`). False when it cannot touch the view.
+bool LocalPageRect(uint view, mat4 model, mat4 prevModel, bool withPrev,
+                   MeshInfo mesh, out ivec4 rect, out float uvExtent)
+{
+    rect        = ivec4(0);
+    uvExtent    = 0.0;
+    uint level0 = VsmLocalLevel(view, 0u);
+    if ((vsmLevels[level0].info.w & kVsmLevelInactive) != 0)
+        return false;
+
+    // Cheap reject: bounding sphere vs the light's range.
+    vec3  lightPos = vsmLevels[level0].origin.xyz;
+    float range    = vsmLevels[level0].origin.w;
+    vec3  center   = (mesh.aabbMin.xyz + mesh.aabbMax.xyz) * 0.5;
+    vec3  halfSize = (mesh.aabbMax.xyz - mesh.aabbMin.xyz) * 0.5;
+    float radius   = length(halfSize) *
+                   max(length(model[0].xyz),
+                       max(length(model[1].xyz), length(model[2].xyz)));
+    float reach    = range + radius;
+    vec3  wc       = (model * vec4(center, 1.0)).xyz;
+    bool  near     = length(wc - lightPos) <= reach;
+    if (withPrev)
+        near = near ||
+               length((prevModel * vec4(center, 1.0)).xyz - lightPos) <= reach;
+    if (!near)
+        return false;
+
+    mat4 vp     = vsmLevels[level0].viewProj;
+    vec2 lo     = vec2(1e30);
+    vec2 hi     = vec2(-1e30);
+    bool behind = false;
+    int  sets   = withPrev ? 2 : 1;
+    for (int s = 0; s < sets; ++s)
+    {
+        mat4 m = s == 0 ? model : prevModel;
+        for (int c = 0; c < 8; ++c)
+        {
+            vec4 clip = vp * vec4(Corner(m, mesh, c), 1.0);
+            if (clip.w <= 1e-4)
+            {
+                behind = true;
+                continue;
+            }
+            vec2 uv = clip.xy / clip.w * 0.5 + 0.5;
+            lo      = min(lo, uv);
+            hi      = max(hi, uv);
+        }
+    }
+    if (behind) // straddles the light plane: be conservative
+    {
+        lo = vec2(0.0);
+        hi = vec2(1.0);
+    }
+    if (any(greaterThan(lo, vec2(1.0))) || any(lessThan(hi, vec2(0.0))))
+        return false;
+    uvExtent  = max(hi.x - lo.x, hi.y - lo.y);
+    int   pages = int(kVsmLocalPagesPerAxis);
+    ivec2 a     = clamp(ivec2(floor(lo * float(pages))), ivec2(0),
+                        ivec2(pages - 1));
+    ivec2 b     = clamp(ivec2(floor(hi * float(pages))), ivec2(0),
+                        ivec2(pages - 1));
+    rect        = ivec4(a, b);
+    return true;
+}
+
+void DirtyRect(uint level, ivec4 rect)
+{
+    for (int y = rect.y; y <= rect.w; ++y)
+        for (int x = rect.x; x <= rect.z; ++x)
+        {
+            uint e = VsmEntryIndex(level, ivec2(x, y));
+            if ((vsmPages[e] & kVsmValid) == 0u)
+                continue;
+            uint old = atomicOr(vsmPages[e], kVsmDirty);
+            if ((old & kVsmDirty) == 0u)
+                AppendDirty(e, level, ivec2(x, y));
+        }
+}
+
+void EmitDraw(uint instance, MeshLodInfo lod, uint level, ivec4 rect)
+{
+    ivec4 dirty = state.dirtyRect[level];
+    rect        = ivec4(max(rect.xy, dirty.xy), min(rect.zw, dirty.zw));
+    if (rect.x > rect.z || rect.y > rect.w)
+        return;
+    uint d = atomicAdd(state.drawCount, 1u);
+    if (d >= vsm.extent.w)
+        return;
+    draws[d] = DrawIndexedIndirectCommand(lod.indexCount, 1u, lod.firstIndex,
+                                          lod.vertexOffset, instance);
+    drawRecords[d] =
+        uvec4(level,
+              uint(rect.x) | (uint(rect.y) << 8u) | (uint(rect.z) << 16u) |
+                  (uint(rect.w) << 24u),
+              0u, 0u);
+}
+
+void ModeBegin(uint id)
+{
+    bool reset = vsm.control.x != 0u;
+    if (id < kVsmTotalEntries)
+    {
+        requests[id] = 0u;
+        if (reset)
+            vsmPages[id] = 0u;
+    }
+    if (reset && id < vsm.control.y)
+        freeList[id] = id;
+    if (id < kVsmMaxLevels)
+        state.dirtyRect[id] = ivec4(1 << 20, 1 << 20, -1, -1);
+    if (id == 0u)
+    {
+        state.allocCount = 0u;
+        state.dirtyCount = 0u;
+        state.drawCount  = 0u;
+        state.allocFail  = 0u;
+        if (reset)
+            state.freeTop = int(vsm.control.y);
+    }
+}
+
+void ModeMark()
+{
+    uint  local = gl_LocalInvocationIndex;
+    ivec2 pixel = ivec2(gl_WorkGroupID.xy) * 8 + ivec2(local % 8u, local / 8u);
+    if (any(greaterThanEqual(pixel, ivec2(vsm.extent.xy))))
+        return;
+
+    float depth    = texelFetch(inDepth, pixel, 0).r;
+    bool  reverseZ = vsm.info.w != 0u;
+    if (reverseZ ? depth <= 1e-6 : depth >= 0.999999)
+        return;
+
+    vec4 normalSample = texelFetch(inNormal, pixel, 0);
+    if (GBufferUnpackFlags(normalSample) != kGBufferFlagReceiveShadow)
+        return;
+    vec3 N = GBufferUnpackNormal(normalSample);
+
+    vec2 uv    = (vec2(pixel) + 0.5) / vec2(vsm.extent.xy);
+    vec4 world = vsm.invViewProj * vec4(uv * 2.0 - 1.0, depth, 1.0);
+    vec3 p     = world.xyz / world.w;
+
+    // Sun.
+    if (vsm.lightDir.w > 0.5 && dot(N, -vsm.lightDir.xyz) > 0.0)
+    {
+        uint level = VsmSelectLevel(p);
+        MarkTexelFootprint(level, VsmLevelTexel(level, p),
+                           2.5 + vsm.bias.x);
+    }
+
+    // Shadowed spot / point lights of this pixel's light tile.
+    uint  tileBase   = LightTileBase(uvec2(pixel), vsm.control.z);
+    uint  count      = min(lightTiles.data[tileBase], kMaxLightsPerTile);
+    float pixelWorld = VsmPixelWorld(p) * vsm.lod.x;
+    for (uint k = 0u; k < count; ++k)
+    {
+        uint pair  = lightTiles.data[tileBase + 1u + (k >> 1u)];
+        uint index = (k & 1u) == 0u ? (pair & 0xFFFFu) : (pair >> 16u);
+        if (lightData.items[index].outerIntensity.w < 0.5)
+            continue; // does not cast shadows
+        vec4  posType = lightData.items[index].positionType;
+        vec3  toLight = posType.xyz - p;
+        float range   = lightData.items[index].tangentRange.w;
+        if ((range > 0.0 && dot(toLight, toLight) >= range * range) ||
+            dot(N, toLight) <= 0.0)
+            continue;
+        uint view = VsmLocalView(uint(lightData.items[index].idPad.x),
+                                 posType.w, posType.xyz, p);
+        if (view >= kVsmMaxLocalViews)
+            continue;
+        uint level0 = VsmLocalLevel(view, 0u);
+        if ((vsmLevels[level0].info.w & kVsmLevelInactive) != 0)
+            continue;
+
+        // One projection: uv for the texel, w (= view depth) for the mip.
+        vec4 clip = vsmLevels[level0].viewProj * vec4(p, 1.0);
+        if (clip.w <= 0.0 || any(greaterThan(abs(clip.xy), vec2(clip.w))))
+            continue;
+        float size0  = float(kVsmLocalPagesPerAxis * kVsmPageSize);
+        float texel0 = 2.0 * clip.w * vsmLevels[level0].axis.w / size0;
+        uint  mip    = uint(clamp(int(floor(log2(max(pixelWorld / texel0,
+                                                     1e-6)))),
+                                  0, int(kVsmLocalMips) - 1));
+        vec2  uv     = clip.xy / clip.w * 0.5 + 0.5;
+        MarkTexelFootprint(VsmLocalLevel(view, mip),
+                           uv * (size0 / float(1u << mip)),
+                           2.5 + vsm.bias.x);
+    }
+}
+
+void ModeUpdate(uint id)
+{
+    if (id >= kVsmTotalEntries)
+        return;
+    uint entry = vsmPages[id];
+    if ((entry & kVsmValid) == 0u)
+        return;
+
+    uint  level;
+    ivec2 page;
+    EntryLevelPage(id, level, page);
+    bool keep =
+        (vsmLevels[level].info.w & (kVsmLevelReset | kVsmLevelInactive)) == 0;
+    if (keep && id < kVsmDirectionalEntries)
+        keep = pageAbs[id] == PackAbs(vsmLevels[level].originPage.xy + page);
+    if (keep)
+    {
+        if (requests[id] != 0u)
+            pageLastUsed[id] = vsm.info.x;
+        else if (vsm.info.x - pageLastUsed[id] > kEvictAge ||
+                 state.freeTop < kLowFreePages)
+            keep = false;
+    }
+
+    if (!keep)
+    {
+        int slot       = atomicAdd(state.freeTop, 1);
+        freeList[slot] = entry & kVsmPhysMask;
+        vsmPages[id]   = 0u;
+        return;
+    }
+    vsmPages[id] = entry & ~kVsmDirty;
+}
+
+void ModeInvalidate(uint id)
+{
+    if (id >= vsm.extent.z)
+        return;
+    InstanceTransform t = transforms[id];
+    if ((t.flags & kFlagCastShadows) == 0u)
+        return;
+    bool moved = (t.flags & kFlagSkinned) != 0u || t.model != t.prevModel;
+    if (!moved)
+        return;
+
+    MeshInfo mesh = meshes[instances[id].meshId];
+
+    if (vsm.lightDir.w > 0.5)
+    {
+        vec2 lo = vec2(1e30);
+        vec2 hi = vec2(-1e30);
+        LightBounds(t.model, mesh, lo, hi);
+        LightBounds(t.prevModel, mesh, lo, hi);
+        for (uint level = 0u; level < kVsmLevelCount; ++level)
+        {
+            ivec4 rect;
+            if (DirectionalPageRect(level, lo, hi, rect))
+                DirtyRect(level, rect);
+        }
+    }
+
+    for (uint view = 0u; view < kVsmMaxLocalViews; ++view)
+    {
+        ivec4 rect;
+        float uvExtent;
+        if (!LocalPageRect(view, t.model, t.prevModel, true, mesh, rect,
+                           uvExtent))
+            continue;
+        for (uint mip = 0u; mip < kVsmLocalMips; ++mip)
+            DirtyRect(VsmLocalLevel(view, mip), rect >> int(mip));
+    }
+}
+
+void ModeAlloc(uint id)
+{
+    if (id >= kVsmTotalEntries || requests[id] == 0u ||
+        (vsmPages[id] & kVsmValid) != 0u)
+        return;
+
+    uint a = atomicAdd(state.allocCount, 1u);
+    if (int(a) >= state.freeTop)
+    {
+        atomicAdd(state.allocFail, 1u);
+        return;
+    }
+    uint  phys = freeList[uint(state.freeTop) - 1u - a];
+    uint  level;
+    ivec2 page;
+    EntryLevelPage(id, level, page);
+    vsmPages[id] = phys | kVsmValid | kVsmDirty;
+    if (id < kVsmDirectionalEntries)
+        pageAbs[id] = PackAbs(vsmLevels[level].originPage.xy + page);
+    pageLastUsed[id] = vsm.info.x;
+    AppendDirty(id, level, page);
+}
+
+void ModeFinalize()
+{
+    int popped    = min(int(state.allocCount), state.freeTop);
+    state.freeTop = state.freeTop - popped;
+}
+
+void ModeClear()
+{
+    uint page = gl_WorkGroupID.x;
+    if (page >= state.dirtyCount)
+        return;
+    uint  entry = vsmPages[dirtyList[page]];
+    uint  row   = vsm.info.y;
+    uint  phys  = entry & kVsmPhysMask;
+    ivec2 base  = ivec2(int(phys % row), int(phys / row)) * int(kVsmPageSize);
+    for (uint i = gl_LocalInvocationIndex; i < kVsmPageSize * kVsmPageSize;
+         i += 64u)
+    {
+        ivec2 texel =
+            base + ivec2(int(i % kVsmPageSize), int(i / kVsmPageSize));
+        imageStore(vsmPool, texel, uvec4(kVsmEmpty));
+    }
+}
+
+void ModeCull(uint id)
+{
+    if (id >= vsm.extent.z)
+        return;
+    SceneInstance inst = instances[id];
+    if ((inst.flags & kFlagCastShadows) == 0u)
+        return;
+    MeshInfo mesh = meshes[inst.meshId];
+    if (mesh.lodCount == 0u)
+        return;
+    MeshLodInfo lod = lods[mesh.lodBase];
+    if (lod.indexCount == 0u)
+        return;
+
+    if (vsm.lightDir.w > 0.5)
+    {
+        vec2 lo = vec2(1e30);
+        vec2 hi = vec2(-1e30);
+        LightBounds(inst.model, mesh, lo, hi);
+        float extent = max(hi.x - lo.x, hi.y - lo.y);
+        for (uint level = 0u; level < kVsmLevelCount; ++level)
+        {
+            if (state.dirtyRect[level].x > state.dirtyRect[level].z)
+                continue;
+            // Casters smaller than a texel vanish at this level anyway.
+            if (extent < vsmLevels[level].origin.z)
+                continue;
+            ivec4 rect;
+            if (DirectionalPageRect(level, lo, hi, rect))
+                EmitDraw(id, lod, level, rect);
+        }
+    }
+
+    for (uint view = 0u; view < kVsmMaxLocalViews; ++view)
+    {
+        ivec4 rect;
+        float uvExtent;
+        if (!LocalPageRect(view, inst.model, inst.model, false, mesh, rect,
+                           uvExtent))
+            continue;
+        for (uint mip = 0u; mip < kVsmLocalMips; ++mip)
+        {
+            uint level = VsmLocalLevel(view, mip);
+            if (state.dirtyRect[level].x > state.dirtyRect[level].z)
+                continue;
+            float texels =
+                uvExtent * float(VsmLevelPages(level) * int(kVsmPageSize));
+            if (texels < 1.0)
+                continue;
+            EmitDraw(id, lod, level, rect >> int(mip));
+        }
+    }
+}
+
+void main()
+{
+    uint id = gl_GlobalInvocationID.x;
+    if (MODE == kModeBegin)
+        ModeBegin(id);
+    else if (MODE == kModeMark)
+        ModeMark();
+    else if (MODE == kModeUpdate)
+        ModeUpdate(id);
+    else if (MODE == kModeInvalidate)
+        ModeInvalidate(id);
+    else if (MODE == kModeAlloc)
+        ModeAlloc(id);
+    else if (MODE == kModeFinalize)
+    {
+        if (id == 0u)
+            ModeFinalize();
+    }
+    else if (MODE == kModeClear)
+        ModeClear();
+    else if (MODE == kModeCull)
+        ModeCull(id);
+}

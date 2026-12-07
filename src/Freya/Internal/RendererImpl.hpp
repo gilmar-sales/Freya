@@ -19,7 +19,6 @@
 #include "Freya/Core/Passes/DebugDrawPass.hpp"
 #include "Freya/Core/Passes/DeferredCompressedPass.hpp"
 #include "Freya/Core/Passes/PickPass.hpp"
-#include "Freya/Core/Passes/ShadowMaskPass.hpp"
 #include "Freya/Core/Passes/ShadowPass.hpp"
 #include "Freya/Core/Passes/SsaoPass.hpp"
 #include "Freya/Core/Passes/TranslucentPass.hpp"
@@ -162,6 +161,7 @@ namespace FREYA_NAMESPACE
         void ExecutePickDrawCommands();
         void DispatchCull(const glm::mat4& viewProj, CullMode mode,
                           std::uint32_t techniqueFilter = kTechniqueFilterAll);
+        void DispatchCullBatch(std::span<const CullRequest> requests);
 
         void RequestPick(std::uint32_t x, std::uint32_t y);
         bool TryConsumePickResult(std::uint32_t& outEntityId);
@@ -264,9 +264,6 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] RenderTargetBuilder GetRenderTargetBuilder() const;
         void BindBuffer(const skr::Arc<Buffer>& buffer) const;
 
-        void blitBloomToFullRes(const skr::Arc<CommandPool>& commandPool,
-                                std::uint32_t                frameIndex) const;
-
         [[nodiscard]] vk::Extent2D getRenderExtent() const;
 
         void rebuildSceneResources();
@@ -289,8 +286,15 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] RenderFrameContext makeFrameContext();
 
         skr::Arc<Image> createSsaoFallbackImage() const;
+        skr::Arc<Image> createSolidImage(const std::uint8_t (&rgba)[4]) const;
+
+        /// Bloom texture the composite samples this frame: the half-res
+        /// bloom output when bloom is on, a 1x1 black image otherwise.
+        [[nodiscard]] skr::Arc<Image> compositeBloomImage(
+            std::uint32_t frameIndex) const;
 
         void flushLegacyDrawCommands();
+        void prepareCullView();
 
         void createFrameTimestampPool();
         void destroyFrameTimestampPool();
@@ -313,7 +317,6 @@ namespace FREYA_NAMESPACE
         skr::Arc<TranslucentPass>        mTranslucentPass;
         skr::Arc<BloomPass>              mBloomPass;
         skr::Arc<SsaoPass>               mSsaoPass;
-        skr::Arc<ShadowMaskPass>         mShadowMaskPass;
         skr::Arc<CompositePass>          mCompositePass;
         skr::Arc<DebugDrawPass>          mDebugDrawPass;
         skr::Arc<BillboardPass>          mBillboardPass;
@@ -352,15 +355,17 @@ namespace FREYA_NAMESPACE
 
         ProjectionUniformBuffer mCurrentProjection;
         glm::mat4               mPrevViewProjection { 1.0f };
-        vk::Sampler             mBloomResultSampler;
+        vk::Sampler             mCompositeSampler;
 
-        std::vector<skr::Arc<Image>> mBloomResultImages;
-        skr::Arc<Image>              mSsaoFallbackImage;
+        skr::Arc<Image> mBloomFallbackImage;
+        skr::Arc<Image> mSsaoFallbackImage;
 
         std::vector<DrawCommand>         mDrawCommands;
         std::vector<SceneInstanceUpload> mLegacyUploads;
         std::vector<glm::mat4>           mLegacyModels;
         bool                             mUsedUploadApi = false;
+        /// Legacy Draw() commands already uploaded for this frame.
+        bool mLegacyFlushed = false;
 
         std::vector<FrameStagePtr> mFrameStages;
 
@@ -376,6 +381,20 @@ namespace FREYA_NAMESPACE
         std::uint32_t mPickX                = 0;
         std::uint32_t mPickY                = 0;
         bool          mPickAwaitingReadback = false;
+        bool          mPickSubmitted        = false;
+        std::uint32_t mPickFrameSlot        = 0;
+        std::uint64_t mPickFrameNumber      = 0;
+        std::uint64_t mFrameNumber          = 0;
+
+        /// Debug frame capture (FREYA_CAPTURE_PATH / FREYA_CAPTURE_FRAME):
+        /// copies the presented image to a binary PPM.
+        void             recordFrameCapture(vk::CommandBuffer commandBuffer);
+        void             writeFrameCapture();
+        skr::Arc<Buffer> mCaptureBuffer;
+        vk::Extent2D     mCaptureExtent {};
+        bool             mCapturePending = false;
+        /// Device recording token for the frame command buffer (0 = none).
+        std::uint64_t mRecordingId = 0;
 
         bool              mCullDumpRequested        = false;
         bool              mCullDumpAwaitingReadback = false;

@@ -1,4 +1,5 @@
 #include "Freya/Core/Frame/FrameStages.hpp"
+#include "Freya/Internal/LightServiceGpu.hpp"
 
 #include "Freya/Internal/VulkanCompat.hpp"
 
@@ -8,7 +9,6 @@
 #include "Freya/Builders/DebugDrawPassBuilder.hpp"
 #include "Freya/Builders/DeferredCompressedPassBuilder.hpp"
 #include "Freya/Builders/ImageBuilder.hpp"
-#include "Freya/Builders/ShadowMaskPassBuilder.hpp"
 #include "Freya/Builders/SsaoPassBuilder.hpp"
 #include "Freya/Builders/TranslucentPassBuilder.hpp"
 #include "Freya/Builders/UiPassBuilder.hpp"
@@ -22,6 +22,8 @@
 #include <glm/gtc/matrix_inverse.hpp>
 
 #include <algorithm>
+#include <array>
+#include <span>
 
 namespace FREYA_NAMESPACE
 {
@@ -69,42 +71,6 @@ namespace FREYA_NAMESPACE
         *ctx.pickAwaitingReadback = true;
     }
 
-    void ShadowFrameStage::Execute(StageContext& stageCtx)
-    {
-        auto& ctx = AsRenderFrameContext(stageCtx);
-        if (!HasFlag(ctx.options->renderFlags, RenderFlags::Shadows))
-            return;
-
-        if (!ctx.shadow || !*ctx.shadow || !ctx.lights || !*ctx.lights)
-            return;
-
-        (*ctx.shadow)
-            ->Update(**ctx.lights,
-                     ctx.projection->view,
-                     // Stable frustum fit — never a jittered matrix.
-                     ctx.projection->unjitteredProjection,
-                     glm::vec3(glm::inverse(ctx.projection->view)[3]),
-                     ctx.cameraNear,
-                     ctx.options->drawDistance,
-                     ctx.frameIndex);
-        (*ctx.shadow)
-            ->Render(
-                ctx.commandPool,
-                [&](const glm::mat4& lightVP) {
-                    if (ctx.DispatchCull)
-                        ctx.DispatchCull(lightVP, CullMode::Shadow,
-                                         kTechniqueFilterAll);
-                },
-                [&]() {
-                    auto layout = (*ctx.shadow)->GetPipelineLayout();
-                    if (ctx.drawPipelineLayoutOverride)
-                        *ctx.drawPipelineLayoutOverride = layout;
-                    ctx.ExecuteDraws(true, kTechniqueFilterAll);
-                    if (ctx.drawPipelineLayoutOverride)
-                        *ctx.drawPipelineLayoutOverride = vk::PipelineLayout {};
-                });
-    }
-
     void DeferredGeometryFrameStage::Rebuild(StageContext&         stageCtx,
                                              skr::ServiceProvider& sp)
     {
@@ -131,14 +97,31 @@ namespace FREYA_NAMESPACE
         if (ctx.usedTechniqueMask)
             usedMask = *ctx.usedTechniqueMask;
 
-        if (ctx.DispatchCull && ctx.projection)
+        // Every opaque instance lands in exactly one technique list, so the
+        // per-technique lists together are the full camera-visible set: the
+        // depth prepass draws them instead of a separate all-technique cull.
+        // All lists are culled in one batch (one barrier pair, overlapping
+        // dispatches).
+        if (ctx.projection)
         {
-            ctx.DispatchCull(viewProj, CullMode::Camera, kTechniqueFilterAll);
+            std::array<CullRequest, kMaxMaterialTechniques> requests {};
+            std::uint32_t                                   requestCount = 0;
             for (std::uint32_t t = 0; t < kMaxMaterialTechniques; ++t)
             {
                 if ((usedMask & (1u << t)) == 0)
                     continue;
-                ctx.DispatchCull(viewProj, CullMode::Camera, t);
+                requests[requestCount++] =
+                    CullRequest { viewProj, CullMode::Camera, t };
+            }
+            if (ctx.dispatchCullBatch)
+            {
+                ctx.dispatchCullBatch(std::span(requests.data(), requestCount));
+            }
+            else if (ctx.DispatchCull)
+            {
+                for (std::uint32_t i = 0; i < requestCount; ++i)
+                    ctx.DispatchCull(viewProj, CullMode::Camera,
+                                     requests[i].techniqueFilter);
             }
         }
 
@@ -150,7 +133,13 @@ namespace FREYA_NAMESPACE
         {
             // Materials are bound: depth.frag alpha-tests Mask materials.
             if (ctx.ExecuteDraws)
-                ctx.ExecuteDraws(true, kTechniqueFilterAll);
+            {
+                for (std::uint32_t t = 0; t < kMaxMaterialTechniques; ++t)
+                {
+                    if ((usedMask & (1u << t)) != 0)
+                        ctx.ExecuteDraws(true, t);
+                }
+            }
             (*ctx.deferred)->NextSubpass(ctx.commandPool);
 
             bool drew = false;
@@ -226,50 +215,37 @@ namespace FREYA_NAMESPACE
                        ctx.options->ssaoIntensity);
     }
 
-    void ShadowMaskFrameStage::Rebuild(StageContext&         stageCtx,
-                                       skr::ServiceProvider& sp)
+    void VirtualShadowFrameStage::Execute(StageContext& stageCtx)
     {
         auto& ctx = AsRenderFrameContext(stageCtx);
-        if (!ctx.shadowMaskPass)
+        if (!HasFlag(ctx.options->renderFlags, RenderFlags::Shadows))
             return;
-        ctx.shadowMaskPass->reset();
-        if (HasFlag(ctx.options->renderFlags, RenderFlags::Shadows) &&
-            HasFlag(ctx.options->renderFlags, RenderFlags::ShadowMask))
-        {
-            *ctx.shadowMaskPass = sp.GetService<ShadowMaskPassBuilder>()->Build(
-                ctx.swapChain,
-                ctx.VkExtent());
-        }
-        else if (ctx.createSsaoFallback && ctx.ssaoFallbackImage &&
-                 !*ctx.ssaoFallbackImage)
-        {
-            // Lighting still binds a mask descriptor; keep a white 1×1 when
-            // the mask pass is off (SSAO may already own a real output).
-            *ctx.ssaoFallbackImage = ctx.createSsaoFallback();
-        }
-    }
-
-    void ShadowMaskFrameStage::Execute(StageContext& stageCtx)
-    {
-        auto& ctx = AsRenderFrameContext(stageCtx);
-        if (!ctx.shadowMaskPass || !*ctx.shadowMaskPass || !ctx.deferred ||
-            !*ctx.deferred || !ctx.shadow || !*ctx.shadow || !ctx.lights ||
-            !*ctx.lights || !ctx.projection)
+        if (!ctx.shadow || !*ctx.shadow || !ctx.deferred || !*ctx.deferred ||
+            !ctx.indirectDraw || !ctx.projection || !ctx.lights ||
+            !*ctx.lights)
             return;
-        if (!HasFlag(ctx.options->renderFlags, RenderFlags::Shadows) ||
-            !HasFlag(ctx.options->renderFlags, RenderFlags::ShadowMask))
+        const auto& vsm = (*ctx.shadow)->GetVirtualShadowMap();
+        if (!vsm)
             return;
 
-        (*ctx.shadowMaskPass)
-            ->Dispatch(ctx.commandPool,
-                       (*ctx.deferred)->GetDepthImage(ctx.frameIndex),
-                       (*ctx.deferred)->GetNormalImage(ctx.frameIndex),
-                       *ctx.shadow,
-                       **ctx.lights,
-                       ctx.projection->view,
-                       ctx.projection->unjitteredProjection,
-                       HasFlag(ctx.options->renderFlags, RenderFlags::ReverseZ),
-                       ctx.frameIndex);
+        const auto& deferred  = *ctx.deferred;
+        const auto  cameraPos = glm::vec3(glm::inverse(ctx.projection->view)[3]);
+        (*ctx.shadow)->Update(**ctx.lights, cameraPos);
+
+        // Local lights mark their pages through the light tiles.
+        deferred->CullLights(ctx.commandPool, ctx.frameIndex);
+        const VirtualShadowMap::LightInputs lightInputs {
+            LightServiceGpu::LightDataInfo(**ctx.lights, ctx.frameIndex),
+            deferred->GetLightTileBuffer(),
+            deferred->GetLightTileCountX(),
+        };
+        vsm->Render(ctx.commandPool, *ctx.indirectDraw,
+                    deferred->GetDepthImage(ctx.frameIndex),
+                    deferred->GetNormalImage(ctx.frameIndex), lightInputs,
+                    ctx.projection->view, ctx.projection->projection,
+                    ctx.VkExtent(),
+                    HasFlag(ctx.options->renderFlags, RenderFlags::ReverseZ),
+                    ctx.frameIndex);
     }
 
     void LightingFrameStage::Execute(StageContext& stageCtx)
@@ -296,23 +272,13 @@ namespace FREYA_NAMESPACE
         if (!ssaoImage)
             return;
 
-        skr::Arc<Image> shadowMaskImage;
-        if (HasFlag(ctx.options->renderFlags, RenderFlags::ShadowMask) &&
-            ctx.shadowMaskPass && *ctx.shadowMaskPass)
-        {
-            shadowMaskImage = (*ctx.shadowMaskPass)->GetOutputImage();
-        }
-        if (!shadowMaskImage)
-        {
-            // Binding 17 is always present; white stub when mask pass is off.
-            if ((!ctx.ssaoFallbackImage || !*ctx.ssaoFallbackImage) &&
-                ctx.createSsaoFallback && ctx.ssaoFallbackImage)
-            {
-                *ctx.ssaoFallbackImage = ctx.createSsaoFallback();
-            }
-            if (ctx.ssaoFallbackImage && *ctx.ssaoFallbackImage)
-                shadowMaskImage = *ctx.ssaoFallbackImage;
-        }
+        // Binding 17 (legacy directional mask) is unused by the shader but
+        // still declared: bind the white 1x1.
+        if ((!ctx.ssaoFallbackImage || !*ctx.ssaoFallbackImage) &&
+            ctx.createSsaoFallback && ctx.ssaoFallbackImage)
+            *ctx.ssaoFallbackImage = ctx.createSsaoFallback();
+        skr::Arc<Image> shadowMaskImage =
+            ctx.ssaoFallbackImage ? *ctx.ssaoFallbackImage : nullptr;
 
         if (!shadowMaskImage)
             return;
@@ -490,65 +456,10 @@ namespace FREYA_NAMESPACE
     void BloomFrameStage::Execute(StageContext& stageCtx)
     {
         auto& ctx = AsRenderFrameContext(stageCtx);
+        // Bloom off: the composite samples a 1x1 black texture, so there is
+        // no full-res target to clear here.
         if (!ctx.bloom || !*ctx.bloom)
-        {
-            if (ctx.bloomResultImages &&
-                ctx.frameIndex < ctx.bloomResultImages->size() &&
-                (*ctx.bloomResultImages)[ctx.frameIndex])
-            {
-                const auto& bloomResult =
-                    (*ctx.bloomResultImages)[ctx.frameIndex];
-                const auto commandBuffer = ctx.commandPool->GetCommandBuffer();
-                ctx.commandPool->GetDevice()->BeginDebugLabel(
-                    commandBuffer, DebugLabel::BloomClear);
-
-                const auto range =
-                    vk::ImageSubresourceRange()
-                        .setAspectMask(vk::ImageAspectFlagBits::eColor)
-                        .setBaseMipLevel(0)
-                        .setLevelCount(1)
-                        .setBaseArrayLayer(0)
-                        .setLayerCount(1);
-
-                auto barrier =
-                    vk::ImageMemoryBarrier()
-                        .setOldLayout(vk::ImageLayout::eUndefined)
-                        .setNewLayout(vk::ImageLayout::eTransferDstOptimal)
-                        .setSrcAccessMask({})
-                        .setDstAccessMask(vk::AccessFlagBits::eTransferWrite)
-                        .setImage(bloomResult->GetImage())
-                        .setSubresourceRange(range);
-                commandBuffer.pipelineBarrier(
-                    vk::PipelineStageFlagBits::eTopOfPipe,
-                    vk::PipelineStageFlagBits::eTransfer,
-                    {},
-                    nullptr,
-                    nullptr,
-                    barrier);
-
-                constexpr vk::ClearColorValue clearBlack { 0.f, 0.f, 0.f, 0.f };
-                commandBuffer.clearColorImage(
-                    bloomResult->GetImage(),
-                    vk::ImageLayout::eTransferDstOptimal,
-                    clearBlack,
-                    range);
-
-                barrier.setOldLayout(vk::ImageLayout::eTransferDstOptimal)
-                    .setNewLayout(vk::ImageLayout::eShaderReadOnlyOptimal)
-                    .setSrcAccessMask(vk::AccessFlagBits::eTransferWrite)
-                    .setDstAccessMask(vk::AccessFlagBits::eShaderRead);
-                commandBuffer.pipelineBarrier(
-                    vk::PipelineStageFlagBits::eTransfer,
-                    vk::PipelineStageFlagBits::eFragmentShader,
-                    {},
-                    nullptr,
-                    nullptr,
-                    barrier);
-
-                ctx.commandPool->GetDevice()->EndDebugLabel(commandBuffer);
-            }
             return;
-        }
 
         if ((!ctx.translucent || !*ctx.translucent) && ctx.deferred &&
             *ctx.deferred)
@@ -591,9 +502,9 @@ namespace FREYA_NAMESPACE
                              ctx.frameIndex);
         (*ctx.bloom)->DrawFullscreenTriangle(ctx.commandPool);
         (*ctx.bloom)->End(ctx.commandPool);
-
-        if (ctx.blitBloomToFullRes)
-            ctx.blitBloomToFullRes();
+        // The composite samples the half-res up image directly with a
+        // bilinear sampler — equivalent to the former linear blit to a
+        // full-res copy, without the extra full-res write + read.
     }
 
     void CompositeFrameStage::Rebuild(StageContext&         stageCtx,
@@ -606,28 +517,27 @@ namespace FREYA_NAMESPACE
         *ctx.composite =
             sp.GetService<CompositePassBuilder>()->Build(ctx.swapChain);
 
-        if (!ctx.bloomResultImages || !ctx.bloomResultSampler ||
-            ctx.bloomResultImages->empty())
+        if (!ctx.compositeSampler || !*ctx.compositeSampler)
             return;
 
-        for (auto frame = 0; frame < ctx.options->frameCount; frame++)
+        for (std::uint32_t frame = 0; frame < ctx.options->frameCount; frame++)
         {
+            skr::Arc<Image> bloom;
+            if (ctx.bloom && *ctx.bloom)
+                bloom = (*ctx.bloom)->GetBloomUpImage(frame);
+            if (!bloom && ctx.bloomFallbackImage)
+                bloom = *ctx.bloomFallbackImage;
+
             skr::Arc<Image> scene;
             if (ctx.translucent && *ctx.translucent)
                 scene = (*ctx.translucent)->GetSceneWithTranslucency(frame);
             else if (ctx.deferred && *ctx.deferred)
-                scene =
-                    (*ctx.deferred)
-                        ->GetSceneColorImage(static_cast<std::uint32_t>(frame));
-            if (!scene ||
-                static_cast<std::size_t>(frame) >=
-                    ctx.bloomResultImages->size() ||
-                !(*ctx.bloomResultImages)[frame])
+                scene = (*ctx.deferred)->GetSceneColorImage(frame);
+            if (!scene || !bloom)
                 continue;
             (*ctx.composite)
-                ->UpdateDescriptorSet(
-                    frame, scene, (*ctx.bloomResultImages)[frame],
-                    *ctx.bloomResultSampler);
+                ->UpdateDescriptorSet(frame, scene, bloom,
+                                      *ctx.compositeSampler);
         }
     }
 

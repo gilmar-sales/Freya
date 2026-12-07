@@ -46,11 +46,10 @@ freya.WithOptions([](fra::FreyaOptionsBuilder& freyaOptions) {
 });
 ```
 
-`SetShadowQuality` applies Low / Medium / High / Ultra / `Off` budgets for
-shadow map resolution, cascade count, spot/point slots, soft-shadow tap
-count, and (for Ultra) full-res locals/mask with every-frame updates.
-`Off` skips shadow maps. Individual setters can still override fields
-after the preset.
+`SetShadowQuality` applies Low / Medium / High / Ultra / `Off`. With
+virtual shadow maps only the filter is affected: Low/Medium use a 2×2 PCF,
+High/Ultra a 4×4 tent. `Off` skips shadows. Individual setters can still
+override fields after the preset.
 
 ## PostProcessBuilder
 

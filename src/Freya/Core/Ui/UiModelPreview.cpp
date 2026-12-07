@@ -1,4 +1,5 @@
 #include "Freya/Core/UiModelPreview.hpp"
+#include "Freya/Internal/LightServiceGpu.hpp"
 #include "Freya/Internal/SynchronizedState.hpp"
 
 #include "Freya/Asset/BoneMatrixResources.hpp"
@@ -14,7 +15,6 @@
 #include "Freya/Builders/ImageBuilder.hpp"
 #include "Freya/Builders/IndirectDrawSystemBuilder.hpp"
 #include "Freya/Builders/RenderTargetBuilder.hpp"
-#include "Freya/Builders/ShadowMaskPassBuilder.hpp"
 #include "Freya/Builders/ShadowPassBuilder.hpp"
 #include "Freya/Builders/SsaoPassBuilder.hpp"
 #include "Freya/Core/Gpu/IndirectDrawSystem.hpp"
@@ -22,7 +22,6 @@
 #include "Freya/Core/Passes/BloomPass.hpp"
 #include "Freya/Core/Passes/CompositePass.hpp"
 #include "Freya/Core/Passes/DeferredCompressedPass.hpp"
-#include "Freya/Core/Passes/ShadowMaskPass.hpp"
 #include "Freya/Core/Passes/ShadowPass.hpp"
 #include "Freya/Core/Passes/SsaoPass.hpp"
 #include "Freya/Core/Vulkan/CommandPool.hpp"
@@ -107,7 +106,6 @@ namespace FREYA_NAMESPACE
         skr::Arc<CompositePass>          composite;
         skr::Arc<IndirectDrawSystem>     indirect;
         skr::Arc<SsaoPass>               ssao;
-        skr::Arc<ShadowMaskPass>         shadowMask;
         skr::Arc<BloomPass>              bloom;
         skr::Arc<Image>                  ssaoFallback;
         skr::Arc<Image>                  bloomStub;
@@ -210,7 +208,6 @@ namespace FREYA_NAMESPACE
             composite.reset();
             indirect.reset();
             ssao.reset();
-            shadowMask.reset();
             bloom.reset();
             bloomResults.clear();
             ssaoFallback.reset();
@@ -279,8 +276,11 @@ namespace FREYA_NAMESPACE
             auto ibl      = serviceProvider->GetService<IBLService>();
             auto meshPool = serviceProvider->GetService<MeshPool>();
 
+            // A preview covers a small viewport: a small page pool is
+            // plenty (16 MiB instead of the main view's budget).
             shadow = ShadowPassBuilder(device, physicalDevice, options,
                                        serviceProvider, bones, materials)
+                         .SetVsmPhysicalPages(256)
                          .Build();
 
             deferred =
@@ -329,17 +329,6 @@ namespace FREYA_NAMESPACE
             }
             else
                 ssao.reset();
-
-            if (HasFlag(options->renderFlags, RenderFlags::Shadows) &&
-                HasFlag(options->renderFlags, RenderFlags::ShadowMask))
-            {
-                if (!shadowMask)
-                    shadowMask =
-                        serviceProvider->GetService<ShadowMaskPassBuilder>()
-                            ->Build(swapChain, vkExtent);
-            }
-            else
-                shadowMask.reset();
 
             if (HasFlag(options->renderFlags, RenderFlags::Bloom))
             {
@@ -583,36 +572,24 @@ namespace FREYA_NAMESPACE
 
             uploadScene(frameIndex);
 
-            if (HasFlag(options->renderFlags, RenderFlags::Shadows))
-            {
-                shadow->Update(*lights, projection.view,
-                               projection.unjitteredProjection, cameraPos,
-                               cameraNear, orbit.farPlane, frameIndex);
-                shadow->Render(
-                    cmdPool,
-                    [&](const glm::mat4& lightVP) {
-                        indirect->SetCullView(cameraPos, vkExtent);
-                        indirect->DispatchCull(lightVP, CullMode::Shadow,
-                                               reverseZ, kTechniqueFilterAll);
-                    },
-                    [&]() {
-                        indirect->ExecuteDraws(
-                            true, shadow->GetPipelineLayout(),
-                            kTechniqueFilterAll);
-                    });
-            }
-
             const std::uint32_t usedMask = indirect->UsedTechniqueMask();
 
-            indirect->SetCullView(cameraPos, vkExtent);
-            indirect->DispatchCull(
-                viewProj, CullMode::Camera, reverseZ, kTechniqueFilterAll);
+            // Per-technique lists together are the opaque camera set: one
+            // batch, and the depth prepass draws them (no all-technique
+            // cull).
+            std::array<CullRequest, kMaxMaterialTechniques> cameraRequests {};
+            std::uint32_t cameraRequestCount = 0;
             for (std::uint32_t t = 0; t < kMaxMaterialTechniques; ++t)
             {
                 if ((usedMask & (1u << t)) == 0)
                     continue;
-                indirect->DispatchCull(viewProj, CullMode::Camera, reverseZ, t);
+                cameraRequests[cameraRequestCount++] =
+                    CullRequest { viewProj, CullMode::Camera, t };
             }
+            indirect->SetCullView(cameraPos, vkExtent);
+            indirect->DispatchCullBatch(
+                std::span(cameraRequests.data(), cameraRequestCount),
+                reverseZ);
 
             deferred->Begin(sc, cmdPool);
             SetFullViewport(cmdPool, vkExtent);
@@ -620,9 +597,14 @@ namespace FREYA_NAMESPACE
             auto currentSubpass = deferred->GetCurrentSubpass();
             if (currentSubpass == DefDepthPrePass)
             {
-                indirect->ExecuteDraws(
-                    true, deferred->GetVertexPipelineLayout(),
-                    kTechniqueFilterAll, DrawCulling::BackfaceByMaterial);
+                for (std::uint32_t t = 0; t < kMaxMaterialTechniques; ++t)
+                {
+                    if ((usedMask & (1u << t)) == 0)
+                        continue;
+                    indirect->ExecuteDraws(
+                        true, deferred->GetVertexPipelineLayout(), t,
+                        DrawCulling::BackfaceByMaterial);
+                }
                 deferred->NextSubpass(cmdPool);
 
                 bool drew = false;
@@ -652,20 +634,25 @@ namespace FREYA_NAMESPACE
                                options->ssaoPower, options->ssaoIntensity);
             }
 
-            if (shadowMask &&
-                HasFlag(options->renderFlags, RenderFlags::Shadows) &&
-                HasFlag(options->renderFlags, RenderFlags::ShadowMask))
+            if (HasFlag(options->renderFlags, RenderFlags::Shadows) &&
+                shadow->GetVirtualShadowMap())
             {
-                shadowMask->Dispatch(
-                    cmdPool, deferred->GetDepthImage(frameIndex),
-                    deferred->GetNormalImage(frameIndex), shadow, *lights,
-                    projection.view, projection.unjitteredProjection, reverseZ,
-                    frameIndex);
+                shadow->Update(*lights, cameraPos);
+                deferred->CullLights(cmdPool, frameIndex);
+                const VirtualShadowMap::LightInputs lightInputs {
+                    LightServiceGpu::LightDataInfo(*lights, frameIndex),
+                    deferred->GetLightTileBuffer(),
+                    deferred->GetLightTileCountX(),
+                };
+                shadow->GetVirtualShadowMap()->Render(
+                    cmdPool, *indirect, deferred->GetDepthImage(frameIndex),
+                    deferred->GetNormalImage(frameIndex), lightInputs,
+                    projection.view, projection.projection, vkExtent,
+                    reverseZ, frameIndex);
             }
 
             auto ssaoImage = ssao ? ssao->GetOutputImage() : ssaoFallback;
-            auto maskImage =
-                shadowMask ? shadowMask->GetOutputImage() : ssaoFallback;
+            auto maskImage = ssaoFallback;
             if (!ssaoImage)
                 ssaoImage = ssaoFallback;
             if (!maskImage)

@@ -100,6 +100,14 @@ namespace FREYA_NAMESPACE
                   std::uint64_t size,
                   std::uint64_t offset = 0);
 
+        /**
+         * @brief Makes GPU writes visible to the persistent mapping.
+         *
+         * No-op on host-coherent memory; required before reading a
+         * non-coherent (HOST_CACHED) readback buffer.
+         */
+        void InvalidateForHostRead() const;
+
       private:
         skr::Arc<Device> mDevice;
 

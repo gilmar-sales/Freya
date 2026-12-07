@@ -124,13 +124,13 @@ namespace FREYA_NAMESPACE
 
     void CompositePass::UpdateDescriptorSet(
         const std::uint32_t frameIndex, const skr::Arc<Image>& sceneImage,
-        const skr::Arc<Image>& bloomResultImage, vk::Sampler sampler)
+        const skr::Arc<Image>& bloomImage, vk::Sampler sampler)
     {
         if (frameIndex >= mBoundImages.size())
             return;
 
         const auto sceneView = sceneImage->GetImageView();
-        const auto bloomView = bloomResultImage->GetImageView();
+        const auto bloomView = bloomImage->GetImageView();
 
         auto& bound = mBoundImages[frameIndex];
         if (bound.scene == sceneView && bound.bloom == bloomView &&

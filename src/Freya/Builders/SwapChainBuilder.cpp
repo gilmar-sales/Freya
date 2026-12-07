@@ -33,7 +33,10 @@ namespace FREYA_NAMESPACE
                 .setOldSwapchain(previous)
                 .setImageFormat(surfaceFormat.format)
                 .setImageColorSpace(surfaceFormat.colorSpace)
-                .setImageUsage(vk::ImageUsageFlagBits::eColorAttachment)
+                .setImageUsage(
+                    vk::ImageUsageFlagBits::eColorAttachment |
+                    (supportDetails.capabilities.supportedUsageFlags &
+                     vk::ImageUsageFlagBits::eTransferSrc))
                 .setImageArrayLayers(1)
                 .setPresentMode(presentMode)
                 .setImageExtent(extent)
@@ -131,7 +134,7 @@ namespace FREYA_NAMESPACE
                             "\tFailed to create presentation semaphore");
         }
 
-        return skr::MakeArc<SwapChain>(
+        auto chain = skr::MakeArc<SwapChain>(
             mDevice,
             mInstance,
             mSurface,
@@ -140,6 +143,8 @@ namespace FREYA_NAMESPACE
             imageAvailableSemaphores,
             renderFinishedSemaphores,
             inFlightFences);
+        chain->SetRetiredPredecessor(previous);
+        return chain;
     }
 
     vk::PresentModeKHR SwapChainBuilder::choosePresentMode()

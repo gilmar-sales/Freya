@@ -57,6 +57,17 @@ namespace FREYA_NAMESPACE
 
         void WaitNextFrame();
 
+        /**
+         * @brief Non-blocking: true once the GPU finished the work last
+         * submitted from flight slot `slot` (its fence is signaled).
+         */
+        [[nodiscard]] bool IsFrameSlotComplete(std::uint32_t slot) const;
+
+        [[nodiscard]] std::uint32_t GetFlightSlotCount() const
+        {
+            return static_cast<std::uint32_t>(mInFlightFences.size());
+        }
+
         void BeginNextFrame();
 
         const SwapChainFrame& GetNextFrame();
@@ -78,12 +89,27 @@ namespace FREYA_NAMESPACE
 
         [[nodiscard]] vk::Extent2D GetExtent() const { return mExtent; }
 
+        /**
+         * @brief The swapchain passed as oldSwapchain when this one was
+         * created (retired by that call), or null for a first chain.
+         */
+        [[nodiscard]] vk::SwapchainKHR GetRetiredPredecessor() const
+        {
+            return mRetiredPredecessor;
+        }
+
+        void SetRetiredPredecessor(const vk::SwapchainKHR previous)
+        {
+            mRetiredPredecessor = previous;
+        }
+
       private:
         skr::Arc<Device>   mDevice;
         skr::Arc<Instance> mInstance;
         skr::Arc<Surface>  mSurface;
 
         vk::SwapchainKHR            mSwapChain;
+        vk::SwapchainKHR            mRetiredPredecessor {};
         vk::Extent2D                mExtent;
         std::vector<SwapChainFrame> mFrames;
 

@@ -220,7 +220,8 @@ TEST(UiBaseWidgets, ComboBoxDropdownBackgroundCoversAllRows)
             EXPECT_FLOAT_EQ(background.w,
                             count * 28.f + (count - 1) * spacing + 8.f);
             EXPECT_FLOAT_EQ(
-                lastRow.y, background.y + 4.f + (count - 1) * (28.f + spacing));
+                lastRow.y,
+                background.y + 4.f + (count - 1) * (28.f + spacing));
             EXPECT_FLOAT_EQ(background.y + background.w,
                             lastRow.y + lastRow.h + 4.f);
             EXPECT_FLOAT_EQ(snap[2].rect.y + snap[2].rect.w,
@@ -678,8 +679,9 @@ TEST(UiBaseWidgets, ComboBoxDropdownShowsItemText)
     ui.BindEvents(events);
 
     // Stubbed Create ignores the pool; no GPU access happens.
-    fra::FontAtlas font = fra::FontAtlas::Create(
-        *static_cast<fra::TexturePool*>(nullptr), "stub");
+    fra::FontAtlas font =
+        fra::FontAtlas::Create(*static_cast<fra::TexturePool*>(nullptr),
+                               "stub");
     ui.Style().font = &font;
 
     std::array<std::string_view, 3> items { "A", "BB", "CCCC" };
@@ -717,8 +719,9 @@ TEST(UiBaseWidgets, SliderIntDrawsSingleLabel)
     fra::UiDraw    draw;
     fra::UiContext ui(&draw);
 
-    fra::FontAtlas font = fra::FontAtlas::Create(
-        *static_cast<fra::TexturePool*>(nullptr), "stub");
+    fra::FontAtlas font =
+        fra::FontAtlas::Create(*static_cast<fra::TexturePool*>(nullptr),
+                               "stub");
     ui.Style().font = &font;
 
     int value = 5;
@@ -745,8 +748,9 @@ TEST(UiBaseWidgets, SpinBoxHidesInnerLabel)
     fra::UiDraw    draw;
     fra::UiContext ui(&draw);
 
-    fra::FontAtlas font = fra::FontAtlas::Create(
-        *static_cast<fra::TexturePool*>(nullptr), "stub");
+    fra::FontAtlas font =
+        fra::FontAtlas::Create(*static_cast<fra::TexturePool*>(nullptr),
+                               "stub");
     ui.Style().font = &font;
 
     int value = 3;
@@ -773,8 +777,9 @@ TEST(UiBaseWidgets, ColorEditShowsChannelNames)
     fra::UiDraw    draw;
     fra::UiContext ui(&draw);
 
-    fra::FontAtlas font = fra::FontAtlas::Create(
-        *static_cast<fra::TexturePool*>(nullptr), "stub");
+    fra::FontAtlas font =
+        fra::FontAtlas::Create(*static_cast<fra::TexturePool*>(nullptr),
+                               "stub");
     ui.Style().font = &font;
 
     glm::vec3 rgb { 0.2f, 0.5f, 0.8f };
@@ -993,8 +998,9 @@ TEST(UiBaseWidgets, LabelFillsParentWidth)
     fra::UiDraw    draw;
     fra::UiContext ui(&draw);
 
-    fra::FontAtlas font = fra::FontAtlas::Create(
-        *static_cast<fra::TexturePool*>(nullptr), "stub");
+    fra::FontAtlas font =
+        fra::FontAtlas::Create(*static_cast<fra::TexturePool*>(nullptr),
+                               "stub");
     ui.Style().font = &font;
 
     ui.Begin(0.016f, { 1920, 1080 });
@@ -1021,8 +1027,9 @@ TEST(UiBaseWidgets, WrappedTextReservesMeasuredHeight)
     fra::UiDraw    draw;
     fra::UiContext ui(&draw);
 
-    fra::FontAtlas font = fra::FontAtlas::Create(
-        *static_cast<fra::TexturePool*>(nullptr), "stub");
+    fra::FontAtlas font =
+        fra::FontAtlas::Create(*static_cast<fra::TexturePool*>(nullptr),
+                               "stub");
     ui.Style().font = &font;
 
     // Narrow container: 20 chars at 8px need 2 lines in 100px (Bullet

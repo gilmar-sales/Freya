@@ -40,6 +40,14 @@ namespace FREYA_NAMESPACE
             throw std::runtime_error("failed to wait for fences!");
     }
 
+    bool SwapChain::IsFrameSlotComplete(const std::uint32_t slot) const
+    {
+        if (slot >= mInFlightFences.size())
+            return true;
+        return mDevice->Get().getFenceStatus(mInFlightFences[slot]) ==
+               vk::Result::eSuccess;
+    }
+
     void SwapChain::BeginNextFrame()
     {
         if (mDevice->Get().resetFences(1,

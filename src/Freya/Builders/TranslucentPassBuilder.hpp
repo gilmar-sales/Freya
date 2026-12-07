@@ -2,14 +2,14 @@
 
 #include "Freya/Asset/BoneMatrixResources.hpp"
 #include "Freya/Asset/MaterialDescriptorResources.hpp"
-#include "Freya/Core/Vulkan/Device.hpp"
-#include "Freya/Core/Lighting/IBLService.hpp"
-#include "Freya/Core/Vulkan/Image.hpp"
 #include "Freya/Core/LightService.hpp"
+#include "Freya/Core/Lighting/IBLService.hpp"
+#include "Freya/Core/Passes/TranslucentPass.hpp"
+#include "Freya/Core/Vulkan/Device.hpp"
+#include "Freya/Core/Vulkan/Image.hpp"
 #include "Freya/Core/Vulkan/PhysicalDevice.hpp"
 #include "Freya/Core/Vulkan/Surface.hpp"
 #include "Freya/Core/Vulkan/SwapChain.hpp"
-#include "Freya/Core/Passes/TranslucentPass.hpp"
 #include "Freya/FreyaOptions.hpp"
 
 namespace FREYA_NAMESPACE
