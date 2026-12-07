@@ -66,7 +66,7 @@ jobs:
         uses: awalsh128/cache-apt-pkgs-action@v1
         with:
           packages: gcc-16 g++-16
-          version: gcc16-1.0
+          version: gcc16-16.2
 
       - name: Switch default gcc/g++ to 16 on Linux
         if: matrix.os == 'ubuntu-latest'
@@ -75,6 +75,7 @@ jobs:
           sudo update-alternatives --set gcc /usr/bin/gcc-16
           gcc --version
           g++ --version
+          test "$(g++ -dumpfullversion -dumpversion | cut -d. -f1-2)" = "16.2" || { echo "GCC 16.2 is required for C++26 reflection"; exit 1; }
 
       - name: Install SDL3 build dependencies
         if: matrix.os == 'ubuntu-latest'
@@ -96,14 +97,14 @@ jobs:
         uses: actions/cache@v4
         with:
           path: C:\mingw64-gcc16
-          key: mingw64-gcc16-16.1.0-rt_v14-rev1-posix-seh-ucrt
+          key: mingw64-gcc16-16.2.0-rt_v14-rev1-posix-seh-ucrt
 
       - name: Install MinGW-w64 GCC 16 (niXman mingw-builds) on Windows
         if: matrix.os == 'windows-latest' && steps.cache-mingw.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $url = 'https://github.com/niXman/mingw-builds-binaries/releases/download/16.1.0-rt_v14-rev1/x86_64-16.1.0-release-posix-seh-ucrt-rt_v14-rev1.7z'
+          $url = 'https://github.com/niXman/mingw-builds-binaries/releases/download/16.2.0-rt_v14-rev1/x86_64-16.2.0-release-posix-seh-ucrt-rt_v14-rev1.7z'
           $zip = "$env:TEMP\mingw64.7z"
           $scratch = 'C:\mingw64-scratch'
           $toolchain = 'C:\mingw64-gcc16'
