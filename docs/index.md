@@ -181,6 +181,8 @@ freya.WithOptions([](fra::FreyaOptionsBuilder& freyaOptions) {
 | `shadowPointUpdatePeriod` | `std::uint32_t` | `2` | Unused (pages are cached) |
 | `depthPrecision` | `DepthPrecision` | `Standard` | D24 default; `Low` for D16, `High` for D32F via `SetDepthPrecision()` / `SetHighPrecisionDepth()` |
 | `shaderRoot` | `std::string` | `./Resources/Shaders` | SPIR-V directory root |
+| `shaderSourceRoot` | `std::string` | `""` | GLSL tree compiled at runtime in place of matching `.spv` ([Shaders](shaders.md)) |
+| `shaderHotReload` | `bool` | `false` | Rebuild pipelines when a loaded shader file changes ([Shaders](shaders.md)) |
 | `ssaoResolutionDivisor` | `std::uint32_t` | `2` | SSAO res = full / N (1,2,4) |
 | `ssaoRadius` | `float` | `0.5f` | Hemisphere radius (view-space meters) |
 | `ssaoBias` | `float` | `0.025f` | View-Z acne bias |

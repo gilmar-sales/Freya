@@ -15,6 +15,7 @@
 namespace FREYA_NAMESPACE
 {
     class IPlatform;
+    class ShaderLibrary;
 
     /**
      * @brief Base application class implementing the multi-window render loop.
@@ -85,6 +86,19 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] skr::Arc<Renderer> GetRenderer(
             const Window& window) const;
 
+        /**
+         * @brief Recompile (GLSL) / re-read (SPIR-V) every shader loaded so
+         * far and rebuild all windows' pipelines.
+         *
+         * Call between frames (e.g. from Update before BeginFrame, or on a
+         * key press). With FreyaOptions::shaderHotReload this happens
+         * automatically when a shader file changes. Shaders that fail to
+         * compile are logged and keep their last good SPIR-V.
+         *
+         * @return false if any shader failed to compile or load.
+         */
+        bool ReloadShaders();
+
         [[nodiscard]] const skr::Arc<skr::ServiceScope>& GetMainScope() const
         {
             return mMainScope;
@@ -101,6 +115,10 @@ namespace FREYA_NAMESPACE
 
       private:
         struct MultiWindowState;
+
+        void rebuildAllRenderers();
+
+        skr::Arc<ShaderLibrary> mShaderLibrary;
 
         std::unique_ptr<MultiWindowState> mMultiWindow;
     };

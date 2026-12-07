@@ -33,6 +33,8 @@
 #include "Freya/Asset/MaterialPool.hpp"
 #include "Freya/Asset/MaterialTechniqueRegistry.hpp"
 #include "Freya/Asset/MeshPool.hpp"
+#include "Freya/Asset/ShaderCompiler.hpp"
+#include "Freya/Asset/ShaderLibrary.hpp"
 #include "Freya/Asset/TexturePool.hpp"
 #include "Freya/Core/Gpu/IndirectDrawSystem.hpp"
 #include "Freya/Core/IPlatform.hpp"
@@ -82,6 +84,13 @@ namespace FREYA_NAMESPACE
             });
 
         services.AddSingleton<IPlatform, SdlPlatform>();
+
+        // Runtime GLSL compiler (public) and the SPIR-V cache / hot-reload
+        // watcher every ShaderModuleBuilder loads through.
+        services.AddSingleton<ShaderCompiler>([](skr::ServiceProvider&) {
+            return skr::MakeArc<ShaderCompiler>();
+        });
+        services.AddSingleton<ShaderLibrary>();
 
         services.AddTransient<WindowBuilder>();
         services.AddTransient<InstanceBuilder>();

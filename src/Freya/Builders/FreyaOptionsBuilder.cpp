@@ -371,6 +371,19 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
+    FreyaOptionsBuilder& FreyaOptionsBuilder::SetShaderSourceRoot(
+        const std::string& shaderSourceRoot)
+    {
+        mFreyaOptions->shaderSourceRoot = shaderSourceRoot;
+        return *this;
+    }
+
+    FreyaOptionsBuilder& FreyaOptionsBuilder::SetShaderHotReload(bool enabled)
+    {
+        mFreyaOptions->shaderHotReload = enabled;
+        return *this;
+    }
+
     FreyaOptionsBuilder& FreyaOptionsBuilder::SetEnableShadows(bool enable)
     {
         SetFlag(mFreyaOptions->renderFlags, RenderFlags::Shadows, enable);

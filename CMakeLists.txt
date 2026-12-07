@@ -41,13 +41,17 @@ set(ASSIMP_WARNINGS_AS_ERRORS OFF CACHE BOOL
 
 include(FetchContent)
 
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
+# freya_make_available(): -O2 -g0 for dependencies in Debug builds.
+include(FreyaDependencies)
+
 FetchContent_Declare(
         SDL
         GIT_REPOSITORY "https://github.com/libsdl-org/SDL.git"
         GIT_TAG "release-3.4.16"
         GIT_SHALLOW TRUE
 )
-FetchContent_MakeAvailable(SDL)
+freya_make_available(SDL)
 
 FetchContent_Declare(
         glm
@@ -55,7 +59,7 @@ FetchContent_Declare(
         GIT_TAG "1.0.3"
         GIT_SHALLOW TRUE
 )
-FetchContent_MakeAvailable(glm)
+freya_make_available(glm)
 
 FetchContent_Declare(
         assimp
@@ -63,15 +67,15 @@ FetchContent_Declare(
         GIT_TAG "v6.0.5"
         GIT_SHALLOW TRUE
 )
-FetchContent_MakeAvailable(assimp)
+freya_make_available(assimp)
 
 FetchContent_Declare(
         skirnir
         GIT_REPOSITORY "https://github.com/gilmar-sales/Skirnir.git"
-        GIT_TAG "v0.24.0"
+        GIT_TAG "v0.25.0"
         GIT_SHALLOW TRUE
 )
-FetchContent_MakeAvailable(skirnir)
+freya_make_available(skirnir)
 
 set(MESHOPT_BUILD_DEMO OFF CACHE BOOL "" FORCE)
 set(MESHOPT_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
@@ -82,7 +86,7 @@ FetchContent_Declare(
         GIT_TAG "v0.25"
         GIT_SHALLOW TRUE
 )
-FetchContent_MakeAvailable(meshoptimizer)
+freya_make_available(meshoptimizer)
 
 FetchContent_Declare(
         vma
@@ -90,7 +94,15 @@ FetchContent_Declare(
         GIT_TAG "v3.4.0"
         GIT_SHALLOW TRUE
 )
-FetchContent_MakeAvailable(vma)
+freya_make_available(vma)
+
+# Runtime GLSL → SPIR-V compiler (fra::ShaderCompiler, shader hot reload).
+# When OFF the API stays available but every compile reports an error.
+option(FREYA_ENABLE_SHADER_COMPILER
+        "Build shaderc for runtime shader compilation and hot reload" ON)
+if (FREYA_ENABLE_SHADER_COMPILER)
+    include(FetchShaderc)
+endif ()
 
 if (${CMAKE_CURRENT_SOURCE_DIR} STREQUAL ${CMAKE_SOURCE_DIR})
     option(FREYA_BUILD_EXAMPLES "Build Freya examples" ON)
@@ -134,6 +146,11 @@ target_link_libraries(Freya
         PRIVATE
         SDL3::SDL3 assimp meshoptimizer ${Vulkan_LIBRARIES})
 
+if (FREYA_ENABLE_SHADER_COMPILER)
+    target_link_libraries(Freya PRIVATE shaderc)
+    target_compile_definitions(Freya PRIVATE FREYA_HAS_SHADERC=1)
+endif ()
+
 target_precompile_headers(Freya PRIVATE
         <memory>
         <limits>
@@ -155,8 +172,6 @@ target_precompile_headers(Freya PRIVATE
 # ---------------------------------------------------------------------------
 # Shader compilation pipeline
 # ---------------------------------------------------------------------------
-list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
-
 include(CompileShaders)
 
 find_glslc()

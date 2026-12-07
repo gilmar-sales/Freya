@@ -6,6 +6,7 @@
 #include <FreyaExamples/ExampleLogging.hpp>
 #include <FreyaExamples/FlyCam.hpp>
 #include <FreyaExamples/GroundMesh.hpp>
+#include <FreyaExamples/ShaderHotReload.hpp>
 
 #include <algorithm>
 #include <array>
@@ -1010,6 +1011,7 @@ int main(int, const char**)
                 .SetShadowQuality(fra::ShadowQuality::Ultra)
                 .SetBloomQuality(fra::BloomQuality::Ultra)
                 .SetSsaoQuality(fra::SsaoQuality::Ultra);
+            FreyaExamples::ConfigureShaderHotReload(o);
         },
         [](skr::LoggingExtension& l) {
             FreyaExamples::ConfigureLogging(l, "CellBulbasaur.log");

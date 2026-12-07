@@ -159,8 +159,9 @@ shaders unless also customized via `MaterialTechniqueRegistry`.
 
 The deferred stack uses one G-buffer pipeline for all opaque draws. User
 shaders are post-process (fullscreen) effects that sample those targets via
-`PostProcess` + `InsertFrameStage`. SPIR-V is still compiled at CMake
-time (`glslc`); there is no runtime GLSL.
+`PostProcess` + `InsertFrameStage`. Stock SPIR-V is compiled at CMake
+time (`glslc`); `SetFragment` also accepts a GLSL source (`.frag`) that
+Freya compiles at load time and can hot-reload (see [Shaders](shaders.md)).
 
 Put the fragment under `Shaders/<Name>/` (or your own `add_shader_target`)
 and insert **before Bloom** so ACES / bloom see the result:

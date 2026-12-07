@@ -5,13 +5,17 @@
 namespace FREYA_NAMESPACE
 {
     class Device;
+    class ShaderLibrary;
 
     /**
-     * @brief Builder for creating ShaderModule objects from SPIR-V files.
+     * @brief Builder for creating ShaderModule objects.
      *
-     * Reads SPIR-V binary from file and creates shader module.
+     * The path may name a `.spv` binary or a GLSL source (`.vert`, `.frag`,
+     * `.comp`, ...); ShaderLibrary resolves it, compiling GLSL at runtime
+     * and serving cached SPIR-V for hot reload.
      *
      * @param device         Device reference
+     * @param shaderLibrary  Process-wide SPIR-V provider
      * @param logger         Logger reference
      * @param serviceProvider Service provider
      */
@@ -20,15 +24,17 @@ namespace FREYA_NAMESPACE
       public:
         ShaderModuleBuilder(
             const skr::Arc<Device>&                           device,
+            const skr::Arc<ShaderLibrary>&                    shaderLibrary,
             const skr::Arc<skr::Logger<ShaderModuleBuilder>>& logger,
             const skr::Arc<skr::ServiceProvider>&             serviceProvider) :
-            mDevice(device), mLogger(logger), mServiceProvider(serviceProvider)
+            mDevice(device), mShaderLibrary(shaderLibrary), mLogger(logger),
+            mServiceProvider(serviceProvider)
         {
         }
 
         /**
          * @brief Sets the shader file path.
-         * @param filePath Path to SPIR-V shader file
+         * @param filePath Path to a SPIR-V binary or GLSL source file
          * @return Reference to this for chaining
          */
         ShaderModuleBuilder& SetFilePath(const std::string& filePath)
@@ -43,16 +49,9 @@ namespace FREYA_NAMESPACE
          */
         skr::Arc<ShaderModule> Build() const;
 
-      protected:
-        /**
-         * @brief Reads binary file contents.
-         * @param filename Path to file
-         * @return Vector of bytes containing file data
-         */
-        std::vector<char> readFile(const std::string& filename) const;
-
       private:
-        skr::Arc<Device> mDevice; ///< Device reference
+        skr::Arc<Device>        mDevice;        ///< Device reference
+        skr::Arc<ShaderLibrary> mShaderLibrary; ///< SPIR-V provider
         skr::Arc<skr::Logger<ShaderModuleBuilder>>
             mLogger; ///< Logger reference
         skr::Arc<skr::ServiceProvider>

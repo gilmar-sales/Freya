@@ -9,6 +9,6 @@ FetchContent_Declare(
     GIT_TAG "v1.9.5"
     GIT_SHALLOW TRUE
 )
-FetchContent_MakeAvailable(google-benchmark)
+freya_make_available(google-benchmark)
 
 add_subdirectory(Animation)

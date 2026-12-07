@@ -5,6 +5,7 @@
 #include <FreyaExamples/ExampleLogging.hpp>
 #include <FreyaExamples/FlyCam.hpp>
 #include <FreyaExamples/GroundMesh.hpp>
+#include <FreyaExamples/ShaderHotReload.hpp>
 
 #include <cmath>
 #include <cstdint>
@@ -685,6 +686,7 @@ int main(int, const char**)
                 .SetShadowMaxSoftness(8.0f)
                 .SetShadowMinVisibility(0.0f)
                 .SetFullscreen(false);
+            FreyaExamples::ConfigureShaderHotReload(freyaOptions);
         },
         [](skr::LoggingExtension& l) {
             FreyaExamples::ConfigureLogging(l, "IndustrialPipeLamp.log");

@@ -1,5 +1,7 @@
 #include "Freya/Core/AbstractApplication.hpp"
 
+#include "Freya/Asset/ShaderLibrary.hpp"
+
 #include "Freya/Core/IPlatform.hpp"
 #include "Freya/Core/Platform/WindowConfigContext.hpp"
 #include "Freya/Internal/WindowSlot.hpp"
@@ -37,7 +39,8 @@ namespace FREYA_NAMESPACE
         IApplication(serviceProvider), mDeltaTime(0),
         mMultiWindow(std::make_unique<MultiWindowState>())
     {
-        mPlatform = mRootServiceProvider->GetService<IPlatform>();
+        mPlatform      = mRootServiceProvider->GetService<IPlatform>();
+        mShaderLibrary = mRootServiceProvider->GetService<ShaderLibrary>();
 
         const auto defaults =
             mRootServiceProvider->GetService<FreyaOptionsTemplate>();
@@ -116,6 +119,24 @@ namespace FREYA_NAMESPACE
         return window;
     }
 
+    void AbstractApplication::rebuildAllRenderers()
+    {
+        if (mRenderer)
+            mRenderer->RebuildSwapChain();
+        for (const auto& slot : mMultiWindow->slots)
+        {
+            if (slot.renderer && slot.window->IsRunning())
+                slot.renderer->RebuildSwapChain();
+        }
+    }
+
+    bool AbstractApplication::ReloadShaders()
+    {
+        const bool ok = mShaderLibrary->ReloadAll();
+        rebuildAllRenderers();
+        return ok;
+    }
+
     void AbstractApplication::Run()
     {
         StartUp();
@@ -125,6 +146,10 @@ namespace FREYA_NAMESPACE
             mPlatform->PumpEvents();
             if (!mWindow->IsRunning())
                 break;
+
+            // Between frames: swap in pipelines for shaders edited on disk.
+            if (mShaderLibrary->PollChanges())
+                rebuildAllRenderers();
 
             mWindow->Update();
             Update();
