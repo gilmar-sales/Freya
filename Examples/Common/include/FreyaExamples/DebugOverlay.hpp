@@ -98,7 +98,7 @@ namespace FreyaExamples
         fra::UiContext mUi;
         fra::FontAtlas mFont;
         /// Guards the key listener (events have no unsubscribe API yet).
-        std::shared_ptr<bool> mAlive = std::make_shared<bool>(true);
+        skr::Arc<bool> mAlive = skr::MakeArc<bool>(true);
 
         float mLastContentH = 900.f; ///< scroll extent estimate (logical px)
 
