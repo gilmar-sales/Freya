@@ -33,7 +33,10 @@ namespace FREYA_NAMESPACE
                 .setOldSwapchain(previous)
                 .setImageFormat(surfaceFormat.format)
                 .setImageColorSpace(surfaceFormat.colorSpace)
-                .setImageUsage(vk::ImageUsageFlagBits::eColorAttachment)
+                .setImageUsage(
+                    vk::ImageUsageFlagBits::eColorAttachment |
+                    (supportDetails.capabilities.supportedUsageFlags &
+                     vk::ImageUsageFlagBits::eTransferSrc))
                 .setImageArrayLayers(1)
                 .setPresentMode(presentMode)
                 .setImageExtent(extent)

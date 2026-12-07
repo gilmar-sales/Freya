@@ -30,10 +30,11 @@ namespace FREYA_NAMESPACE
     /// CullRequest::shadowList value for "not a shadow list".
     constexpr std::uint32_t kNoShadowList = 0xFFFFFFFFu;
 
-    /// Dedicated shadow draw lists: CSM (one multiview pass) + spots +
-    /// points, so every shadow view can be culled up front in one batch.
+    /// Dedicated shadow draw lists: spots + points, so every shadow view
+    /// can be culled up front in one batch. (The sun uses the virtual
+    /// shadow map, which builds its own draws.)
     constexpr std::uint32_t kShadowDrawLists =
-        1u + kMaxSpotShadows + kMaxPointShadows;
+        kMaxSpotShadows + kMaxPointShadows;
 
     /**
      * @brief One view to cull in a DispatchCullBatch call.
@@ -145,6 +146,25 @@ namespace FREYA_NAMESPACE
                                 bool               bindMaterials,
                                 vk::PipelineLayout pipelineLayout,
                                 DrawCulling culling = DrawCulling::AsBound);
+
+        /// Current frame's GPU scene buffers, for passes that build their
+        /// own indirect draws (e.g. the virtual shadow map).
+        struct SceneGpuView
+        {
+            vk::Buffer    meshInfo;
+            vk::Buffer    meshLods;
+            vk::Buffer    instances;
+            vk::Buffer    transforms; ///< expanded InstanceTransforms
+            std::uint32_t instanceCount = 0;
+        };
+
+        /// Records the transform expansion if this frame has not yet, and
+        /// returns the buffers. instanceCount is 0 when there is no scene.
+        [[nodiscard]] SceneGpuView PrepareSceneGpuView();
+
+        /// Binds the expanded transforms (vertex binding 1, indexed by
+        /// firstInstance) and the mesh pool geometry.
+        void BindInstanceGeometry();
 
         void CaptureCullInputs(CullFrameSnapshot& out) const;
 

@@ -1,0 +1,483 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+
+// Virtual shadow map page management. One source, one pipeline per MODE
+// (specialization constant), all sharing one descriptor set. Per frame:
+//   BEGIN      reset per-frame counters / requests (and the whole cache on
+//              reset)
+//   MARK       every lit pixel requests the pages its filter footprint reads
+//   UPDATE     drop pages that scrolled out of their level, or were not
+//              used for a while (returns them to the free list)
+//   INVALIDATE pages under casters that moved (or are skinned) get dirty
+//   ALLOC      requested pages without a physical page get one (dirty)
+//   FINALIZE   pop the allocated pages off the free list
+//   CLEAR      dirty pages are cleared to "no caster"
+//   CULL       casters touching a dirty page of a level emit a draw
+
+layout(constant_id = 0) const uint MODE = 0u;
+
+const uint kModeBegin      = 0u;
+const uint kModeMark       = 1u;
+const uint kModeUpdate     = 2u;
+const uint kModeInvalidate = 3u;
+const uint kModeAlloc      = 4u;
+const uint kModeFinalize   = 5u;
+const uint kModeClear      = 6u;
+const uint kModeCull       = 7u;
+
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+#include "Include/vsm.inc"
+#include "Include/gbuffer.inc"
+
+layout(std140, set = 0, binding = 0) uniform VsmBuffer
+{
+    VSM_UNIFORM_BODY
+}
+vsm;
+
+layout(std430, set = 0, binding = 1) buffer VsmPageTable
+{
+    uint vsmPages[];
+};
+
+layout(std430, set = 0, binding = 2) buffer VsmPageAbs
+{
+    uint pageAbs[];
+};
+
+layout(std430, set = 0, binding = 3) buffer VsmPageLastUsed
+{
+    uint pageLastUsed[];
+};
+
+layout(std430, set = 0, binding = 4) buffer VsmRequests
+{
+    uint requests[];
+};
+
+layout(std430, set = 0, binding = 5) buffer VsmFreeList
+{
+    uint freeList[];
+};
+
+layout(std430, set = 0, binding = 6) buffer VsmState
+{
+    int   freeTop;
+    uint  allocCount;
+    uint  dirtyCount;
+    uint  drawCount; // offset 12: indirect draw count
+    uint  allocFail;
+    uint  _pad0;
+    uint  _pad1;
+    uint  _pad2;
+    ivec4 dirtyRect[kVsmLevelCount]; // local pages: min.xy, max.xy
+}
+state;
+
+layout(std430, set = 0, binding = 7) buffer VsmDirtyList
+{
+    uint dirtyList[];
+};
+
+layout(set = 0, binding = 8, r32ui) uniform uimage2D vsmPool;
+
+#include "Include/vsm_lookup.inc"
+
+layout(set = 0, binding = 9) uniform sampler2D inDepth;
+layout(set = 0, binding = 10) uniform sampler2D inNormal;
+
+struct MeshInfo
+{
+    uint lodCount;
+    uint lodBase;
+    uint _pad0, _pad1, _pad2, _pad3, _pad4, _pad5;
+    vec4 aabbMin;
+    vec4 aabbMax;
+};
+
+struct MeshLodInfo
+{
+    uint indexCount;
+    uint firstIndex;
+    int  vertexOffset;
+    uint _pad;
+};
+
+struct SceneInstance
+{
+    mat4 model;
+    uint meshId;
+    uint materialId;
+    uint entityId;
+    uint flags;
+    uint techniqueId;
+    uint boneOffset;
+    uint _pad1;
+    uint _pad2;
+};
+
+struct InstanceTransform
+{
+    mat4 model;
+    mat4 prevModel;
+    uint materialId;
+    uint entityId;
+    uint flags;
+    uint boneOffset;
+};
+
+struct DrawIndexedIndirectCommand
+{
+    uint indexCount;
+    uint instanceCount;
+    uint firstIndex;
+    int  vertexOffset;
+    uint firstInstance;
+};
+
+layout(std430, set = 0, binding = 11) readonly buffer MeshInfoBuffer
+{
+    MeshInfo meshes[];
+};
+
+layout(std430, set = 0, binding = 12) readonly buffer MeshLodBuffer
+{
+    MeshLodInfo lods[];
+};
+
+layout(std430, set = 0, binding = 13) readonly buffer SceneInstanceBuffer
+{
+    SceneInstance instances[];
+};
+
+layout(std430, set = 0, binding = 14) readonly buffer TransformBuffer
+{
+    InstanceTransform transforms[];
+};
+
+layout(std430, set = 0, binding = 15) writeonly buffer DrawBuffer
+{
+    DrawIndexedIndirectCommand draws[];
+};
+
+// x level, y packed page rect (x0 | y0 << 8 | x1 << 16 | y1 << 24).
+layout(std430, set = 0, binding = 16) writeonly buffer DrawRecordBuffer
+{
+    uvec4 drawRecords[];
+};
+
+const uint kFlagCastShadows = 1u;
+const uint kFlagSkinned     = 4u;
+
+// Pages unused for this many frames go back to the free list.
+const uint kEvictAge = 60u;
+// Below this many free pages, every unrequested page is evicted.
+const int kLowFreePages = 64;
+
+const uint kTotalEntries = kVsmLevelCount * kVsmPagesPerLevel;
+
+ivec2 SlotOf(uint entryIndex)
+{
+    uint local = entryIndex % kVsmPagesPerLevel;
+    return ivec2(int(local % kVsmPagesPerAxis), int(local / kVsmPagesPerAxis));
+}
+
+// The absolute page a slot holds for the current window position.
+ivec2 ExpectedAbsPage(uint level, ivec2 slot)
+{
+    ivec2 origin = vsm.levels[level].originPage.xy;
+    return origin + ((slot - origin) & ivec2(int(kVsmPagesPerAxis) - 1));
+}
+
+uint PackAbs(ivec2 abs)
+{
+    return uint(abs.x & 0xFFFF) | (uint(abs.y & 0xFFFF) << 16u);
+}
+
+void AppendDirty(uint entryIndex, uint level, ivec2 localPage)
+{
+    uint d        = atomicAdd(state.dirtyCount, 1u);
+    dirtyList[d]  = entryIndex;
+    atomicMin(state.dirtyRect[level].x, localPage.x);
+    atomicMin(state.dirtyRect[level].y, localPage.y);
+    atomicMax(state.dirtyRect[level].z, localPage.x);
+    atomicMax(state.dirtyRect[level].w, localPage.y);
+}
+
+// Light-space XY bounds of a mesh AABB under `model`.
+void LightBounds(mat4 model, vec3 bmin, vec3 bmax, inout vec2 lo,
+                 inout vec2 hi)
+{
+    mat4 m = vsm.lightView * model;
+    for (int c = 0; c < 8; ++c)
+    {
+        vec3 p = vec3((c & 1) != 0 ? bmax.x : bmin.x,
+                      (c & 2) != 0 ? bmax.y : bmin.y,
+                      (c & 4) != 0 ? bmax.z : bmin.z);
+        vec2 l = (m * vec4(p, 1.0)).xy;
+        lo     = min(lo, l);
+        hi     = max(hi, l);
+    }
+}
+
+// Local page rect of light-space bounds in a level, clamped to the window.
+// Returns false when it misses the window.
+bool PageRect(uint level, vec2 lo, vec2 hi, out ivec4 rect)
+{
+    vec2  origin   = vsm.levels[level].origin.xy;
+    float pageSize = vsm.levels[level].origin.w;
+    ivec2 a        = ivec2(floor((lo - origin) / pageSize));
+    ivec2 b        = ivec2(floor((hi - origin) / pageSize));
+    int   last     = int(kVsmPagesPerAxis) - 1;
+    if (any(greaterThan(a, ivec2(last))) || any(lessThan(b, ivec2(0))))
+        return false;
+    rect = ivec4(clamp(a, ivec2(0), ivec2(last)), clamp(b, ivec2(0), ivec2(last)));
+    return true;
+}
+
+void ModeBegin(uint id)
+{
+    bool reset = vsm.control.x != 0u;
+    if (id < kTotalEntries)
+    {
+        requests[id] = 0u;
+        if (reset)
+            vsmPages[id] = 0u;
+    }
+    if (reset && id < vsm.control.y)
+        freeList[id] = id;
+    if (id < kVsmLevelCount)
+        state.dirtyRect[id] = ivec4(int(kVsmPagesPerAxis), int(kVsmPagesPerAxis),
+                                    -1, -1);
+    if (id == 0u)
+    {
+        state.allocCount = 0u;
+        state.dirtyCount = 0u;
+        state.drawCount  = 0u;
+        state.allocFail  = 0u;
+        if (reset)
+            state.freeTop = int(vsm.control.y);
+    }
+}
+
+void ModeMark()
+{
+    uint  local = gl_LocalInvocationIndex;
+    ivec2 pixel = ivec2(gl_WorkGroupID.xy) * 8 + ivec2(local % 8u, local / 8u);
+    if (any(greaterThanEqual(pixel, ivec2(vsm.extent.xy))))
+        return;
+
+    float depth    = texelFetch(inDepth, pixel, 0).r;
+    bool  reverseZ = vsm.info.w != 0u;
+    if (reverseZ ? depth <= 1e-6 : depth >= 0.999999)
+        return;
+
+    vec4 normalSample = texelFetch(inNormal, pixel, 0);
+    if (GBufferUnpackFlags(normalSample) != kGBufferFlagReceiveShadow)
+        return;
+    vec3 N = GBufferUnpackNormal(normalSample);
+    vec3 L = -vsm.lightDir.xyz;
+    if (dot(N, L) <= 0.0)
+        return; // unlit by the sun: never samples the shadow
+
+    vec2 uv    = (vec2(pixel) + 0.5) / vec2(vsm.extent.xy);
+    vec4 world = vsm.invViewProj * vec4(uv * 2.0 - 1.0, depth, 1.0);
+    vec3 p     = world.xyz / world.w;
+
+    uint  level = VsmSelectLevel(p);
+    float texel = vsm.levels[level].origin.z;
+    vec2  t =
+        VsmVirtualTexel(level, VsmLightXY(p + N * (texel * vsm.bias.x)));
+
+    // The 4x4 filter footprint can straddle a page corner.
+    for (int c = 0; c < 4; ++c)
+    {
+        vec2  corner = t + vec2((c & 1) != 0 ? 2.5 : -2.5,
+                                (c & 2) != 0 ? 2.5 : -2.5);
+        ivec2 page   = ivec2(floor(corner)) >> int(kVsmPageShift);
+        if (VsmLocalPageInWindow(page))
+            requests[VsmEntryIndex(level, page)] = 1u;
+    }
+}
+
+void ModeUpdate(uint id)
+{
+    if (id >= kTotalEntries)
+        return;
+    uint entry = vsmPages[id];
+    if ((entry & kVsmValid) == 0u)
+        return;
+
+    uint  level    = id / kVsmPagesPerLevel;
+    ivec2 expected = ExpectedAbsPage(level, SlotOf(id));
+    bool  keep     = pageAbs[id] == PackAbs(expected);
+    if (keep)
+    {
+        if (requests[id] != 0u)
+            pageLastUsed[id] = vsm.info.x;
+        else if (vsm.info.x - pageLastUsed[id] > kEvictAge ||
+                 state.freeTop < kLowFreePages)
+            keep = false;
+    }
+
+    if (!keep)
+    {
+        int slot       = atomicAdd(state.freeTop, 1);
+        freeList[slot] = entry & kVsmPhysMask;
+        vsmPages[id]   = 0u;
+        return;
+    }
+    vsmPages[id] = entry & ~kVsmDirty;
+}
+
+void ModeInvalidate(uint id)
+{
+    if (id >= vsm.extent.z)
+        return;
+    InstanceTransform t = transforms[id];
+    if ((t.flags & kFlagCastShadows) == 0u)
+        return;
+    bool moved = (t.flags & kFlagSkinned) != 0u || t.model != t.prevModel;
+    if (!moved)
+        return;
+
+    MeshInfo mesh = meshes[instances[id].meshId];
+    vec2     lo   = vec2(1e30);
+    vec2     hi   = vec2(-1e30);
+    LightBounds(t.model, mesh.aabbMin.xyz, mesh.aabbMax.xyz, lo, hi);
+    LightBounds(t.prevModel, mesh.aabbMin.xyz, mesh.aabbMax.xyz, lo, hi);
+
+    for (uint level = 0u; level < kVsmLevelCount; ++level)
+    {
+        ivec4 rect;
+        if (!PageRect(level, lo, hi, rect))
+            continue;
+        for (int y = rect.y; y <= rect.w; ++y)
+            for (int x = rect.x; x <= rect.z; ++x)
+            {
+                uint e = VsmEntryIndex(level, ivec2(x, y));
+                if ((vsmPages[e] & kVsmValid) == 0u)
+                    continue;
+                uint old = atomicOr(vsmPages[e], kVsmDirty);
+                if ((old & kVsmDirty) == 0u)
+                    AppendDirty(e, level, ivec2(x, y));
+            }
+    }
+}
+
+void ModeAlloc(uint id)
+{
+    if (id >= kTotalEntries || requests[id] == 0u ||
+        (vsmPages[id] & kVsmValid) != 0u)
+        return;
+
+    uint a = atomicAdd(state.allocCount, 1u);
+    if (int(a) >= state.freeTop)
+    {
+        atomicAdd(state.allocFail, 1u);
+        return;
+    }
+    uint  phys     = freeList[uint(state.freeTop) - 1u - a];
+    uint  level    = id / kVsmPagesPerLevel;
+    ivec2 expected = ExpectedAbsPage(level, SlotOf(id));
+    vsmPages[id]     = phys | kVsmValid | kVsmDirty;
+    pageAbs[id]      = PackAbs(expected);
+    pageLastUsed[id] = vsm.info.x;
+    AppendDirty(id, level, expected - vsm.levels[level].originPage.xy);
+}
+
+void ModeFinalize()
+{
+    int popped    = min(int(state.allocCount), state.freeTop);
+    state.freeTop = state.freeTop - popped;
+}
+
+void ModeClear()
+{
+    uint page = gl_WorkGroupID.x;
+    if (page >= state.dirtyCount)
+        return;
+    uint  entry = vsmPages[dirtyList[page]];
+    uint  row   = vsm.info.y;
+    uint  phys  = entry & kVsmPhysMask;
+    ivec2 base  = ivec2(int(phys % row), int(phys / row)) * int(kVsmPageSize);
+    for (uint i = gl_LocalInvocationIndex; i < kVsmPageSize * kVsmPageSize;
+         i += 64u)
+    {
+        ivec2 texel = base + ivec2(int(i % kVsmPageSize), int(i / kVsmPageSize));
+        imageStore(vsmPool, texel, uvec4(kVsmEmpty));
+    }
+}
+
+void ModeCull(uint id)
+{
+    if (id >= vsm.extent.z)
+        return;
+    SceneInstance inst = instances[id];
+    if ((inst.flags & kFlagCastShadows) == 0u)
+        return;
+    MeshInfo mesh = meshes[inst.meshId];
+    if (mesh.lodCount == 0u)
+        return;
+    MeshLodInfo lod = lods[mesh.lodBase];
+    if (lod.indexCount == 0u)
+        return;
+
+    vec2 lo = vec2(1e30);
+    vec2 hi = vec2(-1e30);
+    LightBounds(inst.model, mesh.aabbMin.xyz, mesh.aabbMax.xyz, lo, hi);
+    float extent = max(hi.x - lo.x, hi.y - lo.y);
+
+    for (uint level = 0u; level < kVsmLevelCount; ++level)
+    {
+        ivec4 dirty = state.dirtyRect[level];
+        if (dirty.x > dirty.z)
+            continue;
+        // Casters smaller than a texel vanish at this level anyway.
+        if (extent < vsm.levels[level].origin.z)
+            continue;
+        ivec4 rect;
+        if (!PageRect(level, lo, hi, rect))
+            continue;
+        rect = ivec4(max(rect.xy, dirty.xy), min(rect.zw, dirty.zw));
+        if (rect.x > rect.z || rect.y > rect.w)
+            continue;
+
+        uint d = atomicAdd(state.drawCount, 1u);
+        if (d >= vsm.extent.w)
+            return;
+        draws[d] = DrawIndexedIndirectCommand(lod.indexCount, 1u,
+                                              lod.firstIndex,
+                                              lod.vertexOffset, id);
+        drawRecords[d] =
+            uvec4(level,
+                  uint(rect.x) | (uint(rect.y) << 8u) | (uint(rect.z) << 16u) |
+                      (uint(rect.w) << 24u),
+                  0u, 0u);
+    }
+}
+
+void main()
+{
+    uint id = gl_GlobalInvocationID.x;
+    if (MODE == kModeBegin)
+        ModeBegin(id);
+    else if (MODE == kModeMark)
+        ModeMark();
+    else if (MODE == kModeUpdate)
+        ModeUpdate(id);
+    else if (MODE == kModeInvalidate)
+        ModeInvalidate(id);
+    else if (MODE == kModeAlloc)
+        ModeAlloc(id);
+    else if (MODE == kModeFinalize)
+    {
+        if (id == 0u)
+            ModeFinalize();
+    }
+    else if (MODE == kModeClear)
+        ModeClear();
+    else if (MODE == kModeCull)
+        ModeCull(id);
+}

@@ -4,6 +4,7 @@
 
 #include "Freya/Asset/BoneMatrixResources.hpp"
 #include "Freya/Core/LightService.hpp"
+#include "Freya/Core/Passes/VirtualShadowMap.hpp"
 #include "Freya/Core/Vulkan/Buffer.hpp"
 #include "Freya/Core/Vulkan/CommandPool.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
@@ -19,11 +20,12 @@
 namespace FREYA_NAMESPACE
 {
     /**
-     * @brief Depth-only shadow map pass (CSM cascades, spot, and point).
+     * @brief Shadow maps for spot and point lights, plus the owner of the
+     * sun's virtual shadow map.
      *
-     * Directional CSM and point cubes use VK multiview (one render pass /
-     * one draw for all cascade layers or cube faces). Spots stay
-     * per-layer.
+     * Point cubes use VK multiview (one render pass / one draw for all
+     * faces). Spots stay per-layer. The directional light is shadowed by
+     * VirtualShadowMap, rendered after the geometry pass.
      */
     class ShadowPass
     {
@@ -34,17 +36,10 @@ namespace FREYA_NAMESPACE
             const skr::Arc<FreyaOptions>&        freyaOptions,
             const skr::Arc<BoneMatrixResources>& boneResources,
             vk::RenderPass                       renderPass,
-            vk::RenderPass                       cascadeRenderPass,
             vk::RenderPass                       pointRenderPass,
             vk::PipelineLayout                   pipelineLayout,
             vk::Pipeline                         pipeline,
-            vk::Pipeline                         cascadePipeline,
             vk::Pipeline                         pointPipeline,
-            vk::Image                            cascadeImage,
-            MemoryAllocation                     cascadeMemory,
-            vk::ImageView                        cascadeArrayView,
-            const std::vector<vk::ImageView>&    cascadeLayerViews,
-            vk::Framebuffer                      cascadeFramebuffer,
             const std::vector<vk::Framebuffer>&  spotFramebuffers,
             vk::Image                            spotImage,
             MemoryAllocation                     spotMemory,
@@ -61,7 +56,6 @@ namespace FREYA_NAMESPACE
             vk::DescriptorPool                   shadowUboPool,
             std::vector<vk::DescriptorSet>
                           shadowUboSets,
-            std::uint32_t cascadeCount,
             std::uint32_t maxSpotShadows,
             std::uint32_t maxPointShadows);
 
@@ -91,18 +85,17 @@ namespace FREYA_NAMESPACE
         using CullViewsFn = std::function<void(std::span<const CullView>)>;
         using DrawListFn  = std::function<void(std::uint32_t list)>;
 
-        /// Shadow draw lists: [0] CSM, [1, 1 + kMaxSpotShadows) spots, then
-        /// points. Matches kShadowDrawLists in IndirectDrawSystem.
-        static constexpr std::uint32_t               kCascadeList = 0;
+        /// Shadow draw lists: [0, kMaxSpotShadows) spots, then points.
+        /// Matches kShadowDrawLists in IndirectDrawSystem.
         [[nodiscard]] static constexpr std::uint32_t ShadowListForSpot(
             const std::uint32_t spot)
         {
-            return 1u + spot;
+            return spot;
         }
         [[nodiscard]] static constexpr std::uint32_t ShadowListForPoint(
             const std::uint32_t point)
         {
-            return 1u + kMaxSpotShadows + point;
+            return kMaxSpotShadows + point;
         }
 
         /**
@@ -117,6 +110,19 @@ namespace FREYA_NAMESPACE
                     const CullViewsFn&           cullViews,
                     const DrawListFn&            drawScene) const;
 
+        /// Sun shadows: a virtual shadow map, rendered after the geometry
+        /// pass (it needs the frame's depth). Spot/point use shadow maps.
+        void SetVirtualShadowMap(skr::Arc<VirtualShadowMap> vsm)
+        {
+            mVsm = std::move(vsm);
+        }
+
+        [[nodiscard]] const skr::Arc<VirtualShadowMap>& GetVirtualShadowMap()
+            const
+        {
+            return mVsm;
+        }
+
         skr::Arc<Buffer> GetUniformBuffer() const { return mUniformBuffer; }
 
         [[nodiscard]] std::uint64_t GetUniformBufferOffset(
@@ -126,12 +132,10 @@ namespace FREYA_NAMESPACE
                    sizeof(ShadowUniformBuffer);
         }
 
-        vk::ImageView GetCascadeView() const { return mCascadeArrayView; }
         vk::ImageView GetSpotView() const { return mSpotArrayView; }
         vk::ImageView GetPointView() const { return mPointArrayView; }
         vk::Sampler   GetCompareSampler() const { return mCompareSampler; }
 
-        std::uint32_t GetCascadeCount() const { return mCascadeCount; }
         std::uint32_t GetMaxSpotShadows() const { return mMaxSpotShadows; }
         std::uint32_t GetMaxPointShadows() const { return mMaxPointShadows; }
         bool          HasSpotShadows() const { return mMaxSpotShadows > 0; }
@@ -143,12 +147,6 @@ namespace FREYA_NAMESPACE
         }
 
       private:
-        void computeCascades(const Light&     sun,
-                             const glm::mat4& cameraView,
-                             const glm::mat4& cameraProj,
-                             float            nearPlane,
-                             float            drawDistance);
-
         glm::mat4 computeSpotViewProj(const Light& light) const;
 
         glm::mat4 computePointFaceViewProj(
@@ -156,9 +154,6 @@ namespace FREYA_NAMESPACE
 
         glm::mat4 computePointCullViewProj(const glm::vec3& position,
                                            float            far) const;
-
-        void renderCascades(const skr::Arc<CommandPool>& commandPool,
-                            const DrawListFn&            drawScene) const;
 
         void renderSpots(const skr::Arc<CommandPool>& commandPool,
                          const DrawListFn&            drawScene) const;
@@ -176,19 +171,11 @@ namespace FREYA_NAMESPACE
         skr::Arc<BoneMatrixResources> mBoneResources;
         std::uint32_t                 mFrameIndex = 0;
 
-        vk::RenderPass     mRenderPass;        ///< Spot (no multiview)
-        vk::RenderPass     mCascadeRenderPass; ///< CSM multiview
-        vk::RenderPass     mPointRenderPass;   ///< Point cube multiview
+        vk::RenderPass     mRenderPass;      ///< Spot (no multiview)
+        vk::RenderPass     mPointRenderPass; ///< Point cube multiview
         vk::PipelineLayout mPipelineLayout;
-        vk::Pipeline       mPipeline;        ///< Spot (HW depth)
-        vk::Pipeline       mCascadePipeline; ///< CSM multiview
-        vk::Pipeline       mPointPipeline;   ///< Point cube multiview
-
-        vk::Image                  mCascadeImage;
-        MemoryAllocation           mCascadeMemory = {};
-        vk::ImageView              mCascadeArrayView;
-        std::vector<vk::ImageView> mCascadeLayerViews;
-        vk::Framebuffer            mCascadeFramebuffer = VK_NULL_HANDLE;
+        vk::Pipeline       mPipeline;      ///< Spot (HW depth)
+        vk::Pipeline       mPointPipeline; ///< Point cube multiview
 
         vk::Image                    mSpotImage;
         MemoryAllocation             mSpotMemory = {};
@@ -202,14 +189,14 @@ namespace FREYA_NAMESPACE
         std::vector<vk::ImageView>   mPointSlotViews;
         std::vector<vk::Framebuffer> mPointFramebuffers;
 
-        skr::Arc<Buffer> mUniformBuffer;
-        vk::Sampler      mCompareSampler;
+        skr::Arc<Buffer>           mUniformBuffer;
+        skr::Arc<VirtualShadowMap> mVsm;
+        vk::Sampler                mCompareSampler;
 
         vk::DescriptorSetLayout        mShadowUboSetLayout = VK_NULL_HANDLE;
         vk::DescriptorPool             mShadowUboPool      = VK_NULL_HANDLE;
         std::vector<vk::DescriptorSet> mShadowUboSets;
 
-        std::uint32_t mCascadeCount;
         std::uint32_t mMaxSpotShadows;
         std::uint32_t mMaxPointShadows;
         std::uint32_t mResolution;
@@ -217,25 +204,8 @@ namespace FREYA_NAMESPACE
         std::uint32_t mPointResolution = 1;
 
         ShadowUniformBuffer mShadowData {};
-        glm::mat4           mCascadeCullViewProj { 1.0f };
-        bool                mHasDirectionalShadow = false;
-        std::uint32_t       mActiveSpotCount      = 0;
-        std::uint32_t       mActivePointCount     = 0;
-
-        /// Temporal CSM: skip redraw when camera/sun stable.
-        /// When skipping, lighting must keep the committed VPs that match
-        /// the depth maps (never recompute VPs alone).
-        bool          mCascadesNeedRedraw = true;
-        std::uint32_t mCascadeUpdateAge   = 0;
-        glm::mat4     mLastCameraView { 0.0f };
-        glm::mat4     mLastCameraProj { 0.0f };
-        glm::vec3     mLastSunDir { 0.0f };
-        bool          mHasLastCascadeMotion   = false;
-        bool          mCommittedCascadesValid = false;
-        glm::mat4     mCommittedCascadeViewProj[MAX_SHADOW_CASCADES] {};
-        glm::vec4     mCommittedCascadeSplits {};
-        glm::vec4     mCommittedCascadeTexelSize {};
-        glm::mat4     mCommittedCascadeCullViewProj { 1.0f };
+        std::uint32_t       mActiveSpotCount  = 0;
+        std::uint32_t       mActivePointCount = 0;
 
         /// Temporal point cubes: skip when light pos/range stable.
         std::array<bool, MAX_POINT_SHADOWS>          mPointNeedRedraw {};

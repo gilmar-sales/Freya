@@ -1,0 +1,710 @@
+#include "Freya/Core/Passes/VirtualShadowMap.hpp"
+
+#include "Freya/Asset/InstanceTransform.hpp"
+#include "Freya/Asset/Vertex.hpp"
+#include "Freya/Builders/BufferBuilder.hpp"
+#include "Freya/Builders/CommandPoolBuilder.hpp"
+#include "Freya/Builders/ShaderModuleBuilder.hpp"
+#include "Freya/Core/Gpu/IndirectDrawSystem.hpp"
+#include "Freya/Core/Vulkan/DebugLabels.hpp"
+#include "Freya/Core/Vulkan/ShaderModule.hpp"
+#include "Freya/Internal/VertexInput.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+#include <glm/gtc/matrix_transform.hpp>
+
+namespace FREYA_NAMESPACE
+{
+    namespace
+    {
+        enum VsmMode : std::uint32_t
+        {
+            kModeBegin      = 0,
+            kModeMark       = 1,
+            kModeUpdate     = 2,
+            kModeInvalidate = 3,
+            kModeAlloc      = 4,
+            kModeFinalize   = 5,
+            kModeClear      = 6,
+            kModeCull       = 7,
+        };
+
+        /// Matches the VsmState block in vsm.comp.
+        struct VsmState
+        {
+            std::int32_t  freeTop;
+            std::uint32_t allocCount;
+            std::uint32_t dirtyCount;
+            std::uint32_t drawCount;
+            std::uint32_t allocFail;
+            std::uint32_t pad[3];
+            glm::ivec4    dirtyRect[kVsmLevelCount];
+        };
+        constexpr vk::DeviceSize kDrawCountOffset =
+            offsetof(VsmState, drawCount);
+
+        constexpr std::uint32_t kGroupSize = 64;
+
+        std::uint32_t Groups(const std::uint32_t count)
+        {
+            return (count + kGroupSize - 1) / kGroupSize;
+        }
+
+        void ComputeBarrier(const vk::CommandBuffer cb)
+        {
+            const auto barrier =
+                vk::MemoryBarrier()
+                    .setSrcAccessMask(vk::AccessFlagBits::eShaderWrite)
+                    .setDstAccessMask(vk::AccessFlagBits::eShaderRead |
+                                      vk::AccessFlagBits::eShaderWrite);
+            cb.pipelineBarrier(vk::PipelineStageFlagBits::eComputeShader,
+                               vk::PipelineStageFlagBits::eComputeShader, {},
+                               barrier, {}, {});
+        }
+
+        glm::mat4 LightViewFor(const glm::vec3& dir)
+        {
+            const glm::vec3 up = std::abs(dir.y) < 0.99f
+                                     ? glm::vec3(0.0f, 1.0f, 0.0f)
+                                     : glm::vec3(1.0f, 0.0f, 0.0f);
+            return glm::lookAt(glm::vec3(0.0f), dir, up);
+        }
+    } // namespace
+
+    VirtualShadowMap::VirtualShadowMap(
+        const skr::Arc<Device>&                      device,
+        const skr::Arc<FreyaOptions>&                options,
+        const skr::Arc<skr::ServiceProvider>&        serviceProvider,
+        const skr::Arc<BoneMatrixResources>&         boneResources,
+        const skr::Arc<MaterialDescriptorResources>& materials,
+        const std::uint32_t                          physicalPages) :
+        mDevice(device), mOptions(options), mBones(boneResources),
+        mMaterials(materials),
+        mFrameCount(std::max(1u, options->frameCount)),
+        mPoolPages(std::clamp(physicalPages, 64u, 4096u) /
+                   kVsmPoolPagesPerRow * kVsmPoolPagesPerRow),
+        mMaxDraws(65536)
+    {
+        createBuffers();
+        // Lighting may read the uniforms before the first Render (or with
+        // shadows off): start disabled.
+        const VsmUniformBuffer disabled {};
+        for (std::uint32_t frame = 0; frame < mFrameCount; ++frame)
+            mUniforms->Copy(&disabled, sizeof(disabled),
+                            vk::DeviceSize { frame } * sizeof(disabled));
+        createPool();
+        initPoolLayout(*serviceProvider);
+        createDescriptors();
+        createPipelines(*serviceProvider);
+    }
+
+    VirtualShadowMap::~VirtualShadowMap()
+    {
+        auto& dev = mDevice->Get();
+        mDevice->WaitIdle();
+        for (auto pipeline : mComputePipelines)
+            if (pipeline)
+                dev.destroyPipeline(pipeline);
+        dev.destroyPipeline(mRasterPipeline);
+        dev.destroyPipelineLayout(mComputeLayout);
+        dev.destroyPipelineLayout(mRasterLayout);
+        dev.destroyFramebuffer(mFramebuffer);
+        dev.destroyRenderPass(mRenderPass);
+        dev.destroyDescriptorPool(mDescriptorPool);
+        dev.destroyDescriptorSetLayout(mSetLayout);
+        dev.destroySampler(mSampler);
+        dev.destroyImageView(mPoolView);
+        if (auto& allocator = mDevice->GetAllocator(); allocator && mPool)
+            allocator->DestroyImage(static_cast<VkImage>(mPool), mPoolMemory);
+    }
+
+    void VirtualShadowMap::createBuffers()
+    {
+        const auto storage = [&](const vk::DeviceSize bytes,
+                                 const BufferUsage    usage) {
+            return BufferBuilder(mDevice)
+                .SetUsage(usage)
+                .SetDeviceLocal()
+                .SetSize(bytes)
+                .Build();
+        };
+        constexpr auto entryBytes =
+            vk::DeviceSize { kVsmTotalEntries } * sizeof(std::uint32_t);
+
+        mUniforms = BufferBuilder(mDevice)
+                        .SetUsage(BufferUsage::Uniform)
+                        .SetSize(sizeof(VsmUniformBuffer) * mFrameCount)
+                        .Build();
+        mPageTable    = storage(entryBytes, BufferUsage::Storage);
+        mPageAbs      = storage(entryBytes, BufferUsage::Storage);
+        mPageLastUsed = storage(entryBytes, BufferUsage::Storage);
+        mRequests     = storage(entryBytes, BufferUsage::Storage);
+        mFreeList  = storage(mPoolPages * sizeof(std::uint32_t),
+                             BufferUsage::Storage);
+        mDirtyList = storage(mPoolPages * sizeof(std::uint32_t),
+                             BufferUsage::Storage);
+        mState     = storage(sizeof(VsmState), BufferUsage::Indirect);
+        mDraws     = storage(vk::DeviceSize { mMaxDraws } *
+                                 sizeof(vk::DrawIndexedIndirectCommand),
+                             BufferUsage::Indirect);
+        mDrawRecords = storage(vk::DeviceSize { mMaxDraws } * sizeof(glm::uvec4),
+                               BufferUsage::Storage);
+    }
+
+    void VirtualShadowMap::createPool()
+    {
+        const auto width  = kVsmPoolPagesPerRow * kVsmPageSize;
+        const auto height = (mPoolPages / kVsmPoolPagesPerRow) * kVsmPageSize;
+
+        const auto info =
+            vk::ImageCreateInfo()
+                .setImageType(vk::ImageType::e2D)
+                .setFormat(vk::Format::eR32Uint)
+                .setExtent(vk::Extent3D(width, height, 1))
+                .setMipLevels(1)
+                .setArrayLayers(1)
+                .setSamples(vk::SampleCountFlagBits::e1)
+                .setTiling(vk::ImageTiling::eOptimal)
+                .setUsage(vk::ImageUsageFlagBits::eStorage |
+                          vk::ImageUsageFlagBits::eSampled)
+                .setSharingMode(vk::SharingMode::eExclusive)
+                .setInitialLayout(vk::ImageLayout::eUndefined);
+
+        auto& allocator = mDevice->GetAllocator();
+        const auto created =
+            allocator->CreateImage(static_cast<VkImageCreateInfo>(info), 1.0f);
+        mPool       = vk::Image(static_cast<VkImage>(created.image));
+        mPoolMemory = created.allocation;
+
+        mPoolView = mDevice->Get().createImageView(
+            vk::ImageViewCreateInfo()
+                .setImage(mPool)
+                .setViewType(vk::ImageViewType::e2D)
+                .setFormat(vk::Format::eR32Uint)
+                .setSubresourceRange(
+                    vk::ImageSubresourceRange()
+                        .setAspectMask(vk::ImageAspectFlagBits::eColor)
+                        .setLevelCount(1)
+                        .setLayerCount(1)));
+
+        mSampler = mDevice->Get().createSampler(
+            vk::SamplerCreateInfo()
+                .setMagFilter(vk::Filter::eNearest)
+                .setMinFilter(vk::Filter::eNearest)
+                .setMipmapMode(vk::SamplerMipmapMode::eNearest)
+                .setAddressModeU(vk::SamplerAddressMode::eClampToEdge)
+                .setAddressModeV(vk::SamplerAddressMode::eClampToEdge)
+                .setAddressModeW(vk::SamplerAddressMode::eClampToEdge));
+    }
+
+    void VirtualShadowMap::initPoolLayout(skr::ServiceProvider& sp)
+    {
+        // Lighting binds the pool even when shadows are off and Render never
+        // runs, so it must be in GENERAL from the start.
+        const auto commandPool =
+            sp.GetService<CommandPoolBuilder>()->SetCount(1).Build();
+        const auto cb = commandPool->CreateCommandBuffer();
+        cb.begin(vk::CommandBufferBeginInfo().setFlags(
+            vk::CommandBufferUsageFlagBits::eOneTimeSubmit));
+        const auto toGeneral =
+            vk::ImageMemoryBarrier()
+                .setSrcAccessMask({})
+                .setDstAccessMask(vk::AccessFlagBits::eShaderRead |
+                                  vk::AccessFlagBits::eShaderWrite)
+                .setOldLayout(vk::ImageLayout::eUndefined)
+                .setNewLayout(vk::ImageLayout::eGeneral)
+                .setSrcQueueFamilyIndex(vk::QueueFamilyIgnored)
+                .setDstQueueFamilyIndex(vk::QueueFamilyIgnored)
+                .setImage(mPool)
+                .setSubresourceRange(vk::ImageSubresourceRange(
+                    vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1));
+        cb.pipelineBarrier(vk::PipelineStageFlagBits::eTopOfPipe,
+                           vk::PipelineStageFlagBits::eAllCommands, {}, {}, {},
+                           toGeneral);
+        cb.end();
+        mDevice->SubmitAndWait(
+            mDevice->GetTransferQueue(),
+            vk::SubmitInfo().setCommandBufferCount(1).setPCommandBuffers(&cb));
+        commandPool->FreeCommandBuffer(cb);
+    }
+
+    void VirtualShadowMap::createDescriptors()
+    {
+        constexpr auto stages = vk::ShaderStageFlagBits::eCompute |
+                                vk::ShaderStageFlagBits::eVertex |
+                                vk::ShaderStageFlagBits::eFragment;
+        const auto binding = [&](const std::uint32_t     index,
+                                 const vk::DescriptorType type) {
+            return vk::DescriptorSetLayoutBinding()
+                .setBinding(index)
+                .setDescriptorType(type)
+                .setDescriptorCount(1)
+                .setStageFlags(stages);
+        };
+        using T = vk::DescriptorType;
+        const std::array bindings {
+            binding(0, T::eUniformBuffer),
+            binding(1, T::eStorageBuffer),
+            binding(2, T::eStorageBuffer),
+            binding(3, T::eStorageBuffer),
+            binding(4, T::eStorageBuffer),
+            binding(5, T::eStorageBuffer),
+            binding(6, T::eStorageBuffer),
+            binding(7, T::eStorageBuffer),
+            binding(8, T::eStorageImage),
+            binding(9, T::eCombinedImageSampler),
+            binding(10, T::eCombinedImageSampler),
+            binding(11, T::eStorageBuffer),
+            binding(12, T::eStorageBuffer),
+            binding(13, T::eStorageBuffer),
+            binding(14, T::eStorageBuffer),
+            binding(15, T::eStorageBuffer),
+            binding(16, T::eStorageBuffer),
+        };
+        mSetLayout = mDevice->Get().createDescriptorSetLayout(
+            vk::DescriptorSetLayoutCreateInfo().setBindings(bindings));
+
+        const std::array poolSizes {
+            vk::DescriptorPoolSize(T::eUniformBuffer, mFrameCount),
+            vk::DescriptorPoolSize(T::eStorageBuffer, 13 * mFrameCount),
+            vk::DescriptorPoolSize(T::eStorageImage, mFrameCount),
+            vk::DescriptorPoolSize(T::eCombinedImageSampler, 2 * mFrameCount),
+        };
+        mDescriptorPool = mDevice->Get().createDescriptorPool(
+            vk::DescriptorPoolCreateInfo()
+                .setPoolSizes(poolSizes)
+                .setMaxSets(mFrameCount));
+
+        const std::vector layouts(mFrameCount, mSetLayout);
+        mSets = mDevice->Get().allocateDescriptorSets(
+            vk::DescriptorSetAllocateInfo()
+                .setDescriptorPool(mDescriptorPool)
+                .setSetLayouts(layouts));
+
+        // Frame-independent bindings; 9-14 are written per frame.
+        for (std::uint32_t frame = 0; frame < mFrameCount; ++frame)
+        {
+            const auto set   = mSets[frame];
+            const auto whole = [](const skr::Arc<Buffer>& buffer) {
+                return vk::DescriptorBufferInfo(buffer->Get(), 0,
+                                                vk::WholeSize);
+            };
+            const auto ubo     = UniformInfo(frame);
+            const auto table   = whole(mPageTable);
+            const auto abs     = whole(mPageAbs);
+            const auto used    = whole(mPageLastUsed);
+            const auto req     = whole(mRequests);
+            const auto free    = whole(mFreeList);
+            const auto state   = whole(mState);
+            const auto dirty   = whole(mDirtyList);
+            const auto draws   = whole(mDraws);
+            const auto records = whole(mDrawRecords);
+            const auto pool    = vk::DescriptorImageInfo(
+                {}, mPoolView, vk::ImageLayout::eGeneral);
+
+            const auto write = [&](const std::uint32_t index, const T type) {
+                return vk::WriteDescriptorSet()
+                    .setDstSet(set)
+                    .setDstBinding(index)
+                    .setDescriptorCount(1)
+                    .setDescriptorType(type);
+            };
+            const std::array writes {
+                write(0, T::eUniformBuffer).setBufferInfo(ubo),
+                write(1, T::eStorageBuffer).setBufferInfo(table),
+                write(2, T::eStorageBuffer).setBufferInfo(abs),
+                write(3, T::eStorageBuffer).setBufferInfo(used),
+                write(4, T::eStorageBuffer).setBufferInfo(req),
+                write(5, T::eStorageBuffer).setBufferInfo(free),
+                write(6, T::eStorageBuffer).setBufferInfo(state),
+                write(7, T::eStorageBuffer).setBufferInfo(dirty),
+                write(8, T::eStorageImage).setImageInfo(pool),
+                write(15, T::eStorageBuffer).setBufferInfo(draws),
+                write(16, T::eStorageBuffer).setBufferInfo(records),
+            };
+            mDevice->Get().updateDescriptorSets(writes, nullptr);
+        }
+    }
+
+    void VirtualShadowMap::createPipelines(skr::ServiceProvider& sp)
+    {
+        auto& dev        = mDevice->Get();
+        const auto& root = mOptions->shaderRoot;
+        const auto  load = [&](const char* relative) {
+            return sp.GetService<ShaderModuleBuilder>()
+                ->SetFilePath(root + "/" + relative)
+                .Build()
+                ->Get();
+        };
+
+        // --- Page management compute (one pipeline per mode) ---
+        mComputeLayout = dev.createPipelineLayout(
+            vk::PipelineLayoutCreateInfo().setSetLayouts(mSetLayout));
+
+        const auto compute = load("Shadow/vsm.comp.spv");
+        for (std::uint32_t mode = 0; mode < mComputePipelines.size(); ++mode)
+        {
+            const auto entry =
+                vk::SpecializationMapEntry(0, 0, sizeof(std::uint32_t));
+            const auto spec = vk::SpecializationInfo(
+                1, &entry, sizeof(std::uint32_t), &mode);
+            const auto stage = vk::PipelineShaderStageCreateInfo()
+                                   .setStage(vk::ShaderStageFlagBits::eCompute)
+                                   .setModule(compute)
+                                   .setPName("main")
+                                   .setPSpecializationInfo(&spec);
+            mComputePipelines[mode] =
+                dev.createComputePipeline(nullptr,
+                                          vk::ComputePipelineCreateInfo()
+                                              .setStage(stage)
+                                              .setLayout(mComputeLayout))
+                    .value;
+        }
+        dev.destroyShaderModule(compute);
+
+        // --- Raster into the physical pool (no attachments) ---
+        const auto subpass = vk::SubpassDescription().setPipelineBindPoint(
+            vk::PipelineBindPoint::eGraphics);
+        mRenderPass = dev.createRenderPass(
+            vk::RenderPassCreateInfo().setSubpasses(subpass));
+        mFramebuffer = dev.createFramebuffer(vk::FramebufferCreateInfo()
+                                                 .setRenderPass(mRenderPass)
+                                                 .setWidth(kVsmVirtualSize)
+                                                 .setHeight(kVsmVirtualSize)
+                                                 .setLayers(1));
+
+        const std::array setLayouts { mBones->GetLayout(),
+                                      mMaterials->GetBindlessLayout(),
+                                      mSetLayout };
+        mRasterLayout = dev.createPipelineLayout(
+            vk::PipelineLayoutCreateInfo().setSetLayouts(setLayouts));
+
+        const auto vert = load("Shadow/vsm_raster.vert.spv");
+        const auto frag = load("Shadow/vsm_raster.frag.spv");
+        const std::array stages {
+            vk::PipelineShaderStageCreateInfo()
+                .setStage(vk::ShaderStageFlagBits::eVertex)
+                .setModule(vert)
+                .setPName("main"),
+            vk::PipelineShaderStageCreateInfo()
+                .setStage(vk::ShaderStageFlagBits::eFragment)
+                .setModule(frag)
+                .setPName("main"),
+        };
+
+        const auto bindings = GetVertexBindingDescription();
+        using F             = vk::Format;
+        const std::array attributes {
+            vk::VertexInputAttributeDescription(0, 0, F::eR32G32B32Sfloat,
+                                                offsetof(Vertex, position)),
+            vk::VertexInputAttributeDescription(4, 0, F::eR32G32Sfloat,
+                                                offsetof(Vertex, texCoord)),
+            vk::VertexInputAttributeDescription(14, 0, F::eR32G32B32A32Uint,
+                                                offsetof(Vertex, joints)),
+            vk::VertexInputAttributeDescription(15, 0, F::eR32G32B32A32Sfloat,
+                                                offsetof(Vertex, weights)),
+            vk::VertexInputAttributeDescription(5, 1, F::eR32G32B32A32Sfloat,
+                                                0),
+            vk::VertexInputAttributeDescription(
+                6, 1, F::eR32G32B32A32Sfloat, sizeof(glm::vec4)),
+            vk::VertexInputAttributeDescription(
+                7, 1, F::eR32G32B32A32Sfloat, sizeof(glm::vec4) * 2),
+            vk::VertexInputAttributeDescription(
+                8, 1, F::eR32G32B32A32Sfloat, sizeof(glm::vec4) * 3),
+            vk::VertexInputAttributeDescription(
+                13, 1, F::eR32G32B32A32Uint,
+                offsetof(InstanceTransform, materialId)),
+        };
+        const auto vertexInput = vk::PipelineVertexInputStateCreateInfo()
+                                     .setVertexBindingDescriptions(bindings)
+                                     .setVertexAttributeDescriptions(attributes);
+        const auto assembly = vk::PipelineInputAssemblyStateCreateInfo()
+                                  .setTopology(
+                                      vk::PrimitiveTopology::eTriangleList);
+        const auto viewport = vk::PipelineViewportStateCreateInfo()
+                                  .setViewportCount(1)
+                                  .setScissorCount(1);
+        const auto raster = vk::PipelineRasterizationStateCreateInfo()
+                                .setPolygonMode(vk::PolygonMode::eFill)
+                                .setCullMode(vk::CullModeFlagBits::eNone)
+                                .setFrontFace(vk::FrontFace::eCounterClockwise)
+                                .setLineWidth(1.0f);
+        const auto multisample =
+            vk::PipelineMultisampleStateCreateInfo().setRasterizationSamples(
+                vk::SampleCountFlagBits::e1);
+        const auto depth = vk::PipelineDepthStencilStateCreateInfo();
+        const std::array dynamics { vk::DynamicState::eViewport,
+                                    vk::DynamicState::eScissor };
+        const auto dynamic =
+            vk::PipelineDynamicStateCreateInfo().setDynamicStates(dynamics);
+
+        mRasterPipeline =
+            dev.createGraphicsPipeline(
+                   nullptr, vk::GraphicsPipelineCreateInfo()
+                                .setStages(stages)
+                                .setPVertexInputState(&vertexInput)
+                                .setPInputAssemblyState(&assembly)
+                                .setPViewportState(&viewport)
+                                .setPRasterizationState(&raster)
+                                .setPMultisampleState(&multisample)
+                                .setPDepthStencilState(&depth)
+                                .setPDynamicState(&dynamic)
+                                .setLayout(mRasterLayout)
+                                .setRenderPass(mRenderPass)
+                                .setSubpass(0))
+                .value;
+        dev.destroyShaderModule(vert);
+        dev.destroyShaderModule(frag);
+    }
+
+    vk::DescriptorBufferInfo VirtualShadowMap::UniformInfo(
+        const std::uint32_t frameIndex) const
+    {
+        return vk::DescriptorBufferInfo(
+            mUniforms->Get(),
+            vk::DeviceSize { frameIndex % mFrameCount } *
+                sizeof(VsmUniformBuffer),
+            sizeof(VsmUniformBuffer));
+    }
+
+    vk::DescriptorBufferInfo VirtualShadowMap::PageTableInfo() const
+    {
+        return vk::DescriptorBufferInfo(mPageTable->Get(), 0, vk::WholeSize);
+    }
+
+    void VirtualShadowMap::SetLight(const Light* sun,
+                                    const std::uint32_t lightId)
+    {
+        mHasLight = sun != nullptr;
+        if (!sun)
+            return;
+        const auto len = glm::length(sun->direction);
+        mLightDir =
+            len > 1e-6f ? sun->direction / len : glm::vec3(0.0f, -1.0f, 0.0f);
+        mLightId = lightId;
+    }
+
+    void VirtualShadowMap::writeFrameDescriptors(
+        IndirectDrawSystem& indirect, const skr::Arc<Image>& depthImage,
+        const skr::Arc<Image>& normalImage, const std::uint32_t frameIndex)
+    {
+        const auto scene = indirect.PrepareSceneGpuView();
+        // Bound even without a scene: descriptors must stay valid.
+        const auto fallback = mDrawRecords->Get();
+        const auto buffer   = [&](const vk::Buffer b) {
+            return vk::DescriptorBufferInfo(b ? b : fallback, 0,
+                                            vk::WholeSize);
+        };
+        const auto meshInfo   = buffer(scene.meshInfo);
+        const auto meshLods   = buffer(scene.meshLods);
+        const auto instances  = buffer(scene.instances);
+        const auto transforms = buffer(scene.transforms);
+        const auto depth      = vk::DescriptorImageInfo(
+            mSampler, depthImage->GetImageView(),
+            vk::ImageLayout::eDepthStencilReadOnlyOptimal);
+        const auto normal = vk::DescriptorImageInfo(
+            mSampler, normalImage->GetImageView(),
+            vk::ImageLayout::eShaderReadOnlyOptimal);
+
+        const auto set   = mSets[frameIndex % mFrameCount];
+        const auto write = [&](const std::uint32_t     index,
+                               const vk::DescriptorType type) {
+            return vk::WriteDescriptorSet()
+                .setDstSet(set)
+                .setDstBinding(index)
+                .setDescriptorCount(1)
+                .setDescriptorType(type);
+        };
+        using T = vk::DescriptorType;
+        const std::array writes {
+            write(9, T::eCombinedImageSampler).setImageInfo(depth),
+            write(10, T::eCombinedImageSampler).setImageInfo(normal),
+            write(11, T::eStorageBuffer).setBufferInfo(meshInfo),
+            write(12, T::eStorageBuffer).setBufferInfo(meshLods),
+            write(13, T::eStorageBuffer).setBufferInfo(instances),
+            write(14, T::eStorageBuffer).setBufferInfo(transforms),
+        };
+        mDevice->Get().updateDescriptorSets(writes, nullptr);
+    }
+
+    void VirtualShadowMap::dispatch(const vk::CommandBuffer cb,
+                                    const std::uint32_t     mode,
+                                    const std::uint32_t     groupsX,
+                                    const std::uint32_t     groupsY,
+                                    const std::uint32_t     frameIndex) const
+    {
+        if (groupsX == 0 || groupsY == 0)
+            return;
+        cb.bindPipeline(vk::PipelineBindPoint::eCompute,
+                        mComputePipelines[mode]);
+        cb.bindDescriptorSets(vk::PipelineBindPoint::eCompute, mComputeLayout,
+                              0, mSets[frameIndex % mFrameCount], {});
+        cb.dispatch(groupsX, groupsY, 1);
+    }
+
+    void VirtualShadowMap::Render(const skr::Arc<CommandPool>& commandPool,
+                                  IndirectDrawSystem&          indirect,
+                                  const skr::Arc<Image>&       depthImage,
+                                  const skr::Arc<Image>&       normalImage,
+                                  const glm::mat4&             view,
+                                  const glm::mat4&             projection,
+                                  const vk::Extent2D           extent,
+                                  const bool                   reverseZ,
+                                  const std::uint32_t          frameIndex)
+    {
+        if (!depthImage || !normalImage || extent.width == 0 ||
+            extent.height == 0)
+            return;
+
+        auto cb = commandPool->GetCommandBuffer();
+        mDevice->BeginDebugLabel(cb, DebugLabel::Shadow);
+
+        // --- CPU: clipmap placement and invalidation triggers ---
+        const auto instanceCount = indirect.GetInstanceCount();
+        if (instanceCount != mLastInstanceCount)
+            mResetPending = true; // instances added / removed / reordered
+        mLastInstanceCount = instanceCount;
+        if (mHasLight && glm::length(mLightDir - mLastLightDir) > 1e-5f)
+            mResetPending = true;
+        mLastLightDir = mLightDir;
+
+        const auto      lightView = LightViewFor(mLightDir);
+        const glm::vec3 cameraPos = glm::inverse(view)[3];
+        const glm::vec2 cameraLight =
+            glm::vec2(lightView * glm::vec4(cameraPos, 1.0f));
+
+        VsmUniformBuffer ubo {};
+        ubo.lightView   = lightView;
+        ubo.invViewProj = glm::inverse(projection * view);
+        ubo.lightDir    = glm::vec4(mLightDir, mHasLight ? 1.0f : 0.0f);
+        // World size of one pixel at 1 m (vertical FOV), scaled by quality.
+        const float pixelPerMeter =
+            2.0f / (std::abs(projection[1][1]) *
+                    static_cast<float>(extent.height));
+        ubo.cameraPos = glm::vec4(
+            cameraPos, pixelPerMeter * std::max(mOptions->vsmResolutionScale,
+                                                0.05f));
+        ubo.info   = glm::uvec4(++mFrameCounter, kVsmPoolPagesPerRow, mLightId,
+                                reverseZ ? 1u : 0u);
+        ubo.extent = glm::uvec4(extent.width, extent.height, instanceCount,
+                                mMaxDraws);
+        ubo.bias    = glm::vec4(1.5f, 1.0f, 1.0f,
+                                std::clamp(mOptions->shadowMinVisibility, 0.0f,
+                                           0.95f));
+        ubo.control = glm::uvec4(mResetPending ? 1u : 0u, mPoolPages, 0u, 0u);
+        for (std::uint32_t level = 0; level < kVsmLevelCount; ++level)
+        {
+            const float window = kVsmFirstLevelWidth *
+                                 static_cast<float>(1u << level);
+            const float pageWorld  = window / kVsmPagesPerAxis;
+            const float texelWorld = window / kVsmVirtualSize;
+            const glm::ivec2 originPage =
+                glm::ivec2(glm::floor(cameraLight / pageWorld)) -
+                glm::ivec2(kVsmPagesPerAxis / 2);
+            ubo.levels[level].origin =
+                glm::vec4(glm::vec2(originPage) * pageWorld, texelWorld,
+                          pageWorld);
+            ubo.levels[level].originPage = glm::ivec4(originPage, 0, 0);
+        }
+        mUniforms->Copy(&ubo, sizeof(ubo),
+                        vk::DeviceSize { frameIndex % mFrameCount } *
+                            sizeof(VsmUniformBuffer));
+        mResetPending = false;
+
+        writeFrameDescriptors(indirect, depthImage, normalImage, frameIndex);
+
+        // The previous frame's lighting / raster must be done with the
+        // shared page table, pool and draw buffers (WAR).
+        const auto prior =
+            vk::MemoryBarrier()
+                .setSrcAccessMask(vk::AccessFlagBits::eShaderWrite |
+                                  vk::AccessFlagBits::eShaderRead |
+                                  vk::AccessFlagBits::eIndirectCommandRead)
+                .setDstAccessMask(vk::AccessFlagBits::eShaderRead |
+                                  vk::AccessFlagBits::eShaderWrite);
+        cb.pipelineBarrier(vk::PipelineStageFlagBits::eFragmentShader |
+                               vk::PipelineStageFlagBits::eDrawIndirect |
+                               vk::PipelineStageFlagBits::eVertexShader,
+                           vk::PipelineStageFlagBits::eComputeShader, {},
+                           prior, {}, {});
+
+        // --- GPU: page management ---
+        const auto entries = std::max(kVsmTotalEntries, mPoolPages);
+        dispatch(cb, kModeBegin, Groups(entries), 1, frameIndex);
+        ComputeBarrier(cb);
+        if (mHasLight)
+        {
+            dispatch(cb, kModeMark, (extent.width + 7) / 8,
+                     (extent.height + 7) / 8, frameIndex);
+            ComputeBarrier(cb);
+        }
+        dispatch(cb, kModeUpdate, Groups(kVsmTotalEntries), 1, frameIndex);
+        ComputeBarrier(cb);
+        dispatch(cb, kModeInvalidate, Groups(instanceCount), 1, frameIndex);
+        ComputeBarrier(cb);
+        dispatch(cb, kModeAlloc, Groups(kVsmTotalEntries), 1, frameIndex);
+        ComputeBarrier(cb);
+        dispatch(cb, kModeFinalize, 1, 1, frameIndex);
+        ComputeBarrier(cb);
+        // Clear and cull only read the dirty list / rects: no barrier
+        // between them.
+        dispatch(cb, kModeClear, mPoolPages, 1, frameIndex);
+        dispatch(cb, kModeCull, Groups(instanceCount), 1, frameIndex);
+
+        const auto toRaster =
+            vk::MemoryBarrier()
+                .setSrcAccessMask(vk::AccessFlagBits::eShaderWrite)
+                .setDstAccessMask(vk::AccessFlagBits::eIndirectCommandRead |
+                                  vk::AccessFlagBits::eShaderRead |
+                                  vk::AccessFlagBits::eShaderWrite);
+        cb.pipelineBarrier(vk::PipelineStageFlagBits::eComputeShader,
+                           vk::PipelineStageFlagBits::eDrawIndirect |
+                               vk::PipelineStageFlagBits::eVertexShader |
+                               vk::PipelineStageFlagBits::eFragmentShader,
+                           {}, toRaster, {}, {});
+
+        // --- GPU: rasterize casters into the dirty pages ---
+        if (instanceCount > 0)
+        {
+            const auto area =
+                vk::Rect2D({ 0, 0 }, { kVsmVirtualSize, kVsmVirtualSize });
+            cb.beginRenderPass(vk::RenderPassBeginInfo()
+                                   .setRenderPass(mRenderPass)
+                                   .setFramebuffer(mFramebuffer)
+                                   .setRenderArea(area),
+                               vk::SubpassContents::eInline);
+            cb.bindPipeline(vk::PipelineBindPoint::eGraphics, mRasterPipeline);
+            const std::array sets { mBones->GetSet(frameIndex),
+                                    mMaterials->GetBindlessSet(),
+                                    mSets[frameIndex % mFrameCount] };
+            cb.bindDescriptorSets(vk::PipelineBindPoint::eGraphics,
+                                  mRasterLayout, 0, sets, {});
+            const auto fullViewport =
+                vk::Viewport(0.0f, 0.0f, static_cast<float>(kVsmVirtualSize),
+                             static_cast<float>(kVsmVirtualSize), 0.0f, 1.0f);
+            cb.setViewport(0, fullViewport);
+            cb.setScissor(0, area);
+            indirect.BindInstanceGeometry();
+            cb.drawIndexedIndirectCount(
+                mDraws->Get(), 0, mState->Get(), kDrawCountOffset, mMaxDraws,
+                sizeof(vk::DrawIndexedIndirectCommand));
+            cb.endRenderPass();
+        }
+
+        // Lighting samples the pool and page table.
+        const auto toLighting =
+            vk::MemoryBarrier()
+                .setSrcAccessMask(vk::AccessFlagBits::eShaderWrite)
+                .setDstAccessMask(vk::AccessFlagBits::eShaderRead);
+        cb.pipelineBarrier(vk::PipelineStageFlagBits::eFragmentShader |
+                               vk::PipelineStageFlagBits::eComputeShader,
+                           vk::PipelineStageFlagBits::eFragmentShader |
+                               vk::PipelineStageFlagBits::eComputeShader,
+                           {}, toLighting, {}, {});
+
+        mDevice->EndDebugLabel(cb);
+    }
+
+} // namespace FREYA_NAMESPACE

@@ -43,7 +43,7 @@ strength knobs.
 
 | API | Controls |
 |-----|----------|
-| `SetShadowQuality` | map res, cascades, spot/point slots, soft taps, mask / update period; `Off` skips maps |
+| `SetShadowQuality` | spot/point map res and slots, soft taps, update period; `Off` skips shadows |
 | `SetSsaoQuality` | resolution divisor (2 on Low/Medium/High, 1 on Ultra), radius, bias, power, intensity |
 | `SetBloomQuality` | resolution divisor, threshold, extract scale, composite strength |
 
@@ -118,7 +118,7 @@ window. Secondary windows use `GetWindowServices(*window)` /
 `Renderer::EndScene` runs an ordered list of `IFrameStage` adapters
 (16 stages):
 
-`GpuAnim → Pick → Shadow → DeferredGeometry → Ssao → ShadowMask → Lighting → Translucent → BillboardVfx → Bloom → Composite → BillboardUi → ModelPreview → ScreenUi → DebugDraw`
+`GpuAnim → Pick → Shadow → DeferredGeometry → Ssao → VirtualShadow → Lighting → Translucent → BillboardVfx → Bloom → Composite → BillboardUi → ModelPreview → ScreenUi → DebugDraw`
 
 ```cpp
 #include <Freya/Advanced.hpp>

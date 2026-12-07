@@ -28,6 +28,8 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <glm/gtc/matrix_inverse.hpp>
 
@@ -314,7 +316,7 @@ namespace FREYA_NAMESPACE
             std::make_shared<ShadowFrameStage>(),
             std::make_shared<DeferredGeometryFrameStage>(),
             std::make_shared<SsaoFrameStage>(),
-            std::make_shared<ShadowMaskFrameStage>(),
+            std::make_shared<VirtualShadowFrameStage>(),
             std::make_shared<LightingFrameStage>(),
             std::make_shared<TranslucentFrameStage>(),
             std::make_shared<BillboardVfxFrameStage>(),
@@ -377,7 +379,6 @@ namespace FREYA_NAMESPACE
         ctx.projection                 = &mCurrentProjection;
         ctx.deferred                   = &mDeferredPass;
         ctx.ssaoPass                   = &mSsaoPass;
-        ctx.shadowMaskPass             = &mShadowMaskPass;
         ctx.translucent                = &mTranslucentPass;
         ctx.bloom                      = &mBloomPass;
         ctx.composite                  = &mCompositePass;
@@ -388,6 +389,7 @@ namespace FREYA_NAMESPACE
         ctx.uiDraw                     = &mUiDraw;
         ctx.uiLogicalScale             = &mUiLogicalScale;
         ctx.gpuAnim                    = &mGpuAnimPass;
+        ctx.indirectDraw               = mIndirectDraw.get();
         ctx.shadow                     = &mShadowPass;
         ctx.pick                       = &mPickPass;
         ctx.lights                     = &mLightService;
@@ -1952,6 +1954,7 @@ namespace FREYA_NAMESPACE
         }
 
         auto commandBuffer = mCommandPool->GetCommandBuffer();
+        recordFrameCapture(commandBuffer);
         commandBuffer.end();
 
         std::vector<vk::CommandBuffer> commandBuffers = { commandBuffer };
@@ -1970,6 +1973,8 @@ namespace FREYA_NAMESPACE
             mPickFrameSlot   = submittedSlot;
             mPickFrameNumber = mFrameNumber;
         }
+
+        writeFrameCapture();
 
         if (presentResult == vk::Result::eErrorOutOfDateKHR ||
             presentResult == vk::Result::eSuboptimalKHR)
@@ -2006,6 +2011,107 @@ namespace FREYA_NAMESPACE
             }
             mCullDumpAwaitingReadback = false;
         }
+    }
+
+    void Renderer::Impl::recordFrameCapture(
+        const vk::CommandBuffer commandBuffer)
+    {
+        static const char* path = std::getenv("FREYA_CAPTURE_PATH");
+        if (!path || !mSwapChain)
+            return;
+        static const std::uint64_t frame = [] {
+            const char* value = std::getenv("FREYA_CAPTURE_FRAME");
+            return value ? std::strtoull(value, nullptr, 10) : 240ull;
+        }();
+        if (mFrameNumber != frame)
+            return;
+
+        const auto& frames = mSwapChain->GetFrames();
+        const auto  index  = mSwapChain->GetCurrentImageIndex();
+        if (index >= frames.size())
+            return;
+        const auto image = frames[index].image;
+        mCaptureExtent   = mSwapChain->GetExtent();
+        mCaptureBuffer =
+            BufferBuilder(mDevice)
+                .SetUsage(BufferUsage::Readback)
+                .SetSize(vk::DeviceSize { mCaptureExtent.width } *
+                         mCaptureExtent.height * 4)
+                .Build();
+
+        const auto range = vk::ImageSubresourceRange(
+            vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1);
+        const auto toCopy =
+            vk::ImageMemoryBarrier()
+                .setSrcAccessMask(vk::AccessFlagBits::eColorAttachmentWrite)
+                .setDstAccessMask(vk::AccessFlagBits::eTransferRead)
+                .setOldLayout(vk::ImageLayout::ePresentSrcKHR)
+                .setNewLayout(vk::ImageLayout::eTransferSrcOptimal)
+                .setImage(image)
+                .setSubresourceRange(range);
+        commandBuffer.pipelineBarrier(
+            vk::PipelineStageFlagBits::eColorAttachmentOutput,
+            vk::PipelineStageFlagBits::eTransfer, {}, {}, {}, toCopy);
+        const auto region =
+            vk::BufferImageCopy()
+                .setImageSubresource(vk::ImageSubresourceLayers(
+                    vk::ImageAspectFlagBits::eColor, 0, 0, 1))
+                .setImageExtent(vk::Extent3D(
+                    mCaptureExtent.width, mCaptureExtent.height, 1));
+        commandBuffer.copyImageToBuffer(
+            image, vk::ImageLayout::eTransferSrcOptimal, mCaptureBuffer->Get(),
+            region);
+        const auto toPresent =
+            vk::ImageMemoryBarrier()
+                .setSrcAccessMask(vk::AccessFlagBits::eTransferRead)
+                .setDstAccessMask({})
+                .setOldLayout(vk::ImageLayout::eTransferSrcOptimal)
+                .setNewLayout(vk::ImageLayout::ePresentSrcKHR)
+                .setImage(image)
+                .setSubresourceRange(range);
+        commandBuffer.pipelineBarrier(
+            vk::PipelineStageFlagBits::eTransfer,
+            vk::PipelineStageFlagBits::eBottomOfPipe, {}, {}, {}, toPresent);
+        mCapturePending = true;
+    }
+
+    void Renderer::Impl::writeFrameCapture()
+    {
+        if (!mCapturePending || !mCaptureBuffer)
+            return;
+        mCapturePending = false;
+        mDevice->WaitIdle();
+        mCaptureBuffer->InvalidateForHostRead();
+
+        const auto* pixels =
+            static_cast<const std::uint8_t*>(mCaptureBuffer->GetMapped());
+        const char* path = std::getenv("FREYA_CAPTURE_PATH");
+        if (!pixels || !path)
+            return;
+        const auto format = mSurface->QuerySurfaceFormat().format;
+        const bool bgra   = format == vk::Format::eB8G8R8A8Srgb ||
+                            format == vk::Format::eB8G8R8A8Unorm;
+
+        std::FILE* file = std::fopen(path, "wb");
+        if (!file)
+            return;
+        std::fprintf(file, "P6\n%u %u\n255\n", mCaptureExtent.width,
+                     mCaptureExtent.height);
+        std::vector<std::uint8_t> row(mCaptureExtent.width * 3u);
+        for (std::uint32_t y = 0; y < mCaptureExtent.height; ++y)
+        {
+            const auto* src =
+                pixels + std::size_t { y } * mCaptureExtent.width * 4u;
+            for (std::uint32_t x = 0; x < mCaptureExtent.width; ++x)
+            {
+                row[x * 3 + 0] = src[x * 4 + (bgra ? 2 : 0)];
+                row[x * 3 + 1] = src[x * 4 + 1];
+                row[x * 3 + 2] = src[x * 4 + (bgra ? 0 : 2)];
+            }
+            std::fwrite(row.data(), 1, row.size(), file);
+        }
+        std::fclose(file);
+        mCaptureBuffer.reset();
     }
 
     void Renderer::Impl::EndFrame()

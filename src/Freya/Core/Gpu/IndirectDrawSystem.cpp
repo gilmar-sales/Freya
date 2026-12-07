@@ -1313,6 +1313,33 @@ namespace FREYA_NAMESPACE
                     pipelineLayout, culling);
     }
 
+    IndirectDrawSystem::SceneGpuView IndirectDrawSystem::PrepareSceneGpuView()
+    {
+        SceneGpuView view {};
+        if (mInstanceCount == 0)
+            return view;
+        ensureExpandedThisFrame();
+        auto& frame = currentFrame();
+        if (!frame.sceneInstances || !frame.sourceTransforms ||
+            !mMeshInfoBuffer || !mMeshLodBuffer)
+            return view;
+        view.meshInfo      = mMeshInfoBuffer->Get();
+        view.meshLods      = mMeshLodBuffer->Get();
+        view.instances     = frame.sceneInstances->Get();
+        view.transforms    = frame.sourceTransforms->Get();
+        view.instanceCount = mInstanceCount;
+        return view;
+    }
+
+    void IndirectDrawSystem::BindInstanceGeometry()
+    {
+        auto& frame = currentFrame();
+        if (!frame.sourceTransforms)
+            return;
+        frame.sourceTransforms->Bind(mCommandPool);
+        mMeshPool->BindGeometry(mCommandPool);
+    }
+
     void IndirectDrawSystem::executeList(
         const std::uint32_t listId, const bool bindMaterials,
         const vk::PipelineLayout pipelineLayout, const DrawCulling culling)

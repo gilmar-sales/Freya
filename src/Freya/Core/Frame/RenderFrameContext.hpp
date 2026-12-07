@@ -10,7 +10,6 @@
 #include "Freya/Core/Passes/DebugDrawPass.hpp"
 #include "Freya/Core/Passes/DeferredCompressedPass.hpp"
 #include "Freya/Core/Passes/PickPass.hpp"
-#include "Freya/Core/Passes/ShadowMaskPass.hpp"
 #include "Freya/Core/Passes/ShadowPass.hpp"
 #include "Freya/Core/Passes/SsaoPass.hpp"
 #include "Freya/Core/Passes/TranslucentPass.hpp"
@@ -52,7 +51,6 @@ namespace FREYA_NAMESPACE
 
         skr::Arc<DeferredCompressedPass>* deferred           = nullptr;
         skr::Arc<SsaoPass>*               ssaoPass           = nullptr;
-        skr::Arc<ShadowMaskPass>*         shadowMaskPass     = nullptr;
         skr::Arc<TranslucentPass>*        translucent        = nullptr;
         skr::Arc<BloomPass>*              bloom              = nullptr;
         skr::Arc<CompositePass>*          composite          = nullptr;
@@ -71,6 +69,7 @@ namespace FREYA_NAMESPACE
         UiDraw*                  uiDraw         = nullptr;
         float*                   uiLogicalScale = nullptr;
         skr::Arc<GpuAnimPass>*   gpuAnim        = nullptr;
+        IndirectDrawSystem*      indirectDraw   = nullptr;
 
         bool*          pickRequested        = nullptr;
         std::uint32_t* pickX                = nullptr;

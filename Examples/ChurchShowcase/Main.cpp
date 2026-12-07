@@ -3,6 +3,7 @@
 #include <FreyaExamples/DebugOverlay.hpp>
 #include <FreyaExamples/ExampleLogging.hpp>
 #include <FreyaExamples/FlyCam.hpp>
+#include <FreyaExamples/GpuTimingCapture.hpp>
 
 #include <array>
 #include <cmath>
@@ -179,6 +180,11 @@ class MainApp final : public fra::AbstractApplication
 
     void Update() override
     {
+        if (mCapture.Tick(*mRenderer))
+        {
+            mWindow->Close();
+            return;
+        }
         mOverlay.MarkUpdateStart();
         mOverlay.BeginFrame();
 
@@ -488,9 +494,10 @@ class MainApp final : public fra::AbstractApplication
     fra::Ref<fra::LightService> mLightService;
     fra::Ref<fra::FreyaOptions> mFreyaOptions;
 
-    fra::Scene                  mScene;
-    FreyaExamples::FlyCam       mCam;
-    FreyaExamples::DebugOverlay mOverlay;
+    fra::Scene                      mScene;
+    FreyaExamples::FlyCam           mCam;
+    FreyaExamples::DebugOverlay     mOverlay;
+    FreyaExamples::GpuTimingCapture mCapture;
 
     fra::MaterialHandle                mStoneMat {};
     fra::MaterialHandle                mDarkStoneMat {};

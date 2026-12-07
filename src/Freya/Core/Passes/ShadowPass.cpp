@@ -13,147 +13,6 @@
 #include <utility>
 #include <vector>
 
-namespace
-{
-    // Cap is a safety net only — FreyaOptions::shadowCascadeDistance is the
-    // real budget. Oversized ranges inflate near-cascade texels / bias and
-    // wipe contact shadows on character-scale scenes.
-    constexpr float kMaxDirectionalShadowDistance = 250.0f;
-    constexpr float kCascadeSplitLambda           = 0.8f;
-    constexpr float kCascadeZPad                  = 10.0f;
-    constexpr float kCascadeCasterZPad            = 50.0f;
-    constexpr float kCascadePullEps               = 1.0f;
-    constexpr float kCascadeXyPadFrac             = 0.1f;
-
-    struct CameraFrustumParams
-    {
-        float tanHalfFovY;
-        float aspect;
-    };
-
-    CameraFrustumParams frustumParamsFromProjection(const glm::mat4& cameraProj)
-    {
-        return {
-            1.0f / std::abs(cameraProj[1][1]),
-            (cameraProj[1][1] / cameraProj[0][0]) * -1.0f,
-        };
-    }
-
-    std::array<float, fra::MAX_SHADOW_CASCADES> computePracticalSplits(
-        const std::uint32_t cascadeCount,
-        const float         nearPlane,
-        const float         cascadeFar)
-    {
-        std::array<float, fra::MAX_SHADOW_CASCADES> splits {};
-        const float nearSafe = std::max(nearPlane, 1e-3f);
-        const float farSafe  = std::max(cascadeFar, nearSafe + 1e-3f);
-        for (std::uint32_t i = 1; i <= cascadeCount; ++i)
-        {
-            const auto p =
-                static_cast<float>(i) / static_cast<float>(cascadeCount);
-            const auto logSplit = nearSafe * std::pow(farSafe / nearSafe, p);
-            const auto uniformSplit = nearSafe + (farSafe - nearSafe) * p;
-            splits[i - 1] = kCascadeSplitLambda * logSplit +
-                            (1.0f - kCascadeSplitLambda) * uniformSplit;
-        }
-        splits[cascadeCount - 1] = farSafe;
-        return splits;
-    }
-
-    // Sphere in view space (constant for fixed FOV/splits), then to world.
-    float viewSpaceSliceSphere(const float tanHalfFovY,
-                               const float aspect,
-                               const float splitNear,
-                               const float splitFar,
-                               glm::vec3&  outCenterView)
-    {
-        const auto hNear = tanHalfFovY * splitNear;
-        const auto wNear = hNear * aspect;
-        const auto hFar  = tanHalfFovY * splitFar;
-        const auto wFar  = hFar * aspect;
-
-        const std::array<glm::vec3, 8> corners = {
-            glm::vec3(-wNear, hNear, -splitNear),
-            glm::vec3(wNear, hNear, -splitNear),
-            glm::vec3(-wNear, -hNear, -splitNear),
-            glm::vec3(wNear, -hNear, -splitNear),
-            glm::vec3(-wFar, hFar, -splitFar),
-            glm::vec3(wFar, hFar, -splitFar),
-            glm::vec3(-wFar, -hFar, -splitFar),
-            glm::vec3(wFar, -hFar, -splitFar),
-        };
-
-        outCenterView = glm::vec3(0.0f);
-        for (const auto& c : corners)
-            outCenterView += c;
-        outCenterView /= 8.0f;
-
-        float radius = 0.0f;
-        for (const auto& c : corners)
-            radius = std::max(radius, glm::length(c - outCenterView));
-        // Coarse quantize — 0.5 m steps stop radius flicker without
-        // enlarging near cascades the way fine ceil(r*16)/16 did at scale.
-        return std::ceil(radius * 2.0f) / 2.0f;
-    }
-
-    glm::mat4 stabilizedLightView(const glm::vec3& center,
-                                  const glm::vec3& lightDir,
-                                  const glm::vec3& up,
-                                  const float      halfExtent,
-                                  const float      resolution)
-    {
-        const float pullBack =
-            halfExtent + kCascadeCasterZPad + kCascadePullEps;
-        const float texelSize =
-            (2.0f * std::max(halfExtent, 1e-3f)) / resolution;
-
-        auto lightView = glm::lookAt(center - lightDir * pullBack, center, up);
-        auto centerLS  = glm::vec3(lightView * glm::vec4(center, 1.0f));
-        if (texelSize > 1e-6f)
-        {
-            centerLS.x = std::floor(centerLS.x / texelSize) * texelSize;
-            centerLS.y = std::floor(centerLS.y / texelSize) * texelSize;
-        }
-        const auto snappedCenter =
-            glm::vec3(glm::inverse(lightView) * glm::vec4(centerLS, 1.0f));
-        return glm::lookAt(snappedCenter - lightDir * pullBack, snappedCenter,
-                           up);
-    }
-
-    struct LightOrthoBounds
-    {
-        glm::vec3 minB;
-        glm::vec3 maxB;
-        float     extentX;
-        float     extentY;
-    };
-
-    // Fixed sphere XY + sphere Z (stable). Extra Z toward the light so
-    // casters outside the camera slice still reach receivers in it.
-    LightOrthoBounds stableSphereOrthoBounds(const float halfExtent,
-                                             const float pullBack)
-    {
-        const float he = std::max(halfExtent, 1e-3f);
-        // Center sits at z = -pullBack in light view; sphere ± he.
-        const float minZ = -pullBack - he - kCascadeZPad; // away from light
-        const float maxZ =
-            -pullBack + he + kCascadeCasterZPad; // toward / past light
-        return { glm::vec3(-he, -he, minZ), glm::vec3(he, he, maxZ), 2.0f * he,
-                 2.0f * he };
-    }
-
-    glm::mat4 lightOrthoFromBounds(const LightOrthoBounds& bounds,
-                                   const bool              reverseZ)
-    {
-        const auto near = std::max(1e-3f, -bounds.maxB.z);
-        const auto far  = std::max(near + 1e-3f, -bounds.minB.z);
-        return reverseZ ? glm::ortho(bounds.minB.x, bounds.maxB.x,
-                                     bounds.minB.y, bounds.maxB.y, far, near)
-                        : glm::ortho(bounds.minB.x, bounds.maxB.x,
-                                     bounds.minB.y, bounds.maxB.y, near, far);
-    }
-} // namespace
-
 namespace FREYA_NAMESPACE
 {
     ShadowPass::ShadowPass(
@@ -162,17 +21,10 @@ namespace FREYA_NAMESPACE
         const skr::Arc<FreyaOptions>&        freyaOptions,
         const skr::Arc<BoneMatrixResources>& boneResources,
         const vk::RenderPass                 renderPass,
-        const vk::RenderPass                 cascadeRenderPass,
         const vk::RenderPass                 pointRenderPass,
         const vk::PipelineLayout             pipelineLayout,
         const vk::Pipeline                   pipeline,
-        const vk::Pipeline                   cascadePipeline,
         const vk::Pipeline                   pointPipeline,
-        const vk::Image                      cascadeImage,
-        const MemoryAllocation               cascadeMemory,
-        const vk::ImageView                  cascadeArrayView,
-        const std::vector<vk::ImageView>&    cascadeLayerViews,
-        const vk::Framebuffer                cascadeFramebuffer,
         const std::vector<vk::Framebuffer>&  spotFramebuffers,
         const vk::Image                      spotImage,
         const MemoryAllocation               spotMemory,
@@ -189,18 +41,13 @@ namespace FREYA_NAMESPACE
         const vk::DescriptorPool             shadowUboPool,
         std::vector<vk::DescriptorSet>
                             shadowUboSets,
-        const std::uint32_t cascadeCount,
         const std::uint32_t maxSpotShadows,
         const std::uint32_t maxPointShadows) :
         mDevice(device), mPhysicalDevice(physicalDevice),
         mFreyaOptions(freyaOptions), mBoneResources(boneResources),
-        mRenderPass(renderPass), mCascadeRenderPass(cascadeRenderPass),
-        mPointRenderPass(pointRenderPass), mPipelineLayout(pipelineLayout),
-        mPipeline(pipeline), mCascadePipeline(cascadePipeline),
-        mPointPipeline(pointPipeline), mCascadeImage(cascadeImage),
-        mCascadeMemory(cascadeMemory), mCascadeArrayView(cascadeArrayView),
-        mCascadeLayerViews(cascadeLayerViews),
-        mCascadeFramebuffer(cascadeFramebuffer), mSpotImage(spotImage),
+        mRenderPass(renderPass), mPointRenderPass(pointRenderPass),
+        mPipelineLayout(pipelineLayout), mPipeline(pipeline),
+        mPointPipeline(pointPipeline), mSpotImage(spotImage),
         mSpotMemory(spotMemory), mSpotArrayView(spotArrayView),
         mSpotLayerViews(spotLayerViews), mSpotFramebuffers(spotFramebuffers),
         mPointImage(pointImage), mPointMemory(pointMemory),
@@ -208,7 +55,7 @@ namespace FREYA_NAMESPACE
         mPointFramebuffers(pointFramebuffers), mUniformBuffer(uniformBuffer),
         mCompareSampler(compareSampler),
         mShadowUboSetLayout(shadowUboSetLayout), mShadowUboPool(shadowUboPool),
-        mShadowUboSets(std::move(shadowUboSets)), mCascadeCount(cascadeCount),
+        mShadowUboSets(std::move(shadowUboSets)),
         mMaxSpotShadows(maxSpotShadows), mMaxPointShadows(maxPointShadows),
         mResolution(freyaOptions->shadowMapResolution),
         mSpotResolution(maxSpotShadows == 0
@@ -251,38 +98,20 @@ namespace FREYA_NAMESPACE
         mSpotFramebuffers.clear();
         mPointFramebuffers.clear();
 
-        if (mCascadeFramebuffer)
-        {
-            vkDevice.destroyFramebuffer(mCascadeFramebuffer);
-            mCascadeFramebuffer = VK_NULL_HANDLE;
-        }
-
-        for (auto& view : mCascadeLayerViews)
-            vkDevice.destroyImageView(view);
         for (auto& view : mSpotLayerViews)
             vkDevice.destroyImageView(view);
         for (auto& view : mPointSlotViews)
             vkDevice.destroyImageView(view);
-        mCascadeLayerViews.clear();
         mSpotLayerViews.clear();
         mPointSlotViews.clear();
 
-        if (mCascadeArrayView)
-            vkDevice.destroyImageView(mCascadeArrayView);
         if (mSpotArrayView)
             vkDevice.destroyImageView(mSpotArrayView);
         if (mPointArrayView)
             vkDevice.destroyImageView(mPointArrayView);
-        mCascadeArrayView = VK_NULL_HANDLE;
-        mSpotArrayView    = VK_NULL_HANDLE;
-        mPointArrayView   = VK_NULL_HANDLE;
+        mSpotArrayView  = VK_NULL_HANDLE;
+        mPointArrayView = VK_NULL_HANDLE;
 
-        if (mCascadeImage)
-        {
-            mDevice->GetAllocator()->DestroyImage(
-                static_cast<VkImage>(mCascadeImage), mCascadeMemory);
-            mCascadeMemory = {};
-        }
         if (mSpotImage)
         {
             mDevice->GetAllocator()->DestroyImage(
@@ -295,9 +124,8 @@ namespace FREYA_NAMESPACE
                 static_cast<VkImage>(mPointImage), mPointMemory);
             mPointMemory = {};
         }
-        mCascadeImage = VK_NULL_HANDLE;
-        mSpotImage    = VK_NULL_HANDLE;
-        mPointImage   = VK_NULL_HANDLE;
+        mSpotImage  = VK_NULL_HANDLE;
+        mPointImage = VK_NULL_HANDLE;
 
         if (mCompareSampler)
             vkDevice.destroySampler(mCompareSampler);
@@ -305,14 +133,10 @@ namespace FREYA_NAMESPACE
 
         if (mPipeline)
             vkDevice.destroyPipeline(mPipeline);
-        if (mCascadePipeline)
-            vkDevice.destroyPipeline(mCascadePipeline);
         if (mPointPipeline)
             vkDevice.destroyPipeline(mPointPipeline);
         if (mPipelineLayout)
             vkDevice.destroyPipelineLayout(mPipelineLayout);
-        if (mCascadeRenderPass)
-            vkDevice.destroyRenderPass(mCascadeRenderPass);
         if (mPointRenderPass)
             vkDevice.destroyRenderPass(mPointRenderPass);
         if (mRenderPass)
@@ -322,10 +146,8 @@ namespace FREYA_NAMESPACE
         if (mShadowUboSetLayout)
             vkDevice.destroyDescriptorSetLayout(mShadowUboSetLayout);
         mPipeline           = VK_NULL_HANDLE;
-        mCascadePipeline    = VK_NULL_HANDLE;
         mPointPipeline      = VK_NULL_HANDLE;
         mPipelineLayout     = VK_NULL_HANDLE;
-        mCascadeRenderPass  = VK_NULL_HANDLE;
         mPointRenderPass    = VK_NULL_HANDLE;
         mRenderPass         = VK_NULL_HANDLE;
         mShadowUboPool      = VK_NULL_HANDLE;
@@ -342,19 +164,13 @@ namespace FREYA_NAMESPACE
 
         destroyGpuResources();
 
-        mRenderPass        = other.mRenderPass;
-        mCascadeRenderPass = other.mCascadeRenderPass;
-        mPointRenderPass   = other.mPointRenderPass;
-        mPipelineLayout    = other.mPipelineLayout;
-        mPipeline          = other.mPipeline;
-        mCascadePipeline   = other.mCascadePipeline;
-        mPointPipeline     = other.mPointPipeline;
+        mVsm = std::move(other.mVsm);
 
-        mCascadeImage       = other.mCascadeImage;
-        mCascadeMemory      = other.mCascadeMemory;
-        mCascadeArrayView   = other.mCascadeArrayView;
-        mCascadeLayerViews  = std::move(other.mCascadeLayerViews);
-        mCascadeFramebuffer = other.mCascadeFramebuffer;
+        mRenderPass      = other.mRenderPass;
+        mPointRenderPass = other.mPointRenderPass;
+        mPipelineLayout  = other.mPipelineLayout;
+        mPipeline        = other.mPipeline;
+        mPointPipeline   = other.mPointPipeline;
 
         mSpotImage        = other.mSpotImage;
         mSpotMemory       = other.mSpotMemory;
@@ -375,7 +191,6 @@ namespace FREYA_NAMESPACE
         mShadowUboPool      = other.mShadowUboPool;
         mShadowUboSets      = std::move(other.mShadowUboSets);
 
-        mCascadeCount    = other.mCascadeCount;
         mMaxSpotShadows  = other.mMaxSpotShadows;
         mMaxPointShadows = other.mMaxPointShadows;
         mResolution      = other.mResolution;
@@ -383,15 +198,9 @@ namespace FREYA_NAMESPACE
         mPointResolution = other.mPointResolution;
         mFrameIndex      = other.mFrameIndex;
 
-        mShadowData             = {};
-        mCascadeCullViewProj    = glm::mat4(1.0f);
-        mHasDirectionalShadow   = false;
-        mActiveSpotCount        = 0;
-        mActivePointCount       = 0;
-        mCascadesNeedRedraw     = true;
-        mCascadeUpdateAge       = 0;
-        mHasLastCascadeMotion   = false;
-        mCommittedCascadesValid = false;
+        mShadowData       = {};
+        mActiveSpotCount  = 0;
+        mActivePointCount = 0;
         mPointNeedRedraw.fill(true);
         mPointNeedClear.fill(false);
         mPointHasContent.fill(false);
@@ -399,16 +208,10 @@ namespace FREYA_NAMESPACE
         mPointUpdateAge.fill(0);
 
         other.mRenderPass         = VK_NULL_HANDLE;
-        other.mCascadeRenderPass  = VK_NULL_HANDLE;
         other.mPointRenderPass    = VK_NULL_HANDLE;
         other.mPipelineLayout     = VK_NULL_HANDLE;
         other.mPipeline           = VK_NULL_HANDLE;
-        other.mCascadePipeline    = VK_NULL_HANDLE;
         other.mPointPipeline      = VK_NULL_HANDLE;
-        other.mCascadeImage       = VK_NULL_HANDLE;
-        other.mCascadeMemory      = {};
-        other.mCascadeArrayView   = VK_NULL_HANDLE;
-        other.mCascadeFramebuffer = VK_NULL_HANDLE;
         other.mSpotImage          = VK_NULL_HANDLE;
         other.mSpotMemory         = {};
         other.mSpotArrayView      = VK_NULL_HANDLE;
@@ -430,7 +233,13 @@ namespace FREYA_NAMESPACE
                             const float         drawDistance,
                             const std::uint32_t frameIndex)
     {
+        // Camera inputs were only needed by the cascades; the sun's virtual
+        // shadow map places its clipmaps in VirtualShadowMap::Render.
+        (void) cameraView;
+        (void) cameraProj;
         (void) cameraPos;
+        (void) nearPlane;
+        (void) drawDistance;
         mFrameIndex = frameIndex;
 
         mShadowData = ShadowUniformBuffer {};
@@ -446,17 +255,11 @@ namespace FREYA_NAMESPACE
             HasFlag(mFreyaOptions->renderFlags, RenderFlags::ReverseZ)
                 ? softScale
                 : -softScale);
-        const float cascadeBlend =
-            std::clamp(mFreyaOptions->shadowCascadeBlend, 0.0f, 0.5f);
-        const bool useMask =
-            HasFlag(mFreyaOptions->renderFlags, RenderFlags::Shadows) &&
-            HasFlag(mFreyaOptions->renderFlags, RenderFlags::ShadowMask);
         mShadowData.reverseZ = glm::vec4(
             HasFlag(mFreyaOptions->renderFlags, RenderFlags::ReverseZ)
                 ? 1.0f
                 : 0.0f,
-            static_cast<float>(std::max(mResolution, 1u)), cascadeBlend,
-            useMask ? 1.0f : 0.0f);
+            static_cast<float>(std::max(mResolution, 1u)), 0.0f, 0.0f);
         mShadowData.pcss = glm::vec4(
             std::max(0.0f, mFreyaOptions->shadowLightSize),
             std::max(1.0f, mFreyaOptions->shadowMaxSoftness),
@@ -464,7 +267,8 @@ namespace FREYA_NAMESPACE
             static_cast<float>(
                 std::clamp(mFreyaOptions->shadowSampleCount, 1u, 16u)));
 
-        const Light* sun = nullptr;
+        const Light*  sun   = nullptr;
+        std::uint32_t sunId = 0;
         for (std::uint32_t i = 0; i < LightServiceGpu::SlotCount(lights); ++i)
         {
             const auto  handle = LightHandle { i };
@@ -473,88 +277,19 @@ namespace FREYA_NAMESPACE
                 HasFlag(lights.GetLightTypeFlags(LightType::Directional),
                         LightFlags::Enabled) &&
                 HasFlag(lights.GetLightFlags(handle), LightFlags::Enabled) &&
-                HasFlag(light->flags, LightFlags::CastShadows))
+                HasFlag(light->flags, LightFlags::CastShadows) &&
+                light->intensity > 0.0f)
             {
-                sun = light;
+                sun   = light;
+                sunId = i;
                 break;
             }
         }
 
-        mHasDirectionalShadow = sun != nullptr;
-        if (mHasDirectionalShadow)
-        {
-            const auto sunDir = glm::normalize(sun->direction);
-            bool       motion = !mHasLastCascadeMotion;
-            if (!motion)
-            {
-                for (int c = 0; c < 4 && !motion; ++c)
-                    for (int r = 0; r < 4; ++r)
-                    {
-                        motion |= std::abs(cameraView[c][r] -
-                                           mLastCameraView[c][r]) > 1e-5f;
-                        motion |= std::abs(cameraProj[c][r] -
-                                           mLastCameraProj[c][r]) > 1e-5f;
-                    }
-                motion |= glm::length(sunDir - mLastSunDir) > 1e-4f;
-            }
-
-            mLastCameraView       = cameraView;
-            mLastCameraProj       = cameraProj;
-            mLastSunDir           = sunDir;
-            mHasLastCascadeMotion = true;
-
-            const auto period =
-                std::max(1u, mFreyaOptions->shadowCascadeUpdatePeriod);
-            if (motion)
-            {
-                mCascadesNeedRedraw = true;
-                mCascadeUpdateAge   = 0;
-            }
-            else
-            {
-                ++mCascadeUpdateAge;
-                if (mCascadeUpdateAge >= period)
-                {
-                    mCascadesNeedRedraw = true;
-                    mCascadeUpdateAge   = 0;
-                }
-                else
-                    mCascadesNeedRedraw = false;
-            }
-
-            mShadowData.params.z = static_cast<float>(mCascadeCount);
-
-            // Depth maps and VPs must stay paired. On skip, reuse the last
-            // committed cascade block instead of recomputing VPs.
-            if (mCascadesNeedRedraw || !mCommittedCascadesValid)
-            {
-                computeCascades(*sun, cameraView, cameraProj, nearPlane,
-                                drawDistance);
-                for (std::uint32_t i = 0; i < MAX_SHADOW_CASCADES; ++i)
-                    mCommittedCascadeViewProj[i] =
-                        mShadowData.cascadeViewProj[i];
-                mCommittedCascadeSplits       = mShadowData.cascadeSplits;
-                mCommittedCascadeTexelSize    = mShadowData.cascadeTexelSize;
-                mCommittedCascadeCullViewProj = mCascadeCullViewProj;
-                mCommittedCascadesValid       = true;
-                mCascadesNeedRedraw           = true;
-            }
-            else
-            {
-                for (std::uint32_t i = 0; i < MAX_SHADOW_CASCADES; ++i)
-                    mShadowData.cascadeViewProj[i] =
-                        mCommittedCascadeViewProj[i];
-                mShadowData.cascadeSplits    = mCommittedCascadeSplits;
-                mShadowData.cascadeTexelSize = mCommittedCascadeTexelSize;
-                mCascadeCullViewProj         = mCommittedCascadeCullViewProj;
-            }
-        }
-        else
-        {
-            mCascadesNeedRedraw     = true;
-            mHasLastCascadeMotion   = false;
-            mCommittedCascadesValid = false;
-        }
+        // The sun is shadowed by the virtual shadow map (rendered after the
+        // geometry pass, see VirtualShadowFrameStage).
+        if (mVsm)
+            mVsm->SetLight(sun, sunId);
 
         mActiveSpotCount           = 0;
         mShadowData.spotLightIndex = glm::vec4(-1.0f);
@@ -657,93 +392,6 @@ namespace FREYA_NAMESPACE
                              GetUniformBufferOffset(frameIndex));
     }
 
-    void ShadowPass::computeCascades(const Light&     sun,
-                                     const glm::mat4& cameraView,
-                                     const glm::mat4& cameraProj,
-                                     const float      nearPlane,
-                                     const float      drawDistance)
-    {
-        const float cascadeFar = std::min(
-            { std::max(1.0f, mFreyaOptions->shadowCascadeDistance),
-              std::max(1.0f, drawDistance), kMaxDirectionalShadowDistance });
-        const auto splits =
-            computePracticalSplits(mCascadeCount, nearPlane, cascadeFar);
-        const auto frustum = frustumParamsFromProjection(cameraProj);
-
-        const auto invView    = glm::inverse(cameraView);
-        const auto lightDir   = glm::normalize(sun.direction);
-        const auto up         = std::abs(lightDir.y) < 0.99f
-                                    ? glm::vec3(0.0f, 1.0f, 0.0f)
-                                    : glm::vec3(1.0f, 0.0f, 0.0f);
-        const auto resolution = static_cast<float>(std::max(mResolution, 1u));
-
-        float     maxHalfExtent   = 0.0f;
-        glm::vec3 unionCenterView = glm::vec3(0.0f);
-
-        for (std::uint32_t i = 0; i < mCascadeCount; ++i)
-        {
-            const auto splitNear = (i == 0) ? nearPlane : splits[i - 1];
-            const auto splitFar  = splits[i];
-
-            glm::vec3   centerView {};
-            const float radius =
-                viewSpaceSliceSphere(frustum.tanHalfFovY, frustum.aspect,
-                                     splitNear, splitFar, centerView);
-            const glm::vec3 center =
-                glm::vec3(invView * glm::vec4(centerView, 1.0f));
-            const float halfExtent = radius * (1.0f + kCascadeXyPadFrac);
-            const float pullBack =
-                halfExtent + kCascadeCasterZPad + kCascadePullEps;
-
-            const auto lightView = stabilizedLightView(
-                center, lightDir, up, halfExtent, resolution);
-            const auto bounds = stableSphereOrthoBounds(halfExtent, pullBack);
-            const auto lightProj = lightOrthoFromBounds(
-                bounds,
-                HasFlag(mFreyaOptions->renderFlags, RenderFlags::ReverseZ));
-
-            mShadowData.cascadeViewProj[i] = lightProj * lightView;
-            mShadowData.cascadeSplits[i]   = splitFar;
-            mShadowData.cascadeTexelSize[static_cast<int>(i)] =
-                (2.0f * halfExtent) / resolution;
-
-            maxHalfExtent = std::max(maxHalfExtent, halfExtent);
-            unionCenterView += centerView;
-        }
-
-        if (mCascadeCount > 0)
-        {
-            unionCenterView /= static_cast<float>(mCascadeCount);
-            const glm::vec3 center =
-                glm::vec3(invView * glm::vec4(unionCenterView, 1.0f));
-
-            float cullRadius = maxHalfExtent;
-            for (std::uint32_t i = 0; i < mCascadeCount; ++i)
-            {
-                const auto  splitNear = (i == 0) ? nearPlane : splits[i - 1];
-                glm::vec3   cv {};
-                const float r =
-                    viewSpaceSliceSphere(frustum.tanHalfFovY, frustum.aspect,
-                                         splitNear, splits[i], cv);
-                cullRadius =
-                    std::max(cullRadius, glm::length(cv - unionCenterView) +
-                                             r * (1.0f + kCascadeXyPadFrac));
-            }
-            cullRadius             = std::ceil(cullRadius * 2.0f) / 2.0f;
-            const float halfExtent = std::max(cullRadius, maxHalfExtent);
-            const float pullBack =
-                halfExtent + kCascadeCasterZPad + kCascadePullEps;
-            const auto lightView = stabilizedLightView(
-                center, lightDir, up, halfExtent, resolution);
-            const auto bounds = stableSphereOrthoBounds(halfExtent, pullBack);
-            mCascadeCullViewProj =
-                lightOrthoFromBounds(bounds,
-                                     HasFlag(mFreyaOptions->renderFlags,
-                                             RenderFlags::ReverseZ)) *
-                lightView;
-        }
-    }
-
     glm::mat4 ShadowPass::computeSpotViewProj(const Light& light) const
     {
         const auto direction = glm::normalize(light.direction);
@@ -823,12 +471,8 @@ namespace FREYA_NAMESPACE
 
         // Gather every view that draws this frame and cull them together,
         // before any shadow render pass begins.
-        std::array<CullView, 1u + kMaxSpotShadows + kMaxPointShadows> views {};
-        std::uint32_t viewCount = 0;
-
-        if (mCascadeFramebuffer && mCascadeRenderPass &&
-            mHasDirectionalShadow && mCascadesNeedRedraw)
-            views[viewCount++] = { mCascadeCullViewProj, kCascadeList };
+        std::array<CullView, kMaxSpotShadows + kMaxPointShadows> views {};
+        std::uint32_t                                            viewCount = 0;
 
         const auto spots = std::min<std::uint32_t>(
             { mActiveSpotCount,
@@ -858,7 +502,6 @@ namespace FREYA_NAMESPACE
         if (viewCount > 0 && cullViews)
             cullViews(std::span(views.data(), viewCount));
 
-        renderCascades(commandPool, drawScene);
         renderSpots(commandPool, drawScene);
         renderPoints(commandPool, drawScene);
 
@@ -891,71 +534,6 @@ namespace FREYA_NAMESPACE
         commandBuffer.bindDescriptorSets(
             vk::PipelineBindPoint::eGraphics, mPipelineLayout, 2, 1, &set, 0,
             nullptr);
-    }
-
-    void ShadowPass::renderCascades(const skr::Arc<CommandPool>& commandPool,
-                                    const DrawListFn& drawScene) const
-    {
-        if (!mCascadeFramebuffer || !mCascadeRenderPass)
-            return;
-
-        // Temporal skip: keep previous cascade maps when camera/sun stable.
-        if (mHasDirectionalShadow && !mCascadesNeedRedraw)
-            return;
-
-        auto commandBuffer = commandPool->GetCommandBuffer();
-        mDevice->BeginDebugLabel(commandBuffer, DebugLabel::ShadowCascades);
-
-        const auto viewport =
-            vk::Viewport()
-                .setX(0.0f)
-                .setY(0.0f)
-                .setWidth(static_cast<float>(mResolution))
-                .setHeight(static_cast<float>(mResolution))
-                .setMinDepth(0.0f)
-                .setMaxDepth(1.0f);
-
-        const auto scissor = vk::Rect2D().setOffset({ 0, 0 }).setExtent(
-            { mResolution, mResolution });
-
-        const auto clearValue = vk::ClearValue().setDepthStencil(
-            vk::ClearDepthStencilValue().setDepth(
-                HasFlag(mFreyaOptions->renderFlags, RenderFlags::ReverseZ)
-                    ? 0.0f
-                    : 1.0f));
-
-        commandBuffer.beginRenderPass(
-            vk::RenderPassBeginInfo()
-                .setRenderPass(mCascadeRenderPass)
-                .setFramebuffer(mCascadeFramebuffer)
-                .setRenderArea(scissor)
-                .setClearValues(clearValue),
-            vk::SubpassContents::eInline);
-
-        if (mHasDirectionalShadow)
-        {
-            commandBuffer.bindPipeline(vk::PipelineBindPoint::eGraphics,
-                                       mCascadePipeline);
-            bindBoneDescriptorSet(commandBuffer);
-            bindShadowUboSet(commandBuffer);
-            commandBuffer.setViewport(0, 1, &viewport);
-            commandBuffer.setScissor(0, 1, &scissor);
-
-            ShadowPushConstant pc {};
-            pc.lightVP     = mCascadeCullViewProj;
-            pc.lightPosFar = glm::vec4(0.0f);
-            pc.reverseZAndPad =
-                glm::vec4(mShadowData.reverseZ.x, 0.0f, 0.0f, 0.0f);
-            commandBuffer.pushConstants(mPipelineLayout,
-                                        vk::ShaderStageFlagBits::eVertex |
-                                            vk::ShaderStageFlagBits::eFragment,
-                                        0, sizeof(ShadowPushConstant), &pc);
-
-            drawScene(kCascadeList);
-        }
-
-        commandBuffer.endRenderPass();
-        mDevice->EndDebugLabel(commandBuffer);
     }
 
     void ShadowPass::renderSpots(const skr::Arc<CommandPool>& commandPool,

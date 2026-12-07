@@ -13,13 +13,13 @@ namespace FREYA_NAMESPACE
     /**
      * @brief Builder for ShadowPass objects.
      *
-     * Creates the depth-only shadow render passes (spot + CSM/point
+     * Creates the depth-only shadow render passes (spot + point
      * multiview), depth pipelines (bone SSBO set 0, bindless materials set
-     * 1, shadow UBO set 2), cascade/spot/point depth image arrays, a single
-     * multiview cascade framebuffer, per-slot multiview point framebuffers,
+     * 1, shadow UBO set 2), spot/point depth image arrays, per-slot
+     * multiview point framebuffers,
      * per-layer spot framebuffers, the ring-buffered host-visible
      * ShadowUniformBuffer with descriptor sets, and the hardware comparison
-     * sampler used for shadow sampling.
+     * sampler used for shadow sampling, plus the sun's VirtualShadowMap.
      */
     class ShadowPassBuilder
     {
@@ -42,6 +42,14 @@ namespace FREYA_NAMESPACE
          * @return Shared pointer to created ShadowPass
          */
         skr::Arc<ShadowPass> Build();
+
+        /// Physical page budget of the sun's virtual shadow map (default:
+        /// FreyaOptions::vsmPhysicalPages).
+        ShadowPassBuilder& SetVsmPhysicalPages(std::uint32_t pages)
+        {
+            mVsmPhysicalPages = pages;
+            return *this;
+        }
 
       private:
         /**
@@ -81,6 +89,7 @@ namespace FREYA_NAMESPACE
         skr::Arc<skr::ServiceProvider>        mServiceProvider;
         skr::Arc<BoneMatrixResources>         mBoneResources;
         skr::Arc<MaterialDescriptorResources> mMaterials;
+        std::uint32_t                         mVsmPhysicalPages = 0;
     };
 
 } // namespace FREYA_NAMESPACE

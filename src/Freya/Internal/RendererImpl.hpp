@@ -19,7 +19,6 @@
 #include "Freya/Core/Passes/DebugDrawPass.hpp"
 #include "Freya/Core/Passes/DeferredCompressedPass.hpp"
 #include "Freya/Core/Passes/PickPass.hpp"
-#include "Freya/Core/Passes/ShadowMaskPass.hpp"
 #include "Freya/Core/Passes/ShadowPass.hpp"
 #include "Freya/Core/Passes/SsaoPass.hpp"
 #include "Freya/Core/Passes/TranslucentPass.hpp"
@@ -146,13 +145,13 @@ namespace FREYA_NAMESPACE
 
         void SetInstanceModels(const glm::mat4* models, std::size_t count);
         void UploadBoneMatrices(std::span<const glm::mat4> bones);
-        void UploadBoneMatrices(
-            std::uint32_t boneOffset, std::span<const glm::mat4> bones);
+        void UploadBoneMatrices(std::uint32_t              boneOffset,
+                                std::span<const glm::mat4> bones);
         void BeginBoneMatrixUploads();
         void ReserveBoneMatrixUploads(std::uint32_t uploadCount,
                                       std::uint32_t totalMatrices);
-        void UploadBoneMatrixUploads(
-            std::uint32_t boneOffset, std::span<const glm::mat4> bones);
+        void UploadBoneMatrixUploads(std::uint32_t              boneOffset,
+                                     std::span<const glm::mat4> bones);
         void EndBoneMatrixUploads();
 
         void ClearDrawCommands();
@@ -250,10 +249,10 @@ namespace FREYA_NAMESPACE
         void UploadGpuAnimBoneMask(std::span<const float> weights);
         void UploadGpuAnimRestJoints(std::span<const GpuFloatJoint> joints);
         void UploadGpuAnimRestJoints(std::span<const GpuQuantJoint> joints);
-        void UploadGpuAnimRestJoints(
-            std::uint32_t skeletonSlot, std::span<const GpuFloatJoint> joints);
-        void UploadGpuAnimRestJoints(
-            std::uint32_t skeletonSlot, std::span<const GpuQuantJoint> joints);
+        void UploadGpuAnimRestJoints(std::uint32_t skeletonSlot,
+                                     std::span<const GpuFloatJoint> joints);
+        void UploadGpuAnimRestJoints(std::uint32_t skeletonSlot,
+                                     std::span<const GpuQuantJoint> joints);
         void SetGpuAnimRigIndices(std::uint32_t lookJoint, std::uint32_t ikRoot,
                                   std::uint32_t ikMid, std::uint32_t ikTip,
                                   std::uint32_t rootJoint,
@@ -319,7 +318,6 @@ namespace FREYA_NAMESPACE
         skr::Arc<TranslucentPass>        mTranslucentPass;
         skr::Arc<BloomPass>              mBloomPass;
         skr::Arc<SsaoPass>               mSsaoPass;
-        skr::Arc<ShadowMaskPass>         mShadowMaskPass;
         skr::Arc<CompositePass>          mCompositePass;
         skr::Arc<DebugDrawPass>          mDebugDrawPass;
         skr::Arc<BillboardPass>          mBillboardPass;
@@ -388,6 +386,14 @@ namespace FREYA_NAMESPACE
         std::uint32_t mPickFrameSlot        = 0;
         std::uint64_t mPickFrameNumber      = 0;
         std::uint64_t mFrameNumber          = 0;
+
+        /// Debug frame capture (FREYA_CAPTURE_PATH / FREYA_CAPTURE_FRAME):
+        /// copies the presented image to a binary PPM.
+        void             recordFrameCapture(vk::CommandBuffer commandBuffer);
+        void             writeFrameCapture();
+        skr::Arc<Buffer> mCaptureBuffer;
+        vk::Extent2D     mCaptureExtent {};
+        bool             mCapturePending = false;
         /// Device recording token for the frame command buffer (0 = none).
         std::uint64_t mRecordingId = 0;
 

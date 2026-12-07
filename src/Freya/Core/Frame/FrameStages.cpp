@@ -8,7 +8,6 @@
 #include "Freya/Builders/DebugDrawPassBuilder.hpp"
 #include "Freya/Builders/DeferredCompressedPassBuilder.hpp"
 #include "Freya/Builders/ImageBuilder.hpp"
-#include "Freya/Builders/ShadowMaskPassBuilder.hpp"
 #include "Freya/Builders/SsaoPassBuilder.hpp"
 #include "Freya/Builders/TranslucentPassBuilder.hpp"
 #include "Freya/Builders/UiPassBuilder.hpp"
@@ -268,50 +267,24 @@ namespace FREYA_NAMESPACE
                        ctx.options->ssaoIntensity);
     }
 
-    void ShadowMaskFrameStage::Rebuild(StageContext&         stageCtx,
-                                       skr::ServiceProvider& sp)
+    void VirtualShadowFrameStage::Execute(StageContext& stageCtx)
     {
         auto& ctx = AsRenderFrameContext(stageCtx);
-        if (!ctx.shadowMaskPass)
+        if (!HasFlag(ctx.options->renderFlags, RenderFlags::Shadows))
             return;
-        ctx.shadowMaskPass->reset();
-        if (HasFlag(ctx.options->renderFlags, RenderFlags::Shadows) &&
-            HasFlag(ctx.options->renderFlags, RenderFlags::ShadowMask))
-        {
-            *ctx.shadowMaskPass = sp.GetService<ShadowMaskPassBuilder>()->Build(
-                ctx.swapChain,
-                ctx.VkExtent());
-        }
-        else if (ctx.createSsaoFallback && ctx.ssaoFallbackImage &&
-                 !*ctx.ssaoFallbackImage)
-        {
-            // Lighting still binds a mask descriptor; keep a white 1×1 when
-            // the mask pass is off (SSAO may already own a real output).
-            *ctx.ssaoFallbackImage = ctx.createSsaoFallback();
-        }
-    }
-
-    void ShadowMaskFrameStage::Execute(StageContext& stageCtx)
-    {
-        auto& ctx = AsRenderFrameContext(stageCtx);
-        if (!ctx.shadowMaskPass || !*ctx.shadowMaskPass || !ctx.deferred ||
-            !*ctx.deferred || !ctx.shadow || !*ctx.shadow || !ctx.lights ||
-            !*ctx.lights || !ctx.projection)
+        if (!ctx.shadow || !*ctx.shadow || !ctx.deferred || !*ctx.deferred ||
+            !ctx.indirectDraw || !ctx.projection)
             return;
-        if (!HasFlag(ctx.options->renderFlags, RenderFlags::Shadows) ||
-            !HasFlag(ctx.options->renderFlags, RenderFlags::ShadowMask))
+        const auto& vsm = (*ctx.shadow)->GetVirtualShadowMap();
+        if (!vsm)
             return;
-
-        (*ctx.shadowMaskPass)
-            ->Dispatch(ctx.commandPool,
-                       (*ctx.deferred)->GetDepthImage(ctx.frameIndex),
-                       (*ctx.deferred)->GetNormalImage(ctx.frameIndex),
-                       *ctx.shadow,
-                       **ctx.lights,
-                       ctx.projection->view,
-                       ctx.projection->unjitteredProjection,
-                       HasFlag(ctx.options->renderFlags, RenderFlags::ReverseZ),
-                       ctx.frameIndex);
+        vsm->Render(
+            ctx.commandPool, *ctx.indirectDraw,
+            (*ctx.deferred)->GetDepthImage(ctx.frameIndex),
+            (*ctx.deferred)->GetNormalImage(ctx.frameIndex),
+            ctx.projection->view, ctx.projection->projection, ctx.VkExtent(),
+            HasFlag(ctx.options->renderFlags, RenderFlags::ReverseZ),
+            ctx.frameIndex);
     }
 
     void LightingFrameStage::Execute(StageContext& stageCtx)
@@ -338,23 +311,13 @@ namespace FREYA_NAMESPACE
         if (!ssaoImage)
             return;
 
-        skr::Arc<Image> shadowMaskImage;
-        if (HasFlag(ctx.options->renderFlags, RenderFlags::ShadowMask) &&
-            ctx.shadowMaskPass && *ctx.shadowMaskPass)
-        {
-            shadowMaskImage = (*ctx.shadowMaskPass)->GetOutputImage();
-        }
-        if (!shadowMaskImage)
-        {
-            // Binding 17 is always present; white stub when mask pass is off.
-            if ((!ctx.ssaoFallbackImage || !*ctx.ssaoFallbackImage) &&
-                ctx.createSsaoFallback && ctx.ssaoFallbackImage)
-            {
-                *ctx.ssaoFallbackImage = ctx.createSsaoFallback();
-            }
-            if (ctx.ssaoFallbackImage && *ctx.ssaoFallbackImage)
-                shadowMaskImage = *ctx.ssaoFallbackImage;
-        }
+        // Binding 17 (legacy directional mask) is unused by the shader but
+        // still declared: bind the white 1x1.
+        if ((!ctx.ssaoFallbackImage || !*ctx.ssaoFallbackImage) &&
+            ctx.createSsaoFallback && ctx.ssaoFallbackImage)
+            *ctx.ssaoFallbackImage = ctx.createSsaoFallback();
+        skr::Arc<Image> shadowMaskImage =
+            ctx.ssaoFallbackImage ? *ctx.ssaoFallbackImage : nullptr;
 
         if (!shadowMaskImage)
             return;

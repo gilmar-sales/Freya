@@ -319,12 +319,34 @@ namespace FREYA_NAMESPACE
                 .setAddressModeW(vk::SamplerAddressMode::eClampToEdge));
 
         auto lightingBindings = std::array {
-            cisBinding(0),   cisBinding(1),  cisBinding(2),  cisBinding(3),
-            uboBinding(4),   uboBinding(5),  cisBinding(6),  cisBinding(7),
-            cisBinding(8),   cisBinding(9),  cisBinding(10), uboBinding(11),
-            cisBinding(12),  cisBinding(13), cisBinding(14), cisBinding(15),
-            cisBinding(16),  cisBinding(17), uboBinding(18), ssboBinding(19),
+            cisBinding(0),
+            cisBinding(1),
+            cisBinding(2),
+            cisBinding(3),
+            uboBinding(4),
+            uboBinding(5),
+            cisBinding(6),
+            cisBinding(7),
+            cisBinding(8),
+            cisBinding(9),
+            cisBinding(10),
+            uboBinding(11),
+            cisBinding(13),
+            cisBinding(14),
+            cisBinding(15),
+            cisBinding(16),
+            cisBinding(17),
+            uboBinding(18),
+            ssboBinding(19),
             ssboBinding(20),
+            uboBinding(21),
+            ssboBinding(22),
+            vk::DescriptorSetLayoutBinding()
+                .setBinding(23)
+                .setDescriptorType(vk::DescriptorType::eStorageImage)
+                .setDescriptorCount(1)
+                .setStageFlags(vk::ShaderStageFlagBits::eFragment),
+            cisBinding(24),
         };
 
         auto lightingSetLayout = mDevice->Get().createDescriptorSetLayout(
@@ -336,10 +358,13 @@ namespace FREYA_NAMESPACE
                 .setDescriptorCount(15 * mFreyaOptions->frameCount),
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eUniformBuffer)
-                .setDescriptorCount(4 * mFreyaOptions->frameCount),
+                .setDescriptorCount(5 * mFreyaOptions->frameCount),
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eStorageBuffer)
-                .setDescriptorCount(2 * mFreyaOptions->frameCount),
+                .setDescriptorCount(3 * mFreyaOptions->frameCount),
+            vk::DescriptorPoolSize()
+                .setType(vk::DescriptorType::eStorageImage)
+                .setDescriptorCount(mFreyaOptions->frameCount),
         };
 
         auto lightCull =
@@ -511,6 +536,39 @@ namespace FREYA_NAMESPACE
             };
             mDevice->Get().updateDescriptorSets(lightListWrites, nullptr);
 
+            const auto& vsmMap   = mShadowPass->GetVirtualShadowMap();
+            const auto  vsmUbo   = vsmMap->UniformInfo(frameIndex);
+            const auto  vsmTable = vsmMap->PageTableInfo();
+            const auto  vsmPool  = vk::DescriptorImageInfo(
+                {}, vsmMap->PoolView(), vk::ImageLayout::eGeneral);
+            const auto vsmPoolTex = vk::DescriptorImageInfo(
+                vsmMap->PoolSampler(), vsmMap->PoolView(),
+                vk::ImageLayout::eGeneral);
+            const std::array vsmWrites {
+                vk::WriteDescriptorSet()
+                    .setDstSet(set)
+                    .setDstBinding(24)
+                    .setDescriptorType(
+                        vk::DescriptorType::eCombinedImageSampler)
+                    .setImageInfo(vsmPoolTex),
+                vk::WriteDescriptorSet()
+                    .setDstSet(set)
+                    .setDstBinding(21)
+                    .setDescriptorType(vk::DescriptorType::eUniformBuffer)
+                    .setBufferInfo(vsmUbo),
+                vk::WriteDescriptorSet()
+                    .setDstSet(set)
+                    .setDstBinding(22)
+                    .setDescriptorType(vk::DescriptorType::eStorageBuffer)
+                    .setBufferInfo(vsmTable),
+                vk::WriteDescriptorSet()
+                    .setDstSet(set)
+                    .setDstBinding(23)
+                    .setDescriptorType(vk::DescriptorType::eStorageImage)
+                    .setImageInfo(vsmPool),
+            };
+            mDevice->Get().updateDescriptorSets(vsmWrites, nullptr);
+
             auto iblWrites = std::array {
                 vk::WriteDescriptorSet()
                     .setDstSet(set)
@@ -581,12 +639,6 @@ namespace FREYA_NAMESPACE
                                  .setSampler(mShadowPass->GetCompareSampler())
                                  .setImageView(mShadowPass->GetPointView())
                                  .setImageLayout(shadowMapLayout);
-            auto cascadeInfo =
-                vk::DescriptorImageInfo()
-                    .setSampler(mShadowPass->GetCompareSampler())
-                    .setImageView(mShadowPass->GetCascadeView())
-                    .setImageLayout(shadowMapLayout);
-
             auto shadowWrites = std::array {
                 vk::WriteDescriptorSet()
                     .setDstSet(set)
@@ -594,13 +646,6 @@ namespace FREYA_NAMESPACE
                     .setDescriptorType(vk::DescriptorType::eUniformBuffer)
                     .setDescriptorCount(1)
                     .setBufferInfo(shadowUboInfo),
-                vk::WriteDescriptorSet()
-                    .setDstSet(set)
-                    .setDstBinding(12)
-                    .setDescriptorType(
-                        vk::DescriptorType::eCombinedImageSampler)
-                    .setDescriptorCount(1)
-                    .setImageInfo(cascadeInfo),
                 vk::WriteDescriptorSet()
                     .setDstSet(set)
                     .setDstBinding(13)
@@ -940,6 +985,7 @@ namespace FREYA_NAMESPACE
                     vk::ComputePipelineCreateInfo().setStage(stage).setLayout(
                         cull.pipelineLayout))
                 .value;
+        device.destroyShaderModule(shader->Get());
         return cull;
     }
 

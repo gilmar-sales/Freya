@@ -132,7 +132,7 @@ light and bone upload windows.
 
 Default order:
 
-`GpuAnim → Pick → Shadow → DeferredGeometry → Ssao → ShadowMask → Lighting → Translucent → BillboardVfx → Bloom → Composite → BillboardUi → ModelPreview → ScreenUi → DebugDraw`
+`GpuAnim → Pick → Shadow → DeferredGeometry → Ssao → VirtualShadow → Lighting → Translucent → BillboardVfx → Bloom → Composite → BillboardUi → ModelPreview → ScreenUi → DebugDraw`
 
 ```cpp
 #include <Freya/Advanced.hpp>
@@ -435,49 +435,56 @@ Configure with `SetIblIntensity` / `SetEnvironmentMapPath` on
 
 ## Shadows
 
-`ShadowPass` runs before deferred geometry each frame and produces:
-
 | Target | Technique | Limit |
 |--------|-----------|--------|
-| Directional | Cascaded shadow maps (2D array, multiview) | `shadowCascadeCount` (1–4) |
+| Directional | Virtual shadow map (clipmap, cached pages) | first shadow-casting directional light |
 | Spot | Perspective depth map (2D array) | `maxSpotShadows` (0–4) |
 | Point | Cube array (multiview 6 faces) | `maxPointShadows` (0–2) |
 
+### Directional: virtual shadow map
+
+`VirtualShadowMap` (owned by `ShadowPass`) shadows the first enabled,
+shadow-casting directional light. It runs in the `VirtualShadow` frame
+stage, after the geometry pass, because it needs the frame's depth:
+
+- 12 clipmap levels centered on the camera; level *k* covers
+  `8 m · 2^k` and is an 8192² virtual depth map split into 64×64 pages of
+  128² texels. Each pixel picks the coarsest level whose texels are no
+  larger than its own footprint (`vsmResolutionScale` scales that).
+- Visible, sun-facing pixels **mark** the pages their filter reads. Marked
+  pages get a physical page from a fixed pool (`vsmPhysicalPages`, default
+  2048 × 64 KiB = 128 MiB) and are rendered once.
+- Pages stay **cached** across frames. A page is re-rendered only when
+  a shadow caster moved over it (or is skinned), the clipmap scrolled it
+  out, or it went unused for a while. Changing the sun direction or the
+  instance set drops the whole cache.
+- Casters are drawn with one indirect draw for all levels, clipped to the
+  dirty pages of each level; the fragment shader `atomicMin`s depth into
+  the physical page.
+- Lighting samples it with a 4×4-texel tent PCF; a page that is not
+  resident falls back to a coarser level.
+
+### Spot and point
+
+`ShadowPass` renders spot/point maps before deferred geometry. Spot/point
+map size defaults to `shadowMapResolution` / divisor. Point cubes rebuild
+every `shadowPointUpdatePeriod` frames when the light is stable.
+
 Configure via `FreyaOptionsBuilder`: `SetShadowQuality` presets
 (`Off` / `Low` / `Medium` / `High` / `Ultra`) or individual setters
-(`SetShadowCascadeCount`, `SetShadowMapResolution`, `SetShadowBias`,
-`SetMaxSpotShadows`, `SetMaxPointShadows`, `SetShadowSampleCount`,
+(`SetShadowMapResolution`, `SetShadowBias`, `SetMaxSpotShadows`,
+`SetMaxPointShadows`, `SetShadowSampleCount`,
 `SetShadowPointResolutionDivisor`, `SetShadowSpotResolutionDivisor`,
-`SetShadowPointUpdatePeriod`). `Off` skips shadow maps entirely
+`SetShadowPointUpdatePeriod`). `Off` skips shadows entirely
 (`RenderFlags::Shadows` cleared); lighting then ignores `castShadows`.
 
-Spot/point map size defaults to cascade resolution / 2. Point cubes
-rebuild every `shadowPointUpdatePeriod` frames when the light is stable.
-Directional CSM range is `shadowCascadeDistance` (default 80, Ultra 120),
-independent of `drawDistance` — stretching it too far enlarges near-cascade
-texels and world bias until contact shadows vanish.
-| Preset | Resolution | Cascades | Spot | Point | Soft taps | CSM range |
-|--------|------------|----------|------|-------|-----------|-----------|
-| Low | 512² | 2 | 2 | 2 | 4 | 40 |
-| Medium | 1024² | 3 | 4 | 2 | 8 | 60 |
-| High | 2048² | 4 | 4 | 2 | 16 | 80 |
-| Ultra | 4096² | 4 | 4 | 2 | 16 | 120 |
+The cascade options (`shadowCascadeCount`, `shadowCascadeDistance`,
+`shadowCascadeBlend`, `shadowCascadeUpdatePeriod`),
+`shadowMaskResolutionDivisor` and `RenderFlags::ShadowMask` are kept for
+source compatibility but no longer have any effect.
 
-`Ultra` also rebuilds stable cascades / point cubes every frame (High keeps
-a 2-frame update period). High/Ultra use the same atlas resolution for
-cascade, spot, and point maps; Low/Medium keep half-res locals for cost.
-
-`RenderFlags::ShadowMask` defaults to unset in every preset (including the
-no-preset defaults) — the directional shadow mask stage only runs when
-explicitly enabled.
-
-Defaults without a preset: 4 cascades, 2048², bias `0.002`, 4 spot /
-2 point slots, 16 soft-shadow taps. Spot/point budgets of `0` keep a 1×1
-descriptor stub instead of a full-resolution atlas.
-
-Lighting shaders multiply each light’s radiance by a PCF shadow factor
-(hardware compare samplers). Deferred lighting bindings 12–15 hold the shadow
-UBO and cascade / spot / point maps.
+Lighting binds the shadow UBO and spot / point maps (11, 13, 14) and the
+virtual shadow map's uniforms, page table and pool (21–24).
 
 ## DeferredCompressedPass (internal, src-only)
 

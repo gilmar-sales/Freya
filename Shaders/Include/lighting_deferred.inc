@@ -68,7 +68,6 @@ layout(set = 0, binding = 11) uniform ShadowBuffer
 }
 shadows;
 
-layout(set = 0, binding = 12) uniform sampler2DArrayShadow cascadeShadowMap;
 layout(set = 0, binding = 13) uniform sampler2DArrayShadow spotShadowMap;
 layout(set = 0, binding = 14) uniform samplerCubeArrayShadow pointShadowMap;
 layout(set = 0, binding = 15) uniform sampler2D inSsao;
@@ -92,6 +91,26 @@ push;
 layout(location = 0) out vec4 outColor;
 
 vec2 gLightingUV;
+
+// Sun shadows: virtual shadow map (see vsm.inc).
+#define VSM_SAMPLING
+#include "Include/vsm.inc"
+
+layout(std140, set = 0, binding = 21) uniform VsmBuffer
+{
+    VSM_UNIFORM_BODY
+}
+vsm;
+
+layout(std430, set = 0, binding = 22) readonly buffer VsmPageTable
+{
+    uint vsmPages[];
+};
+
+layout(set = 0, binding = 23, r32ui) readonly uniform uimage2D vsmPool;
+layout(set = 0, binding = 24) uniform usampler2D vsmPoolTex;
+
+#include "Include/vsm_lookup.inc"
 
 #define PBR_WITH_SHADOWS
 #define FREYA_IBL_SH

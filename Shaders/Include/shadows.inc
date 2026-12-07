@@ -2,8 +2,8 @@
 #define SHADOWS_INC
 
 // Requires UBOs `lights` and `shadows`, the `lightData` SSBO
-// (light_data.inc), plus cascade/spot/point shadow samplers declared by the
-// including shader. Shadow slots name lights by their stable id
+// (light_data.inc), plus spot/point shadow samplers declared by the
+// including shader. The sun uses the virtual shadow map (vsm_lookup.inc). Shadow slots name lights by their stable id
 // (idPad.x), not by their packed index.
 
 const vec2 kPoissonDisk[16] = vec2[](
@@ -20,12 +20,7 @@ int SoftShadowTapCount() {
     return clamp(int(shadows.pcss.w + 0.5), 1, 16);
 }
 
-// Prefer the bound atlas size so spot/point soft radii match their maps
-// (reverseZ.y is cascade-only and drifts when locals use a divisor).
-float CascadeMapResolution() {
-    return max(float(textureSize(cascadeShadowMap, 0).x), 1.0);
-}
-
+// Prefer the bound atlas size so spot/point soft radii match their maps.
 float SpotMapResolution() {
     return max(float(textureSize(spotShadowMap, 0).x), 1.0);
 }
@@ -73,92 +68,6 @@ float SoftShadow2DUV(sampler2DArrayShadow map, mat4 lightVP, vec3 biased,
         result += texture(map, vec4(sampleUv, layer, depthRef));
     }
     return result / float(tapCount);
-}
-
-float SampleCascadeLayer(int cascade, vec3 worldPos, vec3 N, vec3 lightDir,
-                         float slope) {
-    float ts = max(shadows.cascadeTexelSize[cascade], 1e-6);
-    // Scale bias with texel size so High/Ultra quality gets tighter contact
-    // shadows without a hard minimum that peter-pans feet on close geometry.
-    float worldBias = min(ts * (1.5 + 2.0 * slope) * max(shadows.params.y, 1.0),
-                          ts * 3.0);
-    vec3 biased =
-        worldPos + N * (worldBias * 0.9) + lightDir * (worldBias * 0.35);
-
-    vec4 clip = shadows.cascadeViewProj[cascade] * vec4(biased, 1.0);
-    vec3 ndc = clip.xyz / clip.w;
-    if (abs(ndc.x) > 1.0 || abs(ndc.y) > 1.0)
-        return -1.0;
-
-    vec4 clipUnbiased = shadows.cascadeViewProj[cascade] * vec4(worldPos, 1.0);
-    float ndcBias =
-        abs(ndc.z - clipUnbiased.z / max(abs(clipUnbiased.w), 1e-6));
-    // abs(mat[2][2]) = 2/zRange — normalises params.x so a fixed world-space
-    // bias budget is maintained regardless of cascade depth range.
-    float zScale = abs(shadows.cascadeViewProj[cascade][2][2]);
-    float depthBiasAmount =
-        max(shadows.params.x * zScale * (2.0 + 3.0 * slope), ndcBias * 1.1);
-
-    float cascadeRes = CascadeMapResolution();
-    float uvRadius = max(
-        SoftUvRadius(ts, shadows.pcss.y, cascadeRes),
-        1.0 / cascadeRes);
-
-    return SoftShadow2DUV(cascadeShadowMap, shadows.cascadeViewProj[cascade],
-                          biased, float(cascade), depthBiasAmount, uvRadius);
-}
-
-float SampleCascadeShadow(vec3 worldPos, vec3 N, vec3 L) {
-    int cascadeCount = int(shadows.params.z);
-    if (cascadeCount < 1)
-        return 1.0;
-
-    float viewDepth = abs(dot(worldPos - lights.viewPosition.xyz,
-                              lights.cameraForward.xyz));
-
-    int cascade = cascadeCount - 1;
-    for (int i = 0; i < cascadeCount; ++i) {
-        if (viewDepth < shadows.cascadeSplits[i]) {
-            cascade = i;
-            break;
-        }
-    }
-
-    float nDotL = max(dot(N, normalize(L)), 0.0);
-    float slope = sqrt(max(1.0 - nDotL * nDotL, 0.0));
-    vec3 lightDir = normalize(L);
-
-    float shadow = SampleCascadeLayer(cascade, worldPos, N, lightDir, slope);
-    // Receiver outside the chosen cascade XY: try neighbors (camera pitch
-    // often leaves the body in another layer's map).
-    if (shadow < 0.0) {
-        for (int c = 0; c < cascadeCount; ++c) {
-            if (c == cascade)
-                continue;
-            shadow = SampleCascadeLayer(c, worldPos, N, lightDir, slope);
-            if (shadow >= 0.0)
-                break;
-        }
-    }
-    if (shadow < 0.0)
-        return 1.0;
-
-    float blendFrac = clamp(shadows.reverseZ.z, 0.0, 0.5);
-    if (blendFrac > 1e-4 && cascade < cascadeCount - 1) {
-        float splitNear =
-            (cascade == 0) ? 0.0 : shadows.cascadeSplits[cascade - 1];
-        float splitFar = shadows.cascadeSplits[cascade];
-        float blendStart = mix(splitNear, splitFar, 1.0 - blendFrac);
-        if (viewDepth > blendStart) {
-            float next = SampleCascadeLayer(cascade + 1, worldPos, N, lightDir,
-                                            slope);
-            if (next >= 0.0) {
-                float t = smoothstep(blendStart, splitFar, viewDepth);
-                shadow = mix(shadow, next, t);
-            }
-        }
-    }
-    return shadow;
 }
 
 float ShadowDistanceFade(float dist, float far) {
@@ -275,10 +184,12 @@ float GetShadowFactor(int i, float lightType, vec3 worldPos, vec3 N,
         return 1.0;
     float shadow = 1.0;
     if (lightType >= 0.5 && lightType < 1.5) {
-        // Always sample the cascade atlas directly (same PCF path as
-        // spot). The half-res directional mask looked softer / lower-res
-        // and lagged when the camera moved.
-        shadow = SampleCascadeShadow(worldPos, N, L);
+#ifdef VSM_SAMPLING
+        // Only the light the virtual shadow map was rendered for.
+        shadow = int(lightData.items[i].idPad.x) == int(vsm.info.z)
+                     ? SampleVsmShadow(worldPos, N, L)
+                     : 1.0;
+#endif
     } else if (lightType >= 1.5 && lightType < 2.5) {
         if (max(dot(N, normalize(L)), 0.0) <= 0.0)
             return 1.0;

@@ -21,10 +21,6 @@ namespace FREYA_NAMESPACE
             mPhysicalDevice->GetDepthFormat(mFreyaOptions->depthPrecision);
         const auto resolution = mFreyaOptions->shadowMapResolution;
 
-        const auto cascadeCount =
-            std::clamp(mFreyaOptions->shadowCascadeCount,
-                       1u,
-                       MAX_SHADOW_CASCADES);
         const auto maxSpot =
             std::clamp(mFreyaOptions->maxSpotShadows, 0u, MAX_SPOT_SHADOWS);
         const auto maxPoint =
@@ -45,21 +41,13 @@ namespace FREYA_NAMESPACE
         auto       setLayouts =
             std::array { boneLayout, bindlessLayout, shadowUboSetLayout };
 
-        auto renderPass = createRenderPass(depthFormat);
-        auto cascadeRenderPass =
-            createMultiviewRenderPass(depthFormat, cascadeCount);
+        auto renderPass      = createRenderPass(depthFormat);
         auto pointRenderPass = createMultiviewRenderPass(depthFormat, 6);
 
         auto vertShader =
             mServiceProvider->GetService<ShaderModuleBuilder>()
                 ->SetFilePath(
                     mFreyaOptions->shaderRoot + "/Shadow/depth.vert.spv")
-                .Build();
-
-        auto csmVertShader =
-            mServiceProvider->GetService<ShaderModuleBuilder>()
-                ->SetFilePath(
-                    mFreyaOptions->shaderRoot + "/Shadow/depth_csm.vert.spv")
                 .Build();
 
         auto pointMvVertShader =
@@ -230,11 +218,6 @@ namespace FREYA_NAMESPACE
                              .setStage(vk::ShaderStageFlagBits::eVertex)
                              .setModule(vertShader->Get())
                              .setPName("main");
-        auto csmVertStage =
-            vk::PipelineShaderStageCreateInfo()
-                .setStage(vk::ShaderStageFlagBits::eVertex)
-                .setModule(csmVertShader->Get())
-                .setPName("main");
         auto pointMvVertStage =
             vk::PipelineShaderStageCreateInfo()
                 .setStage(vk::ShaderStageFlagBits::eVertex)
@@ -253,26 +236,14 @@ namespace FREYA_NAMESPACE
 
         auto pipeline =
             makePipeline(std::array { vertStage, fragHwStage }, renderPass);
-        auto cascadePipeline =
-            makePipeline(std::array { csmVertStage, fragHwStage },
-                         cascadeRenderPass);
         auto pointPipeline =
             makePipeline(std::array { pointMvVertStage, fragPointStage },
                          pointRenderPass);
 
         mDevice->Get().destroyShaderModule(vertShader->Get());
-        mDevice->Get().destroyShaderModule(csmVertShader->Get());
         mDevice->Get().destroyShaderModule(pointMvVertShader->Get());
         mDevice->Get().destroyShaderModule(fragHwShader->Get());
         mDevice->Get().destroyShaderModule(fragPointShader->Get());
-
-        auto cascade = createArrayImage(
-            depthFormat,
-            resolution,
-            cascadeCount,
-            false,
-            vk::ImageViewType::e2DArray);
-        transitionToReadOnly(cascade.image, cascadeCount, depthFormat);
 
         const auto spotLayers = maxSpot == 0 ? 1u : maxSpot;
         const auto spotResolution =
@@ -329,18 +300,6 @@ namespace FREYA_NAMESPACE
         for (auto view : point.layerViews)
             mDevice->Get().destroyImageView(view);
         point.layerViews.clear();
-
-        // Multiview render passes require framebuffer layers == 1
-        // (VUID-VkFramebufferCreateInfo-renderPass-02531).
-        const auto cascadeFbInfo =
-            vk::FramebufferCreateInfo()
-                .setRenderPass(cascadeRenderPass)
-                .setAttachments(cascade.arrayView)
-                .setWidth(resolution)
-                .setHeight(resolution)
-                .setLayers(1);
-        auto cascadeFramebuffer =
-            mDevice->Get().createFramebuffer(cascadeFbInfo);
 
         auto spotFramebuffers =
             createFramebuffers(renderPass, spot.layerViews, spotResolution);
@@ -427,23 +386,16 @@ namespace FREYA_NAMESPACE
 
         auto compareSampler = mDevice->Get().createSampler(compareSamplerInfo);
 
-        return skr::MakeArc<ShadowPass>(
+        auto shadowPass = skr::MakeArc<ShadowPass>(
             mDevice,
             mPhysicalDevice,
             mFreyaOptions,
             mBoneResources,
             renderPass,
-            cascadeRenderPass,
             pointRenderPass,
             pipelineLayout,
             pipeline,
-            cascadePipeline,
             pointPipeline,
-            cascade.image,
-            cascade.memory,
-            cascade.arrayView,
-            cascade.layerViews,
-            cascadeFramebuffer,
             spotFramebuffers,
             spot.image,
             spot.memory,
@@ -459,9 +411,14 @@ namespace FREYA_NAMESPACE
             shadowUboSetLayout,
             shadowUboPool,
             std::move(shadowUboSets),
-            cascadeCount,
             maxSpot,
             maxPoint);
+        shadowPass->SetVirtualShadowMap(skr::MakeArc<VirtualShadowMap>(
+            mDevice, mFreyaOptions, mServiceProvider, mBoneResources,
+            mMaterials,
+            mVsmPhysicalPages != 0 ? mVsmPhysicalPages
+                                   : mFreyaOptions->vsmPhysicalPages));
+        return shadowPass;
     }
 
     vk::RenderPass ShadowPassBuilder::createRenderPass(
