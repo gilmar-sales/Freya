@@ -41,7 +41,11 @@
   (`FREYA_BUILD_EXAMPLES`); tests too (`FREYA_BUILD_TESTS`); benchmarks are off by
   default (`FREYA_BUILD_BENCHMARKS`).
 - CI (`.github/workflows/cmake-multi-platform.yml`) builds Ubuntu and Windows in
-  **Debug only**, then runs `ctest`. Linux needs the X11/Wayland dev packages listed
+  **Debug only**, then runs `ctest`. Compiles are cached with ccache
+  (`hendrikmuhs/ccache-action`, one cache per OS). The root `CMakeLists.txt` uses
+  ccache as the compiler launcher when it is on `PATH`, passing the PCH
+  `sloppiness` it needs (ccache >= 4.8). `CMAKE_CXX_SCAN_FOR_MODULES` defaults to
+  `OFF`: nothing uses C++20 modules, and the scan makes compiles uncacheable. Linux needs the X11/Wayland dev packages listed
   in the workflow. macOS, Clang and MSVC are not built.
 - `compile_commands.json` is written to `build/` (`CMAKE_EXPORT_COMPILE_COMMANDS ON`).
 - Validation layers are enabled in Debug and disabled when `NDEBUG` is defined
