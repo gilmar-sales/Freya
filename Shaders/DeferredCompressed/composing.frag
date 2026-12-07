@@ -6,6 +6,7 @@ layout(binding = 1) uniform sampler2D inBloom;
 layout(push_constant) uniform PushConstants {
     float tonemapHdr;    // 1 = ACES+gamma, 0 = LDR passthrough
     float bloomStrength;
+    float fxaaEnabled;
 } pc;
 
 layout(location = 0) in vec2 inTexCoord;
@@ -20,14 +21,49 @@ vec3 ACESFilm(vec3 x) {
     return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
 }
 
-void main() {
-    vec3 color = texture(inScene, inTexCoord).rgb;
-    color += texture(inBloom, inTexCoord).rgb * pc.bloomStrength;
-
+// Evaluate FXAA on the same display-referred color written by the composite.
+vec3 compositeColor(vec2 uv) {
+    vec3 color = textureLod(inScene, uv, 0.0).rgb;
+    color += textureLod(inBloom, uv, 0.0).rgb * pc.bloomStrength;
     if (pc.tonemapHdr > 0.5) {
-        color = ACESFilm(color);
-        color = pow(color, vec3(1.0 / 2.2));
+        color = pow(ACESFilm(color), vec3(1.0 / 2.2));
+    }
+    return color;
+}
+
+float luma(vec3 color) {
+    return dot(color, vec3(0.299, 0.587, 0.114));
+}
+
+void main() {
+    vec3 center = compositeColor(inTexCoord);
+    if (pc.fxaaEnabled < 0.5) {
+        outColor = vec4(center, 1.0);
+        return;
     }
 
-    outColor = vec4(color, 1.0);
+    vec2 pixel = 1.0 / vec2(textureSize(inScene, 0));
+    float m = luma(center);
+    float nw = luma(compositeColor(inTexCoord + vec2(-1.0, -1.0) * pixel));
+    float ne = luma(compositeColor(inTexCoord + vec2( 1.0, -1.0) * pixel));
+    float sw = luma(compositeColor(inTexCoord + vec2(-1.0,  1.0) * pixel));
+    float se = luma(compositeColor(inTexCoord + vec2( 1.0,  1.0) * pixel));
+    float minLuma = min(m, min(min(nw, ne), min(sw, se)));
+    float maxLuma = max(m, max(max(nw, ne), max(sw, se)));
+    if (maxLuma - minLuma < max(0.0312, maxLuma * 0.125)) {
+        outColor = vec4(center, 1.0);
+        return;
+    }
+
+    vec2 direction = vec2(-((nw + ne) - (sw + se)),
+                           (nw + sw) - (ne + se));
+    float reduce = max((nw + ne + sw + se) * (0.25 / 8.0), 1.0 / 128.0);
+    direction = clamp(direction / (min(abs(direction.x), abs(direction.y)) + reduce),
+                      vec2(-8.0), vec2(8.0)) * pixel;
+    vec3 a = 0.5 * (compositeColor(inTexCoord + direction * (1.0 / 3.0 - 0.5)) +
+                    compositeColor(inTexCoord + direction * (2.0 / 3.0 - 0.5)));
+    vec3 b = a * 0.5 + 0.25 * (compositeColor(inTexCoord - direction * 0.5) +
+                                compositeColor(inTexCoord + direction * 0.5));
+    float bLuma = luma(b);
+    outColor = vec4(bLuma < minLuma || bLuma > maxLuma ? a : b, 1.0);
 }

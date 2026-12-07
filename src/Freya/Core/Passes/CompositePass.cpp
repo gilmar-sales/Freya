@@ -108,7 +108,12 @@ namespace FREYA_NAMESPACE
         {
             float tonemapHdr;
             float bloomStrength;
-        } push { tonemapHdr, mFreyaOptions->bloomStrength };
+            float fxaaEnabled;
+        } push { tonemapHdr, mFreyaOptions->bloomStrength,
+                 HasFlag(mFreyaOptions->renderFlags, RenderFlags::Fxaa) &&
+                         tonemapHdr > 0.5f
+                     ? 1.0f
+                     : 0.0f };
         commandBuffer.pushConstants(
             mPipelineLayout, vk::ShaderStageFlagBits::eFragment, 0,
             sizeof(Push), &push);

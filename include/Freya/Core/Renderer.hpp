@@ -86,6 +86,9 @@ namespace FREYA_NAMESPACE
         void                       SetBloomQuality(BloomQuality quality);
         [[nodiscard]] BloomQuality GetBloomQuality() const;
 
+        void               SetFxaaEnabled(bool enabled);
+        [[nodiscard]] bool IsFxaaEnabled() const;
+
         [[nodiscard]] WindowFlags GetVSyncFlags() const;
         [[nodiscard]] bool        GetVSync() const;
         void                      SetVSync(bool enabled);

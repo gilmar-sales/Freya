@@ -11,7 +11,8 @@ Vulkan device / swapchain / pass builders are internal (`src/Freya/`).
     freya.WithOptions([](fra::FreyaOptionsBuilder& o) {
         o.SetTitle("My App")
          .SetShaderRoot("./Resources/Shaders")
-         .SetEnableBloom(true);
+         .SetEnableBloom(true)
+         .SetEnableFxaa(true);
     });
 })
 ```

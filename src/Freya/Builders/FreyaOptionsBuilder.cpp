@@ -389,6 +389,12 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
+    FreyaOptionsBuilder& FreyaOptionsBuilder::SetEnableFxaa(bool enable)
+    {
+        SetFlag(mFreyaOptions->renderFlags, RenderFlags::Fxaa, enable);
+        return *this;
+    }
+
     FreyaOptionsBuilder& FreyaOptionsBuilder::SetMeshLodPixelRef(float pixels)
     {
         mFreyaOptions->meshLodPixelRef = std::max(1.0f, pixels);

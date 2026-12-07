@@ -257,6 +257,10 @@ namespace FreyaExamples
                     renderer.SetBloomQuality(
                         static_cast<fra::BloomQuality>(bloom));
 
+                bool fxaa = renderer.IsFxaaEnabled();
+                if (ui.Checkbox("FXAA", &fxaa))
+                    renderer.SetFxaaEnabled(fxaa);
+
                 // Defer SetVSync: rebuilding the swapchain mid-frame (open
                 // CB / stale image index / new framebuffer count) aborts.
                 bool vsync =
@@ -266,7 +270,7 @@ namespace FreyaExamples
                     mPendingVSync      = true;
                     mPendingVSyncValue = vsync;
                 }
-                contentH += 4 * 58.f + kRowH;
+                contentH += 4 * 58.f + 2 * kRowH;
             }
 
             // ---- Lights -------------------------------------------------

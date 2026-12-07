@@ -125,6 +125,16 @@ namespace FREYA_NAMESPACE
         return mImpl->mBloomQuality;
     }
 
+    void Renderer::SetFxaaEnabled(const bool enabled)
+    {
+        SetFlag(mImpl->mFreyaOptions->renderFlags, RenderFlags::Fxaa, enabled);
+    }
+
+    bool Renderer::IsFxaaEnabled() const
+    {
+        return HasFlag(mImpl->mFreyaOptions->renderFlags, RenderFlags::Fxaa);
+    }
+
     bool Renderer::GetVSync() const
     {
         return HasFlag(mImpl->mFreyaOptions->windowFlags, WindowFlags::VSync);

@@ -90,7 +90,7 @@ namespace FREYA_NAMESPACE
         auto pushRange = vk::PushConstantRange()
                              .setStageFlags(vk::ShaderStageFlagBits::eFragment)
                              .setOffset(0)
-                             .setSize(sizeof(float) * 2);
+                             .setSize(sizeof(float) * 3);
 
         auto pipelineLayoutInfo =
             vk::PipelineLayoutCreateInfo()

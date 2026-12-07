@@ -129,7 +129,8 @@ namespace FREYA_NAMESPACE
         /// No effect: the directional shadow mask was replaced by the
         /// virtual shadow map. Kept for source compatibility.
         ShadowMask = 16u,
-        ReverseZ   = 32u
+        ReverseZ   = 32u,
+        Fxaa       = 64u
     };
 
     /**

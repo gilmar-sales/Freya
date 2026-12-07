@@ -228,6 +228,8 @@ namespace FREYA_NAMESPACE
 
         FreyaOptionsBuilder& SetEnableBloom(bool enable);
 
+        FreyaOptionsBuilder& SetEnableFxaa(bool enable);
+
         /// Lower = pick coarser mesh LODs sooner (screen diameter in px).
         FreyaOptionsBuilder& SetMeshLodPixelRef(float pixels);
 

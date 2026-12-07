@@ -8,7 +8,7 @@ deferred stack without forking the renderer.
 | Area | Mechanism |
 |------|-----------|
 | Window / lighting / shadows | `FreyaOptions` / `FreyaOptionsBuilder` |
-| Post features | `SetEnableShadows` / `SetEnableSsao` / `SetEnableBloom` |
+| Post features | `SetEnableShadows` / `SetEnableSsao` / `SetEnableBloom` / `SetEnableFxaa` |
 | SPIR-V root | `SetShaderRoot("./Resources/Shaders")` |
 | Frame graph | `RendererAdvanced::InsertFrameStage` / `ReplaceFrameStage` via `fra::Advanced(*mRenderer)` (`<Freya/Advanced.hpp>`) |
 | Custom post shaders | `PostProcessBuilder` + `BindMaterial` (G-buffer albedo.a IDs) |
