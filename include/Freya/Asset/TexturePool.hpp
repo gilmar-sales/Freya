@@ -53,12 +53,14 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] bool Contains(TextureHandle id) const;
 
         /**
-         * @brief Bindless heap slot for @p id (white=0, black=1, textures at
-         * id+2). Matches MaterialDescriptorResources::TextureHeapIndex.
+         * @brief Bindless heap slot for @p id (white=0, black=1, texture slot
+         * i at i+2). Matches MaterialDescriptorResources::TextureHeapIndex.
+         * Null handles map to the white fallback. The slot is reused after
+         * Destroy, so only read it while the handle is live.
          */
         [[nodiscard]] static std::uint32_t BindlessIndex(TextureHandle id)
         {
-            return id.IsValid() ? id.Id() + 2u : 0u;
+            return id.IsValid() ? id.Index() + 2u : 0u;
         }
 
         void Destroy(TextureHandle id);

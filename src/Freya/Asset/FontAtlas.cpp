@@ -37,7 +37,7 @@ namespace FREYA_NAMESPACE
     {
         if (!mTexture.IsValid())
             return 0;
-        return MaterialDescriptorResources::TextureHeapIndex(mTexture.Id());
+        return MaterialDescriptorResources::TextureHeapIndex(mTexture.Index());
     }
 
     const FontGlyph* FontAtlas::Find(const char32_t codepoint) const

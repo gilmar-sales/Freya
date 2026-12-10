@@ -15,7 +15,7 @@ namespace FREYA_NAMESPACE
     {
         FontAtlas atlas;
         // Fake-valid handle: engaged flag only, never touches the GPU.
-        atlas.mTexture = TextureHandle { 7 };
+        atlas.mTexture = TextureHandle(7, 1);
         FontGlyph glyph {};
         glyph.advance    = 0.5f;
         glyph.planeRight = 1.f;

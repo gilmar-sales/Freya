@@ -5,7 +5,8 @@
 #include "Freya/Asset/MeshPoolGpu.hpp"
 #include "Freya/Asset/TexturePool.hpp"
 #include "Freya/Builders/BufferBuilder.hpp"
-#include "Freya/Containers/MeshSet.hpp"
+#include "Freya/Containers/SlotMap.hpp"
+#include "Freya/Containers/SlotRecycleQueue.hpp"
 #include "Freya/Core/SpinLock.hpp"
 #include "Freya/Core/Vulkan/Buffer.hpp"
 #include "Freya/Core/Vulkan/CommandPool.hpp"
@@ -72,7 +73,6 @@ namespace FREYA_NAMESPACE
 
         std::vector<skr::Arc<Buffer>> stagingBuffers;
         SpinLock                      stagingLock;
-        std::uint32_t                 nextId = 0;
 
         skr::Arc<Buffer> vertexBuffer;
         std::uint32_t    vertexOffset = 0;
@@ -80,9 +80,14 @@ namespace FREYA_NAMESPACE
         skr::Arc<Buffer> indexBuffer;
         std::uint32_t    indexOffset = 0;
 
-        MeshSet                  meshes;
-        std::vector<MeshLodInfo> meshLods;
-        SpinLock                 meshLock;
+        // Guards `meshes`, `meshLods` and recycled-slot draining.
+        SpinLock lock;
+        // Slot index is the GPU mesh index (MeshInfo table, draw meshId).
+        SlotMap<Mesh, MeshHandle> meshes { "MeshPool: mesh slots", 0 };
+        std::vector<MeshLodInfo>  meshLods;
+        // Released mesh slots wait until the device retires draws that may
+        // still read the old MeshInfo.
+        skr::Arc<SlotRecycleQueue> recycled = skr::MakeArc<SlotRecycleQueue>();
 
         Impl(skr::Arc<Device> inDevice,
              skr::Arc<PhysicalDevice>
@@ -100,7 +105,7 @@ namespace FREYA_NAMESPACE
             transferPool(std::move(inTransferPool)),
             logger(std::move(inLogger)),
             materialPool(std::move(inMaterialPool)),
-            texturePool(std::move(inTexturePool)), meshes(4096)
+            texturePool(std::move(inTexturePool))
         {
             stagingBuffers.reserve(64);
             // Filled only through staging copies: keep them in VRAM.
@@ -182,10 +187,10 @@ namespace FREYA_NAMESPACE
             buffer = std::move(newBuffer);
         }
 
-        std::uint32_t createMesh(const std::vector<Vertex>& vertices,
-                                 std::span<const std::vector<std::uint32_t>>
-                                            lodIndexSetsIn,
-                                 const bool inflateAabb = false)
+        MeshHandle createMesh(const std::vector<Vertex>& vertices,
+                              std::span<const std::vector<std::uint32_t>>
+                                         lodIndexSetsIn,
+                              const bool inflateAabb = false)
         {
             SpinLockGuard stagingGuard { stagingLock };
             std::vector<std::vector<std::uint32_t>> lodIndexSets;
@@ -335,29 +340,31 @@ namespace FREYA_NAMESPACE
                 .aabbMin  = aabbMin,
                 .aabbMax  = aabbMax,
                 .skinned  = inflateAabb,
-                .id       = nextId++,
             };
 
-            meshes.insert(mesh);
+            const auto handle = [&] {
+                SpinLockGuard guard(lock);
+                return meshes.Insert(mesh);
+            }();
             vertexOffset += vertexMemorySize;
             indexOffset = runningIndexOffset;
-            return mesh.id;
+            return handle;
         }
 
-        std::uint32_t createMesh(const std::vector<Vertex>&        vertices,
-                                 const std::vector<std::uint32_t>& indicesIn,
-                                 const MeshLodBuildOptions&        lodOptions,
-                                 const bool inflateAabb = false)
+        MeshHandle createMesh(const std::vector<Vertex>&        vertices,
+                              const std::vector<std::uint32_t>& indicesIn,
+                              const MeshLodBuildOptions&        lodOptions,
+                              const bool inflateAabb = false)
         {
             const auto lods =
                 BuildMeshLodIndexSets(vertices, indicesIn, lodOptions);
             return createMesh(vertices, lods, inflateAabb);
         }
 
-        std::uint32_t processMesh(const aiMesh*  mesh,
-                                  const aiScene* scene,
-                                  bool           bakeMaterialDiffuse,
-                                  const MeshLodBuildOptions& lodOptions)
+        MeshHandle processMesh(const aiMesh*              mesh,
+                               const aiScene*             scene,
+                               bool                       bakeMaterialDiffuse,
+                               const MeshLodBuildOptions& lodOptions)
         {
             std::vector<Vertex>        vertices;
             std::vector<std::uint32_t> indices;
@@ -764,8 +771,7 @@ namespace FREYA_NAMESPACE
                 [&](const aiMesh* mesh, const MaterialHandle material) {
                     const auto meshId = processMesh(
                         mesh, scene, /*bakeMaterialDiffuse*/ false, lodOptions);
-                    submeshes.push_back(
-                        ModelSubmesh { MeshHandle { meshId }, material });
+                    submeshes.push_back(ModelSubmesh { meshId, material });
                 });
 
             logger->LogTrace("Loaded {} submesh(es) from {}", submeshes.size(),
@@ -916,7 +922,7 @@ namespace FREYA_NAMESPACE
                                      nameToIndex, skeleton);
         }
 
-        std::uint32_t processSkinnedMesh(
+        MeshHandle processSkinnedMesh(
             const aiMesh* mesh, const aiScene* scene,
             const std::unordered_map<std::string, std::uint32_t>& nameToIndex,
             const MeshLodBuildOptions&                            lodOptions)
@@ -1012,8 +1018,7 @@ namespace FREYA_NAMESPACE
                 const auto material =
                     matIndex < materials.size() ? materials[matIndex]
                                                 : MaterialHandle {};
-                submeshes.push_back(
-                    ModelSubmesh { MeshHandle { meshId }, material });
+                submeshes.push_back(ModelSubmesh { meshId, material });
             }
             for (unsigned int i = 0; i < node->mNumChildren; ++i)
                 processSkinnedNode(submeshes, node->mChildren[i], scene,
@@ -1131,28 +1136,37 @@ namespace FREYA_NAMESPACE
             cb.bindIndexBuffer(indexBuffer->Get(), 0, vk::IndexType::eUint32);
         }
 
-        void draw(const skr::Arc<CommandPool>& commandPool,
-                  std::uint32_t                meshId)
+        void draw(const skr::Arc<CommandPool>& commandPool, MeshHandle meshId)
         {
-            const auto* mesh = meshes.find(meshId);
-            if (mesh == nullptr)
-                return;
+            Mesh mesh {};
+            {
+                SpinLockGuard guard(lock);
+                const auto*   found = meshes.Find(meshId);
+                if (found == nullptr)
+                    return;
+                mesh = *found;
+            }
             bindGeometry(commandPool);
             commandPool->GetCommandBuffer().drawIndexed(
-                mesh->indexCount, 1, mesh->firstIndex, mesh->vertexOffset, 0);
+                mesh.indexCount, 1, mesh.firstIndex, mesh.vertexOffset, 0);
         }
 
         void drawInstanced(const skr::Arc<CommandPool>& commandPool,
-                           std::uint32_t meshId, size_t instanceCount,
+                           MeshHandle meshId, size_t instanceCount,
                            size_t firstInstance)
         {
-            const auto* mesh = meshes.find(meshId);
-            if (mesh == nullptr)
-                return;
+            Mesh mesh {};
+            {
+                SpinLockGuard guard(lock);
+                const auto*   found = meshes.Find(meshId);
+                if (found == nullptr)
+                    return;
+                mesh = *found;
+            }
             bindGeometry(commandPool);
             commandPool->GetCommandBuffer().drawIndexed(
-                mesh->indexCount, instanceCount, mesh->firstIndex,
-                mesh->vertexOffset, firstInstance);
+                mesh.indexCount, instanceCount, mesh.firstIndex,
+                mesh.vertexOffset, firstInstance);
         }
     };
 
@@ -1215,17 +1229,21 @@ namespace FREYA_NAMESPACE
 
     bool MeshPool::Contains(const MeshHandle mesh) const
     {
-        return mesh.IsValid() && mImpl->meshes.contains(mesh.Id());
+        SpinLockGuard guard(mImpl->lock);
+        return mImpl->meshes.Contains(mesh);
     }
 
     const Mesh& MeshPool::GetMesh(const MeshHandle mesh) const
     {
-        return mImpl->meshes.atId(mesh.Id());
+        SpinLockGuard guard(mImpl->lock);
+        // Reference valid until the next mesh creation or destruction.
+        return *mImpl->meshes.Find(mesh);
     }
 
     std::uint32_t MeshPool::GetMeshCount() const
     {
-        return static_cast<std::uint32_t>(mImpl->meshes.size());
+        SpinLockGuard guard(mImpl->lock);
+        return mImpl->meshes.Size();
     }
 
     void MeshPool::BindGeometry(const skr::Arc<CommandPool>& commandPool) const
@@ -1248,7 +1266,7 @@ namespace FREYA_NAMESPACE
     {
         if (!mesh.IsValid())
             return;
-        mImpl->draw(commandPool, mesh.Id());
+        mImpl->draw(commandPool, mesh);
     }
 
     void MeshPool::DrawInstanced(const skr::Arc<CommandPool>& commandPool,
@@ -1257,39 +1275,40 @@ namespace FREYA_NAMESPACE
     {
         if (!mesh.IsValid())
             return;
-        mImpl->drawInstanced(commandPool, mesh.Id(), instanceCount,
-                             firstInstance);
+        mImpl->drawInstanced(commandPool, mesh, instanceCount, firstInstance);
     }
 
     void MeshPool::Destroy(const MeshHandle mesh)
     {
-        if (!mesh.IsValid() || !mImpl->meshes.contains(mesh.Id()))
-            return;
-        mImpl->meshes.remove(Mesh { .id = mesh.Id() });
-        mImpl->logger->LogTrace("MeshPool::Destroy id={} (geometry retained)",
-                                mesh.Id());
+        auto& i = *mImpl;
+        {
+            SpinLockGuard guard(i.lock);
+            if (!i.meshes.Release(mesh))
+                return;
+        }
+        // Geometry stays in the mega buffers; only the record is recycled.
+        const auto queue = i.recycled;
+        const auto index = mesh.Index();
+        i.device->Retire([queue, index] { queue->Push(index); });
+        i.logger->LogTrace("MeshPool::Destroy id={} (geometry retained)",
+                           mesh.Index());
     }
 
     void MeshPoolGpuAccess::FillMeshInfos(const MeshPool&        pool,
                                           std::vector<MeshInfo>& out)
     {
-        std::uint32_t maxId = 0;
+        auto&         impl = *pool.mImpl;
+        SpinLockGuard guard(impl.lock);
 
-        for (const auto& mesh : pool.mImpl->meshes.getDense())
-            maxId = std::max(maxId, mesh.id);
-
-        const auto live = pool.mImpl->meshes.getDense();
-        out.assign(live.empty() ? 0 : maxId + 1, MeshInfo {});
-
-        for (const auto& mesh : live)
-        {
-            out[mesh.id] = MeshInfo {
+        out.assign(impl.meshes.SlotCount(), MeshInfo {});
+        impl.meshes.ForEach([&](MeshHandle handle, const Mesh& mesh) {
+            out[handle.Index()] = MeshInfo {
                 .lodCount = mesh.lodCount,
                 .lodBase  = mesh.lodBase,
                 .aabbMin  = glm::vec4(mesh.aabbMin, 0.0f),
                 .aabbMax  = glm::vec4(mesh.aabbMax, 0.0f),
             };
-        }
+        });
     }
 
     void MeshPoolGpuAccess::FillMeshLods(const MeshPool&           pool,

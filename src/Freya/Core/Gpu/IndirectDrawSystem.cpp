@@ -600,7 +600,7 @@ namespace FREYA_NAMESPACE
         const auto isDoubleSided = [&](const SceneInstanceUpload& up) {
             const auto& s = up.transform.scale;
             return (s.x * s.y * s.z) < 0.0f ||
-                   mMaterials->IsDoubleSided(up.material.Id());
+                   mMaterials->IsDoubleSided(up.material.Index());
         };
 
         const auto UploadSortKeyLess =
@@ -691,8 +691,8 @@ namespace FREYA_NAMESPACE
 
                             mSceneInstances[dst] = SceneInstance {
                                 .model       = glm::mat4(1.0f),
-                                .meshId      = src.mesh.Id(),
-                                .materialId  = src.material.Id(),
+                                .meshId      = src.mesh.Index(),
+                                .materialId  = src.material.Index(),
                                 .entityId    = src.entityId,
                                 .flags       = flags,
                                 .techniqueId = techniqueId,
@@ -805,9 +805,8 @@ namespace FREYA_NAMESPACE
 
         for (const auto& request : requests)
         {
-            const auto list =
-                listIndex(request.techniqueFilter);
-            const auto bit = 1u << list;
+            const auto list = listIndex(request.techniqueFilter);
+            const auto bit  = 1u << list;
             if ((usedLists & bit) != 0)
             {
                 recordCullBatch(std::span(batch.data(), batchSize));

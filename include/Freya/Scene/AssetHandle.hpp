@@ -2,6 +2,7 @@
 
 #include "Freya/Config.hpp"
 
+#include <compare>
 #include <cstdint>
 #include <functional>
 
@@ -18,12 +19,15 @@ namespace FREYA_NAMESPACE
     };
 
     /**
-     * @brief Typed opaque asset id (pool index). Default-constructed is null.
+     * @brief Typed asset handle: pool slot index plus generation.
      *
-     * Pool ids may be 0; validity is an engaged flag, not "id != 0".
-     * IDs are monotonic and never reused within a pool run, so a destroyed
-     * handle never aliases a later asset. Always check Contains() before
-     * dereferencing a handle that may have been destroyed.
+     * A default-constructed handle is null (generation 0). A handle becomes
+     * stale when its asset is destroyed: the slot's generation advances, so
+     * pool lookups with the old handle fail even if the index was reused.
+     * Index() is the pool slot and the GPU-side index; it is reused, so never
+     * store it as a persistent key. Compare and store whole handles.
+     *
+     * Layout: 32-bit index + 32-bit generation (8 bytes).
      */
     template <typename Tag>
     class AssetHandle
@@ -31,33 +35,41 @@ namespace FREYA_NAMESPACE
       public:
         constexpr AssetHandle() = default;
 
-        constexpr explicit AssetHandle(std::uint32_t id) : mId(id), mValid(true)
+        /// Constructed only by pools; generation 0 is reserved for null.
+        constexpr AssetHandle(std::uint32_t index, std::uint32_t generation) :
+            mIndex(index), mGeneration(generation)
         {
         }
 
-        [[nodiscard]] constexpr std::uint32_t Id() const { return mId; }
+        [[nodiscard]] constexpr std::uint32_t Index() const { return mIndex; }
 
-        [[nodiscard]] constexpr bool IsValid() const { return mValid; }
+        [[nodiscard]] constexpr std::uint32_t Generation() const
+        {
+            return mGeneration;
+        }
+
+        [[nodiscard]] constexpr bool IsValid() const
+        {
+            return mGeneration != 0;
+        }
 
         constexpr explicit operator bool() const { return IsValid(); }
 
         constexpr auto operator<=>(const AssetHandle& other) const
         {
-            if (mValid != other.mValid)
-                return mValid <=> other.mValid;
-            return mId <=> other.mId;
+            if (auto c = mGeneration <=> other.mGeneration; c != 0)
+                return c;
+            return mIndex <=> other.mIndex;
         }
 
         constexpr bool operator==(const AssetHandle& other) const
         {
-            if (!mValid && !other.mValid)
-                return true;
-            return mValid == other.mValid && mId == other.mId;
+            return mIndex == other.mIndex && mGeneration == other.mGeneration;
         }
 
       private:
-        std::uint32_t mId    = 0;
-        bool          mValid = false;
+        std::uint32_t mIndex      = 0;
+        std::uint32_t mGeneration = 0;
     };
 
     using MeshHandle     = AssetHandle<MeshTag>;
@@ -74,6 +86,8 @@ struct std::hash<FREYA_NAMESPACE::AssetHandle<Tag>>
     {
         if (!h.IsValid())
             return 0;
-        return std::hash<std::uint32_t> {}(h.Id()) * 2 + 1;
+        const auto packed =
+            (static_cast<std::uint64_t>(h.Generation()) << 32) | h.Index();
+        return std::hash<std::uint64_t> {}(packed);
     }
 };

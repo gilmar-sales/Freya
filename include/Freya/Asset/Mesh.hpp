@@ -17,10 +17,6 @@ namespace FREYA_NAMESPACE
      */
     struct Mesh
     {
-        operator size_t() const { return id; }
-
-        auto operator<=>(const Mesh& other) const { return id <=> other.id; }
-
         std::uint32_t vertexBufferOffset = 0; ///< Byte offset in mega VBO
         std::uint32_t indexBufferOffset  = 0; ///< Byte offset of LOD0 indices
         std::uint32_t firstIndex         = 0; ///< LOD0 index units for MDI
@@ -33,8 +29,6 @@ namespace FREYA_NAMESPACE
         glm::vec3 aabbMax { 0.0f };
         /// True when AABBs were inflated for skinned cull conservatism.
         bool skinned = false;
-
-        std::uint32_t id = 0;
     };
 
     /**

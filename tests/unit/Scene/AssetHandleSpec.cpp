@@ -5,34 +5,49 @@
 #include <type_traits>
 #include <unordered_set>
 
-TEST(AssetHandle, NullDiffersFromEngagedZero)
+TEST(AssetHandle, DefaultIsNullAndGenerationZeroIsNull)
 {
     constexpr fra::MeshHandle null;
-    constexpr fra::MeshHandle zero(0);
+    constexpr fra::MeshHandle zeroIndexLive(0, 1);
+    constexpr fra::MeshHandle zeroGenerationNull(0, 0);
     static_assert(!null.IsValid());
-    static_assert(zero.IsValid());
-    static_assert(null != zero);
+    static_assert(zeroIndexLive.IsValid());
+    static_assert(!zeroGenerationNull.IsValid());
     EXPECT_FALSE(static_cast<bool>(null));
-    EXPECT_TRUE(static_cast<bool>(zero));
-    EXPECT_EQ(zero.Id(), 0u);
+    EXPECT_TRUE(static_cast<bool>(zeroIndexLive));
+    EXPECT_EQ(zeroIndexLive.Index(), 0u);
+    EXPECT_EQ(zeroIndexLive.Generation(), 1u);
 }
 
-TEST(AssetHandle, EqualityOrderingAndHashRespectValidityAndId)
+TEST(AssetHandle, EqualityRequiresSameIndexAndGeneration)
 {
-    const fra::MeshHandle null;
-    const fra::MeshHandle zero(0);
-    const fra::MeshHandle one(1);
-    EXPECT_EQ(null, fra::MeshHandle {});
-    EXPECT_EQ(one, fra::MeshHandle(1));
-    EXPECT_LT(null, zero);
-    EXPECT_LT(zero, one);
-    std::unordered_set<fra::MeshHandle> handles { null, zero, one,
-                                                  fra::MeshHandle(1) };
-    EXPECT_EQ(handles.size(), 3u);
-    EXPECT_TRUE(handles.contains(null));
-    EXPECT_TRUE(handles.contains(zero));
-    EXPECT_EQ(std::hash<fra::MeshHandle> {}(one),
-              std::hash<fra::MeshHandle> {}(fra::MeshHandle(1)));
+    const fra::MeshHandle a(5, 1);
+    const fra::MeshHandle sameSlotNewGeneration(5, 2);
+    const fra::MeshHandle otherSlot(6, 1);
+    EXPECT_EQ(a, fra::MeshHandle(5, 1));
+    EXPECT_NE(a, sameSlotNewGeneration);
+    EXPECT_NE(a, otherSlot);
+    EXPECT_NE(a, fra::MeshHandle {});
+}
+
+TEST(AssetHandle, HashAndSetDistinguishReusedSlots)
+{
+    const fra::MeshHandle               stale(5, 1);
+    const fra::MeshHandle               reused(5, 2);
+    std::unordered_set<fra::MeshHandle> handles { stale, reused,
+                                                  fra::MeshHandle(5, 1) };
+    EXPECT_EQ(handles.size(), 2u);
+    EXPECT_TRUE(handles.contains(stale));
+    EXPECT_TRUE(handles.contains(reused));
+    EXPECT_EQ(std::hash<fra::MeshHandle> {}(stale),
+              std::hash<fra::MeshHandle> {}(fra::MeshHandle(5, 1)));
+}
+
+TEST(AssetHandle, LayoutIsEightBytes)
+{
+    static_assert(sizeof(fra::MeshHandle) == 8);
+    static_assert(sizeof(fra::TextureHandle) == 8);
+    SUCCEED();
 }
 
 TEST(AssetHandle, TagsPreventAccidentalCrossPoolConversions)

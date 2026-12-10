@@ -445,33 +445,33 @@ class MainApp final : public fra::AbstractApplication
 
         if (mCellEffect)
         {
-            mCellEffect->BindMaterial(mEyeMaterial.Id());
-            mCellEffect->BindMaterial(mBodyBMaterial.Id());
-            mCellEffect->BindMaterial(mBodyAMaterial.Id());
+            mCellEffect->BindMaterial(mEyeMaterial.Index());
+            mCellEffect->BindMaterial(mBodyBMaterial.Index());
+            mCellEffect->BindMaterial(mBodyAMaterial.Index());
         }
         if (mHeatEffect)
         {
-            mHeatEffect->BindMaterial(mEyeMaterial.Id());
-            mHeatEffect->BindMaterial(mBodyBMaterial.Id());
-            mHeatEffect->BindMaterial(mBodyAMaterial.Id());
+            mHeatEffect->BindMaterial(mEyeMaterial.Index());
+            mHeatEffect->BindMaterial(mBodyBMaterial.Index());
+            mHeatEffect->BindMaterial(mBodyAMaterial.Index());
         }
         if (mOutlineEffect)
         {
-            mOutlineEffect->BindMaterial(mEyeMaterial.Id());
-            mOutlineEffect->BindMaterial(mBodyBMaterial.Id());
-            mOutlineEffect->BindMaterial(mBodyAMaterial.Id());
+            mOutlineEffect->BindMaterial(mEyeMaterial.Index());
+            mOutlineEffect->BindMaterial(mBodyBMaterial.Index());
+            mOutlineEffect->BindMaterial(mBodyAMaterial.Index());
         }
         if (mGlowEffect)
         {
-            mGlowEffect->BindMaterial(mEyeMaterial.Id());
-            mGlowEffect->BindMaterial(mBodyBMaterial.Id());
-            mGlowEffect->BindMaterial(mBodyAMaterial.Id());
+            mGlowEffect->BindMaterial(mEyeMaterial.Index());
+            mGlowEffect->BindMaterial(mBodyBMaterial.Index());
+            mGlowEffect->BindMaterial(mBodyAMaterial.Index());
         }
         if (mMuGlowEffect)
         {
-            mMuGlowEffect->BindMaterial(mEyeMaterial.Id());
-            mMuGlowEffect->BindMaterial(mBodyBMaterial.Id());
-            mMuGlowEffect->BindMaterial(mBodyAMaterial.Id());
+            mMuGlowEffect->BindMaterial(mEyeMaterial.Index());
+            mMuGlowEffect->BindMaterial(mBodyBMaterial.Index());
+            mMuGlowEffect->BindMaterial(mBodyAMaterial.Index());
         }
 
         // Opt-in mesh LODs (shared verts/UVs); cull picks LOD by screen size.

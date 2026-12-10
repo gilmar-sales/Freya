@@ -99,10 +99,7 @@ namespace FREYA_NAMESPACE
      */
     struct Material
     {
-        operator std::uint32_t() const { return id; }
-
         MaterialCreateInfo createInfo;
-        std::uint32_t      id;
     };
 
 } // namespace FREYA_NAMESPACE

@@ -39,15 +39,15 @@ namespace FREYA_NAMESPACE
         void EndSceneInstances();
 
         [[deprecated("Use Scene::Upload or Begin/Upload/EndSceneInstances")]]
-        void Draw(std::uint32_t      meshId,
-                  std::uint32_t      materialId,
+        void Draw(MeshHandle         meshId,
+                  MaterialHandle     materialId,
                   std::uint32_t      entityId = kPickMissId,
                   SceneInstanceFlags flags = SceneInstanceFlags::CastShadows);
 
         [[deprecated("Use Scene::Upload or Begin/Upload/EndSceneInstances")]]
         void DrawInstanced(
-            std::uint32_t      meshId,
-            std::uint32_t      materialId,
+            MeshHandle         meshId,
+            MaterialHandle     materialId,
             size_t             instanceCount,
             size_t             firstInstance = 0,
             SceneInstanceFlags flags         = SceneInstanceFlags::CastShadows,

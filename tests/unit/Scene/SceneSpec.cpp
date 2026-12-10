@@ -10,8 +10,8 @@ TEST(Scene, AddPreservesInstanceMetadataAndCountsLiveEntries)
     fra::Scene scene;
     EXPECT_EQ(scene.Size(), 0u);
     fra::Scene::Instance instance;
-    instance.mesh        = fra::MeshHandle(0);
-    instance.material    = fra::MaterialHandle(3);
+    instance.mesh        = fra::MeshHandle(0, 1);
+    instance.material    = fra::MaterialHandle(3, 1);
     instance.entityId    = 42;
     instance.techniqueId = 2;
     instance.boneOffset  = 10;

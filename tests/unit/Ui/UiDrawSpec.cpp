@@ -386,7 +386,7 @@ TEST(UiDraw, ImageTextureHandleConcurrentWithSnapshot)
     // Static / snapshot handles share the same bindless Image path as live
     // RTs — workers may enqueue while Snapshot runs.
     fra::UiDraw              draw(4096);
-    const fra::TextureHandle portrait { 7 }; // pretend snapshot id
+    const fra::TextureHandle portrait(7, 1); // pretend snapshot handle
 
     std::atomic<bool> stop { false };
     std::thread       producer([&] {

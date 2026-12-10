@@ -1486,8 +1486,8 @@ namespace FREYA_NAMESPACE
         buffer->Bind(mCommandPool);
     }
 
-    void Renderer::Impl::Draw(const std::uint32_t      meshId,
-                              const std::uint32_t      materialId,
+    void Renderer::Impl::Draw(const MeshHandle         meshId,
+                              const MaterialHandle     materialId,
                               const std::uint32_t      entityId,
                               const SceneInstanceFlags flags)
     {
@@ -1495,8 +1495,8 @@ namespace FREYA_NAMESPACE
         mLegacyFlushed = false;
     }
 
-    void Renderer::Impl::DrawInstanced(const std::uint32_t      meshId,
-                                       const std::uint32_t      materialId,
+    void Renderer::Impl::DrawInstanced(const MeshHandle         meshId,
+                                       const MaterialHandle     materialId,
                                        const size_t             instanceCount,
                                        const size_t             firstInstance,
                                        const SceneInstanceFlags flags,
@@ -1533,8 +1533,8 @@ namespace FREYA_NAMESPACE
             {
                 const auto          instanceIndex = cmd.firstInstance + i;
                 SceneInstanceUpload upload {};
-                upload.mesh        = MeshHandle { cmd.meshId };
-                upload.material    = MaterialHandle { cmd.materialId };
+                upload.mesh        = cmd.meshId;
+                upload.material    = cmd.materialId;
                 upload.entityId    = cmd.entityId;
                 upload.techniqueId = 0;
                 upload.flags       = MakeSceneInstanceFlags(cmd.flags);
@@ -1595,7 +1595,6 @@ namespace FREYA_NAMESPACE
         mIndirectDraw->ExecuteDraws(
             bindMaterials, GetActivePipelineLayout(), techniqueFilter, culling);
     }
-
 
     void Renderer::Impl::ExecutePickDrawCommands()
     {

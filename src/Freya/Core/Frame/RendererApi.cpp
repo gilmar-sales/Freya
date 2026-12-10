@@ -206,8 +206,8 @@ namespace FREYA_NAMESPACE
         mImpl->UploadBoneMatrices(bones);
     }
 
-    void Renderer::UploadBoneMatrices(const std::uint32_t boneOffset,
-                                      const std::span<const glm::mat4> bones)
+    void Renderer::UploadBoneMatrices(
+        const std::uint32_t boneOffset, const std::span<const glm::mat4> bones)
     {
         mImpl->UploadBoneMatrices(boneOffset, bones);
     }
@@ -359,8 +359,8 @@ namespace FREYA_NAMESPACE
         mRenderer.EndSceneInstances();
     }
 
-    void RendererAdvanced::Draw(const std::uint32_t      meshId,
-                                const std::uint32_t      materialId,
+    void RendererAdvanced::Draw(const MeshHandle         meshId,
+                                const MaterialHandle     materialId,
                                 const std::uint32_t      entityId,
                                 const SceneInstanceFlags flags)
     {
@@ -368,8 +368,8 @@ namespace FREYA_NAMESPACE
     }
 
     void RendererAdvanced::DrawInstanced(
-        const std::uint32_t      meshId,
-        const std::uint32_t      materialId,
+        const MeshHandle         meshId,
+        const MaterialHandle     materialId,
         const size_t             instanceCount,
         const size_t             firstInstance,
         const SceneInstanceFlags flags,
