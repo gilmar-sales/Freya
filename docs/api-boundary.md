@@ -23,6 +23,13 @@ Treat as **app-stable**:
 - `FreyaOptions` / `FreyaOptionsBuilder`
 - `FreyaExtension::WithOptions`
 - `MeshPool` / `TexturePool` / `MaterialPool` / `MaterialCreateInfo`
+  (including `PreparedModel` with `PrepareModelFromFile` /
+  `PrepareModelFromMemory` / `CommitModel`, `TextureFormat`,
+  `UploadTicket` / `UploadStatus`, `PoolStats`, `GpuMemoryBudget`, and
+  `AssetHandle`-typed handles)
+- `AbstractApplication::SavePipelineCache` and
+  `FreyaOptions::pipelineCacheData` / `pipelineCachePath` (seeded with
+  `FreyaOptionsBuilder::SetPipelineCacheData` / `SetPipelineCachePath`)
 - `AbstractApplication` lifecycle and multi-window API (`CreateWindow`,
   `GetRenderer` / `GetWindowServices`, `GetMainServiceProvider`)
 - `IPlatform` (process-wide window/event backend; default `SdlPlatform`)

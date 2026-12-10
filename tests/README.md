@@ -58,6 +58,21 @@ cmake --build build --parallel --target FreyaGpuTests
 ctest --test-dir build -L integration --output-on-failure
 ```
 
+Algumas áreas dependem de um dispositivo Vulkan real e **não rodam no CI**
+(o CI não tem GPU). Rode-as localmente antes de mudar esses caminhos:
+
+| Área | Testes (`FreyaGpuTests`) |
+| --- | --- |
+| Texturas: BC7/R8, uploads fora de ordem, uploads assíncronos | `TextureStreaming`, `TexturePoolConcurrency` |
+| Importação de modelos (preparar / confirmar, memória) | `ModelImport` |
+| Estatísticas, orçamento de memória e alerta de pressão | `AssetStats` |
+| Pipeline cache (semente e descarte) | `PipelineCache` |
+| Culling, swapchain, nomes de objetos | `GpuCull`, `SwapChainResize`, `AssetDebugNames` |
+
+Para rodar essas áreas, use a seção de integração acima.
+A recriação completa do dispositivo após perda (device lost) ainda não tem
+testes porque não foi implementada.
+
 Ao criar novos testes, mantenha verificações de caminho normal, fronteiras,
 entradas vazias/inválidas e invariantes relevantes. Não substitua resultados
 esperados por chamadas à mesma função que está sendo testada.

@@ -7,6 +7,17 @@ windows / renderers reuse the same mesh, texture, and material IDs. Scene
 state (instances, lights, cull) is per-window — see [Core](core.md)
 multi-window.
 
+## Handles
+
+`MeshHandle`, `TextureHandle` and `MaterialHandle` are `AssetHandle<Tag>`
+values: a 32-bit slot index plus a 32-bit generation. Destroying an asset
+bumps its slot's generation, so a stale handle is rejected by `Contains` and
+by draw calls even after the slot is reused. Handles of different kinds do
+not convert to each other. A default-constructed handle is null.
+
+`Index()` exists for GPU tables (bindless and instance records). It drops the
+generation, so do not keep raw indices across a `Destroy`.
+
 ## MeshPool
 
 ```cpp
@@ -59,6 +70,27 @@ renderer->UploadBoneMatrices(fra::EvaluateSkeletonPose(
 Static meshes leave `Vertex::joints/weights` at defaults and
 `SceneInstanceUpload::boneOffset = fra::kNoSkin`. Skinned draws use a
 second/prev bone palette for motion vectors.
+
+### Two-phase import
+
+`CreateModelFromFile` is `CommitModel(PrepareModelFromFile(path))`. Split the
+two steps when the file read and LOD building should run off the GPU thread:
+
+```cpp
+// Any thread: reads the file, builds vertices and LOD index sets. No GPU
+// objects are created.
+fra::PreparedModel prepared =
+    meshPool->PrepareModelFromFile("./Resources/Models/Helmet.glb");
+
+// GPU thread: creates materials, textures and meshes.
+std::vector<fra::ModelSubmesh> parts =
+    meshPool->CommitModel(std::move(prepared));
+```
+
+`PrepareModelFromMemory(bytes, "glb")` / `CreateModelFromMemory` take an
+in-memory file, with `formatHint` as its extension. Only **embedded**
+textures resolve. External texture paths are skipped with a warning because
+there is no file location to resolve them against.
 
 Draw submission goes through `Scene::Upload` or
 `Begin`/`Upload`/`EndSceneInstances` (preferred) or the legacy `Draw` /
@@ -158,6 +190,93 @@ from `.b`; AO from `occlusion` `.r` or the packed map `.r` when no
 separate occlusion texture is set. `unlit` skips deferred/OIT analytic
 lights (emissive still writes scene color). `doubleSided` is lit on
 back-faces via no-cull G-buffer + flipped N.
+
+## TexturePool formats and streaming
+
+`CreateTexture(format, width, height, mipLevels)` creates an empty texture
+whose levels are filled by `UploadMip` / `UploadMipAsync`. Levels can arrive
+in any order, and each must be exactly `MipByteSize(format, w, h)` bytes.
+
+| Format | Layout |
+|--------|--------|
+| `Rgba8Unorm` | 4 bytes per texel |
+| `R8Unorm` | 1 byte per texel |
+| `Bc5Unorm`, `Bc7Unorm` | 16 bytes per 4x4 block; `textureCompressionBC` must be supported (`SupportsFormat`) |
+
+```cpp
+auto tex = texturePool->CreateTexture(fra::TextureFormat::Bc7Unorm, 1024,
+                                      1024, fra::FullMipChainLength(1024, 1024));
+fra::UploadTicket ticket =
+    texturePool->UploadMipAsync(*tex, 0, data.data(), data.size());
+// Later, from any thread:
+if (ticket.Status() == fra::UploadStatus::Ready) { /* usable */ }
+```
+
+`UploadMipAsync` copies the bytes before it returns, so the caller can free
+its buffer at once. `UploadMip` is the same call followed by `Wait`.
+`CreateTextureFromEncodedMemory` decodes PNG/JPEG bytes in memory and returns
+`nullopt` for data it cannot decode.
+
+## Telemetry and memory budget
+
+```cpp
+fra::PoolStats  textures = texturePool->GetStats();   // live, capacity, bytes
+fra::PoolStats  meshes   = meshPool->GetStats();      // vertex + LOD index bytes
+fra::PoolStats  mats     = materialPool->GetStats();  // count only (gpuBytes = 0)
+std::uint64_t   staging  = texturePool->GetStagingBytes();
+
+fra::GpuMemoryBudget budget = texturePool->GetGpuMemoryBudget();
+
+// Once per frame, on the renderer thread:
+texturePool->SetMemoryPressureCallback(
+    [](const fra::GpuMemoryBudget& b) { /* evict, lower quality, ... */ },
+    /*threshold=*/0.9);
+texturePool->PollMemoryPressure();
+```
+
+`GetStats` walks the live objects, so keep it off per-draw paths.
+`GpuMemoryBudget::estimated` is true when `VK_EXT_memory_budget` is not
+available, so the budget is the driver's estimate. The callback fires once on
+the rising edge (usage reaching the threshold), not on every poll.
+
+Freya does not evict on its own. Releasing an asset with `Destroy` frees its
+GPU memory, and the engine decides what to destroy.
+
+## Thread safety
+
+| API | Contract |
+|-----|----------|
+| `TexturePool::Create*`, `Destroy`, `Contains`, `GetStats`, `GetStagingBytes`, `GetGpuMemoryBudget` | Any thread. Table access is under the pool's lock. |
+| `TexturePool::UploadMip`, `UploadMipAsync`, `UploadTicket::Status` / `Wait` | Any thread. Uploads are serialized by an upload mutex. `Wait` blocks only on the GPU fence. |
+| `MaterialPool::Create`, `Destroy`, `GetCreateInfo`, `GetStats` | Any thread. Table access is under the pool's lock. The returned reference is valid until the next mutation. |
+| `MeshPool::CreateMesh`, `Destroy`, `GetMesh`, `GetStats` | Table access is under the pool's lock. Creation uploads through the transfer queue, so call it from the GPU thread. |
+| `MeshPool::PrepareModelFromFile`, `PrepareModelFromMemory` | Any thread. Reads only the file or bytes and builds CPU data. |
+| `MeshPool::CommitModel`, `CreateModelFromFile`, `CreateModelFromMemory` | GPU thread. Creates materials, textures and meshes. |
+| `TexturePool::SetMemoryPressureCallback`, `PollMemoryPressure` | Renderer thread only. |
+| Pipeline creation in the passes, `AbstractApplication::SavePipelineCache` | Main or renderer thread. The `VkPipelineCache` is externally synchronized by the Vulkan spec. |
+
+`TexturePoolConcurrencySpec` and `TextureStreamingSpec` exercise concurrent
+create/destroy and multi-threaded async uploads on a real device.
+
+## Pipeline cache
+
+Every pipeline is created with one `VkPipelineCache` owned by the device.
+Save it at exit and seed the next run with it:
+
+```cpp
+// Save (main thread, before shutdown):
+std::vector<std::byte> blob = app->SavePipelineCache();
+std::ofstream("pipeline.cache", std::ios::binary)
+    .write(reinterpret_cast<const char*>(blob.data()),
+           static_cast<std::streamsize>(blob.size()));
+
+// Seed (at startup):
+options.SetPipelineCachePath("pipeline.cache");   // or SetPipelineCacheData(span)
+```
+
+The blob starts with the Vulkan cache header (GPU vendor, device, and
+pipeline-cache UUID). A blob from another GPU or driver version is discarded
+with a warning and the cache starts empty. A missing file also starts empty.
 
 ## Vertex
 
