@@ -65,6 +65,7 @@ Algumas áreas dependem de um dispositivo Vulkan real e **não rodam no CI**
 | --- | --- |
 | Texturas: BC7/R8, uploads fora de ordem, uploads assíncronos | `TextureStreaming`, `TexturePoolConcurrency` |
 | Importação de modelos (preparar / confirmar, memória) | `ModelImport` |
+| Importação skinned (nós, malhas rígidas, commit de materiais) | `SkinnedImport` |
 | Estatísticas, orçamento de memória e alerta de pressão | `AssetStats` |
 | Pipeline cache (semente e descarte) | `PipelineCache` |
 | Recriação do dispositivo (chamada explícita e perda forçada) | `DeviceRecreation` |
@@ -80,3 +81,11 @@ não o comportamento do driver depois de uma perda real.
 Ao criar novos testes, mantenha verificações de caminho normal, fronteiras,
 entradas vazias/inválidas e invariantes relevantes. Não substitua resultados
 esperados por chamadas à mesma função que está sendo testada.
+
+## Fixtures de importação skinned
+
+`fixtures/skinned_rig/rig.gltf` é um rig mínimo gerado por `generate_rig.py`
+(dois ossos, dois primitivos com materiais diferentes, um acessório rígido sob
+um joint, um grupo de controles fora do skin e uma animação). Os testes de
+importação usam essa fixture em vez de assets de exemplo ou de terceiros. Para
+regenerar, rode `python generate_rig.py` nessa pasta.

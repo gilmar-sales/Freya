@@ -96,6 +96,50 @@ Draw submission goes through `Scene::Upload` or
 `Begin`/`Upload`/`EndSceneInstances` (preferred) or the legacy `Draw` /
 `DrawInstanced` helpers.
 
+### Skinned import: nodes, rigid meshes and filters
+
+`CreateSkinnedModelFromFile(path, options)` is
+`CommitSkinnedModel(PrepareSkinnedModelFromFile(path, options))`. The prepare
+step is CPU-only, so `Description()` can be inspected before any GPU object
+exists. `SkinnedImportOptions` converts implicitly from
+`MeshLodBuildOptions`, so existing calls still compile.
+
+The result keeps the scene graph, not only the meshes:
+
+- `nodes`: every node of the file in parent-first order, with `name`,
+  `parent`, `restLocal` and `joint` (the skeleton index, or -1). `submeshes`
+  lists the primitives each node draws.
+- `submeshes`: one per mesh primitive. `name` is Assimp's mesh name, which
+  gets a `-N` suffix on multi-primitive meshes, so identify a mesh by its
+  node. `skinned` says whether the vertices are deformed by the skin.
+- Rigid submeshes (`skinned == false`) are placed by
+  `SubmeshModelTransform(submesh, LocalToGlobal(skeleton, pose))`:
+  `jointGlobal[attachJoint] * attachTransform`, or just `attachTransform` when
+  there is no joint ancestor. The vertices stay in their node's local space
+  and must not go through the skin palette.
+- Skinned submeshes have an identity `attachTransform`. Their vertices are in
+  the bind space, and `PoseToSkinMatrices` places them.
+
+Every node is kept, including nodes that only carry a transform. Joints
+include the scene ancestors of animated joints, as before, so the skeleton
+stays a single hierarchy. Rigid placement is consistent with the joint
+globals by construction: a non-joint node's transform is folded into the
+nearest joint's attachment.
+
+`includeMesh` filters mesh references. It receives `nodeName`, `nodePath`
+(`root/.../node`), `meshName` and `skinned`, and returns whether to import
+that mesh. The filter never removes nodes, joints or transforms, so the rig
+stays complete:
+
+```cpp
+fra::SkinnedImportOptions options;
+options.includeMesh = [](const fra::SkinnedMeshInfo& info) {
+    // Caller's rule: skip a control group, keep everything else.
+    return info.nodePath.find("/controls/") == std::string_view::npos;
+};
+fra::SkinnedModel model = meshPool->CreateSkinnedModelFromFile(path, options);
+```
+
 ## TexturePool
 
 ```cpp
@@ -251,6 +295,8 @@ GPU memory, and the engine decides what to destroy.
 | `MaterialPool::Create`, `Destroy`, `GetCreateInfo`, `GetStats` | Any thread. Table access is under the pool's lock. The returned reference is valid until the next mutation. |
 | `MeshPool::CreateMesh`, `Destroy`, `GetMesh`, `GetStats` | Table access is under the pool's lock. Creation uploads through the transfer queue, so call it from the GPU thread. |
 | `MeshPool::PrepareModelFromFile`, `PrepareModelFromMemory` | Any thread. Reads only the file or bytes and builds CPU data. |
+| `PrepareSkinnedModelFromFile`, `PreparedSkinnedModel::Description` | Any thread. Free function, CPU only. Reads the file and builds the rig and vertex data. |
+| `MeshPool::CommitSkinnedModel`, `CreateSkinnedModelFromFile` | GPU thread. Creates materials and meshes. |
 | `MeshPool::CommitModel`, `CreateModelFromFile`, `CreateModelFromMemory` | GPU thread. Creates materials, textures and meshes. |
 | `TexturePool::SetMemoryPressureCallback`, `PollMemoryPressure` | Renderer thread only. |
 | Pipeline creation in the passes, `AbstractApplication::SavePipelineCache` | Main or renderer thread. The `VkPipelineCache` is externally synchronized by the Vulkan spec. |

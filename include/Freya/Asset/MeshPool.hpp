@@ -6,6 +6,7 @@
 #include "Freya/Asset/MeshLod.hpp"
 #include "Freya/Asset/PreparedModel.hpp"
 #include "Freya/Asset/SkinnedModel.hpp"
+#include "Freya/Asset/SkinnedModelImport.hpp"
 #include "Freya/Asset/Vertex.hpp"
 #include "Freya/Scene/AssetHandle.hpp"
 
@@ -80,13 +81,16 @@ namespace FREYA_NAMESPACE
             const std::string&         formatHint,
             const MeshLodBuildOptions& lodOptions = {});
 
-        /// Skinned import. Mesh LODs are off by default (opt in via
-        /// `lodOptions`); same shared VB / materials as static LODs.
+        /// GPU step for a skinned import: materials and one mesh per submesh.
+        /// Call on the GPU thread. Consumes `model`; an invalid model returns
+        /// an empty SkinnedModel and logs its error.
+        SkinnedModel CommitSkinnedModel(PreparedSkinnedModel&& model);
+
+        /// Skinned import. Equivalent to
+        /// CommitSkinnedModel(PrepareSkinnedModelFromFile(path, options)).
+        /// Mesh LODs are off by default (see SkinnedImportOptions).
         SkinnedModel CreateSkinnedModelFromFile(
-            const std::string&         path,
-            const MeshLodBuildOptions& lodOptions = {
-                .enabled = false,
-            });
+            const std::string& path, const SkinnedImportOptions& options = {});
 
         [[nodiscard]] bool Contains(MeshHandle mesh) const;
 

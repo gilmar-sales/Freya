@@ -24,7 +24,9 @@ Treat as **app-stable**:
 - `FreyaExtension::WithOptions`
 - `MeshPool` / `TexturePool` / `MaterialPool` / `MaterialCreateInfo`
   (including `PreparedModel` with `PrepareModelFromFile` /
-  `PrepareModelFromMemory` / `CommitModel`, `TextureFormat`,
+  `PrepareModelFromMemory` / `CommitModel`, `PrepareSkinnedModelFromFile` /
+  `SkinnedImportOptions` / `CommitSkinnedModel`, `SkinnedModel` /
+  `ModelNode` / `ModelSubmesh`, `SubmeshModelTransform`, `TextureFormat`,
   `UploadTicket` / `UploadStatus`, `PoolStats`, `GpuMemoryBudget`, and
   `AssetHandle`-typed handles)
 - `AbstractApplication::RecreateDevice`, `GetDeviceEpoch`,

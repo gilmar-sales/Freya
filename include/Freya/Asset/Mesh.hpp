@@ -4,6 +4,7 @@
 
 #include <compare>
 #include <cstdint>
+#include <string>
 
 #include <glm/glm.hpp>
 
@@ -35,11 +36,31 @@ namespace FREYA_NAMESPACE
 
     /**
      * @brief One mesh plus the material imported with it from a model file.
+     *
+     * The trailing fields are filled by skinned imports only. Static imports
+     * leave them at their defaults, which mean "static, drawn untransformed".
      */
     struct ModelSubmesh
     {
         MeshHandle     mesh {};
         MaterialHandle material {};
+
+        /// Name of the source mesh in the file (skinned imports). Assimp
+        /// suffixes each primitive of a multi-primitive mesh, e.g. "Body-0".
+        /// Use the node name to identify the mesh as a whole.
+        std::string name;
+        /// Index into SkinnedModel::nodes of the node that references this
+        /// mesh, or -1 when the import has no node graph.
+        std::int32_t node = -1;
+        /// True when vertices are deformed by the skeleton palette. False for
+        /// rigid meshes, which must be placed with SubmeshModelTransform.
+        bool skinned = false;
+        /// Joint whose animated global transform places a rigid mesh, or -1
+        /// when the mesh has no joint ancestor. Always -1 for skinned meshes.
+        std::int32_t attachJoint = -1;
+        /// Rigid placement relative to `attachJoint` (or to the scene root
+        /// when `attachJoint` is -1). Identity for skinned meshes.
+        glm::mat4 attachTransform { 1.f };
     };
 
 } // namespace FREYA_NAMESPACE

@@ -56,7 +56,10 @@ Assimp path skips `PreTransformVertices` and limits bone weights to 4.
 
 | Type | Role |
 |------|------|
-| `SkinnedModel` | `submeshes` + shared `skeleton` + `clips` |
+| `SkinnedModel` | `submeshes` + shared `skeleton` + `clips` + `nodes` |
+| `ModelNode` | Scene node: `name`, `parent`, `restLocal`, `joint`, `submeshes` |
+| `ModelSubmesh` | Mesh + material; `skinned`, `node`, `attachJoint`, `attachTransform` |
+| `SubmeshModelTransform(submesh, jointGlobals)` | Model matrix for a rigid submesh |
 | `Skeleton` | `names`, `parents` (−1 = root), `inverseBind`, `restLocal` |
 | `AnimationClip` | `name`, `duration`, `ticksPerSecond`, `channels`, `events` |
 | `EvaluateSkeletonPose(skel, clip, t)` | One-liner: sample clip → skin matrices |

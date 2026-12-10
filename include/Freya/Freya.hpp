@@ -34,6 +34,7 @@
 #include "Freya/Asset/ShaderCompiler.hpp"
 #include "Freya/Asset/Skeleton.hpp"
 #include "Freya/Asset/SkinnedModel.hpp"
+#include "Freya/Asset/SkinnedModelImport.hpp"
 #include "Freya/Asset/TexturePool.hpp"
 #include "Freya/Asset/Vertex.hpp"
 

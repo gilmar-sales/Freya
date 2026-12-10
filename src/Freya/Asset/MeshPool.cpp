@@ -1,5 +1,8 @@
 #include "Freya/Asset/MeshPool.hpp"
 
+#include "Freya/Asset/AssimpImport.hpp"
+#include "Freya/Asset/SkinnedModelImportImpl.hpp"
+
 #include "Freya/Asset/MaterialPool.hpp"
 #include "Freya/Asset/MeshLod.hpp"
 #include "Freya/Asset/MeshPoolGpu.hpp"
@@ -29,6 +32,7 @@
 #include <assimp/scene.h>
 
 #include <algorithm>
+#include <cassert>
 #include <cmath>
 #include <cstdint>
 #include <functional>
@@ -49,18 +53,6 @@ namespace FREYA_NAMESPACE
     constexpr auto MegaBytes           = 1024 * 1024;
     constexpr auto MinVertexBufferSize = 4 * MegaBytes;
     constexpr auto MinIndexBufferSize  = 4 * MegaBytes;
-
-    constexpr unsigned kAssimpCommonFlags =
-        aiProcess_CalcTangentSpace | aiProcess_Triangulate |
-        aiProcess_SortByPType | aiProcess_GenNormals | aiProcess_GenUVCoords |
-        aiProcess_JoinIdenticalVertices | aiProcess_GlobalScale |
-        aiProcess_ValidateDataStructure;
-
-    constexpr unsigned kAssimpStaticFlags =
-        kAssimpCommonFlags | aiProcess_PreTransformVertices;
-
-    constexpr unsigned kAssimpSkinnedFlags =
-        kAssimpCommonFlags | aiProcess_LimitBoneWeights;
 
     struct PreparedSubmesh
     {
@@ -838,351 +830,33 @@ namespace FREYA_NAMESPACE
             walk(walk, scene->mRootNode);
         }
 
-        static glm::mat4 toGlm(const aiMatrix4x4& m)
+        /// GPU step for a skinned import: materials, then one mesh per submesh.
+        SkinnedModel commitSkinnedModel(PreparedSkinnedModel::Impl& prepared)
         {
-            // Assimp stores rows contiguously; glm is column-major.
-            return glm::transpose(glm::make_mat4(&m.a1));
-        }
+            const auto directory =
+                normalizeSlashes(parentDirectory(prepared.path));
+            const auto materials =
+                importAllMaterials(prepared.scene, directory);
 
-        static std::string aiName(const aiString& s)
-        {
-            return std::string(s.C_Str());
-        }
-
-        void collectBoneNames(
-            const aiScene*                                  scene,
-            std::unordered_map<std::string, std::uint32_t>& nameToIndex,
-            Skeleton&                                       skeleton)
-        {
-            for (unsigned m = 0; m < scene->mNumMeshes; ++m)
+            SkinnedModel out = std::move(prepared.model);
+            assert(out.submeshes.size() == prepared.meshes.size());
+            for (std::size_t i = 0; i < out.submeshes.size(); ++i)
             {
-                const aiMesh* mesh = scene->mMeshes[m];
-                for (unsigned b = 0; b < mesh->mNumBones; ++b)
-                {
-                    const auto name = aiName(mesh->mBones[b]->mName);
-                    if (nameToIndex.contains(name))
-                        continue;
-                    const auto idx =
-                        static_cast<std::uint32_t>(skeleton.names.size());
-                    nameToIndex.emplace(name, idx);
-                    skeleton.names.push_back(name);
-                    skeleton.parents.push_back(-1);
-                    skeleton.inverseBind.push_back(
-                        toGlm(mesh->mBones[b]->mOffsetMatrix));
-                    skeleton.restLocal.push_back(glm::mat4(1.f));
-                    skeleton.nonBoneParent.push_back(glm::mat4(1.f));
-                }
+                auto&       submesh = out.submeshes[i];
+                const auto& data    = prepared.meshes[i];
+                // Skinned meshes get the inflated AABB: their bounds change
+                // with the pose.
+                submesh.mesh = createMesh(data.vertices, data.indices,
+                                          prepared.lodOptions, submesh.skinned);
+                submesh.material = data.materialIndex < materials.size()
+                                       ? materials[data.materialIndex]
+                                       : MaterialHandle {};
             }
-        }
-
-        /// Assimp only lists bones that have vertex weights. Hierarchy /
-        /// animation targets without weights (Waist, Origin, rootJoint, …)
-        /// must still be joints or their channels are dropped and FK breaks.
-        void collectAnimationJoints(
-            const aiScene*                                  scene,
-            std::unordered_map<std::string, std::uint32_t>& nameToIndex,
-            Skeleton&                                       skeleton)
-        {
-            auto addJoint = [&](const std::string& name) {
-                if (name.empty() || nameToIndex.contains(name))
-                    return;
-                const auto idx =
-                    static_cast<std::uint32_t>(skeleton.names.size());
-                nameToIndex.emplace(name, idx);
-                skeleton.names.push_back(name);
-                skeleton.parents.push_back(-1);
-                skeleton.inverseBind.push_back(glm::mat4(1.f));
-                skeleton.restLocal.push_back(glm::mat4(1.f));
-                skeleton.nonBoneParent.push_back(glm::mat4(1.f));
-            };
-
-            for (unsigned a = 0; a < scene->mNumAnimations; ++a)
-            {
-                const aiAnimation* anim = scene->mAnimations[a];
-                for (unsigned c = 0; c < anim->mNumChannels; ++c)
-                    addJoint(aiName(anim->mChannels[c]->mNodeName));
-            }
-
-            // Ensure every joint's scene ancestors are joints too.
-            std::function<bool(const aiNode*)> mark =
-                [&](const aiNode* node) -> bool {
-                bool subtree = false;
-                for (unsigned i = 0; i < node->mNumChildren; ++i)
-                    subtree = mark(node->mChildren[i]) || subtree;
-                const auto name    = aiName(node->mName);
-                const bool isJoint = nameToIndex.contains(name);
-                if (subtree || isJoint)
-                    addJoint(name);
-                return subtree || isJoint || nameToIndex.contains(name);
-            };
-            mark(scene->mRootNode);
-        }
-
-        /// Rebuild every IBM as inverse(bind global). Assimp only stores
-        /// offsets for weighted bones; after inserting hierarchy/anim joints
-        /// the bind globals are the source of truth and rest skin stays I.
-        void finalizeHierarchyInverseBinds(Skeleton& skeleton)
-        {
-            const auto n = skeleton.JointCount();
-            if (n == 0)
-                return;
-
-            std::vector<glm::mat4>             bindGlobal(n, glm::mat4(1.f));
-            std::vector<std::uint8_t>          done(n, 0);
-            std::function<void(std::uint32_t)> compute = [&](std::uint32_t i) {
-                if (done[i])
-                    return;
-                const auto parent = skeleton.parents[i];
-                if (parent >= 0)
-                    compute(static_cast<std::uint32_t>(parent));
-                const glm::mat4 bridge =
-                    i < skeleton.nonBoneParent.size()
-                        ? skeleton.nonBoneParent[i]
-                        : glm::mat4(1.f);
-                const glm::mat4 local = skeleton.restLocal[i];
-                if (parent >= 0)
-                    bindGlobal[i] =
-                        bindGlobal[static_cast<std::uint32_t>(parent)] *
-                        bridge * local;
-                else
-                    bindGlobal[i] = bridge * local;
-                done[i] = 1;
-            };
-            for (std::uint32_t i = 0; i < n; ++i)
-                compute(i);
-
-            for (std::uint32_t i = 0; i < n; ++i)
-                skeleton.inverseBind[i] = glm::inverse(bindGlobal[i]);
-        }
-
-        void assignParentsAndRest(
-            const aiNode*                                   node,
-            const std::int32_t                              parentBone,
-            const glm::mat4&                                parentAccum,
-            std::unordered_map<std::string, std::uint32_t>& nameToIndex,
-            Skeleton&                                       skeleton)
-        {
-            const auto      name  = aiName(node->mName);
-            const glm::mat4 local = toGlm(node->mTransformation);
-            if (const auto it = nameToIndex.find(name); it != nameToIndex.end())
-            {
-                const auto self = static_cast<std::int32_t>(it->second);
-                skeleton.parents[it->second]       = parentBone;
-                skeleton.restLocal[it->second]     = local;
-                skeleton.nonBoneParent[it->second] = parentAccum;
-                for (unsigned i = 0; i < node->mNumChildren; ++i)
-                    assignParentsAndRest(node->mChildren[i], self,
-                                         glm::mat4(1.f), nameToIndex, skeleton);
-                return;
-            }
-            const glm::mat4 accum = parentAccum * local;
-            for (unsigned i = 0; i < node->mNumChildren; ++i)
-                assignParentsAndRest(node->mChildren[i], parentBone, accum,
-                                     nameToIndex, skeleton);
-        }
-
-        MeshHandle processSkinnedMesh(
-            const aiMesh* mesh, const aiScene* scene,
-            const std::unordered_map<std::string, std::uint32_t>& nameToIndex,
-            const MeshLodBuildOptions&                            lodOptions)
-        {
-            std::vector<Vertex>        vertices(mesh->mNumVertices);
-            std::vector<std::uint32_t> indices;
-
-            for (auto i = 0u; i < mesh->mNumVertices; ++i)
-            {
-                const auto& aVertex = mesh->mVertices[i];
-                const auto& aNormal =
-                    mesh->mNormals ? mesh->mNormals[i] : aiVector3D(0, 1, 0);
-                const auto& aTangent = mesh->HasTangentsAndBitangents()
-                                           ? mesh->mTangents[i]
-                                           : aiVector3D(1, 0, 0);
-                const auto  aTextCoord =
-                    mesh->HasTextureCoords(0) ? mesh->mTextureCoords[0][i]
-                                              : aiVector3D(0, 0, 0);
-
-                aiColor3D aColor(1.0, 1.0, 1.0);
-                if (mesh->HasVertexColors(0))
-                {
-                    const auto& vc = mesh->mColors[0][i];
-                    aColor         = aiColor3D(vc.r, vc.g, vc.b);
-                }
-
-                vertices[i] = Vertex {
-                    .position = glm::vec3(aVertex.x, aVertex.y, aVertex.z),
-                    .color    = glm::vec3(aColor.r, aColor.g, aColor.b),
-                    .normal   = glm::vec3(aNormal.x, aNormal.y, aNormal.z),
-                    .tangent  = glm::vec3(aTangent.x, aTangent.y, aTangent.z),
-                    .texCoord = glm::vec2(aTextCoord.x, aTextCoord.y),
-                    .joints   = glm::uvec4(0),
-                    .weights  = glm::vec4(0.f),
-                };
-            }
-
-            std::vector<std::uint32_t> weightCounts(mesh->mNumVertices, 0);
-            for (unsigned b = 0; b < mesh->mNumBones; ++b)
-            {
-                const aiBone* bone = mesh->mBones[b];
-                const auto    it   = nameToIndex.find(aiName(bone->mName));
-                if (it == nameToIndex.end())
-                    continue;
-                const std::uint32_t joint = it->second;
-                for (unsigned w = 0; w < bone->mNumWeights; ++w)
-                {
-                    const auto& aw   = bone->mWeights[w];
-                    const auto  vi   = aw.mVertexId;
-                    auto&       slot = weightCounts[vi];
-                    if (slot >= 4 || aw.mWeight <= 0.f)
-                        continue;
-                    vertices[vi].joints[slot]  = joint;
-                    vertices[vi].weights[slot] = aw.mWeight;
-                    ++slot;
-                }
-            }
-
-            for (auto& v : vertices)
-            {
-                const float sum =
-                    v.weights.x + v.weights.y + v.weights.z + v.weights.w;
-                if (sum > 1e-6f)
-                    v.weights /= sum;
-                else
-                    v.weights = glm::vec4(1.f, 0.f, 0.f, 0.f);
-            }
-
-            for (auto i = 0u; i < mesh->mNumFaces; ++i)
-            {
-                const auto& face = mesh->mFaces[i];
-                for (auto j = 0u; j < face.mNumIndices; ++j)
-                    indices.push_back(face.mIndices[j]);
-            }
-
-            return createMesh(vertices, indices, lodOptions,
-                              /*inflateAabb=*/true);
-        }
-
-        void processSkinnedNode(
-            std::vector<ModelSubmesh>& submeshes, const aiNode* node,
-            const aiScene*                                        scene,
-            const std::unordered_map<std::string, std::uint32_t>& nameToIndex,
-            const std::vector<MaterialHandle>&                    materials,
-            const MeshLodBuildOptions&                            lodOptions)
-        {
-            for (unsigned int i = 0; i < node->mNumMeshes; ++i)
-            {
-                const aiMesh* mesh = scene->mMeshes[node->mMeshes[i]];
-                const auto    meshId =
-                    processSkinnedMesh(mesh, scene, nameToIndex, lodOptions);
-                const auto matIndex = mesh->mMaterialIndex;
-                const auto material =
-                    matIndex < materials.size() ? materials[matIndex]
-                                                : MaterialHandle {};
-                submeshes.push_back(ModelSubmesh { meshId, material });
-            }
-            for (unsigned int i = 0; i < node->mNumChildren; ++i)
-                processSkinnedNode(submeshes, node->mChildren[i], scene,
-                                   nameToIndex, materials, lodOptions);
-        }
-
-        static AnimationClip convertAnimation(
-            const aiAnimation*                                    anim,
-            const std::unordered_map<std::string, std::uint32_t>& nameToIndex)
-        {
-            AnimationClip clip;
-            clip.name       = aiName(anim->mName);
-            const float tps = anim->mTicksPerSecond > 0.0
-                                  ? static_cast<float>(anim->mTicksPerSecond)
-                                  : 25.f;
-            clip.ticksPerSecond = tps;
-            clip.duration =
-                static_cast<float>(anim->mDuration) / std::max(tps, 1e-6f);
-
-            for (unsigned c = 0; c < anim->mNumChannels; ++c)
-            {
-                const aiNodeAnim* ch = anim->mChannels[c];
-                const auto        it = nameToIndex.find(aiName(ch->mNodeName));
-                if (it == nameToIndex.end())
-                    continue;
-
-                AnimationChannel out;
-                out.jointIndex = it->second;
-                out.translations.reserve(ch->mNumPositionKeys);
-                for (unsigned i = 0; i < ch->mNumPositionKeys; ++i)
-                {
-                    const auto& k = ch->mPositionKeys[i];
-                    out.translations.push_back(AnimationVecKey {
-                        .time  = static_cast<float>(k.mTime) / tps,
-                        .value = glm::vec3(k.mValue.x, k.mValue.y, k.mValue.z),
-                    });
-                }
-                out.rotations.reserve(ch->mNumRotationKeys);
-                for (unsigned i = 0; i < ch->mNumRotationKeys; ++i)
-                {
-                    const auto& k = ch->mRotationKeys[i];
-                    out.rotations.push_back(AnimationQuatKey {
-                        .time  = static_cast<float>(k.mTime) / tps,
-                        .value = glm::normalize(glm::quat(
-                            k.mValue.w, k.mValue.x, k.mValue.y, k.mValue.z)),
-                    });
-                }
-                out.scales.reserve(ch->mNumScalingKeys);
-                for (unsigned i = 0; i < ch->mNumScalingKeys; ++i)
-                {
-                    const auto& k = ch->mScalingKeys[i];
-                    out.scales.push_back(AnimationVecKey {
-                        .time  = static_cast<float>(k.mTime) / tps,
-                        .value = glm::vec3(k.mValue.x, k.mValue.y, k.mValue.z),
-                    });
-                }
-                clip.channels.push_back(std::move(out));
-            }
-            return clip;
-        }
-
-        SkinnedModel createSkinnedModelFromFile(
-            const std::string& path, const MeshLodBuildOptions& lodOptions)
-        {
-            SkinnedModel out;
-            logger->LogTrace("Creating skinned model from file: {}", path);
-            Assimp::Importer importer;
-            importer.SetPropertyInteger(AI_CONFIG_PP_LBW_MAX_WEIGHTS, 4);
-            const aiScene* scene = importer.ReadFile(path, kAssimpSkinnedFlags);
-
-            if (!scene || scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE ||
-                !scene->mRootNode)
-            {
-                logger->LogError("Failed loading skinned mesh: {}",
-                                 importer.GetErrorString());
-                return out;
-            }
-
-            std::unordered_map<std::string, std::uint32_t> nameToIndex;
-            collectBoneNames(scene, nameToIndex, out.skeleton);
-            collectAnimationJoints(scene, nameToIndex, out.skeleton);
-            if (out.skeleton.JointCount() == 0)
-            {
-                logger->LogError("Skinned load found no bones in '{}'; use "
-                                 "CreateModelFromFile for static models.",
-                                 path);
-                return out;
-            }
-
-            assignParentsAndRest(scene->mRootNode, -1, glm::mat4(1.f),
-                                 nameToIndex, out.skeleton);
-            finalizeHierarchyInverseBinds(out.skeleton);
-
-            const auto directory = normalizeSlashes(parentDirectory(path));
-            const auto materials = importAllMaterials(scene, directory);
-            processSkinnedNode(out.submeshes, scene->mRootNode, scene,
-                               nameToIndex, materials, lodOptions);
-
-            for (unsigned a = 0; a < scene->mNumAnimations; ++a)
-                out.clips.push_back(
-                    convertAnimation(scene->mAnimations[a], nameToIndex));
+            prepared.meshes.clear();
 
             logger->LogTrace(
                 "Loaded skinned model '{}' ({} submeshes, {} joints, {} clips)",
-                path, out.submeshes.size(), out.skeleton.JointCount(),
+                prepared.path, out.submeshes.size(), out.skeleton.JointCount(),
                 out.clips.size());
             return out;
         }
@@ -1335,10 +1009,23 @@ namespace FREYA_NAMESPACE
         return mImpl ? mImpl->submeshes.size() : 0;
     }
 
-    SkinnedModel MeshPool::CreateSkinnedModelFromFile(
-        const std::string& path, const MeshLodBuildOptions& lodOptions)
+    SkinnedModel MeshPool::CommitSkinnedModel(PreparedSkinnedModel&& model)
     {
-        return mImpl->createSkinnedModelFromFile(path, lodOptions);
+        if (!model.IsValid())
+        {
+            if (!model.Error().empty())
+                mImpl->logger->LogError("{}", model.Error());
+            return {};
+        }
+        auto result = mImpl->commitSkinnedModel(*model.mImpl);
+        model.mImpl.reset();
+        return result;
+    }
+
+    SkinnedModel MeshPool::CreateSkinnedModelFromFile(
+        const std::string& path, const SkinnedImportOptions& options)
+    {
+        return CommitSkinnedModel(PrepareSkinnedModelFromFile(path, options));
     }
 
     bool MeshPool::Contains(const MeshHandle mesh) const

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Freya/Asset/AnimationClip.hpp"
+#include "Freya/Asset/Mesh.hpp"
 #include "Freya/Asset/Skeleton.hpp"
 
 #include <cstdint>
@@ -232,6 +233,19 @@ namespace FREYA_NAMESPACE
                                          const LocalPose& local);
     void LocalToGlobalInto(const Skeleton& skeleton, const LocalPose& local,
                            std::vector<glm::mat4>& out);
+
+    /**
+     * @brief Model matrix for a submesh, given the joint globals of a pose.
+     *
+     * Rigid submeshes return `joints[attachJoint] * attachTransform`, or
+     * just `attachTransform` when they have no joint ancestor. Skinned
+     * submeshes return `attachTransform` (identity): their vertices are
+     * already placed by the skin palette from PoseToSkinMatrices.
+     *
+     * `joints` comes from LocalToGlobal on the same skeleton.
+     */
+    [[nodiscard]] glm::mat4 SubmeshModelTransform(
+        const ModelSubmesh& submesh, std::span<const glm::mat4> joints);
 
     /** Local → GPU skin matrices (global * inverseBind). */
     std::vector<glm::mat4> PoseToSkinMatrices(const Skeleton&  skeleton,

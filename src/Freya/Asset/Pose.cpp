@@ -749,6 +749,16 @@ namespace FREYA_NAMESPACE
             compute(i);
     }
 
+    glm::mat4 SubmeshModelTransform(
+        const ModelSubmesh& submesh, std::span<const glm::mat4> joints)
+    {
+        const auto joint = submesh.attachJoint;
+        if (joint >= 0 && static_cast<std::size_t>(joint) < joints.size())
+            return joints[static_cast<std::size_t>(joint)] *
+                   submesh.attachTransform;
+        return submesh.attachTransform;
+    }
+
     std::vector<glm::mat4> PoseToSkinMatrices(const Skeleton&  skeleton,
                                               const LocalPose& local)
     {
