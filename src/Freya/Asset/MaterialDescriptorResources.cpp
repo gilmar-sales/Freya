@@ -77,6 +77,7 @@ namespace FREYA_NAMESPACE
                 .setDescriptorCount(1)
                 .setImageInfo(imageInfo);
 
+        std::lock_guard lock(mBindlessWriteMutex);
         mDevice->Get().updateDescriptorSets(1, &writer, 0, nullptr);
     }
 

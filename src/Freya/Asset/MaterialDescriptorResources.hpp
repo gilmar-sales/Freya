@@ -6,6 +6,8 @@
 #include "Freya/Core/Vulkan/MemoryAllocator.hpp"
 #include "Freya/Core/Vulkan/UniformBuffer.hpp"
 
+#include <mutex>
+
 namespace FREYA_NAMESPACE
 {
     /**
@@ -45,6 +47,11 @@ namespace FREYA_NAMESPACE
             return textureId + 2;
         }
 
+        /**
+         * @brief Thread-safe. Writes one bindless texture slot. Callers must
+         * not overwrite a slot that in-flight frames may still sample; defer
+         * the write with Device::Retire when releasing a texture.
+         */
         void WriteBindlessTexture(std::uint32_t heapIndex,
                                   vk::ImageView imageView,
                                   vk::Sampler   sampler);
@@ -79,6 +86,10 @@ namespace FREYA_NAMESPACE
 
       private:
         skr::Arc<Device> mDevice;
+
+        // Serializes descriptor writes to the bindless set (dstSet is
+        // externally synchronized for vkUpdateDescriptorSets).
+        std::mutex mBindlessWriteMutex;
 
         vk::DescriptorSetLayout   mBindlessLayout;
         vk::DescriptorPool        mBindlessPool;

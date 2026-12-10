@@ -21,9 +21,27 @@
 
 #include <vulkan/vulkan.hpp>
 
+#include <mutex>
+#include <stdexcept>
+
 namespace FREYA_NAMESPACE
 {
     constexpr auto MegaBytes = 1024 * 1024;
+
+    /// Ids grow monotonically (no reuse yet), so the bindless heap can run
+    /// out for the lifetime of the pool. Fail loudly in every build type
+    /// rather than returning a handle whose descriptor write was dropped.
+    /// Caller must hold `lock`.
+    void RequireBindlessSlot(const std::uint32_t textureId)
+    {
+        if (MaterialDescriptorResources::TextureHeapIndex(textureId) >=
+            kMaxBindlessTextures)
+        {
+            throw std::runtime_error(
+                "TexturePool: bindless texture heap exhausted (capacity " +
+                std::to_string(kMaxBindlessTextures) + ")");
+        }
+    }
 
     struct TexturePool::Impl
     {
@@ -34,8 +52,15 @@ namespace FREYA_NAMESPACE
         skr::Arc<MaterialDescriptorResources> materialsRes;
         std::vector<skr::Arc<Buffer>>         stagingBuffers;
         SparseSet<Texture>                    textures { 4096 };
-        mutable SpinLock                      lock;
-        std::uint32_t                         nextId = 0;
+        // Guards the texture table, nextId and bindless writes. Never held
+        // across a GPU wait.
+        mutable SpinLock lock;
+        // Serializes GPU uploads: staging buffers and the transfer command
+        // pool are not safe to share between concurrent uploads. Held across
+        // the GPU wait, so it is a mutex, never a spin lock. Always taken
+        // before `lock`, never while `lock` is held.
+        std::mutex    uploadMutex;
+        std::uint32_t nextId = 0;
 
         skr::Arc<Buffer> queryStagingBuffer(std::uint32_t size);
         skr::Arc<Buffer> createStagingBuffer(std::uint32_t size);
@@ -101,8 +126,7 @@ namespace FREYA_NAMESPACE
         const void* pixels, std::uint32_t width, std::uint32_t height,
         std::uint32_t channels, std::uint32_t mipLevelCount)
     {
-        SpinLockGuard guard(mImpl->lock);
-        auto&         i = *mImpl;
+        auto& i = *mImpl;
         i.logger->LogTrace("TexturePool::CreateTextureFromMemory:");
         i.logger->LogTrace("\tSize: {}x{} channels={}", width, height,
                            channels);
@@ -110,21 +134,27 @@ namespace FREYA_NAMESPACE
         i.logger->Assert(width > 0 && height > 0, "\tInvalid dimensions.");
         i.logger->Assert(channels > 0, "\tInvalid channel count.");
 
-        const auto stagingBuffer =
-            i.queryStagingBuffer(width * height * channels);
+        // GPU upload (staging copy + SubmitAndWait) runs outside `lock`.
+        const auto image = [&i, pixels, width, height, channels,
+                            mipLevelCount] {
+            std::scoped_lock uploadGuard(i.uploadMutex);
 
-        auto builder =
-            i.serviceProvider->GetService<ImageBuilder>()
-                ->SetUsage(ImageUsage::Texture)
-                .SetWidth(width)
-                .SetHeight(height)
-                .SetChannels(channels)
-                .SetStagingBuffer(stagingBuffer)
-                .SetData(const_cast<void*>(pixels));
-        if (mipLevelCount > 0)
-            builder.SetMipLevels(mipLevelCount);
+            const auto stagingBuffer =
+                i.queryStagingBuffer(width * height * channels);
 
-        const auto image     = builder.Build();
+            auto builder =
+                i.serviceProvider->GetService<ImageBuilder>()
+                    ->SetUsage(ImageUsage::Texture)
+                    .SetWidth(width)
+                    .SetHeight(height)
+                    .SetChannels(channels)
+                    .SetStagingBuffer(stagingBuffer)
+                    .SetData(const_cast<void*>(pixels));
+            if (mipLevelCount > 0)
+                builder.SetMipLevels(mipLevelCount);
+
+            return builder.Build();
+        }();
         const auto mipLevels = image->GetMipLevels();
 
         const auto samplerCreateInfo =
@@ -145,6 +175,8 @@ namespace FREYA_NAMESPACE
 
         const auto sampler = i.device->Get().createSampler(samplerCreateInfo);
 
+        SpinLockGuard guard(i.lock);
+        RequireBindlessSlot(i.nextId);
         const auto newId   = i.nextId++;
         const auto texture = Texture {
             .image        = image,
@@ -181,6 +213,7 @@ namespace FREYA_NAMESPACE
         const auto samp =
             static_cast<vk::Sampler>(reinterpret_cast<VkSampler>(sampler));
 
+        RequireBindlessSlot(i.nextId);
         const auto newId   = i.nextId++;
         const auto texture = Texture {
             .image        = {},
@@ -212,10 +245,17 @@ namespace FREYA_NAMESPACE
             if (!texture->external)
                 return;
 
-            i.materialsRes->WriteBindlessTexture(
-                MaterialDescriptorResources::TextureHeapIndex(id.Id()),
-                i.materialsRes->GetFallbackImageView(),
-                i.materialsRes->GetFallbackSampler());
+            // Deferred like Destroy: frames in flight may still sample it.
+            const auto materials = i.materialsRes;
+            const auto heapIndex =
+                MaterialDescriptorResources::TextureHeapIndex(id.Id());
+            const auto fallbackView    = materials->GetFallbackImageView();
+            const auto fallbackSampler = materials->GetFallbackSampler();
+            i.device->Retire(
+                [materials, heapIndex, fallbackView, fallbackSampler] {
+                    materials->WriteBindlessTexture(
+                        heapIndex, fallbackView, fallbackSampler);
+                });
 
             i.textures.remove(Texture {
                 .image        = {},
@@ -276,11 +316,6 @@ namespace FREYA_NAMESPACE
             if (texture == nullptr)
                 return;
 
-            i.materialsRes->WriteBindlessTexture(
-                MaterialDescriptorResources::TextureHeapIndex(id.Id()),
-                i.materialsRes->GetFallbackImageView(),
-                i.materialsRes->GetFallbackSampler());
-
             wasExternal = texture->external;
             if (wasExternal)
             {
@@ -310,24 +345,29 @@ namespace FREYA_NAMESPACE
             }
         }
 
-        if (wasExternal)
-        {
-            i.logger->LogTrace("TexturePool::Destroy external id={}", id.Id());
-            return;
-        }
-
-        // In-flight frames may still sample it: release after they retire
-        // instead of idling the device.
-        imageToFree.reset();
-
-        if (samplerToFree)
-        {
-            const vk::Device device = i.device->Get();
-            i.device->Retire([device, samplerToFree] {
-                device.destroySampler(samplerToFree);
+        // In-flight frames may still sample the slot and the GPU objects.
+        // Reset the slot to the fallback and release everything only after
+        // the device retires the work that could reference them.
+        const auto materials = i.materialsRes;
+        const auto heapIndex =
+            MaterialDescriptorResources::TextureHeapIndex(id.Id());
+        const auto       fallbackView    = materials->GetFallbackImageView();
+        const auto       fallbackSampler = materials->GetFallbackSampler();
+        const vk::Device device          = i.device->Get();
+        const bool       owned           = !wasExternal;
+        i.device->Retire(
+            [materials, heapIndex, fallbackView, fallbackSampler, device,
+             image = std::move(imageToFree), samplerToFree, owned]() mutable {
+                materials->WriteBindlessTexture(
+                    heapIndex, fallbackView, fallbackSampler);
+                image.reset();
+                if (owned && samplerToFree)
+                    device.destroySampler(samplerToFree);
             });
-        }
 
-        i.logger->LogTrace("TexturePool::Destroy id={}", id.Id());
+        if (wasExternal)
+            i.logger->LogTrace("TexturePool::Destroy external id={}", id.Id());
+        else
+            i.logger->LogTrace("TexturePool::Destroy id={}", id.Id());
     }
 } // namespace FREYA_NAMESPACE
