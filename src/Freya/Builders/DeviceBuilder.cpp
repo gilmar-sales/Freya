@@ -144,7 +144,11 @@ namespace FREYA_NAMESPACE
                 .setDrawIndirectFirstInstance(true)
                 .setIndependentBlend(true)
                 .setFragmentStoresAndAtomics(true)
-                .setShaderClipDistance(true);
+                .setShaderClipDistance(true)
+                // Enabled only when the GPU has it; TexturePool checks
+                // SupportsSampledFormat before using BC formats.
+                .setTextureCompressionBC(
+                    features2.features.textureCompressionBC);
 
         auto features2Enable = vk::PhysicalDeviceFeatures2 {}
                                    .setFeatures(enabledFeatures)

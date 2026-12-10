@@ -150,6 +150,19 @@ namespace FREYA_NAMESPACE
         return mDevice.getSemaphoreCounterValue(mTimeline);
     }
 
+    bool Device::SupportsSampledFormat(const vk::Format format) const
+    {
+        const bool isBc = format == vk::Format::eBc5UnormBlock ||
+                          format == vk::Format::eBc7UnormBlock;
+        if (isBc && !mPhysicalDevice->Get().getFeatures().textureCompressionBC)
+            return false;
+
+        const auto properties =
+            mPhysicalDevice->Get().getFormatProperties(format);
+        return static_cast<bool>(properties.optimalTilingFeatures &
+                                 vk::FormatFeatureFlagBits::eSampledImage);
+    }
+
     void Device::SetObjectNameRaw(const vk::ObjectType   type,
                                   const std::uint64_t    handle,
                                   const std::string_view name) const

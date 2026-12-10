@@ -127,6 +127,12 @@ namespace FREYA_NAMESPACE
         }
 
         /**
+         * @brief True when @p format can be sampled from an optimal-tiling
+         * image on this device (including the BC feature, if needed).
+         */
+        [[nodiscard]] bool SupportsSampledFormat(vk::Format format) const;
+
+        /**
          * @brief True when debug object names reach the driver (the
          * VK_EXT_debug_utils device entry point is loaded).
          */

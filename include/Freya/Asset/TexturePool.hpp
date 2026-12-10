@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Freya/Asset/TextureFormat.hpp"
 #include "Freya/Core/SpinLock.hpp"
 #include "Freya/Scene/AssetHandle.hpp"
 
@@ -30,6 +31,38 @@ namespace FREYA_NAMESPACE
                                               std::uint32_t height,
                                               std::uint32_t channels  = 4,
                                               std::uint32_t mipLevels = 0);
+
+        /**
+         * @brief Create an empty texture whose mip levels are filled by
+         * UploadMip. Level contents are undefined until uploaded.
+         *
+         * @param mipLevels 1 up to the full chain for the base size. Partial
+         *                  chains are allowed; levels beyond the chain do not
+         *                  exist.
+         * @return nullopt when the size or mip count is invalid, or the device
+         *         cannot sample @p format (e.g. BC without the GPU feature).
+         */
+        std::optional<TextureHandle> CreateTexture(TextureFormat format,
+                                                   std::uint32_t width,
+                                                   std::uint32_t height,
+                                                   std::uint32_t mipLevels);
+
+        /// True when CreateTexture can use @p format on this device.
+        [[nodiscard]] bool SupportsFormat(TextureFormat format) const;
+
+        /**
+         * @brief Upload one mip level of a CreateTexture texture.
+         *
+         * Levels may arrive in any order. @p data must hold exactly
+         * MipByteSize(format, level width, level height) bytes, rows in block
+         * order. Thread-safe. The level is transitioned and overwritten, so
+         * do not upload a level that frames in flight may still sample.
+         *
+         * @return false for unknown or non-streamed handles, a bad level, or a
+         *         wrong size.
+         */
+        bool UploadMip(TextureHandle id, std::uint32_t level, const void* data,
+                       std::size_t size);
 
         /**
          * @brief Bind an existing sampled image into the bindless heap.

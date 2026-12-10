@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Freya/Asset/TextureFormat.hpp"
 #include "Freya/Core/Vulkan/Image.hpp"
 
 namespace FREYA_NAMESPACE
@@ -20,6 +21,9 @@ namespace FREYA_NAMESPACE
         std::uint32_t   height;  ///< Height in pixels
         bool external = false;   ///< View/sampler owned elsewhere (e.g. RT)
         vk::ImageView externalView {}; ///< Valid when external
+        /// Created by CreateTexture: levels are filled with UploadMip.
+        bool          streamed = false;
+        TextureFormat format   = TextureFormat::Rgba8Unorm;
     };
 
 } // namespace FREYA_NAMESPACE
