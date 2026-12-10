@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Freya/Asset/TextureFormat.hpp"
+#include "Freya/Asset/UploadTicket.hpp"
 #include "Freya/Core/SpinLock.hpp"
 #include "Freya/Scene/AssetHandle.hpp"
 
@@ -51,15 +52,26 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] bool SupportsFormat(TextureFormat format) const;
 
         /**
-         * @brief Upload one mip level of a CreateTexture texture.
+         * @brief Start an upload of one mip level and return without waiting
+         * for the GPU.
          *
-         * Levels may arrive in any order. @p data must hold exactly
-         * MipByteSize(format, level width, level height) bytes, rows in block
-         * order. Thread-safe. The level is transitioned and overwritten, so
-         * do not upload a level that frames in flight may still sample.
+         * @p data is copied before this returns. Levels may arrive in any
+         * order. @p data must hold exactly MipByteSize(format, level width,
+         * level height) bytes, rows in block order. Thread-safe.
          *
-         * @return false for unknown or non-streamed handles, a bad level, or a
-         *         wrong size.
+         * The level is transitioned and overwritten, so do not upload a level
+         * that frames in flight may still sample. Returns a Failed ticket for
+         * unknown or non-streamed handles, a bad level, or a wrong size.
+         */
+        UploadTicket UploadMipAsync(TextureHandle id, std::uint32_t level,
+                                    const void* data, std::size_t size);
+
+        /**
+         * @brief Upload one mip level and wait for the GPU to finish it.
+         *
+         * Same rules as UploadMipAsync.
+         *
+         * @return true when the level is uploaded.
          */
         bool UploadMip(TextureHandle id, std::uint32_t level, const void* data,
                        std::size_t size);

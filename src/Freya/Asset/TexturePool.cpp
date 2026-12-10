@@ -12,6 +12,7 @@
 
 #include "Freya/Asset/MaterialDescriptorResources.hpp"
 #include "Freya/Asset/Texture.hpp"
+#include "Freya/Asset/UploadTicketState.hpp"
 #include "Freya/Builders/BufferBuilder.hpp"
 #include "Freya/Builders/ImageBuilder.hpp"
 #include "Freya/Containers/SlotMap.hpp" // src/Freya/Containers (internal)
@@ -23,8 +24,11 @@
 #include <vulkan/vulkan.hpp>
 
 #include <algorithm>
+#include <cstddef>
 #include <functional>
 #include <mutex>
+#include <stdexcept>
+#include <vector>
 
 namespace FREYA_NAMESPACE
 {
@@ -60,7 +64,43 @@ namespace FREYA_NAMESPACE
         skr::Arc<Device>                      device;
         skr::Arc<TransferCommandPool>         transferPool;
         skr::Arc<MaterialDescriptorResources> materialsRes;
-        std::vector<skr::Arc<Buffer>>         stagingBuffers;
+        // Staging buffers are leased: a busy slot backs an in-flight copy
+        // (or a synchronous upload) and is reused only after it completes.
+        struct StagingSlot
+        {
+            skr::Arc<Buffer> buffer;
+            bool             busy = false;
+        };
+        std::vector<StagingSlot> stagingSlots;
+
+        // Transfer submits whose fence has not signalled. The image is kept
+        // alive here: the retirement timeline tracks graphics work only, so
+        // it does not cover copies on the transfer queue.
+        struct InFlightUpload
+        {
+            skr::Arc<detail::UploadTicketState> ticket;
+            skr::Arc<Image>                     image;
+            std::size_t                         staging;
+            vk::CommandBuffer                   commandBuffer;
+        };
+        std::vector<InFlightUpload> inFlight;
+
+        // Orders transfer submits. A fence only tells the host when work is
+        // done; two submits touching the same image need a GPU-side order, so
+        // each submit waits for the previous one on this timeline.
+        vk::Semaphore transferTimeline {};
+        std::uint64_t transferSubmitted = 0;
+
+        static constexpr std::size_t kNoStaging = static_cast<std::size_t>(-1);
+
+        /// RAII lease of a staging slot for synchronous work.
+        struct StagingLease
+        {
+            Impl&       impl;
+            std::size_t index;
+
+            ~StagingLease() { impl.stagingSlots[index].busy = false; }
+        };
 
         // Guards `textures`, `recycled` draining and bindless writes. Never
         // held across a GPU wait.
@@ -78,14 +118,26 @@ namespace FREYA_NAMESPACE
         // before `lock`, never while `lock` is held.
         std::mutex uploadMutex;
 
-        skr::Arc<Buffer> queryStagingBuffer(std::uint32_t size);
+        /// Caller holds `uploadMutex`. Returns a slot marked busy.
+        std::size_t acquireStaging(std::uint32_t size);
+        /// Caller holds `uploadMutex`.
+        void             releaseStaging(std::size_t index);
         skr::Arc<Buffer> createStagingBuffer(std::uint32_t size);
+        /// Caller holds `uploadMutex`. Frees submits whose fence signalled.
+        void pumpUploads();
 
         vk::Sampler makeSampler(std::uint32_t mipLevels) const;
 
-        /// Records one-time transfer work and waits for it. Caller holds
+        /// Records and submits transfer work without waiting. Returns null
+        /// when the submit failed (staging is released in that case). Caller
+        /// holds `uploadMutex`.
+        skr::Arc<detail::UploadTicketState> beginTransfer(
+            std::size_t staging, skr::Arc<Image> keepAlive,
+            const std::function<void(vk::CommandBuffer)>& record);
+
+        /// Synchronous transfer for small setup work. Caller holds
         /// `uploadMutex`.
-        void submitTransfer(
+        void runTransferAndWait(
             const std::function<void(vk::CommandBuffer)>& record);
 
         /// Stores an owned texture and binds it into the bindless heap; frees
@@ -119,6 +171,12 @@ namespace FREYA_NAMESPACE
             serviceProvider->GetService<MaterialDescriptorResources>();
         mImpl->logger = serviceProvider->GetService<skr::Logger<TexturePool>>();
         mImpl->recycled = skr::MakeArc<SlotRecycleQueue>();
+        const auto timelineType =
+            vk::SemaphoreTypeCreateInfo()
+                .setSemaphoreType(vk::SemaphoreType::eTimeline)
+                .setInitialValue(0);
+        mImpl->transferTimeline = mImpl->device->Get().createSemaphore(
+            vk::SemaphoreCreateInfo().setPNext(&timelineType));
         stbi_set_flip_vertically_on_load(true);
     }
 
@@ -128,6 +186,11 @@ namespace FREYA_NAMESPACE
             return;
 
         mImpl->device->WaitIdle();
+        {
+            std::scoped_lock uploadGuard(mImpl->uploadMutex);
+            mImpl->pumpUploads();
+        }
+        mImpl->device->Get().destroySemaphore(mImpl->transferTimeline);
         mImpl->textures.ForEach([&](TextureHandle, Texture& texture) {
             if (texture.external)
                 return;
@@ -179,9 +242,12 @@ namespace FREYA_NAMESPACE
         const auto image = [&i, pixels, width, height, channels,
                             mipLevelCount] {
             std::scoped_lock uploadGuard(i.uploadMutex);
+            i.pumpUploads();
 
-            const auto stagingBuffer =
-                i.queryStagingBuffer(width * height * channels);
+            const auto stagingIndex =
+                i.acquireStaging(width * height * channels);
+            const Impl::StagingLease lease { i, stagingIndex };
+            const auto stagingBuffer = i.stagingSlots[stagingIndex].buffer;
 
             auto builder =
                 i.serviceProvider->GetService<ImageBuilder>()
@@ -286,7 +352,7 @@ namespace FREYA_NAMESPACE
         // starts there even though its contents are still undefined.
         {
             std::scoped_lock uploadGuard(i.uploadMutex);
-            i.submitTransfer([&](vk::CommandBuffer cb) {
+            i.runTransferAndWait([&](vk::CommandBuffer cb) {
                 const auto barrier =
                     vk::ImageMemoryBarrier()
                         .setSrcAccessMask(vk::AccessFlagBits::eNone)
@@ -331,9 +397,10 @@ namespace FREYA_NAMESPACE
         return handle;
     }
 
-    bool TexturePool::UploadMip(const TextureHandle id,
-                                const std::uint32_t level, const void* data,
-                                const std::size_t size)
+    UploadTicket TexturePool::UploadMipAsync(const TextureHandle id,
+                                             const std::uint32_t level,
+                                             const void*         data,
+                                             const std::size_t   size)
     {
         auto& i = *mImpl;
 
@@ -346,7 +413,7 @@ namespace FREYA_NAMESPACE
             const auto*   texture = i.textures.Find(id);
             if (texture == nullptr || !texture->streamed || texture->external ||
                 level >= texture->image->GetMipLevels())
-                return false;
+                return UploadTicket {};
 
             image  = texture->image;
             width  = texture->width;
@@ -358,13 +425,17 @@ namespace FREYA_NAMESPACE
         const auto levelHeight = std::max(1u, height >> level);
         if (data == nullptr ||
             size != MipByteSize(format, levelWidth, levelHeight))
-            return false;
+            return UploadTicket {};
 
         std::scoped_lock uploadGuard(i.uploadMutex);
-        const auto       staging =
-            i.queryStagingBuffer(static_cast<std::uint32_t>(size));
-        staging->Copy(data, size);
+        i.pumpUploads();
 
+        // The source is copied here, so the caller's buffer is free on return.
+        const auto staging = i.acquireStaging(static_cast<std::uint32_t>(size));
+        i.stagingSlots[staging].buffer->Copy(data, size);
+
+        const auto stagingBuffer = i.stagingSlots[staging].buffer->Get();
+        const auto vkImage       = image->GetImage();
         const auto subresource =
             vk::ImageSubresourceRange()
                 .setAspectMask(vk::ImageAspectFlagBits::eColor)
@@ -372,59 +443,71 @@ namespace FREYA_NAMESPACE
                 .setLevelCount(1)
                 .setBaseArrayLayer(0)
                 .setLayerCount(1);
-        const auto vkImage  = image->GetImage();
-        const auto stagingB = staging->Get();
 
-        i.submitTransfer([&](vk::CommandBuffer cb) {
-            const auto toTransfer =
-                vk::ImageMemoryBarrier()
-                    .setSrcAccessMask(vk::AccessFlagBits::eShaderRead)
-                    .setDstAccessMask(vk::AccessFlagBits::eTransferWrite)
-                    .setOldLayout(vk::ImageLayout::eShaderReadOnlyOptimal)
-                    .setNewLayout(vk::ImageLayout::eTransferDstOptimal)
-                    .setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-                    .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-                    .setImage(vkImage)
-                    .setSubresourceRange(subresource);
-            cb.pipelineBarrier(vk::PipelineStageFlagBits::eAllCommands,
-                               vk::PipelineStageFlagBits::eTransfer, {}, 0,
-                               nullptr, 0, nullptr, 1, &toTransfer);
+        const auto state =
+            i.beginTransfer(staging, image, [&](vk::CommandBuffer cb) {
+                const auto toTransfer =
+                    vk::ImageMemoryBarrier()
+                        .setSrcAccessMask(vk::AccessFlagBits::eShaderRead)
+                        .setDstAccessMask(vk::AccessFlagBits::eTransferWrite)
+                        .setOldLayout(vk::ImageLayout::eShaderReadOnlyOptimal)
+                        .setNewLayout(vk::ImageLayout::eTransferDstOptimal)
+                        .setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
+                        .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
+                        .setImage(vkImage)
+                        .setSubresourceRange(subresource);
+                cb.pipelineBarrier(vk::PipelineStageFlagBits::eAllCommands,
+                                   vk::PipelineStageFlagBits::eTransfer, {}, 0,
+                                   nullptr, 0, nullptr, 1, &toTransfer);
 
-            const auto region =
-                vk::BufferImageCopy()
-                    .setBufferOffset(0)
-                    .setBufferRowLength(0)
-                    .setBufferImageHeight(0)
-                    .setImageSubresource(
-                        vk::ImageSubresourceLayers()
-                            .setAspectMask(vk::ImageAspectFlagBits::eColor)
-                            .setMipLevel(level)
-                            .setBaseArrayLayer(0)
-                            .setLayerCount(1))
-                    .setImageOffset(vk::Offset3D(0, 0, 0))
-                    .setImageExtent(vk::Extent3D(levelWidth, levelHeight, 1));
-            cb.copyBufferToImage(
-                stagingB, vkImage, vk::ImageLayout::eTransferDstOptimal, 1,
-                &region);
+                const auto region =
+                    vk::BufferImageCopy()
+                        .setBufferOffset(0)
+                        .setBufferRowLength(0)
+                        .setBufferImageHeight(0)
+                        .setImageSubresource(
+                            vk::ImageSubresourceLayers()
+                                .setAspectMask(vk::ImageAspectFlagBits::eColor)
+                                .setMipLevel(level)
+                                .setBaseArrayLayer(0)
+                                .setLayerCount(1))
+                        .setImageOffset(vk::Offset3D(0, 0, 0))
+                        .setImageExtent(
+                            vk::Extent3D(levelWidth, levelHeight, 1));
+                cb.copyBufferToImage(
+                    stagingBuffer, vkImage,
+                    vk::ImageLayout::eTransferDstOptimal, 1, &region);
 
-            const auto toShaderRead =
-                vk::ImageMemoryBarrier()
-                    .setSrcAccessMask(vk::AccessFlagBits::eTransferWrite)
-                    .setDstAccessMask(vk::AccessFlagBits::eShaderRead)
-                    .setOldLayout(vk::ImageLayout::eTransferDstOptimal)
-                    .setNewLayout(vk::ImageLayout::eShaderReadOnlyOptimal)
-                    .setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-                    .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-                    .setImage(vkImage)
-                    .setSubresourceRange(subresource);
-            cb.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer,
-                               vk::PipelineStageFlagBits::eAllCommands, {}, 0,
-                               nullptr, 0, nullptr, 1, &toShaderRead);
-        });
+                const auto toShaderRead =
+                    vk::ImageMemoryBarrier()
+                        .setSrcAccessMask(vk::AccessFlagBits::eTransferWrite)
+                        .setDstAccessMask(vk::AccessFlagBits::eShaderRead)
+                        .setOldLayout(vk::ImageLayout::eTransferDstOptimal)
+                        .setNewLayout(vk::ImageLayout::eShaderReadOnlyOptimal)
+                        .setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
+                        .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
+                        .setImage(vkImage)
+                        .setSubresourceRange(subresource);
+                cb.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer,
+                                   vk::PipelineStageFlagBits::eAllCommands, {},
+                                   0, nullptr, 0, nullptr, 1, &toShaderRead);
+            });
 
-        i.logger->LogTrace("TexturePool::UploadMip id={} level={} bytes={}",
-                           id.Index(), level, size);
-        return true;
+        i.logger->LogTrace(
+            "TexturePool::UploadMipAsync id={} level={} bytes={}", id.Index(),
+            level, size);
+        return UploadTicket(state);
+    }
+
+    bool TexturePool::UploadMip(const TextureHandle id,
+                                const std::uint32_t level, const void* data,
+                                const std::size_t size)
+    {
+        const auto ticket = UploadMipAsync(id, level, data, size);
+        if (ticket.Status() == UploadStatus::Failed)
+            return false;
+        ticket.Wait();
+        return ticket.Status() == UploadStatus::Ready;
     }
 
     TextureHandle TexturePool::RegisterExternalImage(void*         imageView,
@@ -478,15 +561,41 @@ namespace FREYA_NAMESPACE
         i.logger->LogTrace("TexturePool::UnregisterExternal id={}", id.Index());
     }
 
-    skr::Arc<Buffer> TexturePool::Impl::queryStagingBuffer(std::uint32_t size)
+    std::size_t TexturePool::Impl::acquireStaging(const std::uint32_t size)
     {
-        for (auto stagingBuffer : stagingBuffers)
+        for (std::size_t index = 0; index < stagingSlots.size(); ++index)
         {
-            if (stagingBuffer->GetSize() >= size)
-                return stagingBuffer;
+            auto& slot = stagingSlots[index];
+            if (!slot.busy && slot.buffer->GetSize() >= size)
+            {
+                slot.busy = true;
+                return index;
+            }
         }
 
-        return createStagingBuffer(size);
+        stagingSlots.push_back(StagingSlot { createStagingBuffer(size), true });
+        return stagingSlots.size() - 1;
+    }
+
+    void TexturePool::Impl::releaseStaging(const std::size_t index)
+    {
+        stagingSlots[index].busy = false;
+    }
+
+    void TexturePool::Impl::pumpUploads()
+    {
+        std::erase_if(inFlight, [&](InFlightUpload& upload) {
+            const auto status =
+                device->Get().getFenceStatus(upload.ticket->fence);
+            if (status == vk::Result::eNotReady)
+                return false;
+
+            // Finished (or device lost): nothing on the GPU refers to these.
+            transferPool->FreeCommandBuffer(upload.commandBuffer);
+            if (upload.staging != kNoStaging)
+                releaseStaging(upload.staging);
+            return true;
+        });
     }
 
     skr::Arc<Buffer> TexturePool::Impl::createStagingBuffer(std::uint32_t size)
@@ -499,7 +608,6 @@ namespace FREYA_NAMESPACE
                 .SetUsage(BufferUsage::Staging)
                 .Build();
 
-        stagingBuffers.push_back(stagingBuffer);
         return stagingBuffer;
     }
 
@@ -567,20 +675,76 @@ namespace FREYA_NAMESPACE
         return device->Get().createSampler(samplerCreateInfo);
     }
 
-    void TexturePool::Impl::submitTransfer(
+    skr::Arc<detail::UploadTicketState> TexturePool::Impl::beginTransfer(
+        const std::size_t staging, skr::Arc<Image> keepAlive,
         const std::function<void(vk::CommandBuffer)>& record)
     {
-        constexpr auto beginInfo = vk::CommandBufferBeginInfo().setFlags(
-            vk::CommandBufferUsageFlagBits::eOneTimeSubmit);
-        const auto cb = transferPool->CreateCommandBuffer();
-        cb.begin(beginInfo);
-        record(cb);
-        cb.end();
+        pumpUploads();
 
-        const auto submitInfo =
-            vk::SubmitInfo().setCommandBufferCount(1).setPCommandBuffers(&cb);
-        device->SubmitAndWait(device->GetTransferQueue(), submitInfo);
-        transferPool->FreeCommandBuffer(cb);
+        auto state    = skr::MakeArc<detail::UploadTicketState>();
+        state->device = device;
+        const auto cb = transferPool->CreateCommandBuffer();
+        try
+        {
+            constexpr auto beginInfo = vk::CommandBufferBeginInfo().setFlags(
+                vk::CommandBufferUsageFlagBits::eOneTimeSubmit);
+            cb.begin(beginInfo);
+            record(cb);
+            cb.end();
+
+            state->fence = device->Get().createFence({});
+
+            // Serialize with the previous transfer submit (GPU-side order).
+            const std::uint64_t value     = transferSubmitted + 1;
+            const std::uint64_t waitValue = transferSubmitted;
+            const auto          waitStage =
+                vk::PipelineStageFlags(vk::PipelineStageFlagBits::eAllCommands);
+            auto timelineInfo =
+                vk::TimelineSemaphoreSubmitInfo()
+                    .setWaitSemaphoreValueCount(waitValue > 0 ? 1u : 0u)
+                    .setPWaitSemaphoreValues(&waitValue)
+                    .setSignalSemaphoreValueCount(1)
+                    .setPSignalSemaphoreValues(&value);
+            const auto timeline = transferTimeline;
+            const auto submitInfo =
+                vk::SubmitInfo()
+                    .setWaitSemaphoreCount(waitValue > 0 ? 1u : 0u)
+                    .setPWaitSemaphores(&timeline)
+                    .setPWaitDstStageMask(&waitStage)
+                    .setCommandBufferCount(1)
+                    .setPCommandBuffers(&cb)
+                    .setSignalSemaphoreCount(1)
+                    .setPSignalSemaphores(&timeline)
+                    .setPNext(&timelineInfo);
+            if (device->Submit(device->GetTransferQueue(), submitInfo,
+                               state->fence) != vk::Result::eSuccess)
+                throw std::runtime_error("TexturePool: transfer submit failed");
+            transferSubmitted = value;
+        }
+        catch (...)
+        {
+            transferPool->FreeCommandBuffer(cb);
+            if (staging != kNoStaging)
+                releaseStaging(staging);
+            logger->LogWarning("TexturePool: transfer submit failed");
+            return {};
+        }
+
+        inFlight.push_back(
+            InFlightUpload { state, std::move(keepAlive), staging, cb });
+        return state;
+    }
+
+    void TexturePool::Impl::runTransferAndWait(
+        const std::function<void(vk::CommandBuffer)>& record)
+    {
+        const auto state = beginTransfer(kNoStaging, {}, record);
+        if (!state)
+            throw std::runtime_error("TexturePool: transfer submit failed");
+
+        device->Get().waitForFences(1, &state->fence, VK_TRUE, UINT64_MAX);
+        if (device->Get().getFenceStatus(state->fence) != vk::Result::eSuccess)
+            throw std::runtime_error("TexturePool: transfer did not complete");
     }
 
     TextureHandle TexturePool::Impl::insertOwned(Texture texture)

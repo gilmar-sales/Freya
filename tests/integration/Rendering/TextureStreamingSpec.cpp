@@ -2,10 +2,12 @@
 
 #include <gtest/gtest.h>
 
+#include <atomic>
 #include <cstdint>
 #include <exception>
 #include <optional>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace
@@ -20,6 +22,9 @@ namespace
         bool        memoryTextureRejected = false;
         bool        r8Created             = false;
         bool        r8Levels              = false;
+        bool        asyncBadSizeFailed    = false;
+        bool        asyncAllReady         = false;
+        bool        threadedAllReady      = false;
         std::string error;
     };
 
@@ -90,6 +95,71 @@ namespace
                         texturePool->UploadMip(*r8, 1, l1.data(), l1.size());
                     texturePool->Destroy(*r8);
                 }
+                // Async: start three levels without waiting, then wait.
+                const auto async = texturePool->CreateTexture(
+                    fra::TextureFormat::R8Unorm, 4, 4, 3);
+                if (async)
+                {
+                    const std::vector<std::uint8_t> l0(16, 7);
+                    const std::vector<std::uint8_t> l1(4, 8);
+                    const std::vector<std::uint8_t> l2(1, 9);
+                    const auto t0 = texturePool->UploadMipAsync(
+                        *async, 0, l0.data(), l0.size());
+                    const auto t1 = texturePool->UploadMipAsync(
+                        *async, 1, l1.data(), l1.size());
+                    const auto t2 = texturePool->UploadMipAsync(
+                        *async, 2, l2.data(), l2.size());
+                    const std::vector<std::uint8_t> wrong(3, 0);
+                    gResult.asyncBadSizeFailed =
+                        texturePool
+                            ->UploadMipAsync(*async, 0, wrong.data(),
+                                             wrong.size())
+                            .Status() == fra::UploadStatus::Failed;
+                    t0.Wait();
+                    t1.Wait();
+                    t2.Wait();
+                    gResult.asyncAllReady =
+                        t0.Status() == fra::UploadStatus::Ready &&
+                        t1.Status() == fra::UploadStatus::Ready &&
+                        t2.Status() == fra::UploadStatus::Ready;
+                    texturePool->Destroy(*async);
+                }
+
+                // Threads upload into their own textures at the same time.
+                constexpr int            kThreads = 4;
+                std::vector<std::thread> workers;
+                std::atomic<int>         ready { 0 };
+                for (int t = 0; t < kThreads; ++t)
+                {
+                    workers.emplace_back([&, t] {
+                        const auto tex = texturePool->CreateTexture(
+                            fra::TextureFormat::R8Unorm, 4, 4, 1);
+                        if (!tex)
+                            return;
+                        std::vector<fra::UploadTicket> tickets;
+                        for (int n = 0; n < 8; ++n)
+                        {
+                            const std::vector<std::uint8_t> level(
+                                16, static_cast<std::uint8_t>(t * 8 + n));
+                            tickets.push_back(texturePool->UploadMipAsync(
+                                *tex, 0, level.data(), level.size()));
+                        }
+                        bool all = true;
+                        for (const auto& ticket : tickets)
+                        {
+                            ticket.Wait();
+                            all = all &&
+                                  ticket.Status() == fra::UploadStatus::Ready;
+                        }
+                        if (all)
+                            ++ready;
+                        texturePool->Destroy(*tex);
+                    });
+                }
+                for (auto& w : workers)
+                    w.join();
+                gResult.threadedAllReady = ready.load() == kThreads;
+
                 gResult.ran = true;
             }
             catch (const std::exception& ex)
@@ -160,4 +230,7 @@ TEST(TextureStreaming, CompressedAndPlanarLevelsUploadInAnyOrder)
     EXPECT_TRUE(gResult.memoryTextureRejected);
     EXPECT_TRUE(gResult.r8Created);
     EXPECT_TRUE(gResult.r8Levels);
+    EXPECT_TRUE(gResult.asyncBadSizeFailed);
+    EXPECT_TRUE(gResult.asyncAllReady);
+    EXPECT_TRUE(gResult.threadedAllReady);
 }

@@ -104,6 +104,22 @@ namespace FREYA_NAMESPACE
         mDevice.destroy();
     }
 
+    namespace
+    {
+        bool HasTimelineSubmitInfo(const void* pNext)
+        {
+            for (auto* node = static_cast<const VkBaseInStructure*>(pNext);
+                 node != nullptr;
+                 node = node->pNext)
+            {
+                if (node->sType ==
+                    VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO)
+                    return true;
+            }
+            return false;
+        }
+    } // namespace
+
     vk::Result Device::Submit(vk::Queue             queue,
                               const vk::SubmitInfo& submitInfo,
                               vk::Fence             fence) const
@@ -112,7 +128,11 @@ namespace FREYA_NAMESPACE
             // Graphics-queue submits also signal the retirement timeline.
             // Values increase in submission order on one queue, so a
             // completed value covers every earlier submit.
-            if (!mTimeline || queue != mGraphicsQueue)
+            // A caller that already chains timeline info (one struct per
+            // submit) keeps its own values; the retire timeline is skipped
+            // for that submit and its objects wait for the next submit.
+            if (!mTimeline || queue != mGraphicsQueue ||
+                HasTimelineSubmitInfo(submitInfo.pNext))
                 return queue.submit(1, &submitInfo, fence);
 
             const std::uint64_t value = mTimelineSubmitted + 1;
