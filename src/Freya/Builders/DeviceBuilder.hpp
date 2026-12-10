@@ -52,6 +52,13 @@ namespace FREYA_NAMESPACE
          */
         skr::Arc<Device> Build();
 
+        /// Blob for Device::LoadPipelineCache, applied in Build().
+        DeviceBuilder& SetPipelineCache(std::vector<std::byte> data)
+        {
+            mPipelineCacheData = std::move(data);
+            return *this;
+        }
+
       protected:
         /**
          * @brief Finds queue families with graphics, present, and transfer
@@ -67,6 +74,7 @@ namespace FREYA_NAMESPACE
         static std::vector<const char*> OptionalExtensions;
 
       private:
+        std::vector<std::byte>               mPipelineCacheData;
         skr::Arc<skr::Logger<DeviceBuilder>> mLogger;   ///< Logger reference
         skr::Arc<Instance>                   mInstance; ///< Instance reference
         skr::Arc<PhysicalDevice> mPhysicalDevice; ///< Physical device reference

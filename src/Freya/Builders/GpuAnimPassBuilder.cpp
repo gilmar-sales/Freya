@@ -251,7 +251,7 @@ namespace FREYA_NAMESPACE
         auto pipeline =
             mDevice->Get()
                 .createComputePipeline(
-                    nullptr,
+                    mDevice->GetPipelineCache(),
                     vk::ComputePipelineCreateInfo().setStage(stage).setLayout(
                         pipelineLayout))
                 .value;

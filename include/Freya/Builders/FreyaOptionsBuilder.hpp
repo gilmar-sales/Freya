@@ -4,7 +4,9 @@
 
 #include <Skirnir/Skirnir.hpp>
 
+#include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 
 #include <glm/glm.hpp>
@@ -235,6 +237,14 @@ namespace FREYA_NAMESPACE
          * (see FreyaOptions::shaderHotReload).
          */
         FreyaOptionsBuilder& SetShaderHotReload(bool enabled = true);
+
+        /// Seeds the pipeline cache with a blob from SavePipelineCache().
+        FreyaOptionsBuilder& SetPipelineCacheData(
+            std::span<const std::byte> data);
+
+        /// Seeds the pipeline cache from a binary file (see
+        /// FreyaOptions::pipelineCachePath).
+        FreyaOptionsBuilder& SetPipelineCachePath(const std::string& path);
 
         FreyaOptionsBuilder& SetEnableShadows(bool enable);
 

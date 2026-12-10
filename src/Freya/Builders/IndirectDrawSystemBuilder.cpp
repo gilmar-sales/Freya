@@ -22,7 +22,7 @@ namespace FREYA_NAMESPACE
                     .setPName("main");
             return device->Get()
                 .createComputePipeline(
-                    nullptr,
+                    device->GetPipelineCache(),
                     vk::ComputePipelineCreateInfo().setStage(stage).setLayout(
                         layout))
                 .value;

@@ -210,7 +210,7 @@ namespace FREYA_NAMESPACE
             static_cast<VkDevice>(device), VK_API_VERSION_1_3,
             memoryPriorityEnabled, memoryBudgetEnabled);
 
-        return skr::MakeArc<Device>(
+        auto built = skr::MakeArc<Device>(
             mPhysicalDevice,
             device,
             graphicsQueue,
@@ -218,6 +218,20 @@ namespace FREYA_NAMESPACE
             transferQueue,
             indices,
             std::move(allocator));
+        switch (built->LoadPipelineCache(mPipelineCacheData))
+        {
+            case Device::PipelineCacheLoad::Seeded:
+                mLogger->LogTrace("Pipeline cache seeded ({} bytes)",
+                                  mPipelineCacheData.size());
+                break;
+            case Device::PipelineCacheLoad::Discarded:
+                mLogger->LogWarning("Pipeline cache discarded: it was built "
+                                    "for another GPU or driver");
+                break;
+            case Device::PipelineCacheLoad::Empty:
+                break;
+        }
+        return built;
     }
 
     QueueFamilyIndices DeviceBuilder::findQueueFamilies(

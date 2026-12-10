@@ -384,6 +384,20 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
+    FreyaOptionsBuilder& FreyaOptionsBuilder::SetPipelineCacheData(
+        std::span<const std::byte> data)
+    {
+        mFreyaOptions->pipelineCacheData.assign(data.begin(), data.end());
+        return *this;
+    }
+
+    FreyaOptionsBuilder& FreyaOptionsBuilder::SetPipelineCachePath(
+        const std::string& path)
+    {
+        mFreyaOptions->pipelineCachePath = path;
+        return *this;
+    }
+
     FreyaOptionsBuilder& FreyaOptionsBuilder::SetEnableShadows(bool enable)
     {
         SetFlag(mFreyaOptions->renderFlags, RenderFlags::Shadows, enable);

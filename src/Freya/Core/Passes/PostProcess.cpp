@@ -423,7 +423,7 @@ namespace FREYA_NAMESPACE
         mImpl->pipeline =
             vkDevice
                 .createGraphicsPipeline(
-                    nullptr,
+                    mImpl->device->GetPipelineCache(),
                     vk::GraphicsPipelineCreateInfo()
                         .setStages(stages)
                         .setPVertexInputState(&emptyVertexInput)

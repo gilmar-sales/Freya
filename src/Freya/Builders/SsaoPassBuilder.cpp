@@ -157,7 +157,7 @@ namespace FREYA_NAMESPACE
                              .setPName("main");
         auto ssaoPipeline =
             mDevice->Get()
-                .createComputePipeline(nullptr,
+                .createComputePipeline(mDevice->GetPipelineCache(),
                                        vk::ComputePipelineCreateInfo()
                                            .setStage(ssaoStage)
                                            .setLayout(ssaoPipelineLayout))
@@ -202,7 +202,7 @@ namespace FREYA_NAMESPACE
                              .setPName("main");
         auto blurPipeline =
             mDevice->Get()
-                .createComputePipeline(nullptr,
+                .createComputePipeline(mDevice->GetPipelineCache(),
                                        vk::ComputePipelineCreateInfo()
                                            .setStage(blurStage)
                                            .setLayout(blurPipelineLayout))

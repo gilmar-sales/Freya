@@ -551,7 +551,7 @@ namespace FREYA_NAMESPACE
         auto accumulatePipeline =
             mDevice->Get()
                 .createGraphicsPipeline(
-                    nullptr,
+                    mDevice->GetPipelineCache(),
                     vk::GraphicsPipelineCreateInfo()
                         .setStages(accumStages)
                         .setPVertexInputState(&vertexInput)
@@ -590,7 +590,7 @@ namespace FREYA_NAMESPACE
         auto resolvePipeline =
             mDevice->Get()
                 .createGraphicsPipeline(
-                    nullptr,
+                    mDevice->GetPipelineCache(),
                     vk::GraphicsPipelineCreateInfo()
                         .setStages(resolveStages)
                         .setPVertexInputState(&emptyVertexInput)

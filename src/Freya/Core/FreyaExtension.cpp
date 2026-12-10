@@ -1,5 +1,9 @@
 #include "Freya/Core/FreyaExtension.hpp"
 
+#include <fstream>
+#include <iterator>
+#include <vector>
+
 #include "Freya/Builders/BillboardPassBuilder.hpp"
 #include "Freya/Builders/BloomPassBuilder.hpp"
 #include "Freya/Builders/BoneMatrixResourcesBuilder.hpp"
@@ -144,7 +148,22 @@ namespace FREYA_NAMESPACE
 
         services.AddSingleton<Device>(
             [](skr::ServiceProvider& serviceProvider) {
-                return serviceProvider.GetService<DeviceBuilder>()->Build();
+                const auto options = serviceProvider.GetService<FreyaOptions>();
+                std::vector<std::byte> cacheBlob = options->pipelineCacheData;
+                if (cacheBlob.empty() && !options->pipelineCachePath.empty())
+                {
+                    std::ifstream           file(options->pipelineCachePath,
+                                                 std::ios::binary);
+                    const std::vector<char> bytes(
+                        (std::istreambuf_iterator<char>(file)),
+                        std::istreambuf_iterator<char>());
+                    for (const char c : bytes)
+                        cacheBlob.push_back(static_cast<std::byte>(c));
+                }
+
+                auto builder = serviceProvider.GetService<DeviceBuilder>();
+                builder->SetPipelineCache(std::move(cacheBlob));
+                return builder->Build();
             });
 
         services.AddScoped<CommandPool>(

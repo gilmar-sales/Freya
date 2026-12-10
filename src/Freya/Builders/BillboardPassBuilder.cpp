@@ -350,7 +350,7 @@ namespace FREYA_NAMESPACE
 
         return mDevice->Get()
             .createGraphicsPipeline(
-                nullptr,
+                mDevice->GetPipelineCache(),
                 vk::GraphicsPipelineCreateInfo()
                     .setStages(stages)
                     .setPVertexInputState(&vertexInput)

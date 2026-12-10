@@ -161,7 +161,7 @@ namespace FREYA_NAMESPACE
         auto compositePipeline =
             mDevice->Get()
                 .createGraphicsPipeline(
-                    nullptr,
+                    mDevice->GetPipelineCache(),
                     vk::GraphicsPipelineCreateInfo()
                         .setStages(stages)
                         .setPVertexInputState(&emptyVertexInput)

@@ -3,8 +3,10 @@
 #include "Freya/Config.hpp"
 #include "Freya/Core/Flags.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include <glm/glm.hpp>
 
@@ -235,6 +237,15 @@ namespace FREYA_NAMESPACE
         /// changes and recompiles cleanly. Process-wide like
         /// shaderSourceRoot.
         bool shaderHotReload = false;
+
+        /// Pipeline cache blob from SavePipelineCache() of an earlier run.
+        /// Used when non-empty. A blob built for another GPU or driver is
+        /// discarded and the cache starts empty (logged as a warning).
+        std::vector<std::byte> pipelineCacheData;
+
+        /// Binary file read at device creation when pipelineCacheData is
+        /// empty. A missing or unreadable file starts an empty cache.
+        std::string pipelineCachePath;
 
         /// Screen-space diameter (px) at which cull keeps LOD0. Lower =
         /// switch to coarser LODs sooner.

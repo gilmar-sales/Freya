@@ -540,8 +540,8 @@ namespace FREYA_NAMESPACE
             const auto vsmPoolTex = vk::DescriptorImageInfo(
                 vsmMap->PoolSampler(), vsmMap->PoolView(),
                 vk::ImageLayout::eGeneral);
-            const auto vsmLevels = vsmMap->LevelsInfo(frameIndex);
-            const auto vsmViews  = vsmMap->LightViewsInfo(frameIndex);
+            const auto       vsmLevels = vsmMap->LevelsInfo(frameIndex);
+            const auto       vsmViews  = vsmMap->LightViewsInfo(frameIndex);
             const std::array vsmWrites {
                 vk::WriteDescriptorSet()
                     .setDstSet(set)
@@ -632,7 +632,6 @@ namespace FREYA_NAMESPACE
                     .setBufferInfo(irradianceShInfo);
             mDevice->Get().updateDescriptorSets(
                 1, &irradianceShWrite, 0, nullptr);
-
         }
 
         auto lightingPushRange =
@@ -711,9 +710,15 @@ namespace FREYA_NAMESPACE
                 .setSubpass(0);
 
         auto depthPipeline =
-            mDevice->Get().createGraphicsPipeline(nullptr, depthInfoPipe).value;
+            mDevice->Get()
+                .createGraphicsPipeline(
+                    mDevice->GetPipelineCache(), depthInfoPipe)
+                .value;
         auto gbufferPipeline =
-            mDevice->Get().createGraphicsPipeline(nullptr, gbufferInfo).value;
+            mDevice->Get()
+                .createGraphicsPipeline(
+                    mDevice->GetPipelineCache(), gbufferInfo)
+                .value;
 
         auto destroyShader = [&](const skr::Arc<ShaderModule>& mod) {
             if (mod)
@@ -745,7 +750,8 @@ namespace FREYA_NAMESPACE
                 auto techInfo = gbufferInfo;
                 techInfo.setStages(techStages);
                 auto techPipe = mDevice->Get()
-                                    .createGraphicsPipeline(nullptr, techInfo)
+                                    .createGraphicsPipeline(
+                                        mDevice->GetPipelineCache(), techInfo)
                                     .value;
                 gbufferTechniques.push_back(techPipe);
                 destroyShader(techFrag);
@@ -753,7 +759,10 @@ namespace FREYA_NAMESPACE
         }
 
         auto lightingPipeline =
-            mDevice->Get().createGraphicsPipeline(nullptr, lightingInfo).value;
+            mDevice->Get()
+                .createGraphicsPipeline(
+                    mDevice->GetPipelineCache(), lightingInfo)
+                .value;
 
         destroyShader(depthVert);
         destroyShader(depthFrag);
@@ -950,7 +959,7 @@ namespace FREYA_NAMESPACE
         cull.pipeline =
             device
                 .createComputePipeline(
-                    nullptr,
+                    mDevice->GetPipelineCache(),
                     vk::ComputePipelineCreateInfo().setStage(stage).setLayout(
                         cull.pipelineLayout))
                 .value;

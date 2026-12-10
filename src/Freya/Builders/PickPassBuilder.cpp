@@ -243,8 +243,10 @@ namespace FREYA_NAMESPACE
                 .setSubpass(0)
                 .setBasePipelineHandle(nullptr);
 
-        auto pipeline =
-            mDevice->Get().createGraphicsPipeline(nullptr, pipelineInfo).value;
+        auto pipeline = mDevice->Get()
+                            .createGraphicsPipeline(mDevice->GetPipelineCache(),
+                                                    pipelineInfo)
+                            .value;
 
         mDevice->Get().destroyShaderModule(vertShader->Get());
         mDevice->Get().destroyShaderModule(fragShader->Get());

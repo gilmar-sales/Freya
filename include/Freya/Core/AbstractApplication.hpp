@@ -75,6 +75,15 @@ namespace FREYA_NAMESPACE
             const;
 
         /**
+         * @brief Serialized Vulkan pipeline cache for the next run.
+         *
+         * Pass the result to FreyaOptionsBuilder::SetPipelineCacheData (or
+         * write it to a file for SetPipelineCachePath). Empty when the device
+         * has no cache. Call from the main thread.
+         */
+        [[nodiscard]] std::vector<std::byte> SavePipelineCache();
+
+        /**
          * @brief Scoped service provider for @p window (main or secondary).
          */
         [[nodiscard]] skr::Arc<skr::ServiceProvider> GetWindowServices(

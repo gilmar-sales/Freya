@@ -1,5 +1,7 @@
 #include "Freya/Core/AbstractApplication.hpp"
 
+#include "Freya/Core/Vulkan/Device.hpp"
+
 #include "Freya/Asset/ShaderLibrary.hpp"
 
 #include "Freya/Core/IPlatform.hpp"
@@ -63,6 +65,13 @@ namespace FREYA_NAMESPACE
         const
     {
         return mMainScope->GetServiceProvider();
+    }
+
+    std::vector<std::byte> AbstractApplication::SavePipelineCache()
+    {
+        return GetMainServiceProvider()
+            ->GetService<Device>()
+            ->SavePipelineCache();
     }
 
     const std::vector<skr::Arc<Window>>& AbstractApplication::SecondaryWindows()

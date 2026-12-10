@@ -1,5 +1,7 @@
 #include "Freya/Core/Vulkan/Device.hpp"
 
+#include <cstring>
+
 #include <vulkan/vulkan.h>
 
 #include <algorithm>
@@ -99,9 +101,58 @@ namespace FREYA_NAMESPACE
         collectRetired(true);
         if (mTimeline)
             mDevice.destroySemaphore(mTimeline);
+        if (mPipelineCache)
+            mDevice.destroyPipelineCache(mPipelineCache);
         // VMA must die while VkDevice is still valid.
         mAllocator.reset();
         mDevice.destroy();
+    }
+
+    Device::PipelineCacheLoad Device::LoadPipelineCache(
+        const std::span<const std::byte> data)
+    {
+        if (mPipelineCache)
+        {
+            mDevice.destroyPipelineCache(mPipelineCache);
+            mPipelineCache = vk::PipelineCache {};
+        }
+
+        // VkPipelineCacheHeaderVersionOne: headerSize, headerVersion,
+        // vendorID, deviceID, pipelineCacheUUID[VK_UUID_SIZE].
+        constexpr std::size_t kHeaderSize = 32;
+        const auto            props = mPhysicalDevice->Get().getProperties();
+        const auto            word  = [&](const std::size_t offset) {
+            std::uint32_t value = 0;
+            std::memcpy(&value, data.data() + offset, sizeof(value));
+            return value;
+        };
+        const bool matches =
+            data.size() >= kHeaderSize && word(0) >= kHeaderSize &&
+            word(4) == 1 && word(8) == props.vendorID &&
+            word(12) == props.deviceID &&
+            std::memcmp(data.data() + 16, props.pipelineCacheUUID.data(),
+                        VK_UUID_SIZE) == 0;
+
+        vk::PipelineCacheCreateInfo info;
+        if (matches)
+            info.setInitialDataSize(data.size()).setPInitialData(data.data());
+        mPipelineCache = mDevice.createPipelineCache(info);
+
+        if (matches)
+            return PipelineCacheLoad::Seeded;
+        return data.empty() ? PipelineCacheLoad::Empty
+                            : PipelineCacheLoad::Discarded;
+    }
+
+    std::vector<std::byte> Device::SavePipelineCache() const
+    {
+        if (!mPipelineCache)
+            return {};
+        const auto raw = mDevice.getPipelineCacheData(mPipelineCache);
+        std::vector<std::byte> out(raw.size());
+        if (!raw.empty())
+            std::memcpy(out.data(), raw.data(), raw.size());
+        return out;
     }
 
     namespace

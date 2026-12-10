@@ -1,5 +1,10 @@
 #pragma once
 
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <vector>
+
 #include "Freya/Core/Vulkan/DebugLabels.hpp"
 #include "Freya/Core/Vulkan/MemoryAllocator.hpp"
 #include "Freya/Core/Vulkan/PhysicalDevice.hpp"
@@ -115,6 +120,29 @@ namespace FREYA_NAMESPACE
          * @brief Returns the physical device reference.
          * @return Reference to PhysicalDevice
          */
+        /// Outcome of LoadPipelineCache.
+        enum class PipelineCacheLoad : std::uint8_t
+        {
+            Empty,     ///< No blob given; cache starts empty
+            Seeded,    ///< Blob accepted as initial data
+            Discarded, ///< Blob built for another GPU/driver; starts empty
+        };
+
+        /**
+         * @brief Replaces the pipeline cache, seeded from @p data when the
+         * blob's header matches this GPU and driver.
+         */
+        PipelineCacheLoad LoadPipelineCache(std::span<const std::byte> data);
+
+        /// Cache passed to every pipeline creation; null until loaded.
+        [[nodiscard]] vk::PipelineCache GetPipelineCache() const
+        {
+            return mPipelineCache;
+        }
+
+        /// Serialized cache for SavePipelineCache(); empty if none.
+        [[nodiscard]] std::vector<std::byte> SavePipelineCache() const;
+
         skr::Arc<PhysicalDevice> GetPhysicalDevice() { return mPhysicalDevice; }
 
         /**
@@ -240,7 +268,9 @@ namespace FREYA_NAMESPACE
 
         QueueFamilyIndices mQueueFamilyIndices;
 
-        vk::Device                mDevice;
+        vk::Device mDevice;
+
+        vk::PipelineCache         mPipelineCache {};
         skr::Arc<MemoryAllocator> mAllocator;
         vk::Queue                 mGraphicsQueue;
         vk::Queue                 mPresentQueue;
