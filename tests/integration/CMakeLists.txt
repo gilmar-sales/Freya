@@ -20,6 +20,7 @@ add_executable(FreyaGpuTests
         Rendering/AssetStatsSpec.cpp
         Rendering/ModelImportSpec.cpp
         Rendering/PipelineCacheSpec.cpp
+        Rendering/DeviceRecreationSpec.cpp
         Rendering/SwapChainResizeSpec.cpp
         Rendering/TexturePoolConcurrencySpec.cpp
         Rendering/TextureStreamingSpec.cpp

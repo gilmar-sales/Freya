@@ -67,11 +67,15 @@ Algumas áreas dependem de um dispositivo Vulkan real e **não rodam no CI**
 | Importação de modelos (preparar / confirmar, memória) | `ModelImport` |
 | Estatísticas, orçamento de memória e alerta de pressão | `AssetStats` |
 | Pipeline cache (semente e descarte) | `PipelineCache` |
+| Recriação do dispositivo (chamada explícita e perda forçada) | `DeviceRecreation` |
 | Culling, swapchain, nomes de objetos | `GpuCull`, `SwapChainResize`, `AssetDebugNames` |
 
 Para rodar essas áreas, use a seção de integração acima.
-A recriação completa do dispositivo após perda (device lost) ainda não tem
-testes porque não foi implementada.
+A perda real do dispositivo (`VK_ERROR_DEVICE_LOST` vindo do driver) não pode
+ser provocada aqui. `DeviceRecreation` usa a opção de depuração
+`SetDebugForceDeviceLostFrame`, que reconstrói o dispositivo sobre um
+dispositivo saudável. Esse caminho cobre a destruição e a reconstrução, mas
+não o comportamento do driver depois de uma perda real.
 
 Ao criar novos testes, mantenha verificações de caminho normal, fronteiras,
 entradas vazias/inválidas e invariantes relevantes. Não substitua resultados

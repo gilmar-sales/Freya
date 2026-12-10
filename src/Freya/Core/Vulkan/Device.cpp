@@ -95,7 +95,8 @@ namespace FREYA_NAMESPACE
 
     Device::~Device()
     {
-        WaitIdle();
+        if (!mLost.load())
+            WaitIdle();
         // Nothing can still be executing: release everything, including
         // objects tied to recordings that were never submitted.
         collectRetired(true);

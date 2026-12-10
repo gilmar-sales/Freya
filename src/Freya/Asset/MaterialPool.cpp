@@ -8,6 +8,7 @@
 #include "Freya/Core/Limits.hpp"
 #include "Freya/Core/SpinLock.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
+#include "Freya/Internal/DeviceEpoch.hpp"
 
 namespace FREYA_NAMESPACE
 {
@@ -45,6 +46,8 @@ namespace FREYA_NAMESPACE
         const skr::Arc<skr::ServiceProvider>& serviceProvider) :
         mImpl(std::make_unique<Impl>())
     {
+        mImpl->materials.SetGenerationBase(
+            serviceProvider->GetService<DeviceEpoch>()->GenerationBase());
         mImpl->materialsRes =
             serviceProvider->GetService<MaterialDescriptorResources>();
         mImpl->texturePool = serviceProvider->GetService<TexturePool>();

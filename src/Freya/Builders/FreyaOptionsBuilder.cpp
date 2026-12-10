@@ -398,6 +398,13 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
+    FreyaOptionsBuilder& FreyaOptionsBuilder::SetDebugForceDeviceLostFrame(
+        const std::uint32_t frame)
+    {
+        mFreyaOptions->debugForceDeviceLostFrame = frame;
+        return *this;
+    }
+
     FreyaOptionsBuilder& FreyaOptionsBuilder::SetEnableShadows(bool enable)
     {
         SetFlag(mFreyaOptions->renderFlags, RenderFlags::Shadows, enable);

@@ -27,6 +27,8 @@ Treat as **app-stable**:
   `PrepareModelFromMemory` / `CommitModel`, `TextureFormat`,
   `UploadTicket` / `UploadStatus`, `PoolStats`, `GpuMemoryBudget`, and
   `AssetHandle`-typed handles)
+- `AbstractApplication::RecreateDevice`, `GetDeviceEpoch`,
+  `OnDeviceRecreated`
 - `AbstractApplication::SavePipelineCache` and
   `FreyaOptions::pipelineCacheData` / `pipelineCachePath` (seeded with
   `FreyaOptionsBuilder::SetPipelineCacheData` / `SetPipelineCachePath`)

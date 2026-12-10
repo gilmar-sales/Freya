@@ -13,6 +13,7 @@
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/PhysicalDevice.hpp"
 #include "Freya/Core/Vulkan/TransferCommandPool.hpp"
+#include "Freya/Internal/DeviceEpoch.hpp"
 
 #ifndef NDEBUG
     #undef __OPTIMIZE__
@@ -1237,6 +1238,8 @@ namespace FREYA_NAMESPACE
             serviceProvider->GetService<MaterialPool>(),
             serviceProvider->GetService<TexturePool>()))
     {
+        mImpl->meshes.SetGenerationBase(
+            serviceProvider->GetService<DeviceEpoch>()->GenerationBase());
     }
 
     MeshPool::~MeshPool()

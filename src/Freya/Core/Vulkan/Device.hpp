@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -133,6 +134,12 @@ namespace FREYA_NAMESPACE
          * blob's header matches this GPU and driver.
          */
         PipelineCacheLoad LoadPipelineCache(std::span<const std::byte> data);
+
+        /// Records that the driver reported VK_ERROR_DEVICE_LOST. A lost
+        /// device is never waited on again; its objects are only released.
+        void MarkLost() { mLost.store(true); }
+
+        [[nodiscard]] bool IsLost() const { return mLost.load(); }
 
         /// Cache passed to every pipeline creation; null until loaded.
         [[nodiscard]] vk::PipelineCache GetPipelineCache() const
@@ -270,7 +277,9 @@ namespace FREYA_NAMESPACE
 
         vk::Device mDevice;
 
-        vk::PipelineCache         mPipelineCache {};
+        vk::PipelineCache mPipelineCache {};
+
+        std::atomic<bool>         mLost { false };
         skr::Arc<MemoryAllocator> mAllocator;
         vk::Queue                 mGraphicsQueue;
         vk::Queue                 mPresentQueue;

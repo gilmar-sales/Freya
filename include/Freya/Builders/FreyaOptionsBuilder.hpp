@@ -246,6 +246,9 @@ namespace FREYA_NAMESPACE
         /// FreyaOptions::pipelineCachePath).
         FreyaOptionsBuilder& SetPipelineCachePath(const std::string& path);
 
+        /// Debug: simulate device loss after @p frame frames (0 disables).
+        FreyaOptionsBuilder& SetDebugForceDeviceLostFrame(std::uint32_t frame);
+
         FreyaOptionsBuilder& SetEnableShadows(bool enable);
 
         FreyaOptionsBuilder& SetEnableSsao(bool enable);

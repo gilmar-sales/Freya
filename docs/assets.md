@@ -278,6 +278,27 @@ The blob starts with the Vulkan cache header (GPU vendor, device, and
 pipeline-cache UUID). A blob from another GPU or driver version is discarded
 with a warning and the cache starts empty. A missing file also starts empty.
 
+## Device recreation
+
+When a frame throws `vk::DeviceLostError`, `AbstractApplication::Run` calls
+`RecreateDevice()`. It waits for the old device, drops the renderers, evicts
+the device-dependent services and registers them again, so the next resolve
+builds them on a new device. `OnDeviceRecreated(epoch)` is then called.
+
+After a recreation:
+
+- Every handle from before is stale. Pool slot generations start from the
+  device epoch (`GetDeviceEpoch()`), so an old handle never matches a new slot,
+  and `Contains` returns false for it.
+- Renderers are new. Fetch them again with `GetRenderer`, and recreate assets
+  in `OnDeviceRecreated`.
+- Pool contents are not copied. Recreate meshes, textures and materials from
+  your own sources.
+
+Loss during `StartUp` is not recovered. Use
+`FreyaOptionsBuilder::SetDebugForceDeviceLostFrame(n)` to simulate a loss after
+`n` frames, for testing.
+
 ## Vertex
 
 ```cpp

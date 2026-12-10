@@ -46,6 +46,10 @@ namespace FREYA_NAMESPACE
         /**
          * @brief Optional per-frame hook for each live secondary window.
          */
+        /// Called after RecreateDevice with the new epoch. Recreate assets
+        /// here and re-fetch renderer references.
+        virtual void OnDeviceRecreated(std::uint32_t /*epoch*/) {}
+
         virtual void UpdateSecondaryWindow(const skr::Arc<Window>& /*window*/)
         {
         }
@@ -82,6 +86,21 @@ namespace FREYA_NAMESPACE
          * has no cache. Call from the main thread.
          */
         [[nodiscard]] std::vector<std::byte> SavePipelineCache();
+
+        /**
+         * @brief Recreates the Vulkan device and everything built on it.
+         *
+         * Runs automatically when a frame throws vk::DeviceLostError. Call it
+         * directly to recover from loss detected some other way. Afterwards:
+         * - every handle from before the call is stale (no longer valid);
+         * - renderers are new: re-fetch GetRenderer() and any cached
+         *   references, and recreate assets in OnDeviceRecreated.
+         * Loss during StartUp is not recovered.
+         */
+        void RecreateDevice();
+
+        /// Device recreations so far (0 for the first device).
+        [[nodiscard]] std::uint32_t GetDeviceEpoch() const;
 
         /**
          * @brief Scoped service provider for @p window (main or secondary).

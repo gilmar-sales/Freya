@@ -6,6 +6,8 @@
 
 #include "Freya/Core/IPlatform.hpp"
 #include "Freya/Core/Platform/WindowConfigContext.hpp"
+#include "Freya/Internal/DeviceEpoch.hpp"
+#include "Freya/Internal/DeviceServices.hpp"
 #include "Freya/Internal/WindowSlot.hpp"
 
 namespace FREYA_NAMESPACE
@@ -146,15 +148,68 @@ namespace FREYA_NAMESPACE
         return ok;
     }
 
+    void AbstractApplication::RecreateDevice()
+    {
+        auto mainServices = mMainScope->GetServiceProvider();
+        {
+            // The old device must be idle before its objects are released.
+            // A device the driver already lost cannot be waited on.
+            const auto device = mainServices->GetService<Device>();
+            try
+            {
+                device->WaitIdle();
+            }
+            catch (const vk::DeviceLostError&)
+            {
+                device->MarkLost();
+            }
+        }
+
+        // Renderers hold passes and swapchains built on the old device.
+        mRenderer.reset();
+        for (auto& slot : mMultiWindow->slots)
+            slot.renderer.reset();
+
+        RemoveDeviceServices(*mRootServiceProvider);
+        mRootServiceProvider->GetService<DeviceEpoch>()->value += 1;
+        RegisterDeviceServices(*mRootServiceProvider);
+
+        // Resolve from the window scope: DeviceBuilder needs its Surface.
+        mainServices->GetService<Device>();
+        mRenderer = mainServices->GetService<Renderer>();
+        for (auto& slot : mMultiWindow->slots)
+            slot.renderer =
+                slot.scope->GetServiceProvider()->GetService<Renderer>();
+
+        const auto epoch = GetDeviceEpoch();
+        mRootServiceProvider->GetService<skr::Logger<AbstractApplication>>()
+            ->LogWarning("Device recreated (epoch {}); assets must be "
+                         "recreated",
+                         epoch);
+        OnDeviceRecreated(epoch);
+    }
+
+    std::uint32_t AbstractApplication::GetDeviceEpoch() const
+    {
+        return mRootServiceProvider->GetService<DeviceEpoch>()->value;
+    }
+
     void AbstractApplication::Run()
     {
         StartUp();
 
-        while (mWindow->IsRunning())
-        {
+        const auto forcedLossFrame =
+            mMainScope->GetServiceProvider()
+                ->GetService<FreyaOptions>()
+                ->debugForceDeviceLostFrame;
+        std::uint32_t frame          = 0;
+        bool          forcedLossSent = false;
+
+        // One frame. Returns early when the window closed mid-frame.
+        const auto runFrame = [&] {
             mPlatform->PumpEvents();
             if (!mWindow->IsRunning())
-                break;
+                return;
 
             // Between frames: swap in pipelines for shaders edited on disk.
             if (mShaderLibrary->PollChanges())
@@ -162,6 +217,15 @@ namespace FREYA_NAMESPACE
 
             mWindow->Update();
             Update();
+
+            ++frame;
+            if (forcedLossFrame != 0 && frame == forcedLossFrame &&
+                !forcedLossSent)
+            {
+                forcedLossSent = true;
+                throw vk::DeviceLostError(
+                    "forced by FreyaOptions::debugForceDeviceLostFrame");
+            }
 
             auto& slots   = mMultiWindow->slots;
             auto& windows = mMultiWindow->windows;
@@ -179,6 +243,18 @@ namespace FREYA_NAMESPACE
                 slots[i].window->Update();
                 UpdateSecondaryWindow(slots[i].window);
                 ++i;
+            }
+        };
+
+        while (mWindow->IsRunning())
+        {
+            try
+            {
+                runFrame();
+            }
+            catch (const vk::DeviceLostError&)
+            {
+                RecreateDevice();
             }
         }
 

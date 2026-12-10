@@ -20,6 +20,7 @@
 #include "Freya/Core/SpinLock.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/TransferCommandPool.hpp"
+#include "Freya/Internal/DeviceEpoch.hpp"
 
 #include <vulkan/vulkan.hpp>
 
@@ -189,7 +190,9 @@ namespace FREYA_NAMESPACE
         mImpl(std::make_unique<Impl>())
     {
         mImpl->serviceProvider = serviceProvider;
-        mImpl->device          = serviceProvider->GetService<Device>();
+        mImpl->textures.SetGenerationBase(
+            serviceProvider->GetService<DeviceEpoch>()->GenerationBase());
+        mImpl->device = serviceProvider->GetService<Device>();
         mImpl->transferPool =
             serviceProvider->GetService<TransferCommandPool>();
         mImpl->materialsRes =

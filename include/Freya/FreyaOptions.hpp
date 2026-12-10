@@ -247,6 +247,10 @@ namespace FREYA_NAMESPACE
         /// empty. A missing or unreadable file starts an empty cache.
         std::string pipelineCachePath;
 
+        /// Debug: the frame loop reports VK_ERROR_DEVICE_LOST after this many
+        /// frames, to exercise device recreation on a healthy device. 0 = off.
+        std::uint32_t debugForceDeviceLostFrame = 0;
+
         /// Screen-space diameter (px) at which cull keeps LOD0. Lower =
         /// switch to coarser LODs sooner.
         float meshLodPixelRef = 128.0f;

@@ -38,6 +38,14 @@ namespace FREYA_NAMESPACE
         {
         }
 
+        /// Generation of slots created from now on (default 1). Pools set it
+        /// from the device epoch so handles from an earlier device never match.
+        /// Call before the first Insert.
+        void SetGenerationBase(const std::uint32_t base)
+        {
+            mGenerationBase = base;
+        }
+
         /// Stores @p value in a free or new slot.
         /// @throws std::runtime_error when no slot is available.
         Handle Insert(T value)
@@ -52,17 +60,16 @@ namespace FREYA_NAMESPACE
             {
                 if (mCapacity != 0 && mSlots.size() >= mCapacity)
                 {
-                    throw std::runtime_error(
-                        mName + " (capacity " + std::to_string(mCapacity) +
-                        ")");
+                    throw std::runtime_error(mName + " (capacity " +
+                                             std::to_string(mCapacity) + ")");
                 }
                 index = static_cast<std::uint32_t>(mSlots.size());
-                mSlots.emplace_back();
+                mSlots.emplace_back().generation = mGenerationBase;
             }
 
-            auto& slot  = mSlots[index];
-            slot.value  = std::move(value);
-            slot.alive  = true;
+            auto& slot = mSlots[index];
+            slot.value = std::move(value);
+            slot.alive = true;
             ++mLive;
             return Handle(index, slot.generation);
         }
@@ -94,10 +101,11 @@ namespace FREYA_NAMESPACE
             if (slot == nullptr)
                 return false;
 
-            slot->value = T {};
-            slot->alive = false;
-            slot->generation =
-                slot->generation == UINT32_MAX ? 1u : slot->generation + 1u;
+            slot->value      = T {};
+            slot->alive      = false;
+            slot->generation = slot->generation == UINT32_MAX
+                                   ? mGenerationBase
+                                   : slot->generation + 1u;
             --mLive;
             return true;
         }
@@ -124,7 +132,8 @@ namespace FREYA_NAMESPACE
         void ForEach(Fn&& fn)
         {
             for (std::uint32_t index = 0;
-                 index < static_cast<std::uint32_t>(mSlots.size()); ++index)
+                 index < static_cast<std::uint32_t>(mSlots.size());
+                 ++index)
             {
                 auto& slot = mSlots[index];
                 if (slot.alive)
@@ -136,7 +145,8 @@ namespace FREYA_NAMESPACE
         void ForEach(Fn&& fn) const
         {
             for (std::uint32_t index = 0;
-                 index < static_cast<std::uint32_t>(mSlots.size()); ++index)
+                 index < static_cast<std::uint32_t>(mSlots.size());
+                 ++index)
             {
                 const auto& slot = mSlots[index];
                 if (slot.alive)
@@ -181,10 +191,11 @@ namespace FREYA_NAMESPACE
                        : nullptr;
         }
 
-        std::string        mName;
-        std::uint32_t      mCapacity = 0;
-        std::vector<Slot>  mSlots;
+        std::string                mName;
+        std::uint32_t              mCapacity = 0;
+        std::vector<Slot>          mSlots;
         std::vector<std::uint32_t> mFree;
-        std::uint32_t      mLive = 0;
+        std::uint32_t              mLive           = 0;
+        std::uint32_t              mGenerationBase = 1;
     };
 } // namespace FREYA_NAMESPACE

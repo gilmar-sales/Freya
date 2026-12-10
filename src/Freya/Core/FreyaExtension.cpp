@@ -1,5 +1,8 @@
 #include "Freya/Core/FreyaExtension.hpp"
 
+#include "Freya/Internal/DeviceEpoch.hpp"
+#include "Freya/Internal/DeviceServices.hpp"
+
 #include <fstream>
 #include <iterator>
 #include <vector>
@@ -61,6 +64,108 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
+    namespace
+    {
+        template <typename Services>
+        void registerDeviceServices(Services& services)
+        {
+            services.template AddSingleton<Device>(
+                [](skr::ServiceProvider& serviceProvider) {
+                    const auto options =
+                        serviceProvider.GetService<FreyaOptions>();
+                    std::vector<std::byte> cacheBlob =
+                        options->pipelineCacheData;
+                    if (cacheBlob.empty() &&
+                        !options->pipelineCachePath.empty())
+                    {
+                        std::ifstream           file(options->pipelineCachePath,
+                                                     std::ios::binary);
+                        const std::vector<char> bytes(
+                            (std::istreambuf_iterator<char>(file)),
+                            std::istreambuf_iterator<char>());
+                        for (const char c : bytes)
+                            cacheBlob.push_back(static_cast<std::byte>(c));
+                    }
+
+                    auto builder = serviceProvider.GetService<DeviceBuilder>();
+                    builder->SetPipelineCache(std::move(cacheBlob));
+                    return builder->Build();
+                });
+
+            services.template AddScoped<CommandPool>(
+                [](skr::ServiceProvider serviceProvider) {
+                    auto freyaOptions =
+                        serviceProvider.GetService<FreyaOptions>();
+
+                    return serviceProvider.GetService<CommandPoolBuilder>()
+                        ->SetCount(freyaOptions->frameCount)
+                        .Build();
+                });
+
+            services.template AddSingleton<TransferCommandPool>(
+                [](skr::ServiceProvider& serviceProvider) {
+                    auto pool =
+                        serviceProvider.GetService<CommandPoolBuilder>()
+                            ->SetCount(2)
+                            .Build();
+                    return skr::MakeArc<TransferCommandPool>(std::move(pool));
+                });
+
+            services.template AddTransient<SwapChain>(
+                [](skr::ServiceProvider& serviceProvider) {
+                    return serviceProvider.GetService<SwapChainBuilder>()
+                        ->Build();
+                });
+
+            services.template AddSingleton<MaterialDescriptorResources>(
+                [](skr::ServiceProvider& serviceProvider) {
+                    return serviceProvider
+                        .GetService<MaterialDescriptorResourcesBuilder>()
+                        ->Build();
+                });
+
+            services.template AddScoped<BoneMatrixResources>(
+                [](skr::ServiceProvider& serviceProvider) {
+                    return serviceProvider
+                        .GetService<BoneMatrixResourcesBuilder>()
+                        ->Build();
+                });
+
+            services.template AddSingleton<TexturePool>();
+            services.template AddSingleton<MaterialPool>();
+            services.template AddSingleton<MeshPool>();
+
+            services.template AddScoped<LightService>();
+
+            services.template AddScoped<IBLService>();
+
+            services.template AddScoped<ShadowPass>(
+                [](skr::ServiceProvider& serviceProvider) {
+                    return serviceProvider.GetService<ShadowPassBuilder>()
+                        ->Build();
+                });
+
+            services.template AddScoped<PickPass>(
+                [](skr::ServiceProvider& serviceProvider) {
+                    return serviceProvider.GetService<PickPassBuilder>()
+                        ->Build();
+                });
+
+            services.template AddScoped<IndirectDrawSystem>(
+                [](skr::ServiceProvider& serviceProvider) {
+                    return serviceProvider
+                        .GetService<IndirectDrawSystemBuilder>()
+                        ->Build();
+                });
+
+            services.template AddScoped<Renderer>(
+                [](skr::ServiceProvider& serviceProvider) {
+                    return serviceProvider.GetService<RendererBuilder>()
+                        ->Build();
+                });
+        }
+    } // namespace
+
     void FreyaExtension::ConfigureServices(skr::ServiceCollection& services)
     {
         const auto baseOptions = mFreyaOptionsBuilder.Build();
@@ -95,6 +200,7 @@ namespace FREYA_NAMESPACE
             return skr::MakeArc<ShaderCompiler>();
         });
         services.AddSingleton<ShaderLibrary>();
+        services.AddSingleton<DeviceEpoch>();
 
         services.AddTransient<WindowBuilder>();
         services.AddTransient<InstanceBuilder>();
@@ -146,95 +252,39 @@ namespace FREYA_NAMESPACE
                     ->Build();
             });
 
-        services.AddSingleton<Device>(
-            [](skr::ServiceProvider& serviceProvider) {
-                const auto options = serviceProvider.GetService<FreyaOptions>();
-                std::vector<std::byte> cacheBlob = options->pipelineCacheData;
-                if (cacheBlob.empty() && !options->pipelineCachePath.empty())
-                {
-                    std::ifstream           file(options->pipelineCachePath,
-                                                 std::ios::binary);
-                    const std::vector<char> bytes(
-                        (std::istreambuf_iterator<char>(file)),
-                        std::istreambuf_iterator<char>());
-                    for (const char c : bytes)
-                        cacheBlob.push_back(static_cast<std::byte>(c));
-                }
-
-                auto builder = serviceProvider.GetService<DeviceBuilder>();
-                builder->SetPipelineCache(std::move(cacheBlob));
-                return builder->Build();
-            });
-
-        services.AddScoped<CommandPool>(
-            [](skr::ServiceProvider serviceProvider) {
-                auto freyaOptions = serviceProvider.GetService<FreyaOptions>();
-
-                return serviceProvider.GetService<CommandPoolBuilder>()
-                    ->SetCount(freyaOptions->frameCount)
-                    .Build();
-            });
-
-        services.AddSingleton<TransferCommandPool>(
-            [](skr::ServiceProvider& serviceProvider) {
-                auto pool = serviceProvider.GetService<CommandPoolBuilder>()
-                                ->SetCount(2)
-                                .Build();
-                return skr::MakeArc<TransferCommandPool>(std::move(pool));
-            });
-
-        services.AddTransient<SwapChain>(
-            [](skr::ServiceProvider& serviceProvider) {
-                return serviceProvider.GetService<SwapChainBuilder>()->Build();
-            });
-
         services.AddScoped<EventManager>();
-
-        services.AddSingleton<MaterialDescriptorResources>(
-            [](skr::ServiceProvider& serviceProvider) {
-                return serviceProvider
-                    .GetService<MaterialDescriptorResourcesBuilder>()
-                    ->Build();
-            });
-
-        services.AddScoped<BoneMatrixResources>(
-            [](skr::ServiceProvider& serviceProvider) {
-                return serviceProvider.GetService<BoneMatrixResourcesBuilder>()
-                    ->Build();
-            });
-
-        services.AddSingleton<TexturePool>();
-        services.AddSingleton<MaterialPool>();
         services.AddSingleton<MaterialTechniqueRegistry>();
         services.AddSingleton<LightingTechniqueRegistry>();
-        services.AddSingleton<MeshPool>();
-
-        services.AddScoped<LightService>();
-
-        services.AddScoped<IBLService>();
-
-        services.AddScoped<ShadowPass>(
-            [](skr::ServiceProvider& serviceProvider) {
-                return serviceProvider.GetService<ShadowPassBuilder>()->Build();
-            });
-
-        services.AddScoped<PickPass>([](skr::ServiceProvider& serviceProvider) {
-            return serviceProvider.GetService<PickPassBuilder>()->Build();
-        });
-
-        services.AddScoped<IndirectDrawSystem>(
-            [](skr::ServiceProvider& serviceProvider) {
-                return serviceProvider.GetService<IndirectDrawSystemBuilder>()
-                    ->Build();
-            });
 
         services.AddScoped<Window>([](skr::ServiceProvider& serviceProvider) {
             return serviceProvider.GetService<WindowBuilder>()->Build();
         });
 
-        services.AddScoped<Renderer>([](skr::ServiceProvider& serviceProvider) {
-            return serviceProvider.GetService<RendererBuilder>()->Build();
-        });
+        registerDeviceServices(services);
+    }
+
+    void RegisterDeviceServices(skr::ServiceProvider& root)
+    {
+        registerDeviceServices(root);
+    }
+
+    void RemoveDeviceServices(skr::ServiceProvider& root)
+    {
+        root.Remove<BoneMatrixResources>();
+        root.Remove<CommandPool>();
+        root.Remove<Device>();
+        root.Remove<IBLService>();
+        root.Remove<IndirectDrawSystem>();
+        root.Remove<LightService>();
+        root.Remove<MaterialDescriptorResources>();
+        root.Remove<MaterialPool>();
+        root.Remove<MeshPool>();
+        root.Remove<PickPass>();
+        root.Remove<Renderer>();
+        root.Remove<ShadowPass>();
+        root.Remove<SwapChain>();
+        root.Remove<TexturePool>();
+        root.Remove<TransferCommandPool>();
     }
 
 } // namespace FREYA_NAMESPACE
