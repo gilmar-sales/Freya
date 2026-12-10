@@ -142,6 +142,15 @@ namespace FREYA_NAMESPACE
         return mImpl->materials.Contains(id);
     }
 
+    PoolStats MaterialPool::GetStats() const
+    {
+        SpinLockGuard guard(mImpl->lock);
+        return PoolStats { .live = mImpl->materials.Size(),
+                           .capacity =
+                               static_cast<std::uint32_t>(kMaxMaterialSets),
+                           .gpuBytes = 0 };
+    }
+
     void MaterialPool::Destroy(const MaterialHandle id)
     {
         auto& i = *mImpl;

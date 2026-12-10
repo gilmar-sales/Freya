@@ -57,6 +57,25 @@ namespace FREYA_NAMESPACE
         }
     } // namespace
 
+    namespace
+    {
+        // Bytes of the first `levels` mip levels of a width x height image.
+        std::uint64_t mipChainBytes(const TextureFormat format,
+                                    const std::uint32_t width,
+                                    const std::uint32_t height,
+                                    const std::uint32_t levels)
+        {
+            std::uint64_t total = 0;
+            for (std::uint32_t level = 0; level < levels; ++level)
+            {
+                const auto w = std::max(1u, width >> level);
+                const auto h = std::max(1u, height >> level);
+                total += MipByteSize(format, w, h);
+            }
+            return total;
+        }
+    } // namespace
+
     struct TexturePool::Impl
     {
         skr::Arc<skr::Logger<TexturePool>>    logger;
@@ -90,6 +109,12 @@ namespace FREYA_NAMESPACE
         // each submit waits for the previous one on this timeline.
         vk::Semaphore transferTimeline {};
         std::uint64_t transferSubmitted = 0;
+
+        // Memory pressure is sampled by PollMemoryPressure on the caller's
+        // thread; the callback is set from that same thread.
+        std::function<void(const GpuMemoryBudget&)> pressureCallback;
+        double                                      pressureThreshold = 0.9;
+        bool                                        pressureAbove     = false;
 
         static constexpr std::size_t kNoStaging = static_cast<std::size_t>(-1);
 
@@ -302,6 +327,8 @@ namespace FREYA_NAMESPACE
                 .height       = height,
                 .external     = false,
                 .externalView = {},
+                .gpuBytes     = mipChainBytes(
+                    TextureFormat::Rgba8Unorm, width, height, mipLevels),
             });
         }
         i.logger->LogTrace("TexturePool::CreateTextureFromMemory id={}",
@@ -414,6 +441,7 @@ namespace FREYA_NAMESPACE
                 .externalView = {},
                 .streamed     = true,
                 .format       = format,
+                .gpuBytes     = mipChainBytes(format, width, height, mipLevels),
             });
         }
         i.logger->LogTrace("TexturePool::CreateTexture id={} {}x{} mips={}",
@@ -797,6 +825,56 @@ namespace FREYA_NAMESPACE
     {
         SpinLockGuard guard(mImpl->lock);
         return mImpl->textures.Contains(id);
+    }
+
+    PoolStats TexturePool::GetStats() const
+    {
+        auto&         i = *mImpl;
+        SpinLockGuard guard(i.lock);
+        PoolStats stats { .live = i.textures.Size(),
+                          .capacity =
+                              static_cast<std::uint32_t>(kTextureSlotCapacity),
+                          .gpuBytes = 0 };
+        i.textures.ForEach([&](TextureHandle, const Texture& texture) {
+            stats.gpuBytes += texture.gpuBytes;
+        });
+        return stats;
+    }
+
+    std::uint64_t TexturePool::GetStagingBytes() const
+    {
+        std::lock_guard<std::mutex> guard(mImpl->uploadMutex);
+        std::uint64_t               total = 0;
+        for (const auto& slot : mImpl->stagingSlots)
+        {
+            if (slot.buffer)
+                total += slot.buffer->GetSize();
+        }
+        return total;
+    }
+
+    GpuMemoryBudget TexturePool::GetGpuMemoryBudget() const
+    {
+        return mImpl->device->GetAllocator()->QueryDeviceLocalBudget();
+    }
+
+    void TexturePool::SetMemoryPressureCallback(
+        std::function<void(const GpuMemoryBudget&)> callback,
+        const double                                threshold)
+    {
+        mImpl->pressureCallback  = std::move(callback);
+        mImpl->pressureThreshold = threshold;
+        mImpl->pressureAbove     = false;
+    }
+
+    GpuMemoryBudget TexturePool::PollMemoryPressure()
+    {
+        const auto budget = GetGpuMemoryBudget();
+        const bool above  = budget.Ratio() >= mImpl->pressureThreshold;
+        if (above && !mImpl->pressureAbove && mImpl->pressureCallback)
+            mImpl->pressureCallback(budget);
+        mImpl->pressureAbove = above;
+        return budget;
     }
 
     void TexturePool::Destroy(const TextureHandle id)

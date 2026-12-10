@@ -2,6 +2,7 @@
 #include "Freya/Core/Vulkan/MemoryAllocator.hpp"
 #include <vk_mem_alloc.h>
 
+#include <array>
 #include <cassert>
 
 namespace FREYA_NAMESPACE
@@ -9,15 +10,18 @@ namespace FREYA_NAMESPACE
     struct MemoryAllocator::Impl
     {
         VmaAllocator allocator = VK_NULL_HANDLE;
+        bool         budgetExt = false;
     };
 
     MemoryAllocator::MemoryAllocator(VkInstance       instance,
                                      VkPhysicalDevice physicalDevice,
                                      VkDevice         device,
                                      std::uint32_t    apiVersion,
-                                     bool             memoryPriorityExt)
+                                     bool             memoryPriorityExt,
+                                     bool             memoryBudgetExt)
     {
-        mImpl = new Impl;
+        mImpl            = new Impl;
+        mImpl->budgetExt = memoryBudgetExt;
         VmaAllocatorCreateInfo createInfo {};
         createInfo.physicalDevice   = physicalDevice;
         createInfo.device           = device;
@@ -25,6 +29,8 @@ namespace FREYA_NAMESPACE
         createInfo.vulkanApiVersion = apiVersion;
         if (memoryPriorityExt)
             createInfo.flags |= VMA_ALLOCATOR_CREATE_EXT_MEMORY_PRIORITY_BIT;
+        if (memoryBudgetExt)
+            createInfo.flags |= VMA_ALLOCATOR_CREATE_EXT_MEMORY_BUDGET_BIT;
 
         const VkResult result =
             vmaCreateAllocator(&createInfo, &mImpl->allocator);
@@ -32,6 +38,26 @@ namespace FREYA_NAMESPACE
         if (result != VK_SUCCESS || mImpl->allocator == VK_NULL_HANDLE)
             throw vk::SystemError(vk::Result::eErrorOutOfDeviceMemory,
                                   "Failed to create VMA allocator.");
+    }
+
+    GpuMemoryBudget MemoryAllocator::QueryDeviceLocalBudget() const
+    {
+        const VkPhysicalDeviceMemoryProperties* properties = nullptr;
+        vmaGetMemoryProperties(mImpl->allocator, &properties);
+        std::array<VmaBudget, VK_MAX_MEMORY_HEAPS> budgets {};
+        vmaGetHeapBudgets(mImpl->allocator, budgets.data());
+
+        GpuMemoryBudget out;
+        out.estimated = !mImpl->budgetExt;
+        for (std::uint32_t heap = 0; heap < properties->memoryHeapCount; ++heap)
+        {
+            if (!(properties->memoryHeaps[heap].flags &
+                  VK_MEMORY_HEAP_DEVICE_LOCAL_BIT))
+                continue;
+            out.usedBytes += budgets[heap].usage;
+            out.budgetBytes += budgets[heap].budget;
+        }
+        return out;
     }
 
     MemoryAllocator::~MemoryAllocator()

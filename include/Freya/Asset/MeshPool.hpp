@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Freya/Asset/AssetStats.hpp"
 #include "Freya/Asset/Material.hpp"
 #include "Freya/Asset/Mesh.hpp"
 #include "Freya/Asset/MeshLod.hpp"
@@ -92,6 +93,10 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] const Mesh& GetMesh(MeshHandle mesh) const;
 
         [[nodiscard]] std::uint32_t GetMeshCount() const;
+
+        /// Live mesh count and bytes of vertex and LOD index ranges.
+        /// Walks the live meshes, so keep it off per-draw paths.
+        [[nodiscard]] PoolStats GetStats() const;
 
         void Destroy(MeshHandle mesh);
 

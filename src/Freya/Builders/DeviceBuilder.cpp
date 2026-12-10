@@ -9,7 +9,8 @@
 namespace FREYA_NAMESPACE
 {
     std::vector<const char*> DeviceBuilder::OptionalExtensions = {
-        "VK_EXT_memory_priority", "VK_EXT_pageable_device_local_memory"
+        "VK_EXT_memory_priority", "VK_EXT_pageable_device_local_memory",
+        "VK_EXT_memory_budget"
     };
 
     skr::Arc<Device> DeviceBuilder::Build()
@@ -198,12 +199,16 @@ namespace FREYA_NAMESPACE
                               std::string_view("VK_EXT_memory_priority")) !=
             optionalExtensions.end();
 
+        const bool memoryBudgetEnabled =
+            std::ranges::find(optionalExtensions,
+                              std::string_view("VK_EXT_memory_budget")) !=
+            optionalExtensions.end();
+
         auto allocator = skr::MakeArc<MemoryAllocator>(
             static_cast<VkInstance>(mInstance->Get()),
             static_cast<VkPhysicalDevice>(mPhysicalDevice->Get()),
-            static_cast<VkDevice>(device),
-            VK_API_VERSION_1_3,
-            memoryPriorityEnabled);
+            static_cast<VkDevice>(device), VK_API_VERSION_1_3,
+            memoryPriorityEnabled, memoryBudgetEnabled);
 
         return skr::MakeArc<Device>(
             mPhysicalDevice,

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Asset/AssetStats.hpp"
+
 #include <vulkan/vulkan.h>
 
 namespace FREYA_NAMESPACE
@@ -81,9 +83,14 @@ namespace FREYA_NAMESPACE
                         VkPhysicalDevice physicalDevice,
                         VkDevice         device,
                         std::uint32_t    apiVersion,
-                        bool             memoryPriorityExt);
+                        bool             memoryPriorityExt,
+                        bool             memoryBudgetExt);
 
         ~MemoryAllocator();
+
+        /// Device-local heap usage. Uses VMA's heap budgets, which come from
+        /// VK_EXT_memory_budget when enabled and are estimates otherwise.
+        [[nodiscard]] GpuMemoryBudget QueryDeviceLocalBudget() const;
 
         MemoryAllocator(const MemoryAllocator&)            = delete;
         MemoryAllocator& operator=(const MemoryAllocator&) = delete;

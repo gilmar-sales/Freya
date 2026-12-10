@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Freya/Asset/AssetStats.hpp"
 #include "Freya/Asset/TextureFormat.hpp"
 #include "Freya/Asset/UploadTicket.hpp"
 #include "Freya/Core/SpinLock.hpp"
@@ -9,6 +10,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -130,6 +132,27 @@ namespace FREYA_NAMESPACE
          * empty name clears the name.
          */
         void SetDebugName(TextureHandle id, std::string_view name);
+
+        /// Live texture count, slot limit and bytes of owned images. Walks
+        /// the live textures, so keep it off per-draw paths.
+        [[nodiscard]] PoolStats GetStats() const;
+
+        /// Bytes of staging buffers held for uploads.
+        [[nodiscard]] std::uint64_t GetStagingBytes() const;
+
+        /// Device-local heap usage (VK_EXT_memory_budget when available).
+        [[nodiscard]] GpuMemoryBudget GetGpuMemoryBudget() const;
+
+        /// Sets the callback that PollMemoryPressure fires when
+        /// usedBytes / budgetBytes rises to `threshold`. Replaces any earlier
+        /// callback and re-arms the trigger.
+        void SetMemoryPressureCallback(
+            std::function<void(const GpuMemoryBudget&)> callback,
+            double                                      threshold = 0.9);
+
+        /// Samples the budget, fires the callback on the rising edge, and
+        /// returns the sample. Call once per frame from the renderer thread.
+        GpuMemoryBudget PollMemoryPressure();
 
       private:
         struct Impl;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Freya/Asset/AssetStats.hpp"
 #include "Freya/Asset/Material.hpp"
 #include "Freya/Scene/AssetHandle.hpp"
 
@@ -40,6 +41,10 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] MaterialDrawInfo GetDrawInfo(MaterialHandle id) const;
 
         [[nodiscard]] bool Contains(MaterialHandle id) const;
+
+        /// Live material count and slot limit. Material data lives in a
+        /// shared table, so gpuBytes is 0.
+        [[nodiscard]] PoolStats GetStats() const;
 
         void Destroy(MaterialHandle id);
 

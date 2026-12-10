@@ -29,6 +29,8 @@ namespace FREYA_NAMESPACE
         glm::vec3 aabbMax { 0.0f };
         /// True when AABBs were inflated for skinned cull conservatism.
         bool skinned = false;
+        /// Vertices in this mesh's range of the shared vertex buffer.
+        std::uint32_t vertexCount = 0;
     };
 
     /**

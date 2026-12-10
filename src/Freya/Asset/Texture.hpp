@@ -24,6 +24,8 @@ namespace FREYA_NAMESPACE
         /// Created by CreateTexture: levels are filled with UploadMip.
         bool          streamed = false;
         TextureFormat format   = TextureFormat::Rgba8Unorm;
+        /// Device memory of the owned image (all levels); 0 when external.
+        std::uint64_t gpuBytes = 0;
     };
 
 } // namespace FREYA_NAMESPACE

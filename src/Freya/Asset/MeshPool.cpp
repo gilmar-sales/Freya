@@ -355,11 +355,12 @@ namespace FREYA_NAMESPACE
                 .firstIndex         = lod0Info.firstIndex,
                 .vertexOffset       = lod0Info.vertexOffset,
                 .indexCount         = lod0Info.indexCount,
-                .lodCount = static_cast<std::uint32_t>(lodIndexSets.size()),
-                .lodBase  = lodBase,
-                .aabbMin  = aabbMin,
-                .aabbMax  = aabbMax,
-                .skinned  = inflateAabb,
+                .lodCount    = static_cast<std::uint32_t>(lodIndexSets.size()),
+                .lodBase     = lodBase,
+                .aabbMin     = aabbMin,
+                .aabbMax     = aabbMax,
+                .skinned     = inflateAabb,
+                .vertexCount = static_cast<std::uint32_t>(vertices.size()),
             };
 
             const auto handle = [&] {
@@ -1386,6 +1387,27 @@ namespace FREYA_NAMESPACE
         if (!mesh.IsValid())
             return;
         mImpl->drawInstanced(commandPool, mesh, instanceCount, firstInstance);
+    }
+
+    PoolStats MeshPool::GetStats() const
+    {
+        auto&         i = *mImpl;
+        SpinLockGuard guard(i.lock);
+        PoolStats     stats { .live     = i.meshes.Size(),
+                              .capacity = 0,
+                              .gpuBytes = 0 };
+        i.meshes.ForEach([&](MeshHandle, const Mesh& mesh) {
+            stats.gpuBytes +=
+                static_cast<std::uint64_t>(mesh.vertexCount) * sizeof(Vertex);
+            for (std::uint32_t lod = 0; lod < mesh.lodCount; ++lod)
+            {
+                stats.gpuBytes +=
+                    static_cast<std::uint64_t>(
+                        i.meshLods[mesh.lodBase + lod].indexCount) *
+                    sizeof(std::uint32_t);
+            }
+        });
+        return stats;
     }
 
     void MeshPool::Destroy(const MeshHandle mesh)
