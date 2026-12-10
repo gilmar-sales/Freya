@@ -3,12 +3,14 @@
 #include "Freya/Asset/Material.hpp"
 #include "Freya/Asset/Mesh.hpp"
 #include "Freya/Asset/MeshLod.hpp"
+#include "Freya/Asset/PreparedModel.hpp"
 #include "Freya/Asset/SkinnedModel.hpp"
 #include "Freya/Asset/Vertex.hpp"
 #include "Freya/Scene/AssetHandle.hpp"
 
 #include <Skirnir/Skirnir.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <span>
@@ -46,9 +48,35 @@ namespace FREYA_NAMESPACE
                               std::span<const std::vector<std::uint32_t>>
                                   lodIndexSets);
 
+        /// CPU-only import of a static model. Builds the vertex data and
+        /// LOD index sets (meshoptimizer) but creates no GPU objects, so it
+        /// may run off the GPU thread.
+        [[nodiscard]] PreparedModel PrepareModelFromFile(
+            const std::string&         path,
+            const MeshLodBuildOptions& lodOptions = {}) const;
+
+        /// CPU-only import of a static model held in memory. `formatHint` is
+        /// a file extension such as "glb" or "fbx". Only embedded textures
+        /// resolve; external texture paths are skipped with a warning.
+        [[nodiscard]] PreparedModel PrepareModelFromMemory(
+            std::span<const std::byte> data,
+            const std::string&         formatHint,
+            const MeshLodBuildOptions& lodOptions = {}) const;
+
+        /// GPU step: creates materials, textures and mesh LODs for a prepared
+        /// model. Call on the GPU thread. Consumes `model`.
+        std::vector<ModelSubmesh> CommitModel(PreparedModel&& model);
+
         /// Static model import; builds GPU mesh LODs via meshoptimizer.
+        /// Equivalent to CommitModel(PrepareModelFromFile(path, lodOptions)).
         std::vector<ModelSubmesh> CreateModelFromFile(
             const std::string&         path,
+            const MeshLodBuildOptions& lodOptions = {});
+
+        /// Static model import from memory; see PrepareModelFromMemory.
+        std::vector<ModelSubmesh> CreateModelFromMemory(
+            std::span<const std::byte> data,
+            const std::string&         formatHint,
             const MeshLodBuildOptions& lodOptions = {});
 
         /// Skinned import. Mesh LODs are off by default (opt in via

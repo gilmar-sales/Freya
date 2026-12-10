@@ -226,6 +226,30 @@ namespace FREYA_NAMESPACE
         return id;
     }
 
+    std::optional<TextureHandle> TexturePool::CreateTextureFromEncodedMemory(
+        const std::span<const std::byte> encoded)
+    {
+        int        width    = 0;
+        int        height   = 0;
+        int        channels = 0;
+        const auto pixels   = stbi_load_from_memory(
+            reinterpret_cast<const stbi_uc*>(encoded.data()),
+            static_cast<int>(encoded.size()), &width, &height, &channels,
+            STBI_rgb_alpha);
+        if (!pixels)
+        {
+            mImpl->logger->LogWarning(
+                "TexturePool::CreateTextureFromEncodedMemory: not an image");
+            return std::nullopt;
+        }
+
+        const auto id = CreateTextureFromMemory(
+            pixels, static_cast<std::uint32_t>(width),
+            static_cast<std::uint32_t>(height), STBI_rgb_alpha);
+        stbi_image_free(pixels);
+        return id;
+    }
+
     TextureHandle TexturePool::CreateTextureFromMemory(
         const void* pixels, std::uint32_t width, std::uint32_t height,
         std::uint32_t channels, std::uint32_t mipLevelCount)

@@ -17,7 +17,6 @@
 #ifndef NDEBUG
     #undef __OPTIMIZE__
 #endif
-#include "Freya/Vendor/stb_image.h"
 #ifndef NDEBUG
     #define __OPTIMIZE__ 1
 #endif
@@ -61,6 +60,21 @@ namespace FREYA_NAMESPACE
 
     constexpr unsigned kAssimpSkinnedFlags =
         kAssimpCommonFlags | aiProcess_LimitBoneWeights;
+
+    struct PreparedSubmesh
+    {
+        std::vector<Vertex>                     vertices;
+        std::vector<std::vector<std::uint32_t>> lods;
+        unsigned                                materialIndex = 0;
+    };
+
+    struct PreparedModel::Impl
+    {
+        Assimp::Importer             importer; // owns `scene`
+        const aiScene*               scene = nullptr;
+        std::string                  directory; // empty for memory imports
+        std::vector<PreparedSubmesh> submeshes;
+    };
 
     struct MeshPool::Impl
     {
@@ -367,12 +381,11 @@ namespace FREYA_NAMESPACE
             return createMesh(vertices, lods, inflateAabb);
         }
 
-        MeshHandle processMesh(const aiMesh*              mesh,
-                               const aiScene*             scene,
-                               bool                       bakeMaterialDiffuse,
-                               const MeshLodBuildOptions& lodOptions)
+        /// CPU only: vertex and LOD index data for one aiMesh.
+        static PreparedSubmesh buildStaticSubmesh(
+            const aiMesh* mesh, const MeshLodBuildOptions& lodOptions)
         {
-            std::vector<Vertex>        vertices;
+            PreparedSubmesh            out;
             std::vector<std::uint32_t> indices;
 
             for (auto i = 0u; i < mesh->mNumVertices; ++i)
@@ -392,14 +405,8 @@ namespace FREYA_NAMESPACE
                     const auto& vc = mesh->mColors[0][i];
                     aColor         = aiColor3D(vc.r, vc.g, vc.b);
                 }
-                else if (bakeMaterialDiffuse && scene->mMaterials &&
-                         mesh->mMaterialIndex < scene->mNumMaterials)
-                {
-                    scene->mMaterials[mesh->mMaterialIndex]->Get(
-                        AI_MATKEY_COLOR_DIFFUSE, aColor);
-                }
 
-                vertices.push_back(Vertex {
+                out.vertices.push_back(Vertex {
                     .position = glm::vec3(aVertex.x, aVertex.y, aVertex.z),
                     .color    = glm::vec3(aColor.r, aColor.g, aColor.b),
                     .normal   = glm::vec3(aNormal.x, aNormal.y, aNormal.z),
@@ -415,7 +422,89 @@ namespace FREYA_NAMESPACE
                     indices.push_back(face.mIndices[j]);
             }
 
-            return createMesh(vertices, indices, lodOptions);
+            out.lods = BuildMeshLodIndexSets(out.vertices, indices, lodOptions);
+            return out;
+        }
+
+        std::unique_ptr<PreparedModel::Impl> readStaticFile(
+            const std::string& path) const
+        {
+            auto model = std::make_unique<PreparedModel::Impl>();
+            // Without KEEP_HIERARCHY, PreTransformVertices collapses every
+            // submesh into one — Blend materials (e.g. lamp bulb) cannot be
+            // assigned and disappear into the opaque body draw.
+            model->importer.SetPropertyBool(AI_CONFIG_PP_PTV_KEEP_HIERARCHY,
+                                            true);
+            model->scene = model->importer.ReadFile(path, kAssimpStaticFlags);
+            model->directory = normalizeSlashes(parentDirectory(path));
+            return model;
+        }
+
+        std::unique_ptr<PreparedModel::Impl> readStaticMemory(
+            std::span<const std::byte> data,
+            const std::string&         formatHint) const
+        {
+            if (data.empty())
+            {
+                logger->LogError("Failed loading model from memory: no data");
+                return nullptr;
+            }
+            auto model = std::make_unique<PreparedModel::Impl>();
+            model->importer.SetPropertyBool(AI_CONFIG_PP_PTV_KEEP_HIERARCHY,
+                                            true);
+            model->scene = model->importer.ReadFileFromMemory(
+                data.data(), data.size(), kAssimpStaticFlags,
+                formatHint.c_str());
+            // Directory stays empty: external texture paths cannot be
+            // resolved without a file location.
+            return model;
+        }
+
+        std::unique_ptr<PreparedModel::Impl> finishPrepare(
+            std::unique_ptr<PreparedModel::Impl> model,
+            const std::string& label, const MeshLodBuildOptions& lodOptions)
+        {
+            if (!model)
+                return nullptr;
+            const aiScene* scene = model->scene;
+            if (!scene || scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE ||
+                !scene->mRootNode)
+            {
+                logger->LogError("Failed loading model {}: {}", label,
+                                 model->importer.GetErrorString());
+                return nullptr;
+            }
+
+            walkSceneSubmeshes(
+                scene, [&](const aiMesh* mesh, const unsigned materialIndex) {
+                    auto submesh = buildStaticSubmesh(mesh, lodOptions);
+                    submesh.materialIndex = materialIndex;
+                    model->submeshes.push_back(std::move(submesh));
+                });
+
+            logger->LogTrace("Prepared {} submesh(es) from {}",
+                             model->submeshes.size(), label);
+            return model;
+        }
+
+        /// GPU step: materials, textures and mesh LODs for a prepared model.
+        std::vector<ModelSubmesh> commitModel(PreparedModel::Impl& model)
+        {
+            const auto materials =
+                importAllMaterials(model.scene, model.directory);
+            auto submeshes = std::vector<ModelSubmesh>();
+            submeshes.reserve(model.submeshes.size());
+            for (const auto& submesh : model.submeshes)
+            {
+                const auto material = submesh.materialIndex < materials.size()
+                                          ? materials[submesh.materialIndex]
+                                          : MaterialHandle {};
+                const auto meshId = createMesh(submesh.vertices, submesh.lods);
+                submeshes.push_back(ModelSubmesh { meshId, material });
+            }
+
+            logger->LogTrace("Loaded {} submesh(es)", submeshes.size());
+            return submeshes;
         }
 
         static std::string parentDirectory(const std::string& path)
@@ -464,23 +553,18 @@ namespace FREYA_NAMESPACE
             {
                 if (embedded->mHeight == 0)
                 {
-                    int   width  = 0;
-                    int   height = 0;
-                    int   n      = 0;
-                    auto* pixels = stbi_load_from_memory(
-                        reinterpret_cast<const stbi_uc*>(embedded->pcData),
-                        static_cast<int>(embedded->mWidth), &width, &height, &n,
-                        4);
-                    if (!pixels)
+                    const auto bytes = std::span<const std::byte>(
+                        reinterpret_cast<const std::byte*>(embedded->pcData),
+                        embedded->mWidth);
+                    const auto decoded =
+                        texturePool->CreateTextureFromEncodedMemory(bytes);
+                    if (!decoded)
                     {
                         logger->LogError("Failed decoding embedded texture {}",
                                          key);
                         return std::nullopt;
                     }
-                    id = texturePool->CreateTextureFromMemory(
-                        pixels, static_cast<std::uint32_t>(width),
-                        static_cast<std::uint32_t>(height), 4);
-                    stbi_image_free(pixels);
+                    id = *decoded;
                 }
                 else
                 {
@@ -502,6 +586,14 @@ namespace FREYA_NAMESPACE
             }
             else
             {
+                if (directory.empty())
+                {
+                    logger->LogWarning(
+                        "Skipping external texture '{}': memory imports "
+                        "resolve only embedded textures",
+                        key);
+                    return std::nullopt;
+                }
                 auto       file = normalizeSlashes(key);
                 const bool absolute =
                     file.size() >= 2 && (file[0] == '/' || file[1] == ':');
@@ -730,59 +822,18 @@ namespace FREYA_NAMESPACE
         }
 
         template <typename Fn>
-        void walkSceneSubmeshes(const aiScene*                     scene,
-                                const std::vector<MaterialHandle>& materials,
-                                Fn&&                               fn)
+        static void walkSceneSubmeshes(const aiScene* scene, Fn&& fn)
         {
             const auto walk = [&](auto&& self, const aiNode* node) -> void {
                 for (unsigned i = 0; i < node->mNumMeshes; ++i)
                 {
-                    const aiMesh* mesh     = scene->mMeshes[node->mMeshes[i]];
-                    const auto    matIndex = mesh->mMaterialIndex;
-                    const auto    material =
-                        matIndex < materials.size() ? materials[matIndex]
-                                                    : MaterialHandle {};
-                    fn(mesh, material);
+                    const aiMesh* mesh = scene->mMeshes[node->mMeshes[i]];
+                    fn(mesh, mesh->mMaterialIndex);
                 }
                 for (unsigned i = 0; i < node->mNumChildren; ++i)
                     self(self, node->mChildren[i]);
             };
             walk(walk, scene->mRootNode);
-        }
-
-        std::vector<ModelSubmesh> createModelFromFile(
-            const std::string& path, const MeshLodBuildOptions& lodOptions)
-        {
-            logger->LogTrace("Creating model from file: {}", path);
-            auto             submeshes = std::vector<ModelSubmesh>();
-            Assimp::Importer importer;
-            // Without KEEP_HIERARCHY, PreTransformVertices collapses every
-            // submesh into one — Blend materials (e.g. lamp bulb) cannot be
-            // assigned and disappear into the opaque body draw.
-            importer.SetPropertyBool(AI_CONFIG_PP_PTV_KEEP_HIERARCHY, true);
-            const aiScene* scene = importer.ReadFile(path, kAssimpStaticFlags);
-
-            if (!scene || scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE ||
-                !scene->mRootNode)
-            {
-                logger->LogError("Failed loading model: {}",
-                                 importer.GetErrorString());
-                return submeshes;
-            }
-
-            const auto directory = normalizeSlashes(parentDirectory(path));
-            const auto materials = importAllMaterials(scene, directory);
-            walkSceneSubmeshes(
-                scene, materials,
-                [&](const aiMesh* mesh, const MaterialHandle material) {
-                    const auto meshId = processMesh(
-                        mesh, scene, /*bakeMaterialDiffuse*/ false, lodOptions);
-                    submeshes.push_back(ModelSubmesh { meshId, material });
-                });
-
-            logger->LogTrace("Loaded {} submesh(es) from {}", submeshes.size(),
-                             path);
-            return submeshes;
         }
 
         static glm::mat4 toGlm(const aiMatrix4x4& m)
@@ -1221,10 +1272,63 @@ namespace FREYA_NAMESPACE
         return MeshHandle { mImpl->createMesh(vertices, lodIndexSets) };
     }
 
+    PreparedModel MeshPool::PrepareModelFromFile(
+        const std::string& path, const MeshLodBuildOptions& lodOptions) const
+    {
+        PreparedModel result;
+        result.mImpl =
+            mImpl->finishPrepare(mImpl->readStaticFile(path), path, lodOptions);
+        return result;
+    }
+
+    PreparedModel MeshPool::PrepareModelFromMemory(
+        const std::span<const std::byte> data, const std::string& formatHint,
+        const MeshLodBuildOptions& lodOptions) const
+    {
+        PreparedModel result;
+        result.mImpl =
+            mImpl->finishPrepare(mImpl->readStaticMemory(data, formatHint),
+                                 "memory." + formatHint, lodOptions);
+        return result;
+    }
+
+    std::vector<ModelSubmesh> MeshPool::CommitModel(PreparedModel&& model)
+    {
+        if (!model.mImpl)
+            return {};
+        auto submeshes = mImpl->commitModel(*model.mImpl);
+        model.mImpl.reset();
+        return submeshes;
+    }
+
     std::vector<ModelSubmesh> MeshPool::CreateModelFromFile(
         const std::string& path, const MeshLodBuildOptions& lodOptions)
     {
-        return mImpl->createModelFromFile(path, lodOptions);
+        return CommitModel(PrepareModelFromFile(path, lodOptions));
+    }
+
+    std::vector<ModelSubmesh> MeshPool::CreateModelFromMemory(
+        const std::span<const std::byte> data, const std::string& formatHint,
+        const MeshLodBuildOptions& lodOptions)
+    {
+        return CommitModel(
+            PrepareModelFromMemory(data, formatHint, lodOptions));
+    }
+
+    PreparedModel::PreparedModel()                               = default;
+    PreparedModel::~PreparedModel()                              = default;
+    PreparedModel::PreparedModel(PreparedModel&& other) noexcept = default;
+    PreparedModel& PreparedModel::operator=(PreparedModel&& other) noexcept =
+        default;
+
+    bool PreparedModel::IsValid() const
+    {
+        return mImpl != nullptr;
+    }
+
+    std::size_t PreparedModel::SubmeshCount() const
+    {
+        return mImpl ? mImpl->submeshes.size() : 0;
     }
 
     SkinnedModel MeshPool::CreateSkinnedModelFromFile(

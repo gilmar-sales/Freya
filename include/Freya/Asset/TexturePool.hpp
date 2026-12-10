@@ -7,9 +7,11 @@
 
 #include <Skirnir/Skirnir.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -32,6 +34,15 @@ namespace FREYA_NAMESPACE
                                               std::uint32_t height,
                                               std::uint32_t channels  = 4,
                                               std::uint32_t mipLevels = 0);
+
+        /**
+         * @brief Decode an encoded image (PNG, JPEG, ...) held in memory and
+         * create a texture from it. Nothing is read from disk.
+         *
+         * @return nullopt when the bytes are not a supported image.
+         */
+        std::optional<TextureHandle> CreateTextureFromEncodedMemory(
+            std::span<const std::byte> encoded);
 
         /**
          * @brief Create an empty texture whose mip levels are filled by
