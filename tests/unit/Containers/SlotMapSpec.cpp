@@ -16,7 +16,7 @@ namespace
 
 TEST(SlotMap, InsertFindAndSize)
 {
-    Map map("test", 0);
+    Map        map("test", 0);
     const auto a = map.Insert(10);
     const auto b = map.Insert(20);
 
@@ -40,7 +40,7 @@ TEST(SlotMap, NullAndOutOfRangeHandlesResolveToNothing)
 
 TEST(SlotMap, ReleasedHandleIsStaleEvenBeforeRecycle)
 {
-    Map map("test", 0);
+    Map        map("test", 0);
     const auto h = map.Insert(7);
 
     EXPECT_TRUE(map.Release(h));
@@ -52,7 +52,7 @@ TEST(SlotMap, ReleasedHandleIsStaleEvenBeforeRecycle)
 
 TEST(SlotMap, IndexIsNotReusedUntilRecycled)
 {
-    Map map("test", 0);
+    Map        map("test", 0);
     const auto a = map.Insert(1);
     map.Release(a);
 
@@ -68,7 +68,7 @@ TEST(SlotMap, IndexIsNotReusedUntilRecycled)
 
 TEST(SlotMap, RecycledSlotRejectsOldHandleButAcceptsNew)
 {
-    Map map("test", 0);
+    Map        map("test", 0);
     const auto old = map.Insert(1);
     map.Remove(old);
 
@@ -83,7 +83,7 @@ TEST(SlotMap, RecycledSlotRejectsOldHandleButAcceptsNew)
 
 TEST(SlotMap, RecycleOfLiveSlotIsIgnored)
 {
-    Map map("test", 0);
+    Map        map("test", 0);
     const auto h = map.Insert(4);
     map.Recycle(h.Index());
 
@@ -114,7 +114,7 @@ TEST(SlotMap, CapacityExhaustionThrowsWithName)
 
 TEST(SlotMap, CapacityCountsReleasedButNotRecycledSlots)
 {
-    Map map("test", 1);
+    Map        map("test", 1);
     const auto h = map.Insert(1);
     map.Release(h);
     EXPECT_THROW(map.Insert(2), std::runtime_error);
@@ -125,7 +125,7 @@ TEST(SlotMap, CapacityCountsReleasedButNotRecycledSlots)
 
 TEST(SlotMap, ForEachVisitsOnlyLiveElements)
 {
-    Map map("test", 0);
+    Map        map("test", 0);
     const auto a = map.Insert(1);
     map.Insert(2);
     map.Insert(3);
