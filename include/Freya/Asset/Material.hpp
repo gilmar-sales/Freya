@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <string>
 
 #include <glm/glm.hpp>
 
@@ -100,6 +101,7 @@ namespace FREYA_NAMESPACE
     struct Material
     {
         MaterialCreateInfo createInfo;
+        std::string        debugName; ///< CPU-only, used in log output
     };
 
 } // namespace FREYA_NAMESPACE

@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace FREYA_NAMESPACE
@@ -41,6 +42,14 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] bool Contains(MaterialHandle id) const;
 
         void Destroy(MaterialHandle id);
+
+        /**
+         * @brief Name a material for diagnostics (log output).
+         *
+         * Materials share one GPU buffer, so there is no per-material GPU
+         * object to name; the name stays on the CPU.
+         */
+        void SetDebugName(MaterialHandle id, std::string_view name);
 
       private:
         std::unique_ptr<Impl> mImpl;

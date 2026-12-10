@@ -163,6 +163,15 @@ namespace FREYA_NAMESPACE
         i.logger->LogTrace("MaterialPool::Destroy id={}", id.Index());
     }
 
+    void MaterialPool::SetDebugName(const MaterialHandle   id,
+                                    const std::string_view name)
+    {
+        auto&         i = *mImpl;
+        SpinLockGuard guard(i.lock);
+        if (auto* material = i.materials.Find(id))
+            material->debugName.assign(name);
+    }
+
     void MaterialPool::Impl::writeBindlessMaterial(
         const std::uint32_t index, const MaterialCreateInfo& info)
     {

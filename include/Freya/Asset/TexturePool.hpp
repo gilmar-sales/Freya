@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 
 namespace FREYA_NAMESPACE
 {
@@ -64,6 +65,15 @@ namespace FREYA_NAMESPACE
         }
 
         void Destroy(TextureHandle id);
+
+        /**
+         * @brief Name the texture's GPU image and view for debuggers.
+         *
+         * No-op for external registrations, for null handles, and when the
+         * device does not expose object names (validation layers off). An
+         * empty name clears the name.
+         */
+        void SetDebugName(TextureHandle id, std::string_view name);
 
       private:
         struct Impl;

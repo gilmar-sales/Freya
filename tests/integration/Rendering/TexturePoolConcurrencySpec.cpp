@@ -223,8 +223,8 @@ namespace
                 // Expect a std::runtime_error once the heap is full.
                 for (;;)
                 {
-                    texturePool->CreateTextureFromMemory(
-                        pixels.data(), 4, 4, 4);
+                    texturePool
+                        ->CreateTextureFromMemory(pixels.data(), 4, 4, 4);
                     ++gCreated;
                     if (gCreated > kExpectedCapacity + 8)
                         break;
@@ -290,4 +290,112 @@ TEST(TexturePoolConcurrency, BindlessHeapExhaustionIsAnExplicitError)
               std::string::npos)
         << "no exhaustion error; created " << gCreated;
     EXPECT_EQ(gCreated, kExpectedCapacity);
+}
+
+namespace
+{
+    bool        gNameRoundTrip = false;
+    std::string gNameError;
+
+    class AssetDebugNameApp final : public fra::AbstractApplication
+    {
+      public:
+        explicit AssetDebugNameApp(
+            const skr::Arc<skr::ServiceProvider>& serviceProvider) :
+            AbstractApplication(serviceProvider)
+        {
+        }
+
+        void StartUp() override
+        {
+            try
+            {
+                auto texturePool =
+                    GetRootServiceProvider()->GetService<fra::TexturePool>();
+                auto materialPool =
+                    GetRootServiceProvider()->GetService<fra::MaterialPool>();
+
+                std::vector<std::uint8_t> pixels(4 * 4 * 4, 128);
+                const auto tex = texturePool->CreateTextureFromMemory(
+                    pixels.data(),
+                    4,
+                    4,
+                    4);
+
+                // With validation off these are no-ops; they must not fail.
+                texturePool->SetDebugName(tex, "probe texture");
+                texturePool->SetDebugName(tex, "");
+                texturePool->SetDebugName(fra::TextureHandle {}, "null");
+
+                const auto mat =
+                    materialPool->Create(fra::MaterialCreateInfo {});
+                materialPool->SetDebugName(mat, "probe material");
+                materialPool->SetDebugName(fra::MaterialHandle {}, "null");
+
+                gNameRoundTrip =
+                    texturePool->Contains(tex) && materialPool->Contains(mat);
+                texturePool->Destroy(tex);
+                materialPool->Destroy(mat);
+            }
+            catch (const std::exception& ex)
+            {
+                gNameError = ex.what();
+            }
+            mDone = true;
+        }
+
+        void Update() override
+        {
+            if (mDone && mWindow)
+                mWindow->Close();
+        }
+
+      private:
+        bool mDone = false;
+    };
+
+} // namespace
+
+// Naming must be safe whether or not VK_EXT_debug_utils is loaded.
+TEST(AssetDebugNames, NamingIsSafeWithoutDebugUtils)
+{
+    gNameRoundTrip = false;
+    gNameError.clear();
+
+    try
+    {
+        const auto app =
+            skr::ApplicationBuilder()
+                .WithExtension<fra::FreyaExtension>(
+                    [](fra::FreyaExtension freya) {
+                        freya.WithOptions([](fra::FreyaOptionsBuilder& o) {
+                            o.SetTitle("AssetDebugNames")
+                                .SetWidth(64)
+                                .SetHeight(64)
+                                .SetVSync(false)
+                                .SetSampleCount(1)
+                                .SetFullscreen(false)
+                                .SetShaderRoot(FREYA_SHADER_ROOT);
+                        });
+                    })
+                .Build<AssetDebugNameApp>();
+
+        app->Run();
+    }
+    catch (const std::exception& ex)
+    {
+        GTEST_SKIP() << "Vulkan/Freya init failed: " << ex.what();
+        return;
+    }
+
+    if (!gNameError.empty())
+    {
+        if (gNameError.find("Vulkan") != std::string::npos)
+        {
+            GTEST_SKIP() << "Vulkan/Freya init failed: " << gNameError;
+            return;
+        }
+        FAIL() << gNameError;
+    }
+    EXPECT_TRUE(gNameRoundTrip);
 }

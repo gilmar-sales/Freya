@@ -321,6 +321,22 @@ namespace FREYA_NAMESPACE
         });
     }
 
+    void TexturePool::SetDebugName(const TextureHandle    id,
+                                   const std::string_view name)
+    {
+        auto& i = *mImpl;
+        if (!i.device->ObjectNamesEnabled())
+            return;
+
+        SpinLockGuard guard(i.lock);
+        auto*         texture = i.textures.Find(id);
+        if (texture == nullptr || texture->external || !texture->image)
+            return;
+
+        i.device->SetObjectName(texture->image->GetImage(), name);
+        i.device->SetObjectName(texture->image->GetImageView(), name);
+    }
+
     bool TexturePool::Contains(const TextureHandle id) const
     {
         SpinLockGuard guard(mImpl->lock);

@@ -32,6 +32,9 @@ namespace FREYA_NAMESPACE
         mTimeline = mDevice.createSemaphore(
             vk::SemaphoreCreateInfo().setPNext(&timelineType));
 
+        mSetObjectName = reinterpret_cast<PFN_vkSetDebugUtilsObjectNameEXT>(
+            mDevice.getProcAddr("vkSetDebugUtilsObjectNameEXT"));
+
 #ifndef NDEBUG
         mCmdBeginDebugLabel =
             reinterpret_cast<PFN_vkCmdBeginDebugUtilsLabelEXT>(
@@ -145,6 +148,24 @@ namespace FREYA_NAMESPACE
         if (!mTimeline)
             return 0;
         return mDevice.getSemaphoreCounterValue(mTimeline);
+    }
+
+    void Device::SetObjectNameRaw(const vk::ObjectType   type,
+                                  const std::uint64_t    handle,
+                                  const std::string_view name) const
+    {
+        if (!mSetObjectName || handle == 0)
+            return;
+
+        const std::string                   terminated(name);
+        const VkDebugUtilsObjectNameInfoEXT info {
+            .sType        = VK_STRUCTURE_TYPE_DEBUG_UTILS_OBJECT_NAME_INFO_EXT,
+            .pNext        = nullptr,
+            .objectType   = static_cast<VkObjectType>(type),
+            .objectHandle = handle,
+            .pObjectName  = name.empty() ? nullptr : terminated.c_str(),
+        };
+        mSetObjectName(static_cast<VkDevice>(mDevice), &info);
     }
 
     void Device::Retire(std::function<void()> destroy) const

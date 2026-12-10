@@ -120,6 +120,9 @@ namespace FREYA_NAMESPACE
                               .SetUsage(BufferUsage::Index)
                               .SetDeviceLocal()
                               .Build();
+            device->SetObjectName(vertexBuffer->Get(),
+                                  "MeshPool vertex buffer");
+            device->SetObjectName(indexBuffer->Get(), "MeshPool index buffer");
         }
 
         skr::Arc<Buffer> createStagingBuffer(std::uint32_t size)
@@ -146,7 +149,7 @@ namespace FREYA_NAMESPACE
 
         void growBuffer(skr::Arc<Buffer>& buffer, std::uint32_t& usedBytes,
                         std::uint32_t neededExtra, BufferUsage usage,
-                        std::uint32_t minSize)
+                        std::uint32_t minSize, const char* label)
         {
             const auto need = usedBytes + neededExtra;
             if (buffer && buffer->GetSize() >= need)
@@ -164,6 +167,7 @@ namespace FREYA_NAMESPACE
                     .SetUsage(usage)
                     .SetDeviceLocal()
                     .Build();
+            device->SetObjectName(newBuffer->Get(), label);
 
             if (buffer && usedBytes > 0)
             {
@@ -221,9 +225,11 @@ namespace FREYA_NAMESPACE
             }
 
             growBuffer(vertexBuffer, vertexOffset, vertexMemorySize,
-                       BufferUsage::Vertex, MinVertexBufferSize);
+                       BufferUsage::Vertex, MinVertexBufferSize,
+                       "MeshPool vertex buffer");
             growBuffer(indexBuffer, indexOffset, totalIndexBytes,
-                       BufferUsage::Index, MinIndexBufferSize);
+                       BufferUsage::Index, MinIndexBufferSize,
+                       "MeshPool index buffer");
 
             constexpr auto beginInfo = vk::CommandBufferBeginInfo().setFlags(
                 vk::CommandBufferUsageFlagBits::eOneTimeSubmit);

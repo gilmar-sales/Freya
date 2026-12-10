@@ -9,6 +9,8 @@
 #include <cstdint>
 #include <functional>
 #include <mutex>
+#include <string_view>
+#include <type_traits>
 #include <vector>
 
 namespace FREYA_NAMESPACE
@@ -125,6 +127,34 @@ namespace FREYA_NAMESPACE
         }
 
         /**
+         * @brief True when debug object names reach the driver (the
+         * VK_EXT_debug_utils device entry point is loaded).
+         */
+        [[nodiscard]] bool ObjectNamesEnabled() const
+        {
+            return mSetObjectName != nullptr;
+        }
+
+        /**
+         * @brief Names a Vulkan object for debuggers and validation messages.
+         *
+         * Does nothing and allocates nothing when ObjectNamesEnabled() is
+         * false. An empty name clears the object's name.
+         */
+        template <typename T>
+        void SetObjectName(const T& object, std::string_view name) const
+        {
+            using CType        = typename T::CType;
+            const auto    raw  = static_cast<CType>(object);
+            std::uint64_t bits = 0;
+            if constexpr (std::is_pointer_v<CType>)
+                bits = reinterpret_cast<std::uint64_t>(raw);
+            else
+                bits = static_cast<std::uint64_t>(raw);
+            SetObjectNameRaw(T::objectType, bits, name);
+        }
+
+        /**
          * @brief Begins a Vulkan debug-utils label on the command buffer.
          *
          * No-op when the extension is unavailable or in Release builds.
@@ -219,7 +249,10 @@ namespace FREYA_NAMESPACE
         };
 
         [[nodiscard]] std::uint64_t completedTimelineValue() const;
-        void                        collectRetired(bool deviceIdle) const;
+        void SetObjectNameRaw(vk::ObjectType type, std::uint64_t handle,
+                              std::string_view name) const;
+
+        void collectRetired(bool deviceIdle) const;
 
         vk::Semaphore mTimeline;
         /// Last value a graphics-queue submit will signal (guarded by
@@ -231,6 +264,7 @@ namespace FREYA_NAMESPACE
         mutable std::vector<std::uint64_t> mOpenRecordings;
         mutable std::uint64_t              mNextRecordingId = 1;
 
+        PFN_vkSetDebugUtilsObjectNameEXT mSetObjectName      = nullptr;
         PFN_vkCmdBeginDebugUtilsLabelEXT mCmdBeginDebugLabel = nullptr;
         PFN_vkCmdEndDebugUtilsLabelEXT   mCmdEndDebugLabel   = nullptr;
     };
