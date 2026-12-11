@@ -63,9 +63,13 @@ namespace FREYA_NAMESPACE
     struct StageContext
     {
         skr::Arc<FreyaOptions> options;
-        Extent2D               renderExtent {};
-        std::uint32_t          frameIndex = 0;
-        float                  cameraNear = 1.0f;
+        /// Resolution the scene is rendered at. Below outputExtent when an
+        /// upscaler is active.
+        Extent2D renderExtent {};
+        /// Resolution of the final image (swap chain or output target).
+        Extent2D      outputExtent {};
+        std::uint32_t frameIndex = 0;
+        float         cameraNear = 1.0f;
 
         [[nodiscard]] void* NativeCommandBuffer() const
         {

@@ -368,7 +368,8 @@ namespace FREYA_NAMESPACE
     }
 
     skr::Arc<BillboardPass> BillboardPassBuilder::Build(
-        const skr::Arc<SwapChain>& swapChain, const skr::Arc<Image>& depthImage)
+        const skr::Arc<SwapChain>& swapChain, const skr::Arc<Image>& depthImage,
+        const vk::Extent2D renderExtent)
     {
         const auto depthFormat =
             mPhysicalDevice->GetDepthFormat(mFreyaOptions->depthPrecision);
@@ -576,7 +577,14 @@ namespace FREYA_NAMESPACE
             depthInputSetLayout, depthInputPool, depthInputSet
         };
 
-        const auto extent = swapChain->GetExtent();
+        const auto outputExtent = swapChain->GetExtent();
+        const bool scaled =
+            renderExtent.width != 0 && renderExtent.height != 0 &&
+            (renderExtent.width != outputExtent.width ||
+             renderExtent.height != outputExtent.height);
+        const auto extent = renderExtent.width != 0 && renderExtent.height != 0
+                                ? renderExtent
+                                : outputExtent;
         auto       pass   = skr::MakeArc<BillboardPass>(
             mDevice, mFreyaOptions, mMaterials, hdrPass, ldrPass,
             offscreenLdrPass, pipelineLayout, setLayout, pool, sets,
@@ -588,7 +596,8 @@ namespace FREYA_NAMESPACE
         if (depthImage)
         {
             pass->UpdateDepthInput(depthImage->GetImageView());
-            pass->UpdateLdrDepth(depthImage, swapChain);
+            if (!scaled)
+                pass->UpdateLdrDepth(depthImage, swapChain);
         }
         return pass;
     }

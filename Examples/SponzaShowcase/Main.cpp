@@ -150,6 +150,7 @@ int main(int, const char**)
                 .SetEnvironmentMapPath(kEnvironment)
                 .SetShadowQuality(fra::ShadowQuality::High)
                 .SetShadowMinVisibility(0.f)
+                .SetUpscaler(fra::UpscalerKind::Fsr3)
                 .SetFullscreen(false);
         },
         [](skr::LoggingExtension& l) {

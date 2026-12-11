@@ -5,6 +5,8 @@
     #define FREYA_GPU_FIXTURE_ROOT "./tests/fixtures/gpu_cull"
 #endif
 
+#include "../Support/GpuTestUpscaler.hpp"
+
 #include <vulkan/vulkan.hpp>
 
 #include <Freya/Asset/SceneInstanceUpload.hpp>
@@ -308,6 +310,7 @@ namespace
                     .WithExtension<fra::FreyaExtension>(
                         [](fra::FreyaExtension freya) {
                             freya.WithOptions([](fra::FreyaOptionsBuilder& o) {
+                                FreyaGpuTests::ApplyTestUpscaler(o);
                                 o.SetTitle("FreyaGpuTests")
                                     .SetWidth(64)
                                     .SetHeight(64)

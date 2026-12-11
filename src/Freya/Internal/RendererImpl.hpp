@@ -16,9 +16,9 @@
 #include "Freya/Core/LightService.hpp"
 #include "Freya/Core/Passes/BloomPass.hpp"
 #include "Freya/Core/Passes/CompositePass.hpp"
-#include "Freya/Core/Passes/MotionBlurPass.hpp"
 #include "Freya/Core/Passes/DebugDrawPass.hpp"
 #include "Freya/Core/Passes/DeferredCompressedPass.hpp"
+#include "Freya/Core/Passes/MotionBlurPass.hpp"
 #include "Freya/Core/Passes/PickPass.hpp"
 #include "Freya/Core/Passes/ShadowPass.hpp"
 #include "Freya/Core/Passes/SsaoPass.hpp"
@@ -28,6 +28,7 @@
 #include "Freya/Core/UiContext.hpp"
 #include "Freya/Core/UiDraw.hpp"
 #include "Freya/Core/UiModelPreview.hpp"
+#include "Freya/Core/Upscale/IUpscaler.hpp"
 #include "Freya/Core/Vulkan/CommandPool.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/Instance.hpp"
@@ -95,6 +96,8 @@ namespace FREYA_NAMESPACE
         void SetSsaoPower(float power);
         void SetSsaoIntensity(float intensity);
         void SetBloomQuality(BloomQuality quality);
+        void SetUpscaler(UpscalerKind kind);
+        void SetUpscalerQuality(UpscalerQuality quality);
         void SetVSync(bool vSync);
         void SetWindowFlags(WindowFlags flags);
         void SetDrawDistance(float drawDistance);
@@ -239,6 +242,10 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] RenderTargetBuilder GetRenderTargetBuilder() const;
         void BindBuffer(const skr::Arc<Buffer>& buffer) const;
 
+        /// Final image size: swap chain or output target.
+        [[nodiscard]] vk::Extent2D getOutputExtent() const;
+        /// Size the scene renders at: getOutputExtent() divided by the
+        /// upscaler's render scale when the upscaler is active.
         [[nodiscard]] vk::Extent2D getRenderExtent() const;
 
         void rebuildSceneResources();
@@ -293,6 +300,7 @@ namespace FREYA_NAMESPACE
         skr::Arc<SsaoPass>               mSsaoPass;
         skr::Arc<CompositePass>          mCompositePass;
         skr::Arc<MotionBlurPass>         mMotionBlurPass;
+        skr::Arc<IUpscaler>              mUpscaler;
         skr::Arc<DebugDrawPass>          mDebugDrawPass;
         skr::Arc<BillboardPass>          mBillboardPass;
         skr::Arc<UiPass>                 mUiPass;

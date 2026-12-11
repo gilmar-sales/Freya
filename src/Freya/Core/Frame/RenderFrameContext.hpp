@@ -7,15 +7,16 @@
 #include "Freya/Core/LightService.hpp"
 #include "Freya/Core/Passes/BloomPass.hpp"
 #include "Freya/Core/Passes/CompositePass.hpp"
-#include "Freya/Core/Passes/MotionBlurPass.hpp"
 #include "Freya/Core/Passes/DebugDrawPass.hpp"
 #include "Freya/Core/Passes/DeferredCompressedPass.hpp"
+#include "Freya/Core/Passes/MotionBlurPass.hpp"
 #include "Freya/Core/Passes/PickPass.hpp"
 #include "Freya/Core/Passes/ShadowPass.hpp"
 #include "Freya/Core/Passes/SsaoPass.hpp"
 #include "Freya/Core/Passes/TranslucentPass.hpp"
 #include "Freya/Core/StageContext.hpp"
 #include "Freya/Core/Ui/UiPass.hpp"
+#include "Freya/Core/Upscale/IUpscaler.hpp"
 #include "Freya/Core/Vulkan/CommandPool.hpp"
 #include "Freya/Core/Vulkan/SwapChain.hpp"
 #include "Freya/Core/Vulkan/UniformBuffer.hpp"
@@ -45,6 +46,15 @@ namespace FREYA_NAMESPACE
             return ToVkExtent(renderExtent);
         }
 
+        /// True when the scene renders below the output resolution (an
+        /// upscaler is active). Scene-sized and output-sized attachments then
+        /// cannot share a framebuffer.
+        [[nodiscard]] bool IsScaled() const
+        {
+            return renderExtent.width != outputExtent.width ||
+                   renderExtent.height != outputExtent.height;
+        }
+
         skr::Arc<CommandPool> commandPool;
         skr::Arc<SwapChain>   swapChain;
 
@@ -56,6 +66,7 @@ namespace FREYA_NAMESPACE
         skr::Arc<BloomPass>*              bloom              = nullptr;
         skr::Arc<CompositePass>*          composite          = nullptr;
         skr::Arc<MotionBlurPass>*         motionBlur         = nullptr;
+        skr::Arc<IUpscaler>*              upscaler           = nullptr;
         skr::Arc<ShadowPass>*             shadow             = nullptr;
         skr::Arc<PickPass>*               pick               = nullptr;
         skr::Arc<LightService>*           lights             = nullptr;
@@ -86,7 +97,7 @@ namespace FREYA_NAMESPACE
         std::function<void()> executePickDraws;
         /// Several culls behind one barrier pair (see DispatchCullBatch).
         std::function<void(std::span<const CullRequest>)> dispatchCullBatch;
-        std::function<void()>                         buildHiZ;
+        std::function<void()>                             buildHiZ;
         std::function<void(std::uint32_t, const skr::Arc<Image>&, bool)>
                                           beginComposite;
         std::function<void()>             commitPrevViewProjection;

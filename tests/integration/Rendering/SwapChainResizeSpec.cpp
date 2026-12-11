@@ -1,3 +1,5 @@
+#include "../Support/GpuTestUpscaler.hpp"
+
 #include <Freya/Advanced.hpp>
 #include <Freya/Freya.hpp>
 
@@ -128,6 +130,7 @@ TEST(SwapChainResize, RetiresPreviousChainWhileReferencesRemainAlive)
                     [](fra::FreyaExtension freya) {
                         freya.WithOptions(
                             [](fra::FreyaOptionsBuilder& options) {
+                                FreyaGpuTests::ApplyTestUpscaler(options);
                                 options.SetTitle("Freya resize regression")
                                     .SetWidth(64)
                                     .SetHeight(64)

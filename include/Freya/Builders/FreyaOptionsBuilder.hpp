@@ -159,6 +159,12 @@ namespace FREYA_NAMESPACE
         FreyaOptionsBuilder& SetMotionBlurShutter(float shutter);
         FreyaOptionsBuilder& SetMotionBlurMaxPixels(float pixels);
 
+        /// Selects the temporal upscaler (UpscalerKind::None disables it).
+        FreyaOptionsBuilder& SetUpscaler(UpscalerKind kind);
+
+        /// Render scale preset of the upscaler (see UpscalerQuality).
+        FreyaOptionsBuilder& SetUpscalerQuality(UpscalerQuality quality);
+
         FreyaOptionsBuilder& WithReverseZ(bool value = true);
 
         /**

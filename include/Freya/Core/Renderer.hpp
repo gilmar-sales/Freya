@@ -89,6 +89,16 @@ namespace FREYA_NAMESPACE
         void               SetFxaaEnabled(bool enabled);
         [[nodiscard]] bool IsFxaaEnabled() const;
 
+        /// Switches the temporal upscaler. Rebuilds the scene resources.
+        /// UpscalerKind::Fsr3 without the FSR runtime renders without
+        /// upscaling.
+        void                       SetUpscaler(UpscalerKind kind);
+        [[nodiscard]] UpscalerKind GetUpscaler() const;
+
+        /// Render scale preset of the upscaler. Rebuilds the scene resources.
+        void SetUpscalerQuality(UpscalerQuality quality);
+        [[nodiscard]] UpscalerQuality GetUpscalerQuality() const;
+
         [[nodiscard]] WindowFlags GetVSyncFlags() const;
         [[nodiscard]] bool        GetVSync() const;
         void                      SetVSync(bool enabled);

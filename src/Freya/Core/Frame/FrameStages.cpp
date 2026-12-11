@@ -7,14 +7,15 @@
 #include "Freya/Builders/BloomPassBuilder.hpp"
 #include "Freya/Builders/CompositePassBuilder.hpp"
 #include "Freya/Builders/DebugDrawPassBuilder.hpp"
-#include "Freya/Builders/MotionBlurPassBuilder.hpp"
 #include "Freya/Builders/DeferredCompressedPassBuilder.hpp"
 #include "Freya/Builders/ImageBuilder.hpp"
+#include "Freya/Builders/MotionBlurPassBuilder.hpp"
 #include "Freya/Builders/SsaoPassBuilder.hpp"
 #include "Freya/Builders/TranslucentPassBuilder.hpp"
 #include "Freya/Builders/UiPassBuilder.hpp"
 #include "Freya/Core/Frame/RenderFrameContext.hpp"
 #include "Freya/Core/Passes/BloomPass.hpp"
+#include "Freya/Core/Upscale/UpscalerFactory.hpp"
 #include "Freya/Core/Vulkan/DebugLabels.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/Image.hpp"
@@ -24,6 +25,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <span>
 
 namespace FREYA_NAMESPACE
@@ -228,15 +230,14 @@ namespace FREYA_NAMESPACE
         if (!DebugViewNeedsShadowData(ctx.options->deferredDebugView))
             return;
         if (!ctx.shadow || !*ctx.shadow || !ctx.deferred || !*ctx.deferred ||
-            !ctx.indirectDraw || !ctx.projection || !ctx.lights ||
-            !*ctx.lights)
+            !ctx.indirectDraw || !ctx.projection || !ctx.lights || !*ctx.lights)
             return;
         const auto& vsm = (*ctx.shadow)->GetVirtualShadowMap();
         if (!vsm)
             return;
 
-        const auto& deferred  = *ctx.deferred;
-        const auto  cameraPos = glm::vec3(glm::inverse(ctx.projection->view)[3]);
+        const auto& deferred = *ctx.deferred;
+        const auto cameraPos = glm::vec3(glm::inverse(ctx.projection->view)[3]);
         (*ctx.shadow)->Update(**ctx.lights, cameraPos);
 
         // Local lights mark their pages through the light tiles.
@@ -246,13 +247,13 @@ namespace FREYA_NAMESPACE
             deferred->GetLightTileBuffer(),
             deferred->GetLightTileCountX(),
         };
-        vsm->Render(ctx.commandPool, *ctx.indirectDraw,
-                    deferred->GetDepthImage(ctx.frameIndex),
-                    deferred->GetNormalImage(ctx.frameIndex), lightInputs,
-                    ctx.projection->view, ctx.projection->projection,
-                    ctx.VkExtent(),
-                    HasFlag(ctx.options->renderFlags, RenderFlags::ReverseZ),
-                    ctx.frameIndex);
+        vsm->Render(
+            ctx.commandPool, *ctx.indirectDraw,
+            deferred->GetDepthImage(ctx.frameIndex),
+            deferred->GetNormalImage(ctx.frameIndex), lightInputs,
+            ctx.projection->view, ctx.projection->projection, ctx.VkExtent(),
+            HasFlag(ctx.options->renderFlags, RenderFlags::ReverseZ),
+            ctx.frameIndex);
     }
 
     void LightingFrameStage::Execute(StageContext& stageCtx)
@@ -389,9 +390,9 @@ namespace FREYA_NAMESPACE
         if (!ctx.billboardPass || !ctx.deferred || !*ctx.deferred)
             return;
         ctx.billboardPass->reset();
-        const auto depth = (*ctx.deferred)->GetDepthImage(ctx.frameIndex);
-        *ctx.billboardPass =
-            sp.GetService<BillboardPassBuilder>()->Build(ctx.swapChain, depth);
+        const auto depth   = (*ctx.deferred)->GetDepthImage(ctx.frameIndex);
+        *ctx.billboardPass = sp.GetService<BillboardPassBuilder>()->Build(
+            ctx.swapChain, depth, ctx.VkExtent());
 
         std::vector<skr::Arc<Image>> colors;
         if (ctx.translucent && *ctx.translucent)
@@ -422,6 +423,13 @@ namespace FREYA_NAMESPACE
             ->Draw(ctx.commandPool, ctx.swapChain, BillboardTarget::Hdr,
                    BillboardLayer::Vfx, *ctx.billboardDraw, proj.view,
                    proj.projection);
+        // Scaled frames have no output-sized LDR pass (BillboardUi), so the
+        // UI billboards are drawn here, into the scene before the upscale.
+        if (ctx.IsScaled())
+            (*ctx.billboardPass)
+                ->Draw(ctx.commandPool, ctx.swapChain, BillboardTarget::Hdr,
+                       BillboardLayer::Ui, *ctx.billboardDraw, proj.view,
+                       proj.projection);
     }
 
     void BillboardUiFrameStage::Rebuild(StageContext&         stageCtx,
@@ -432,6 +440,13 @@ namespace FREYA_NAMESPACE
             !*ctx.deferred)
             return;
         (void) sp;
+        if (ctx.IsScaled())
+        {
+            // No LDR framebuffers: the UI billboards are drawn into the scene
+            // by BillboardVfxFrameStage. Drop any built for the old size.
+            (*ctx.billboardPass)->UpdateLdrDepth({}, ctx.swapChain);
+            return;
+        }
         if (ctx.outputTarget && *ctx.outputTarget)
         {
             (*ctx.billboardPass)
@@ -455,11 +470,72 @@ namespace FREYA_NAMESPACE
             !ctx.projection)
             return;
         // Post-composite LDR: swapchain or offscreen viewport (no bloom).
+        // Scaled frames draw these in BillboardVfxFrameStage instead.
+        if (ctx.IsScaled())
+            return;
         const auto& proj = *ctx.projection;
         (*ctx.billboardPass)
             ->Draw(ctx.commandPool, ctx.swapChain, BillboardTarget::Ldr,
                    BillboardLayer::Ui, *ctx.billboardDraw, proj.view,
                    proj.projection);
+    }
+
+    void UpscaleFrameStage::Rebuild(StageContext&         stageCtx,
+                                    skr::ServiceProvider& sp)
+    {
+        auto& ctx = AsRenderFrameContext(stageCtx);
+        if (!ctx.upscaler)
+            return;
+        ctx.upscaler->reset();
+        if (ctx.options->upscaler == UpscalerKind::None || !ctx.commandPool)
+            return;
+
+        const auto device = ctx.commandPool->GetDevice();
+        *ctx.upscaler     = CreateUpscaler(
+            ctx.options->upscaler, device, sp,
+            HasFlag(ctx.options->renderFlags, RenderFlags::ReverseZ),
+            ctx.options->frameCount);
+        if (*ctx.upscaler)
+            (*ctx.upscaler)->Resize(ctx.renderExtent, ctx.outputExtent);
+    }
+
+    void UpscaleFrameStage::Execute(StageContext& stageCtx)
+    {
+        auto& ctx = AsRenderFrameContext(stageCtx);
+        if (!ctx.upscaler || !*ctx.upscaler || !ctx.commandPool)
+            return;
+        // Debug output is not a rendered frame: do not upscale it.
+        if (IsDeferredDebugActive(ctx.options->deferredDebugView))
+            return;
+        if (!ctx.deferred || !*ctx.deferred)
+            return;
+
+        const auto&     deferred = *ctx.deferred;
+        skr::Arc<Image> sceneColor;
+        if (ctx.translucent && *ctx.translucent)
+            sceneColor =
+                (*ctx.translucent)->GetSceneWithTranslucency(ctx.frameIndex);
+        if (!sceneColor)
+            sceneColor = deferred->GetSceneColorImage(ctx.frameIndex);
+        if (!sceneColor)
+            return;
+
+        UpscaleFrameInputs inputs;
+        inputs.sceneColor   = sceneColor;
+        inputs.depth        = deferred->GetDepthImage(ctx.frameIndex);
+        inputs.velocity     = deferred->GetVelocityImage(ctx.frameIndex);
+        inputs.renderExtent = ctx.renderExtent;
+        inputs.outputExtent = ctx.outputExtent;
+        inputs.cameraNear   = ctx.cameraNear;
+        inputs.cameraFar    = ctx.options->drawDistance;
+        // Vertical FOV from the projection's y scale: P[1][1] = 1 / tan(fov/2).
+        if (ctx.projection)
+            inputs.cameraFovYRadians =
+                2.0f * std::atan(1.0f / ctx.projection->projection[1][1]);
+        inputs.frameIndex = ctx.frameIndex;
+        if (!inputs.sceneColor || !inputs.depth || !inputs.velocity)
+            return;
+        (*ctx.upscaler)->Execute(ctx.commandPool->GetCommandBuffer(), inputs);
     }
 
     void BloomFrameStage::Rebuild(StageContext&         stageCtx,
@@ -551,6 +627,22 @@ namespace FREYA_NAMESPACE
         // full-res copy, without the extra full-res write + read.
     }
 
+    namespace
+    {
+        /// Output-sized scene from the upscaler, when it ran for this frame.
+        /// Null when no upscaler is active or the debug view bypasses it; the
+        /// caller then composites the render-resolution scene.
+        skr::Arc<Image> UpscaledScene(const RenderFrameContext& ctx,
+                                      const std::uint32_t       frame)
+        {
+            if (!ctx.upscaler || !*ctx.upscaler)
+                return {};
+            if (IsDeferredDebugActive(ctx.options->deferredDebugView))
+                return {};
+            return (*ctx.upscaler)->GetOutputImage(frame);
+        }
+    } // namespace
+
     void CompositeFrameStage::Rebuild(StageContext&         stageCtx,
                                       skr::ServiceProvider& sp)
     {
@@ -572,10 +664,10 @@ namespace FREYA_NAMESPACE
             if (!bloom && ctx.bloomFallbackImage)
                 bloom = *ctx.bloomFallbackImage;
 
-            skr::Arc<Image> scene;
-            if (ctx.translucent && *ctx.translucent)
+            skr::Arc<Image> scene = UpscaledScene(ctx, frame);
+            if (!scene && ctx.translucent && *ctx.translucent)
                 scene = (*ctx.translucent)->GetSceneWithTranslucency(frame);
-            else if (ctx.deferred && *ctx.deferred)
+            else if (!scene && ctx.deferred && *ctx.deferred)
                 scene = (*ctx.deferred)->GetSceneColorImage(frame);
             if (!scene || !bloom)
                 continue;
@@ -591,13 +683,14 @@ namespace FREYA_NAMESPACE
         if (!ctx.beginComposite)
             return;
 
-        SetFullViewport(ctx.commandPool, ctx.VkExtent());
+        // The composite writes the final image, which is output-sized.
+        SetFullViewport(ctx.commandPool, ToVkExtent(ctx.outputExtent));
 
-        skr::Arc<Image> scene;
-        if (ctx.translucent && *ctx.translucent)
+        skr::Arc<Image> scene = UpscaledScene(ctx, ctx.frameIndex);
+        if (!scene && ctx.translucent && *ctx.translucent)
             scene =
                 (*ctx.translucent)->GetSceneWithTranslucency(ctx.frameIndex);
-        else if (ctx.deferred && *ctx.deferred)
+        else if (!scene && ctx.deferred && *ctx.deferred)
             scene = (*ctx.deferred)->GetSceneColorImage(ctx.frameIndex);
         if (!scene)
             return;
@@ -624,7 +717,7 @@ namespace FREYA_NAMESPACE
         {
             (*ctx.debugDrawPass)
                 ->UpdateOffscreen((*ctx.outputTarget)->GetColorImage(),
-                                  ctx.VkExtent());
+                                  ToVkExtent(ctx.outputExtent));
         }
     }
 
@@ -649,7 +742,7 @@ namespace FREYA_NAMESPACE
         {
             (*ctx.uiPass)
                 ->UpdateOffscreen((*ctx.outputTarget)->GetColorImage(),
-                                  ctx.VkExtent());
+                                  ToVkExtent(ctx.outputExtent));
         }
     }
 
@@ -662,8 +755,8 @@ namespace FREYA_NAMESPACE
                                 ? *ctx.uiLogicalScale
                                 : 1.f;
         (*ctx.uiPass)
-            ->Draw(ctx.commandPool, ctx.swapChain, *ctx.uiDraw, ctx.VkExtent(),
-                   scale);
+            ->Draw(ctx.commandPool, ctx.swapChain, *ctx.uiDraw,
+                   ToVkExtent(ctx.outputExtent), scale);
     }
 
     void ModelPreviewFrameStage::Execute(StageContext& stageCtx)

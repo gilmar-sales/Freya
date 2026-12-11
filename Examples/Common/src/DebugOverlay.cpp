@@ -20,6 +20,13 @@ namespace FreyaExamples
             "Low", "Medium", "High", "Ultra", "Off"
         };
 
+        // AMD FSR upscale mode: index 0 is off, the rest map to
+        // fra::UpscalerQuality (index - 1).
+        constexpr std::array<std::string_view, 6> kUpscaleItems = {
+            "Off",      "Native AA",   "Quality",
+            "Balanced", "Performance", "Ultra Performance"
+        };
+
         constexpr std::array<std::string_view, 13> kDebugViews = {
             "Lit",       "Albedo",       "Normal",      "Depth",
             "Roughness", "Metalness",    "Material AO", "Material ID",
@@ -63,6 +70,15 @@ namespace FreyaExamples
             ui.Label(id, 14.f);
             return ui.ComboBox(id,
                                std::span<const std::string_view>(kQualityItems),
+                               value, { kContentW, 30.f });
+        }
+
+        // AMD FSR upscale mode combo. Returns true when changed.
+        bool UpscaleCombo(fra::UiContext& ui, int* value)
+        {
+            ui.Label("AMD FSR Upscale", 14.f);
+            return ui.ComboBox("AMD FSR Upscale",
+                               std::span<const std::string_view>(kUpscaleItems),
                                value, { kContentW, 30.f });
         }
     } // namespace
@@ -332,6 +348,24 @@ namespace FreyaExamples
                 if (ui.Checkbox("FXAA", &fxaa))
                     renderer.SetFxaaEnabled(fxaa);
 
+                int upscale = 0;
+                if (renderer.GetUpscaler() != fra::UpscalerKind::None)
+                    upscale =
+                        1 + static_cast<int>(renderer.GetUpscalerQuality());
+                if (UpscaleCombo(ui, &upscale))
+                {
+                    if (upscale == 0)
+                    {
+                        renderer.SetUpscaler(fra::UpscalerKind::None);
+                    }
+                    else
+                    {
+                        renderer.SetUpscalerQuality(
+                            static_cast<fra::UpscalerQuality>(upscale - 1));
+                        renderer.SetUpscaler(fra::UpscalerKind::Fsr3);
+                    }
+                }
+
                 // Defer SetVSync: rebuilding the swapchain mid-frame (open
                 // CB / stale image index / new framebuffer count) aborts.
                 bool vsync =
@@ -341,7 +375,7 @@ namespace FreyaExamples
                     mPendingVSync      = true;
                     mPendingVSyncValue = vsync;
                 }
-                contentH += 4 * 58.f + 2 * kRowH;
+                contentH += 5 * 58.f + 2 * kRowH;
             }
 
             // ---- Rendering ----------------------------------------------

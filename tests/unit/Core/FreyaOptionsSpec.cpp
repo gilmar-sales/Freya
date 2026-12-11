@@ -50,3 +50,9 @@ TEST(FreyaOptions, AnimLodHzIgnoresTiersWhenLodDisabled)
     fra::SetFlag(o.animFlags, fra::AnimFlags::Lod, false);
     EXPECT_GE(fra::AnimLodHz(o, 3), 1e5f);
 }
+
+TEST(FreyaOptions, UpscalerDefaultsToNone)
+{
+    fra::FreyaOptions o;
+    EXPECT_EQ(o.upscaler, fra::UpscalerKind::None);
+}

@@ -135,6 +135,26 @@ namespace FREYA_NAMESPACE
         return HasFlag(mImpl->mFreyaOptions->renderFlags, RenderFlags::Fxaa);
     }
 
+    void Renderer::SetUpscaler(const UpscalerKind kind)
+    {
+        mImpl->SetUpscaler(kind);
+    }
+
+    UpscalerKind Renderer::GetUpscaler() const
+    {
+        return mImpl->mFreyaOptions->upscaler;
+    }
+
+    void Renderer::SetUpscalerQuality(const UpscalerQuality quality)
+    {
+        mImpl->SetUpscalerQuality(quality);
+    }
+
+    UpscalerQuality Renderer::GetUpscalerQuality() const
+    {
+        return mImpl->mFreyaOptions->upscalerQuality;
+    }
+
     bool Renderer::GetVSync() const
     {
         return HasFlag(mImpl->mFreyaOptions->windowFlags, WindowFlags::VSync);

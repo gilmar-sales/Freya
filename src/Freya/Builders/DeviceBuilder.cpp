@@ -127,7 +127,10 @@ namespace FREYA_NAMESPACE
                 .setShaderSampledImageArrayNonUniformIndexing(true)
                 .setDescriptorBindingPartiallyBound(true)
                 .setDescriptorBindingSampledImageUpdateAfterBind(true)
-                .setDescriptorBindingStorageBufferUpdateAfterBind(true);
+                .setDescriptorBindingStorageBufferUpdateAfterBind(true)
+                // FSR 3.1 (amd_fidelityfx_vk.dll) SPIR-V declares Float16.
+                // Enabled only when the GPU has it.
+                .setShaderFloat16(vulkan12Features.shaderFloat16);
         enabled12.setPNext(&enabled13);
 
         auto enabled11 = vk::PhysicalDeviceVulkan11Features {}
@@ -146,6 +149,9 @@ namespace FREYA_NAMESPACE
                 .setIndependentBlend(true)
                 .setFragmentStoresAndAtomics(true)
                 .setShaderClipDistance(true)
+                // FSR 3.1 SPIR-V declares Int16. Enabled only when the GPU
+                // has it.
+                .setShaderInt16(features2.features.shaderInt16)
                 // Enabled only when the GPU has it; TexturePool checks
                 // SupportsSampledFormat before using BC formats.
                 .setTextureCompressionBC(

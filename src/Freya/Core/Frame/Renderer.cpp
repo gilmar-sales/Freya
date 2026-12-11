@@ -10,6 +10,7 @@
 #include "Freya/Builders/DeferredCompressedPassBuilder.hpp"
 #include "Freya/Builders/GpuAnimPassBuilder.hpp"
 #include "Freya/Builders/ImageBuilder.hpp"
+#include "Freya/Core/Upscale/UpscalerFactory.hpp"
 #include "Freya/Builders/RenderTargetBuilder.hpp"
 #include "Freya/Builders/ShadowPassBuilder.hpp"
 #include "Freya/Builders/SwapChainBuilder.hpp"
@@ -266,11 +267,26 @@ namespace FREYA_NAMESPACE
         rebuildSceneResources();
     }
 
-    vk::Extent2D Renderer::Impl::getRenderExtent() const
+    vk::Extent2D Renderer::Impl::getOutputExtent() const
     {
         if (mOutputTarget)
             return mOutputTarget->GetExtent();
         return mSwapChain->GetExtent();
+    }
+
+    vk::Extent2D Renderer::Impl::getRenderExtent() const
+    {
+        const auto output = getOutputExtent();
+        if (!UpscalerAvailable(mFreyaOptions->upscaler))
+            return output;
+
+        const float scale = UpscalerRenderScale(mFreyaOptions->upscalerQuality);
+        const auto  scaled = [scale](std::uint32_t size) {
+            return std::max<std::uint32_t>(
+                1u, static_cast<std::uint32_t>(
+                        std::lround(static_cast<float>(size) * scale)));
+        };
+        return { scaled(output.width), scaled(output.height) };
     }
 
     void Renderer::Impl::rebuildSceneResources()
@@ -310,6 +326,7 @@ namespace FREYA_NAMESPACE
             skr::MakeArc<MotionBlurFrameStage>(),
             skr::MakeArc<TranslucentFrameStage>(),
             skr::MakeArc<BillboardVfxFrameStage>(),
+            skr::MakeArc<UpscaleFrameStage>(),
             skr::MakeArc<BloomFrameStage>(),
             skr::MakeArc<CompositeFrameStage>(),
             skr::MakeArc<BillboardUiFrameStage>(),
@@ -347,13 +364,15 @@ namespace FREYA_NAMESPACE
     RenderFrameContext Renderer::Impl::makeFrameContext()
     {
         RenderFrameContext ctx;
-        ctx.commandPool     = mCommandPool;
-        ctx.swapChain       = mSwapChain;
-        ctx.options         = mFreyaOptions;
-        const auto vkExtent = getRenderExtent();
-        ctx.renderExtent    = Extent2D { vkExtent.width, vkExtent.height };
-        ctx.frameIndex      = mSwapChain->GetCurrentFrameIndex();
-        ctx.cameraNear      = mCameraNear;
+        ctx.commandPool      = mCommandPool;
+        ctx.swapChain        = mSwapChain;
+        ctx.options          = mFreyaOptions;
+        const auto vkExtent  = getRenderExtent();
+        ctx.renderExtent     = Extent2D { vkExtent.width, vkExtent.height };
+        const auto outExtent = getOutputExtent();
+        ctx.outputExtent     = Extent2D { outExtent.width, outExtent.height };
+        ctx.frameIndex       = mSwapChain->GetCurrentFrameIndex();
+        ctx.cameraNear       = mCameraNear;
 
         if (mCommandPool)
         {
@@ -372,6 +391,7 @@ namespace FREYA_NAMESPACE
         ctx.translucent                = &mTranslucentPass;
         ctx.bloom                      = &mBloomPass;
         ctx.motionBlur                 = &mMotionBlurPass;
+        ctx.upscaler                   = &mUpscaler;
         ctx.composite                  = &mCompositePass;
         ctx.debugDrawPass              = &mDebugDrawPass;
         ctx.billboardPass              = &mBillboardPass;
@@ -704,6 +724,27 @@ namespace FREYA_NAMESPACE
             return;
 
         mDevice->WaitIdle();
+        rebuildSceneResources();
+    }
+
+    void Renderer::Impl::SetUpscaler(const UpscalerKind kind)
+    {
+        if (mFreyaOptions->upscaler == kind)
+            return;
+
+        // UpscaleFrameStage::Rebuild recreates the backend from the option.
+        mDevice->WaitIdle();
+        mFreyaOptions->upscaler = kind;
+        rebuildSceneResources();
+    }
+
+    void Renderer::Impl::SetUpscalerQuality(const UpscalerQuality quality)
+    {
+        if (mFreyaOptions->upscalerQuality == quality)
+            return;
+
+        mDevice->WaitIdle();
+        mFreyaOptions->upscalerQuality = quality;
         rebuildSceneResources();
     }
 
