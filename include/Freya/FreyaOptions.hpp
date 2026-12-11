@@ -61,6 +61,8 @@ namespace FREYA_NAMESPACE
         SsaoBlurred = 9,
         SsaoRaw     = 10,
         Shadows     = 11,
+        /// Authored emissive radiance (before the kEmissiveIntensity gain).
+        Emissive = 12,
     };
 
     [[nodiscard]] bool IsDeferredDebugActive(DeferredDebugView view);

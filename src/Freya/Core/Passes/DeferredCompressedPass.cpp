@@ -376,6 +376,8 @@ namespace FREYA_NAMESPACE
                                mLightingFramebuffers.size() - 1u))
                 : 0u;
 
+        recordLightingDebugInputs(commandBuffer, frameIndex);
+
         commandBuffer.beginRenderPass(
             vk::RenderPassBeginInfo()
                 .setRenderPass(mLightingRenderPass)
@@ -388,6 +390,97 @@ namespace FREYA_NAMESPACE
         BindPipeline(DefLightingPass, commandPool, frameIndex);
     }
 
+    void DeferredCompressedPass::recordLightingDebugInputs(
+        const vk::CommandBuffer& commandBuffer,
+        const std::uint32_t      frameIndex) const
+    {
+        const auto debugView = mFreyaOptions->deferredDebugView;
+        if (debugView == DeferredDebugView::None)
+            return;
+
+        const auto& slot  = Slot(frameIndex);
+        auto        scene = slot.sceneColor->GetImage();
+        const auto  range =
+            vk::ImageSubresourceRange()
+                .setAspectMask(vk::ImageAspectFlagBits::eColor)
+                .setLevelCount(1)
+                .setLayerCount(1);
+        const auto layers = vk::ImageSubresourceLayers()
+                                .setAspectMask(vk::ImageAspectFlagBits::eColor)
+                                .setLayerCount(1);
+
+        const auto transition =
+            [&](vk::Image image, vk::ImageLayout from, vk::ImageLayout to,
+                vk::PipelineStageFlags srcStage, vk::AccessFlags srcAccess,
+                vk::PipelineStageFlags dstStage, vk::AccessFlags dstAccess) {
+                commandBuffer.pipelineBarrier(
+                    srcStage, dstStage, {}, {}, {},
+                    vk::ImageMemoryBarrier()
+                        .setImage(image)
+                        .setSubresourceRange(range)
+                        .setOldLayout(from)
+                        .setNewLayout(to)
+                        .setSrcAccessMask(srcAccess)
+                        .setDstAccessMask(dstAccess));
+            };
+
+        // The G-buffer pass leaves sceneColor (RT3) in ColorAttachmentOptimal.
+        auto sceneLayout    = vk::ImageLayout::eColorAttachmentOptimal;
+        auto sceneSrcStage  = vk::PipelineStageFlagBits::eColorAttachmentOutput;
+        auto sceneSrcAccess = vk::AccessFlagBits::eColorAttachmentWrite;
+
+        if (debugView == DeferredDebugView::Emissive)
+        {
+            const auto emissive = slot.emissiveCopy->GetImage();
+            transition(scene, sceneLayout, vk::ImageLayout::eTransferSrcOptimal,
+                       sceneSrcStage, sceneSrcAccess,
+                       vk::PipelineStageFlagBits::eTransfer,
+                       vk::AccessFlagBits::eTransferRead);
+            transition(emissive, vk::ImageLayout::eUndefined,
+                       vk::ImageLayout::eTransferDstOptimal,
+                       vk::PipelineStageFlagBits::eTopOfPipe, {},
+                       vk::PipelineStageFlagBits::eTransfer,
+                       vk::AccessFlagBits::eTransferWrite);
+
+            commandBuffer.copyImage(
+                scene, vk::ImageLayout::eTransferSrcOptimal, emissive,
+                vk::ImageLayout::eTransferDstOptimal,
+                vk::ImageCopy()
+                    .setSrcSubresource(layers)
+                    .setDstSubresource(layers)
+                    .setExtent(vk::Extent3D(mExtent.width, mExtent.height, 1)));
+
+            transition(emissive, vk::ImageLayout::eTransferDstOptimal,
+                       vk::ImageLayout::eShaderReadOnlyOptimal,
+                       vk::PipelineStageFlagBits::eTransfer,
+                       vk::AccessFlagBits::eTransferWrite,
+                       vk::PipelineStageFlagBits::eFragmentShader,
+                       vk::AccessFlagBits::eShaderRead);
+
+            sceneLayout    = vk::ImageLayout::eTransferSrcOptimal;
+            sceneSrcStage  = vk::PipelineStageFlagBits::eTransfer;
+            sceneSrcAccess = vk::AccessFlagBits::eTransferRead;
+        }
+
+        // Clear RT3 so lighting (additive blend) writes the debug output
+        // over black instead of over the emissive term.
+        transition(scene, sceneLayout, vk::ImageLayout::eTransferDstOptimal,
+                   sceneSrcStage, sceneSrcAccess,
+                   vk::PipelineStageFlagBits::eTransfer,
+                   vk::AccessFlagBits::eTransferWrite);
+        commandBuffer.clearColorImage(
+            scene, vk::ImageLayout::eTransferDstOptimal,
+            vk::ClearColorValue(std::array<float, 4> { 0.f, 0.f, 0.f, 0.f }),
+            range);
+        transition(scene, vk::ImageLayout::eTransferDstOptimal,
+                   vk::ImageLayout::eColorAttachmentOptimal,
+                   vk::PipelineStageFlagBits::eTransfer,
+                   vk::AccessFlagBits::eTransferWrite,
+                   vk::PipelineStageFlagBits::eColorAttachmentOutput,
+                   vk::AccessFlagBits::eColorAttachmentRead |
+                       vk::AccessFlagBits::eColorAttachmentWrite);
+    }
+
     void DeferredCompressedPass::CullLights(
         const skr::Arc<CommandPool>& commandPool,
         const std::uint32_t          frameIndex) const
@@ -395,7 +488,7 @@ namespace FREYA_NAMESPACE
         if (!mLightCull.pipeline || frameIndex >= mLightCull.sets.size())
             return;
 
-        mLightsCulled = true;
+        mLightsCulled      = true;
         auto commandBuffer = commandPool->GetCommandBuffer();
 
         // The tile buffer is shared by every flight slot: wait for the

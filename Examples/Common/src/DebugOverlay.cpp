@@ -20,10 +20,11 @@ namespace FreyaExamples
             "Low", "Medium", "High", "Ultra", "Off"
         };
 
-        constexpr std::array<std::string_view, 12> kDebugViews = {
+        constexpr std::array<std::string_view, 13> kDebugViews = {
             "Lit",       "Albedo",       "Normal",      "Depth",
             "Roughness", "Metalness",    "Material AO", "Material ID",
-            "Velocity",  "SSAO Blurred", "SSAO Raw",    "Shadows"
+            "Velocity",  "SSAO Blurred", "SSAO Raw",    "Shadows",
+            "Emissive"
         };
 
         // Window content metrics (logical px; the overlay UI runs at the

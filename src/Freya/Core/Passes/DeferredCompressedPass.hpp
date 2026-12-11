@@ -57,6 +57,9 @@ namespace FREYA_NAMESPACE
         skr::Arc<Image> sceneColor;
         skr::Arc<Image> velocity;
         skr::Arc<Image> depth;
+        /// Copy of sceneColor (emissive) taken before lighting, only when
+        /// the Emissive debug view is active. Sampled by lighting.
+        skr::Arc<Image> emissiveCopy;
     };
 
     /**
@@ -244,6 +247,12 @@ namespace FREYA_NAMESPACE
 
         std::vector<vk::Framebuffer> mFramebuffers;
         std::vector<vk::Framebuffer> mLightingFramebuffers;
+
+        /// Debug-only prep before lighting: copies the emissive RT3 when the
+        /// Emissive view is active, then clears RT3 so debug output is not
+        /// added on top of the emissive term (lighting blends additively).
+        void recordLightingDebugInputs(const vk::CommandBuffer& commandBuffer,
+                                       std::uint32_t frameIndex) const;
 
         const GBufferSlotImages& Slot(std::uint32_t frameIndex) const
         {

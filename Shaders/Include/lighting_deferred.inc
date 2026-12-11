@@ -57,6 +57,8 @@ layout(set = 0, binding = 10) uniform sampler2D ltcAmplMap;
 layout(set = 0, binding = 15) uniform sampler2D inSsao;
 layout(set = 0, binding = 16) uniform sampler2D inVelocity;
 layout(set = 0, binding = 17) uniform sampler2D directionalShadowMask;
+// Emissive copy of RT3, taken before lighting (Emissive debug view only).
+layout(set = 0, binding = 27) uniform sampler2D inEmissive;
 // Order-2 SH of the irradiance map: diffuse IBL without a texture fetch.
 layout(set = 0, binding = 18) uniform IrradianceShBuffer
 {
@@ -261,6 +263,12 @@ void main()
             float ssao = texture(inSsao, inUV).r;
             float ao   = sky ? 1.0 : ssao;
             outColor   = vec4(vec3(ao), 0.0);
+            return;
+        }
+        if (push.debugMode == 12u)
+        { // Emissive (authored value, undoing the kEmissiveIntensity gain)
+            vec3 emissive = texture(inEmissive, inUV).rgb / kEmissiveIntensity;
+            outColor      = vec4(linearToSrgb(clamp(emissive, 0.0, 1.0)), 0.0);
             return;
         }
         if (push.debugMode == 11u)

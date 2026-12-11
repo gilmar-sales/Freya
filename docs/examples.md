@@ -205,7 +205,9 @@ windows, both hidden together with F1:
 - **Animation** — Animation LOD toggle (`AnimFlags::Lod`). Only apps that
   schedule skinning with the `fra::*AnimLod*` helpers react to it (SkinnedFox).
 - **Lights** — mute each light type (`LightService::SetLightTypeFlags`).
-- **Debug views** — deferred G-buffer / SSAO / shadows (`DeferredDebugView`),
+- **Debug views** — deferred G-buffer / SSAO / shadows / emissive
+  (`DeferredDebugView`; the Emissive view copies the emissive RT before
+  lighting, and every debug view clears it so emissive is not added on top),
   debug draw, SSAO knobs.
 - **GPU Cull** — cull frame dump and AABB wireframe.
 

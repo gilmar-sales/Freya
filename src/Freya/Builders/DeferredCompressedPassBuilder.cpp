@@ -300,12 +300,13 @@ namespace FREYA_NAMESPACE
         for (std::uint32_t i = 0; i < mFreyaOptions->frameCount; ++i)
         {
             slotImages.push_back(GBufferSlotImages {
-                .albedo     = createImage(ImageUsage::GBufferAlbedo),
-                .normal     = createImage(ImageUsage::GBufferNormal),
-                .pbr        = createImage(ImageUsage::GBufferPbr),
-                .sceneColor = createImage(ImageUsage::GBufferSceneColor),
-                .velocity   = createImage(ImageUsage::GBufferVelocity),
-                .depth      = createImage(ImageUsage::Depth),
+                .albedo       = createImage(ImageUsage::GBufferAlbedo),
+                .normal       = createImage(ImageUsage::GBufferNormal),
+                .pbr          = createImage(ImageUsage::GBufferPbr),
+                .sceneColor   = createImage(ImageUsage::GBufferSceneColor),
+                .velocity     = createImage(ImageUsage::GBufferVelocity),
+                .depth        = createImage(ImageUsage::Depth),
+                .emissiveCopy = createImage(ImageUsage::GBufferSceneColor),
             });
         }
 
@@ -346,6 +347,7 @@ namespace FREYA_NAMESPACE
             cisBinding(24),
             ssboBinding(25),
             ssboBinding(26),
+            cisBinding(27), // emissive copy (debug view only)
         };
 
         auto lightingSetLayout = mDevice->Get().createDescriptorSetLayout(
@@ -354,7 +356,7 @@ namespace FREYA_NAMESPACE
         std::array lightingPoolSizes = {
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eCombinedImageSampler)
-                .setDescriptorCount(13 * mFreyaOptions->frameCount),
+                .setDescriptorCount(14 * mFreyaOptions->frameCount),
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eUniformBuffer)
                 .setDescriptorCount(4 * mFreyaOptions->frameCount),
@@ -450,6 +452,10 @@ namespace FREYA_NAMESPACE
                     .setOffset(sizeof(ProjectionUniformBuffer) * frameIndex)
                     .setRange(sizeof(ProjectionUniformBuffer));
 
+            const auto emissiveInfo =
+                makeCisInfo(slotImages[frameIndex].emissiveCopy->GetImageView(),
+                            vk::ImageLayout::eShaderReadOnlyOptimal);
+
             auto gbufferWrites = std::array {
                 vk::WriteDescriptorSet()
                     .setDstSet(set)
@@ -492,6 +498,13 @@ namespace FREYA_NAMESPACE
                     .setDescriptorType(vk::DescriptorType::eUniformBuffer)
                     .setDescriptorCount(1)
                     .setBufferInfo(cameraBufInfo),
+                vk::WriteDescriptorSet()
+                    .setDstSet(set)
+                    .setDstBinding(27)
+                    .setDescriptorType(
+                        vk::DescriptorType::eCombinedImageSampler)
+                    .setDescriptorCount(1)
+                    .setImageInfo(emissiveInfo),
             };
             mDevice->Get().updateDescriptorSets(
                 static_cast<uint32_t>(gbufferWrites.size()),
