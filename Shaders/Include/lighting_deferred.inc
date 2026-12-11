@@ -365,6 +365,9 @@ void main()
         calculateIBL(N, V, albedo, roughness, metalness, F0, coatSpecAtten) *
         ao;
     totalLighting += calculateClearcoatIBL(N, V, coatRoughness, clearcoat) * ao;
+    // Constant ambient fill (Renderer::SetAmbient): color * intensity * albedo.
+    totalLighting += camera.ambientLight.rgb * camera.ambientLight.a *
+                     albedo * ao;
 
     bool hasCoat    = clearcoat > 1e-3;
     uint lightTotal = LoadLightTile();
