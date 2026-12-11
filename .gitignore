@@ -7,3 +7,6 @@ cmake-build-*/
 .vscode/
 .idea/
 site/
+
+# Sponza is CRYENGINE-licensed; never commit the model (see Resources/Models/README.md)
+Examples/SponzaShowcase/Resources/Models/Sponza/
