@@ -247,7 +247,11 @@ namespace FREYA_NAMESPACE
                     serviceProvider.GetService<InstanceBuilder>();
 
                 instanceBuilder->SetApplicationName(baseOptions->title);
-                if (baseOptions->upscaler == UpscalerKind::Xess)
+                // Same rule as DeviceBuilder: XeSS can be selected at run
+                // time, so its instance extensions go in when the runtime is
+                // present.
+                if (baseOptions->upscaler == UpscalerKind::Xess ||
+                    XessRuntime::Available())
                     instanceBuilder->AddExtensions(
                         XessRuntime::RequiredInstanceExtensions());
 

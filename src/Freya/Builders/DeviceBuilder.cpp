@@ -170,7 +170,10 @@ namespace FREYA_NAMESPACE
                                  optionalExtensions.begin(),
                                  optionalExtensions.end());
 
-        if (mUpscaler == UpscalerKind::Xess)
+        // XeSS prerequisites are part of device creation, so they are requested
+        // whenever libxess.dll is present, not only when XeSS is the startup
+        // choice: the upscaler can be switched to XeSS at run time.
+        if (mUpscaler == UpscalerKind::Xess || XessRuntime::Available())
         {
             const auto vkInstance = static_cast<VkInstance>(mInstance->Get());
             const auto vkPhysical =
