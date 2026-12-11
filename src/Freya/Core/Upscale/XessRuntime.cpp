@@ -43,9 +43,7 @@ namespace FREYA_NAMESPACE::XessRuntime
                 Resolve(module, "xessVKExecute", entries.execute) &&
                 Resolve(module, "xessDestroyContext", entries.destroyContext) &&
                 Resolve(module, "xessGetInputResolution",
-                        entries.inputResolution) &&
-                Resolve(module, "xessForceLegacyScaleFactors",
-                        entries.forceLegacyScaleFactors);
+                        entries.inputResolution);
             if (!ok)
                 return {};
             return entries;

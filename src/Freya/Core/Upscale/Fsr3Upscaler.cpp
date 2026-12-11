@@ -252,7 +252,9 @@ namespace FREYA_NAMESPACE
 
         if (runtime.query(nullptr, &query.header) != FFX_API_RETURN_OK)
             return 0;
-        return count > 0 ? static_cast<std::uint32_t>(count) : 0;
+        // Four times the SDK's phase count. The longer sequence removed the
+        // shimmer on static surfaces (tested on Sponza, same as XeSS).
+        return count > 0 ? static_cast<std::uint32_t>(count) * 4u : 0;
     }
 
     void Fsr3Upscaler::Execute(const vk::CommandBuffer   commandBuffer,

@@ -27,8 +27,9 @@ namespace FreyaExamples
         };
 
         // Upscaler render scale presets, in fra::UpscalerQuality order.
-        constexpr std::array<std::string_view, 5> kUpscaleQualityItems = {
-            "Native AA", "Quality", "Balanced", "Performance",
+        constexpr std::array<std::string_view, 7> kUpscaleQualityItems = {
+            "Native AA",     "Ultra Quality Plus", "Ultra Quality",
+            "Quality",       "Balanced",           "Performance",
             "Ultra Performance"
         };
 

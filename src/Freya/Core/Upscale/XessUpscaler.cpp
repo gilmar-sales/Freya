@@ -18,6 +18,10 @@ namespace FREYA_NAMESPACE
             {
                 case UpscalerQuality::NativeAA:
                     return XESS_QUALITY_SETTING_AA;
+                case UpscalerQuality::UltraQualityPlus:
+                    return XESS_QUALITY_SETTING_ULTRA_QUALITY_PLUS;
+                case UpscalerQuality::UltraQuality:
+                    return XESS_QUALITY_SETTING_ULTRA_QUALITY;
                 case UpscalerQuality::Quality:
                     return XESS_QUALITY_SETTING_QUALITY;
                 case UpscalerQuality::Balanced:
@@ -95,11 +99,6 @@ namespace FREYA_NAMESPACE
             return;
         }
 
-        // XeSS 1.3+ picks its own scale per preset (Quality is ~1.7 there).
-        // Freya's presets are the legacy factors (Quality 1.5, Balanced 1.7,
-        // Performance 2.0, Ultra 3.0), so keep them for every backend.
-        api->forceLegacyScaleFactors(mContext, true);
-
         // The render extent must be the one XeSS picks for this quality, or
         // the scene and the upscaler disagree on the input size.
         xess_2d_t output { outputExtent.width, outputExtent.height };
@@ -140,14 +139,16 @@ namespace FREYA_NAMESPACE
     {
         if (renderExtent.width == 0 || renderExtent.height == 0)
             return 0;
-        // Halton sequence length 8 * scale^2, the usual TAA-style count for a
-        // per-axis scale; XeSS requires at least this many phases.
+        // Halton sequence length, 4 * 8 * scale^2 (8 * scale^2 is the usual
+        // TAA count for a per-axis scale). XeSS requires at least the shorter
+        // one; the 4x length removed the shimmer on static surfaces at the
+        // 1.3x and 1.5x presets (tested on Sponza).
         const float scaleX =
             static_cast<float>(outputExtent.width) / renderExtent.width;
         const float scaleY =
             static_cast<float>(outputExtent.height) / renderExtent.height;
         const float scale = scaleX > scaleY ? scaleX : scaleY;
-        return static_cast<std::uint32_t>(8.0f * scale * scale + 0.5f);
+        return static_cast<std::uint32_t>(32.0f * scale * scale + 0.5f);
     }
 
     void XessUpscaler::Execute(const vk::CommandBuffer   commandBuffer,

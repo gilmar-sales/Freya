@@ -64,13 +64,42 @@ namespace FREYA_NAMESPACE
         return false;
     }
 
-    float UpscalerRenderScale(const UpscalerQuality quality)
+    float UpscalerRenderScale(const UpscalerKind    kind,
+                              const UpscalerQuality quality)
     {
-        // FSR 3.1 integration guide: per-axis scale factors.
+        if (kind == UpscalerKind::Xess)
+        {
+            // XeSS 1.3+ presets (the SDK's xess_sr_developer_guide table).
+            switch (quality)
+            {
+                case UpscalerQuality::NativeAA:
+                    return 1.0f;
+                case UpscalerQuality::UltraQualityPlus:
+                    return 1.0f / 1.3f;
+                case UpscalerQuality::UltraQuality:
+                    return 1.0f / 1.5f;
+                case UpscalerQuality::Quality:
+                    return 1.0f / 1.7f;
+                case UpscalerQuality::Balanced:
+                    return 1.0f / 2.0f;
+                case UpscalerQuality::Performance:
+                    return 1.0f / 2.3f;
+                case UpscalerQuality::UltraPerformance:
+                    return 1.0f / 3.0f;
+            }
+            return 1.0f;
+        }
+
+        // FSR 3.1 integration guide: per-axis scale factors. FSR has no
+        // separate Ultra Quality levels, so they use the nearest factors.
         switch (quality)
         {
             case UpscalerQuality::NativeAA:
                 return 1.0f;
+            case UpscalerQuality::UltraQualityPlus:
+                return 1.0f / 1.3f;
+            case UpscalerQuality::UltraQuality:
+                return 1.0f / 1.5f;
             case UpscalerQuality::Quality:
                 return 1.0f / 1.5f;
             case UpscalerQuality::Balanced:

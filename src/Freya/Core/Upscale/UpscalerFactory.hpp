@@ -36,9 +36,11 @@ namespace FREYA_NAMESPACE
     [[nodiscard]] bool UpscalerAvailable(UpscalerKind kind);
 
     /**
-     * @brief Render scale factor of a preset: the scene renders at
-     * output / factor per axis (1.0 for NativeAA).
+     * @brief Render scale factor of a preset for a backend: the scene renders
+     * at output / factor per axis (1.0 for NativeAA). XeSS uses its 1.3+
+     * factors, FSR its integration-guide factors.
      */
-    [[nodiscard]] float UpscalerRenderScale(UpscalerQuality quality);
+    [[nodiscard]] float UpscalerRenderScale(UpscalerKind    kind,
+                                            UpscalerQuality quality);
 
 } // namespace FREYA_NAMESPACE

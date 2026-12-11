@@ -54,7 +54,6 @@ namespace FREYA_NAMESPACE
             decltype(&xessVKExecute)                       execute;
             decltype(&xessDestroyContext)                  destroyContext;
             decltype(&xessGetInputResolution)              inputResolution;
-            decltype(&xessForceLegacyScaleFactors) forceLegacyScaleFactors;
         };
 
         /// Null when libxess.dll is not available.

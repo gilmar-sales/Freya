@@ -109,9 +109,11 @@ namespace FREYA_NAMESPACE
     enum class UpscalerQuality : std::uint32_t
     {
         NativeAA,         ///< 1.0x: anti-aliasing only, no scaling
-        Quality,          ///< 1.5x
-        Balanced,         ///< 1.7x
-        Performance,      ///< 2.0x
+        UltraQualityPlus, ///< 1.3x (XeSS only; FSR uses 1.3x too)
+        UltraQuality,     ///< 1.5x (XeSS 1.3+; FSR uses 1.5x)
+        Quality,          ///< 1.5x FSR, 1.7x XeSS 1.3+
+        Balanced,         ///< 1.7x FSR, 2.0x XeSS 1.3+
+        Performance,      ///< 2.0x FSR, 2.3x XeSS 1.3+
         UltraPerformance, ///< 3.0x
     };
 

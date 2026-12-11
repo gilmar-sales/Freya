@@ -281,7 +281,8 @@ namespace FREYA_NAMESPACE
         if (!UpscalerAvailable(mFreyaOptions->upscaler))
             return output;
 
-        const float scale = UpscalerRenderScale(mFreyaOptions->upscalerQuality);
+        const float scale = UpscalerRenderScale(mFreyaOptions->upscaler,
+                                                mFreyaOptions->upscalerQuality);
         const auto  scaled = [scale](std::uint32_t size) {
             return std::max<std::uint32_t>(
                 1u, static_cast<std::uint32_t>(
