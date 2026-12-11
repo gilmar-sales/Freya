@@ -181,8 +181,6 @@ namespace FREYA_NAMESPACE
 
         // XeSS reads depth in shader-read layout; the renderer leaves it in
         // depth-stencil read-only (see the restore below).
-        const auto depthAspect = static_cast<VkImageAspectFlags>(
-            DepthAspectMask(inputs.depth->GetFormat()));
         {
             vk::ImageMemoryBarrier toShaderRead {};
             toShaderRead
@@ -207,8 +205,8 @@ namespace FREYA_NAMESPACE
             ViewInfo(inputs.velocity,
                      VK_IMAGE_ASPECT_COLOR_BIT,
                      inputs.renderExtent);
-        params.depthTexture =
-            ViewInfo(inputs.depth, depthAspect, inputs.renderExtent);
+        params.depthTexture = ViewInfo(
+            inputs.depth, VK_IMAGE_ASPECT_DEPTH_BIT, inputs.renderExtent);
         params.outputTexture =
             ViewInfo(output, VK_IMAGE_ASPECT_COLOR_BIT, inputs.outputExtent);
         params.exposureScaleTexture.image           = nullptr;
