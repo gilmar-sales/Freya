@@ -1,10 +1,12 @@
 #include "Freya/Builders/DeviceBuilder.hpp"
 
+#include "Freya/Core/Upscale/XessRuntime.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/MemoryAllocator.hpp"
 #include "Freya/Core/Vulkan/Surface.hpp"
 
 #include <algorithm>
+#include <cstring>
 
 namespace FREYA_NAMESPACE
 {
@@ -167,6 +169,31 @@ namespace FREYA_NAMESPACE
         mDeviceExtensions.insert(mDeviceExtensions.end(),
                                  optionalExtensions.begin(),
                                  optionalExtensions.end());
+
+        if (mUpscaler == UpscalerKind::Xess)
+        {
+            const auto vkInstance = static_cast<VkInstance>(mInstance->Get());
+            const auto vkPhysical =
+                static_cast<VkPhysicalDevice>(mPhysicalDevice->Get());
+
+            // Only the extensions this adapter offers; a duplicate name would
+            // be rejected by vkCreateDevice.
+            auto xessExtensions = mPhysicalDevice->FilterSupportedExtensions(
+                XessRuntime::RequiredDeviceExtensions(vkInstance, vkPhysical));
+            for (const auto* extension : xessExtensions)
+            {
+                const bool present = std::ranges::any_of(
+                    mDeviceExtensions, [extension](const char* enabled) {
+                        return std::strcmp(enabled, extension) == 0;
+                    });
+                if (!present)
+                    mDeviceExtensions.push_back(extension);
+            }
+
+            XessRuntime::PatchDeviceFeatures(
+                vkInstance, vkPhysical,
+                reinterpret_cast<VkPhysicalDeviceFeatures2*>(&features2Enable));
+        }
 
         auto createInfo =
             vk::DeviceCreateInfo()

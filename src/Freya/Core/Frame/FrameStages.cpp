@@ -494,7 +494,7 @@ namespace FREYA_NAMESPACE
         *ctx.upscaler     = CreateUpscaler(
             ctx.options->upscaler, device, sp,
             HasFlag(ctx.options->renderFlags, RenderFlags::ReverseZ),
-            ctx.options->frameCount);
+            ctx.options->frameCount, ctx.options->upscalerQuality);
         if (*ctx.upscaler)
             (*ctx.upscaler)->Resize(ctx.renderExtent, ctx.outputExtent);
     }

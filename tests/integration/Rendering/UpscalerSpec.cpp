@@ -3,12 +3,14 @@
 
 #include "Freya/Core/Frame/RenderFrameContext.hpp"
 #include "Freya/Core/Upscale/Fsr3Upscaler.hpp"
+#include "Freya/Core/Upscale/UpscalerFactory.hpp"
 
 #include <SDL3/SDL.h>
 #include <gtest/gtest.h>
 
 #include <array>
 #include <cstdlib>
+#include <exception>
 #include <string>
 
 namespace
@@ -16,17 +18,20 @@ namespace
     struct UpscalerState
     {
         std::string error;
-        /// Frames the probe saw with an FSR backend in place.
+        /// Backend the probe expects in the frame context.
+        fra::UpscalerKind expected = fra::UpscalerKind::Fsr3;
+        /// Frames the probe saw with a backend in place.
         unsigned framesProbed = 0;
-        /// Frames whose backend had no SDK context (create failed).
+        /// Frames whose backend had no SDK context (create failed). FSR only.
         unsigned framesWithoutContext = 0;
         /// Frames whose output image for this frame index was missing.
         unsigned framesWithoutOutput = 0;
         /// Frames whose output image had a format other than RGBA16F.
         unsigned wrongOutputFormat = 0;
-        /// Frames whose backend was not Fsr3 (should never happen).
+        /// Frames whose backend was not the expected kind (should never
+        /// happen).
         unsigned wrongKind = 0;
-        /// Frames whose ffxDispatch returned something other than OK.
+        /// Frames whose ffxDispatch returned something other than OK. FSR only.
         unsigned dispatchFailures = 0;
         unsigned resizes          = 0;
     };
@@ -44,18 +49,25 @@ namespace
             auto& frame = static_cast<fra::RenderFrameContext&>(ctx);
             if (!frame.upscaler || !*frame.upscaler)
                 return;
-            auto* fsr = dynamic_cast<fra::Fsr3Upscaler*>(&**frame.upscaler);
-            if (!fsr)
-                return;
+            auto& upscaler = **frame.upscaler;
             ++mState.framesProbed;
-            if (fsr->Kind() != fra::UpscalerKind::Fsr3)
+            if (upscaler.Kind() != mState.expected)
                 ++mState.wrongKind;
-            if (!fsr->IsAvailable())
+
+            // Backend-specific health checks, where the backend has them.
+            if (auto* fsr = dynamic_cast<fra::Fsr3Upscaler*>(&upscaler))
             {
-                ++mState.framesWithoutContext;
-                return;
+                if (!fsr->IsAvailable())
+                {
+                    ++mState.framesWithoutContext;
+                    return;
+                }
+                if (fsr->LastDispatchResult() != 0)
+                    ++mState.dispatchFailures;
             }
-            auto output = fsr->GetOutputImage(frame.frameIndex);
+
+            // A backend whose context failed to create has no output images.
+            auto output = upscaler.GetOutputImage(frame.frameIndex);
             if (!output)
             {
                 ++mState.framesWithoutOutput;
@@ -63,8 +75,6 @@ namespace
             }
             if (output->GetFormat() != vk::Format::eR16G16B16A16Sfloat)
                 ++mState.wrongOutputFormat;
-            if (fsr->LastDispatchResult() != 0)
-                ++mState.dispatchFailures;
         }
 
       private:
@@ -128,6 +138,41 @@ namespace
         fra::Scene mScene;
         unsigned   mFrame = 0;
     };
+
+    /// Runs the renderer through the resize sequence with the given backend.
+    /// Errors are stored in state.error for the caller to assert on.
+    void RunUpscalerSmoke(UpscalerState&          state,
+                          const fra::UpscalerKind kind,
+                          const char*             title)
+    {
+        state.expected = kind;
+        gUpscalerState = &state;
+        try
+        {
+            const auto app =
+                skr::ApplicationBuilder()
+                    .WithExtension<fra::FreyaExtension>(
+                        [kind, title](fra::FreyaExtension freya) {
+                            freya.WithOptions(
+                                [kind,
+                                 title](fra::FreyaOptionsBuilder& options) {
+                                    options.SetTitle(title)
+                                        .SetWidth(256)
+                                        .SetHeight(256)
+                                        .SetVSync(false)
+                                        .SetShaderRoot(FREYA_SHADER_ROOT)
+                                        .SetUpscaler(kind);
+                                });
+                        })
+                    .Build<UpscalerApp>();
+            app->Run();
+        }
+        catch (const std::exception& error)
+        {
+            state.error = error.what();
+        }
+        gUpscalerState = nullptr;
+    }
 } // namespace
 
 // Covers the FSR start-up path end to end: the runtime DLL loads, the SDK
@@ -144,30 +189,7 @@ TEST(Upscaler, Fsr3InitializesContextAndOutputs)
         GTEST_SKIP() << "amd_fidelityfx_vk.dll not found next to the test";
 
     UpscalerState state;
-    gUpscalerState = &state;
-    try
-    {
-        const auto app =
-            skr::ApplicationBuilder()
-                .WithExtension<fra::FreyaExtension>(
-                    [](fra::FreyaExtension freya) {
-                        freya.WithOptions(
-                            [](fra::FreyaOptionsBuilder& options) {
-                                options.SetTitle("Freya FSR 3 smoke")
-                                    .SetWidth(256)
-                                    .SetHeight(256)
-                                    .SetVSync(false)
-                                    .SetShaderRoot(FREYA_SHADER_ROOT)
-                                    .SetUpscaler(fra::UpscalerKind::Fsr3);
-                            });
-                    })
-                .Build<UpscalerApp>();
-        app->Run();
-    }
-    catch (const std::exception& error)
-    {
-        FAIL() << error.what();
-    }
+    RunUpscalerSmoke(state, fra::UpscalerKind::Fsr3, "Freya FSR 3 smoke");
     EXPECT_TRUE(state.error.empty()) << state.error;
     EXPECT_GT(state.framesProbed, 0u);
     EXPECT_EQ(state.wrongKind, 0u);
@@ -176,5 +198,25 @@ TEST(Upscaler, Fsr3InitializesContextAndOutputs)
     EXPECT_EQ(state.wrongOutputFormat, 0u);
     EXPECT_EQ(state.dispatchFailures, 0u);
     EXPECT_EQ(state.resizes, 3u);
-    gUpscalerState = nullptr;
+}
+
+// Same start-up check for XeSS. Needs libxess.dll next to the test executable
+// and Freya configured with FREYA_XESS_SDK_DIR (the SDK stays outside the
+// repo).
+TEST(Upscaler, XessInitializesContextAndOutputs)
+{
+    if (!std::getenv("FREYA_XESS_SMOKE"))
+        GTEST_SKIP() << "set FREYA_XESS_SMOKE=1 to run the XeSS smoke test";
+    if (!fra::UpscalerAvailable(fra::UpscalerKind::Xess))
+        GTEST_SKIP() << "libxess.dll not found next to the test, or Freya was "
+                        "built without FREYA_XESS_SDK_DIR";
+
+    UpscalerState state;
+    RunUpscalerSmoke(state, fra::UpscalerKind::Xess, "Freya XeSS smoke");
+    EXPECT_TRUE(state.error.empty()) << state.error;
+    EXPECT_GT(state.framesProbed, 0u);
+    EXPECT_EQ(state.wrongKind, 0u);
+    EXPECT_EQ(state.framesWithoutOutput, 0u);
+    EXPECT_EQ(state.wrongOutputFormat, 0u);
+    EXPECT_EQ(state.resizes, 3u);
 }

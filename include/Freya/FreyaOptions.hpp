@@ -96,6 +96,8 @@ namespace FREYA_NAMESPACE
     {
         None = 0, ///< native resolution, no upscaling
         Fsr3,     ///< AMD FidelityFX Super Resolution 3.1 (Vulkan)
+        Xess,     ///< Intel XeSS super resolution (Vulkan). Needs
+                  ///< FREYA_XESS_SDK_DIR
     };
 
     /**

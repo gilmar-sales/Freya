@@ -12,7 +12,6 @@
 #include "Freya/Builders/BoneMatrixResourcesBuilder.hpp"
 #include "Freya/Builders/CommandPoolBuilder.hpp"
 #include "Freya/Builders/CompositePassBuilder.hpp"
-#include "Freya/Builders/MotionBlurPassBuilder.hpp"
 #include "Freya/Builders/DebugDrawPassBuilder.hpp"
 #include "Freya/Builders/DeferredCompressedPassBuilder.hpp"
 #include "Freya/Builders/DeviceBuilder.hpp"
@@ -21,6 +20,7 @@
 #include "Freya/Builders/IndirectDrawSystemBuilder.hpp"
 #include "Freya/Builders/InstanceBuilder.hpp"
 #include "Freya/Builders/MaterialDescriptorResourcesBuilder.hpp"
+#include "Freya/Builders/MotionBlurPassBuilder.hpp"
 #include "Freya/Builders/PhysicalDeviceBuilder.hpp"
 #include "Freya/Builders/PickPassBuilder.hpp"
 #include "Freya/Builders/PostProcessBuilder.hpp"
@@ -37,8 +37,8 @@
 
 #include "Freya/Asset/BoneMatrixResources.hpp"
 #include "Freya/Asset/LightingTechniqueRegistry.hpp"
-#include "Freya/Asset/MaterialDescriptorResources.hpp"
 #include "Freya/Asset/MaterialBuilder.hpp"
+#include "Freya/Asset/MaterialDescriptorResources.hpp"
 #include "Freya/Asset/MaterialPool.hpp"
 #include "Freya/Asset/MaterialTechniqueRegistry.hpp"
 #include "Freya/Asset/MeshPool.hpp"
@@ -53,6 +53,7 @@
 #include "Freya/Core/Passes/ShadowPass.hpp"
 #include "Freya/Core/Platform/SdlPlatform.hpp"
 #include "Freya/Core/Platform/WindowConfigContext.hpp"
+#include "Freya/Core/Upscale/XessRuntime.hpp"
 #include "Freya/Core/Vulkan/TransferCommandPool.hpp"
 
 namespace FREYA_NAMESPACE
@@ -91,6 +92,7 @@ namespace FREYA_NAMESPACE
 
                     auto builder = serviceProvider.GetService<DeviceBuilder>();
                     builder->SetPipelineCache(std::move(cacheBlob));
+                    builder->SetUpscaler(options->upscaler);
                     return builder->Build();
                 });
 
@@ -245,6 +247,9 @@ namespace FREYA_NAMESPACE
                     serviceProvider.GetService<InstanceBuilder>();
 
                 instanceBuilder->SetApplicationName(baseOptions->title);
+                if (baseOptions->upscaler == UpscalerKind::Xess)
+                    instanceBuilder->AddExtensions(
+                        XessRuntime::RequiredInstanceExtensions());
 
                 return instanceBuilder->Build();
             });
