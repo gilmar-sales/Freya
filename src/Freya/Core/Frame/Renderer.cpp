@@ -1059,6 +1059,17 @@ namespace FREYA_NAMESPACE
         mUnjitteredProjection = camera;
         mJitterPixels         = currentJitter();
 
+        // A jump of more than kCameraCutDistance metres in one update is a
+        // cut, not motion: the upscaler's history would smear across it.
+        constexpr float kCameraCutDistance = 5.0f;
+        const auto cameraPosition = glm::vec3(glm::inverse(camera.view)[3]);
+        if (mHasLastCameraPosition &&
+            glm::distance(cameraPosition, mLastCameraPosition) >
+                kCameraCutDistance)
+            mResetUpscalerHistory = true;
+        mLastCameraPosition    = cameraPosition;
+        mHasLastCameraPosition = true;
+
         const auto extent  = getRenderExtent();
         mCurrentProjection = camera;
         ApplyJitter(mCurrentProjection.projection, mJitterPixels,
@@ -1743,7 +1754,20 @@ namespace FREYA_NAMESPACE
                 ? mUiContext.Scale()
                 : mUiContext.ScaleForExtent(
                       { mFreyaOptions->width, mFreyaOptions->height });
-        auto       ctx           = makeFrameContext();
+        // Frame time for the upscaler, measured between Render calls.
+        const auto now = std::chrono::steady_clock::now();
+        if (mHasLastFrameStart)
+            mFrameTimeDeltaMs = std::clamp(
+                std::chrono::duration<float, std::milli>(now - mLastFrameStart)
+                    .count(),
+                0.1f, 100.0f);
+        mLastFrameStart    = now;
+        mHasLastFrameStart = true;
+
+        auto ctx                 = makeFrameContext();
+        ctx.frameTimeDeltaMs     = mFrameTimeDeltaMs;
+        ctx.resetUpscalerHistory = mResetUpscalerHistory;
+        mResetUpscalerHistory    = false;
         const auto commandBuffer = mCommandPool->GetCommandBuffer();
         const auto frameIndex    = mSwapChain->GetCurrentFrameIndex();
         const auto frameCount    = mSwapChain->GetFrameCount();
