@@ -46,10 +46,9 @@ freya.WithOptions([](fra::FreyaOptionsBuilder& freyaOptions) {
 });
 ```
 
-`SetShadowQuality` applies Low / Medium / High / Ultra / `Off`. With
-virtual shadow maps only the filter is affected: Low/Medium use a 2×2 PCF,
-High/Ultra a 4×4 tent. `Off` skips shadows. Individual setters can still
-override fields after the preset.
+`SetShadowQuality` takes Low / Medium / High / Ultra / `Off`. `Off` skips
+shadows; the other levels are recorded and reported by `GetShadowQuality`,
+and all of them render the same 4×4 tent PCF.
 
 ## PostProcessBuilder
 

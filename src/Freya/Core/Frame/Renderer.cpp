@@ -70,19 +70,10 @@ namespace FREYA_NAMESPACE
         mMeshPool(serviceProvider->GetService<MeshPool>()),
         mIndirectDraw(serviceProvider->GetService<IndirectDrawSystem>())
     {
-        if (!HasFlag(freyaOptions->renderFlags, RenderFlags::Shadows))
-            mShadowQuality = ShadowQuality::Off;
-        else if (freyaOptions->shadowMapResolution >= 4096 ||
-                 freyaOptions->shadowCascadeBlend >= 0.09f)
-            mShadowQuality = ShadowQuality::Ultra;
-        else if (freyaOptions->shadowSampleCount <= 4 &&
-                 freyaOptions->shadowMapResolution <= 512)
-            mShadowQuality = ShadowQuality::Low;
-        else if (freyaOptions->shadowSampleCount <= 8 &&
-                 freyaOptions->shadowMapResolution <= 1024)
-            mShadowQuality = ShadowQuality::Medium;
-        else
-            mShadowQuality = ShadowQuality::High;
+        mShadowQuality =
+            HasFlag(freyaOptions->renderFlags, RenderFlags::Shadows)
+                ? freyaOptions->shadowQuality
+                : ShadowQuality::Off;
 
         if (!HasFlag(freyaOptions->renderFlags, RenderFlags::Ssao))
             mSsaoQuality = SsaoQuality::Off;
@@ -121,8 +112,7 @@ namespace FREYA_NAMESPACE
                 .setAddressModeV(vk::SamplerAddressMode::eClampToEdge)
                 .setAddressModeW(vk::SamplerAddressMode::eClampToEdge));
 
-        if (!HasFlag(mFreyaOptions->renderFlags, RenderFlags::Ssao) ||
-            !HasFlag(mFreyaOptions->renderFlags, RenderFlags::ShadowMask))
+        if (!HasFlag(mFreyaOptions->renderFlags, RenderFlags::Ssao))
             mSsaoFallbackImage = createSsaoFallbackImage();
 
         registerDefaultFrameStages();
@@ -295,8 +285,7 @@ namespace FREYA_NAMESPACE
         for (auto& stage : mFrameStages)
             stage->Rebuild(ctx, *mServiceProvider);
 
-        if (!HasFlag(mFreyaOptions->renderFlags, RenderFlags::Ssao) ||
-            !HasFlag(mFreyaOptions->renderFlags, RenderFlags::ShadowMask))
+        if (!HasFlag(mFreyaOptions->renderFlags, RenderFlags::Ssao))
         {
             if (!mSsaoFallbackImage)
                 mSsaoFallbackImage = createSsaoFallbackImage();
@@ -1114,14 +1103,12 @@ namespace FREYA_NAMESPACE
 
     void Renderer::Impl::BeginSceneInstances()
     {
-        mUsedUploadApi = true;
         if (mIndirectDraw)
             mIndirectDraw->BeginSceneInstances();
     }
 
     void Renderer::Impl::ReserveSceneInstances(const std::uint32_t count)
     {
-        mUsedUploadApi = true;
         if (mIndirectDraw)
             mIndirectDraw->ReserveSceneInstances(count);
     }
@@ -1135,7 +1122,6 @@ namespace FREYA_NAMESPACE
 
     void Renderer::Impl::EndSceneInstances()
     {
-        mUsedUploadApi = true;
         if (mIndirectDraw)
         {
             mIndirectDraw->EndSceneInstances(
@@ -1145,20 +1131,10 @@ namespace FREYA_NAMESPACE
 
     void Renderer::Impl::CommitSceneFrame()
     {
-        mUsedUploadApi = true;
         if (mIndirectDraw)
         {
             mIndirectDraw->CommitSceneFrame(mSwapChain->GetCurrentFrameIndex());
         }
-    }
-
-    void Renderer::Impl::SetInstanceModels(const glm::mat4*  models,
-                                           const std::size_t count)
-    {
-        mLegacyModels.clear();
-        if (count == 0 || models == nullptr)
-            return;
-        mLegacyModels.assign(models, models + count);
     }
 
     void Renderer::Impl::UploadBoneMatrices(
@@ -1478,72 +1454,6 @@ namespace FREYA_NAMESPACE
         buffer->Bind(mCommandPool);
     }
 
-    void Renderer::Impl::Draw(const MeshHandle         meshId,
-                              const MaterialHandle     materialId,
-                              const std::uint32_t      entityId,
-                              const SceneInstanceFlags flags)
-    {
-        mDrawCommands.push_back({ meshId, materialId, 1, 0, entityId, flags });
-        mLegacyFlushed = false;
-    }
-
-    void Renderer::Impl::DrawInstanced(const MeshHandle         meshId,
-                                       const MaterialHandle     materialId,
-                                       const size_t             instanceCount,
-                                       const size_t             firstInstance,
-                                       const SceneInstanceFlags flags,
-                                       const std::uint32_t      entityId)
-    {
-        mDrawCommands.push_back(
-            { meshId, materialId, static_cast<std::uint32_t>(instanceCount),
-              static_cast<std::uint32_t>(firstInstance), entityId, flags });
-        mLegacyFlushed = false;
-    }
-
-    void Renderer::Impl::ClearDrawCommands()
-    {
-        mDrawCommands.clear();
-        mLegacyUploads.clear();
-        mUsedUploadApi = false;
-        mLegacyFlushed = false;
-    }
-
-    void Renderer::Impl::flushLegacyDrawCommands()
-    {
-        // Upload once per frame: re-uploading on every cull/draw call would
-        // re-sort the scene and re-run ExpandTransforms, which overwrites the
-        // previous-frame transforms (zeroing the velocity buffer).
-        if (mLegacyFlushed || mUsedUploadApi || !mIndirectDraw ||
-            mDrawCommands.empty())
-            return;
-        mLegacyFlushed = true;
-
-        mLegacyUploads.clear();
-        for (const auto& cmd : mDrawCommands)
-        {
-            for (std::uint32_t i = 0; i < cmd.instanceCount; ++i)
-            {
-                const auto          instanceIndex = cmd.firstInstance + i;
-                SceneInstanceUpload upload {};
-                upload.mesh        = cmd.meshId;
-                upload.material    = cmd.materialId;
-                upload.entityId    = cmd.entityId;
-                upload.techniqueId = 0;
-                upload.flags       = MakeSceneInstanceFlags(cmd.flags);
-                if (instanceIndex < mLegacyModels.size())
-                    upload.transform = SceneTransform::FromMatrix(
-                        mLegacyModels[instanceIndex]);
-                mLegacyUploads.push_back(upload);
-            }
-        }
-
-        mIndirectDraw->BeginSceneInstances();
-        mIndirectDraw->ReserveSceneInstances(
-            static_cast<std::uint32_t>(mLegacyUploads.size()));
-        mIndirectDraw->UploadSceneInstances(mLegacyUploads);
-        mIndirectDraw->EndSceneInstances(mSwapChain->GetCurrentFrameIndex());
-    }
-
     void Renderer::Impl::prepareCullView()
     {
         const auto cameraPos =
@@ -1564,7 +1474,6 @@ namespace FREYA_NAMESPACE
     void Renderer::Impl::DispatchCullBatch(
         const std::span<const CullRequest> requests)
     {
-        flushLegacyDrawCommands();
         if (!mIndirectDraw || requests.empty())
             return;
 
@@ -1577,7 +1486,6 @@ namespace FREYA_NAMESPACE
     void Renderer::Impl::ExecuteDrawCommands(
         const bool bindMaterials, const std::uint32_t techniqueFilter)
     {
-        flushLegacyDrawCommands();
         if (!mIndirectDraw)
             return;
 
@@ -1590,7 +1498,6 @@ namespace FREYA_NAMESPACE
 
     void Renderer::Impl::ExecutePickDrawCommands()
     {
-        flushLegacyDrawCommands();
         if (!mIndirectDraw)
             return;
 
@@ -1657,8 +1564,6 @@ namespace FREYA_NAMESPACE
         // This slot's previous frame has retired: free objects released
         // while it (or anything earlier) could still use them.
         mDevice->CollectRetired();
-        mDrawCommands.clear();
-        mLegacyFlushed = false;
         mDebugDraw.Clear();
         mBillboardDraw.Clear();
         mUiDraw.Clear();
@@ -1767,9 +1672,6 @@ namespace FREYA_NAMESPACE
                 ? mUiContext.Scale()
                 : mUiContext.ScaleForExtent(
                       { mFreyaOptions->width, mFreyaOptions->height });
-        // Upload legacy Draw() commands before the frame context snapshots
-        // the used-technique mask the stages cull/draw with.
-        flushLegacyDrawCommands();
         auto       ctx           = makeFrameContext();
         const auto commandBuffer = mCommandPool->GetCommandBuffer();
         const auto frameIndex    = mSwapChain->GetCurrentFrameIndex();

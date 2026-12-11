@@ -159,8 +159,7 @@ bool VsmResidentEntry(uint level, ivec4 info, ivec2 page, out uint entry)
 }
 
 // PCF around texel coordinate t: a 4x4-texel tent (sum of 3x3 bilinear
-// taps, four gathers) or, with the small filter (control.w bit 1), one
-// bilinear 2x2 gather. False when a needed page is not resident.
+// taps, four gathers). False when a needed page is not resident.
 bool VsmFilter(uint level, vec2 t, uint receiverCode, out float visibility)
 {
     visibility = 1.0;
@@ -171,29 +170,6 @@ bool VsmFilter(uint level, vec2 t, uint receiverCode, out float visibility)
 
     // Encoding is monotonic and "empty" is the max value, so the test runs
     // on encoded depths: lit when receiver <= occluder.
-    if ((vsm.control.w & 2u) != 0u)
-    {
-        ivec2 base = ivec2(floor(t));
-        ivec2 page = base >> int(kVsmPageShift);
-        if (all(equal(page, (base + 1) >> int(kVsmPageShift))))
-        {
-            uint entry;
-            if (!VsmResidentEntry(level, info, page, entry))
-                return false;
-            uvec4 g = textureGather(
-                vsmPoolTex,
-                (vec2(VsmPhysicalTexel(entry, base)) + 1.0) * invPool);
-            // Gather order: (0,1) (1,1) (1,0) (0,0).
-            vec4 lit = vec4(receiverCode <= g.x ? 1.0 : 0.0,
-                            receiverCode <= g.y ? 1.0 : 0.0,
-                            receiverCode <= g.z ? 1.0 : 0.0,
-                            receiverCode <= g.w ? 1.0 : 0.0);
-            visibility = mix(mix(lit.w, lit.z, f.x), mix(lit.x, lit.y, f.x),
-                             f.y);
-            return true;
-        }
-        // Straddles a page edge: fall through to the per-texel path.
-    }
 
     // Sum of 3x3 bilinear taps = separable tent weights over 4x4 texels.
     ivec2 base = ivec2(floor(t)) - ivec2(1);

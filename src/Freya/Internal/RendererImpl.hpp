@@ -50,16 +50,6 @@ namespace FREYA_NAMESPACE
     class Buffer;
     class UiModelPreview;
 
-    struct DrawCommand
-    {
-        MeshHandle         meshId;
-        MaterialHandle     materialId;
-        std::uint32_t      instanceCount;
-        std::uint32_t      firstInstance;
-        std::uint32_t      entityId = kPickMissId;
-        SceneInstanceFlags flags    = SceneInstanceFlags::CastShadows;
-    };
-
     class Renderer::Impl
     {
       public:
@@ -130,20 +120,6 @@ namespace FREYA_NAMESPACE
         void EndSceneInstances();
         void CommitSceneFrame();
 
-        void Draw(MeshHandle         meshId,
-                  MaterialHandle     materialId,
-                  std::uint32_t      entityId = kPickMissId,
-                  SceneInstanceFlags flags = SceneInstanceFlags::CastShadows);
-
-        void DrawInstanced(
-            MeshHandle         meshId,
-            MaterialHandle     materialId,
-            size_t             instanceCount,
-            size_t             firstInstance = 0,
-            SceneInstanceFlags flags         = SceneInstanceFlags::CastShadows,
-            std::uint32_t      entityId      = kPickMissId);
-
-        void SetInstanceModels(const glm::mat4* models, std::size_t count);
         void UploadBoneMatrices(std::span<const glm::mat4> bones);
         void UploadBoneMatrices(
             std::uint32_t boneOffset, std::span<const glm::mat4> bones);
@@ -154,7 +130,6 @@ namespace FREYA_NAMESPACE
             std::uint32_t boneOffset, std::span<const glm::mat4> bones);
         void EndBoneMatrixUploads();
 
-        void ClearDrawCommands();
         void ExecuteDrawCommands(
             bool          bindMaterials   = true,
             std::uint32_t techniqueFilter = kTechniqueFilterAll);
@@ -293,7 +268,6 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] skr::Arc<Image> compositeBloomImage(
             std::uint32_t frameIndex) const;
 
-        void flushLegacyDrawCommands();
         void prepareCullView();
 
         void createFrameTimestampPool();
@@ -360,13 +334,6 @@ namespace FREYA_NAMESPACE
 
         skr::Arc<Image> mBloomFallbackImage;
         skr::Arc<Image> mSsaoFallbackImage;
-
-        std::vector<DrawCommand>         mDrawCommands;
-        std::vector<SceneInstanceUpload> mLegacyUploads;
-        std::vector<glm::mat4>           mLegacyModels;
-        bool                             mUsedUploadApi = false;
-        /// Legacy Draw() commands already uploaded for this frame.
-        bool mLegacyFlushed = false;
 
         std::vector<FrameStagePtr> mFrameStages;
 

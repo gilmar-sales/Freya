@@ -43,7 +43,7 @@ strength knobs.
 
 | API | Controls |
 |-----|----------|
-| `SetShadowQuality` | spot/point map res and slots, soft taps, update period; `Off` skips shadows |
+| `SetShadowQuality` | `Off` skips shadows; the other levels are recorded and render alike |
 | `SetSsaoQuality` | resolution divisor (2 on Low/Medium/High, 1 on Ultra), radius, bias, power, intensity |
 | `SetBloomQuality` | resolution divisor, threshold, extract scale, composite strength |
 

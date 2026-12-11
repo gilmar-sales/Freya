@@ -170,7 +170,7 @@
   (see IndustrialPipeLamp, F10).
 - `FreyaOptions` fields: title, dimensions, `windowFlags` (VSync/Fullscreen),
   `frameCount`, `clearColor`, `drawDistance`, `maxLights`, `renderFlags`
-  (Shadows, Ssao, Bloom, ReverseZ, ShadowMask), `animFlags` (Lod, QuantizeJoints)
+  (Shadows, Ssao, Bloom, ReverseZ), `animFlags` (Lod, QuantizeJoints)
   `shaderRoot`, `shaderSourceRoot` and `shaderHotReload`.
 - Application code includes `<Freya/Freya.hpp>`.
 </content>

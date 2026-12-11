@@ -166,11 +166,10 @@ See [Flexibility](flexibility.md).
 | `GetBillboardDraw()` | CPU billboard queue for the frame |
 | `GetUiDraw()` / `GetUiContext()` | Screen-space game UI ([ui.md](ui.md)) |
 
-Frame-graph customization (`InsertFrameStage` / `ReplaceFrameStage`), GPU
-skinning (`Advanced(renderer).GpuAnimation()`), and the legacy
-`Draw` / `DrawInstanced` / `SetInstanceModels` (deprecated — prefer
-`Scene::Upload`) live on `fra::RendererAdvanced` via
-`fra::Advanced(renderer)` (`<Freya/Advanced.hpp>`).
+Frame-graph customization (`InsertFrameStage` / `ReplaceFrameStage`) and GPU
+skinning (`Advanced(renderer).GpuAnimation()`) live on `fra::RendererAdvanced`
+via `fra::Advanced(renderer)` (`<Freya/Advanced.hpp>`). Scene drawing goes
+through `Scene::Upload` or `Begin/Upload/EndSceneInstances`.
 
 Apps that do not customize the frame graph can keep calling `EndFrame()`.
 
@@ -468,19 +467,13 @@ How it works:
   little (feedback from the failed allocations) and raised again slowly
   once the pool has room, so pages do not stay missing. Spot / point views
   use one texel per two pixels; the sun one per pixel.
-- Lighting filters with a 4×4 tent PCF (`shadowSampleCount` < 9: a 2×2
-  PCF); a page that is not resident falls back to a coarser level or mip.
+- Lighting filters with a 4×4 tent PCF; a page that is not resident falls
+  back to a coarser level or mip.
 
-Configure via `FreyaOptionsBuilder` (`SetShadowQuality` presets or
-`SetShadowSampleCount`, `SetShadowMinVisibility`) and `FreyaOptions`
-(`vsmPhysicalPages`, `vsmResolutionScale`). `Off` clears
-`RenderFlags::Shadows`; lighting then ignores `castShadows`.
-
-The shadow-map options of the previous renderer (`shadowMapResolution`,
-`shadowBias`, `shadowLightSize`, `shadowMaxSoftness`, `maxSpotShadows`,
-`maxPointShadows`, the cascade / mask / spot / point resolution and update
-options) and `RenderFlags::ShadowMask` are kept for source compatibility but
-no longer have any effect.
+Configure via `FreyaOptionsBuilder` (`SetShadowQuality`,
+`SetShadowMinVisibility`) and `FreyaOptions` (`vsmPhysicalPages`,
+`vsmResolutionScale`). `Off` clears `RenderFlags::Shadows`; lighting then
+ignores `castShadows`.
 
 Lighting binds the virtual shadow map's uniforms, page table, pool,
 levels and light-to-view table (21–26).

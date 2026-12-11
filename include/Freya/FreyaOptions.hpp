@@ -13,19 +13,19 @@
 namespace FREYA_NAMESPACE
 {
     /**
-     * @brief Preset budgets for shadow map resolution, cascade / spot /
-     * point slots, and soft-shadow Poisson tap count.
+     * @brief Shadow quality level, set via
+     * FreyaOptionsBuilder::SetShadowQuality.
      *
-     * Applied via FreyaOptionsBuilder::SetShadowQuality. Individual
-     * setters still override fields after the preset.
+     * Off disables shadows. The other levels are recorded and reported but
+     * currently render the same virtual shadow map.
      */
     enum class ShadowQuality
     {
-        Low,    ///< 512², 2 cascades, 2 spot, 2 point, 4 taps
-        Medium, ///< 1024², 3 cascades, 4 spot, 2 point, 8 taps
-        High,   ///< 2048², 4 cascades, 4 spot, 2 point, 16 taps
-        Ultra,  ///< 4096², full-res locals/mask, every-frame update, 16 taps
-        Off     ///< skip shadow maps; lighting ignores castShadows
+        Low,
+        Medium,
+        High,
+        Ultra,
+        Off ///< skip shadow maps; lighting ignores castShadows
     };
 
     /**
@@ -133,15 +133,12 @@ namespace FREYA_NAMESPACE
      */
     enum class RenderFlags : std::uint32_t
     {
-        None    = 0,
-        Shadows = 1u,
-        Ssao    = 2u,
-        Bloom   = 8u,
-        /// No effect: the directional shadow mask was replaced by the
-        /// virtual shadow map. Kept for source compatibility.
-        ShadowMask = 16u,
-        ReverseZ   = 32u,
-        Fxaa       = 64u,
+        None     = 0,
+        Shadows  = 1u,
+        Ssao     = 2u,
+        Bloom    = 8u,
+        ReverseZ = 32u,
+        Fxaa     = 64u,
         /// Per-pixel motion blur on the opaque scene, driven by the G-buffer
         /// velocity (tune with motionBlurShutter / motionBlurMaxPixels). Off by
         /// default.
@@ -171,10 +168,6 @@ namespace FREYA_NAMESPACE
      * @brief Scales a full render extent by an integer divisor (≥1).
      */
     Extent2D ScaledExtent(Extent2D full, std::uint32_t divisor);
-    /// Absolute side length wins when >0; otherwise cascadeRes / divisor.
-    std::uint32_t ResolveShadowSideResolution(std::uint32_t cascadeResolution,
-                                              std::uint32_t absolute,
-                                              std::uint32_t divisor);
 
     /**
      * @brief Global configuration options for Freya engine.
@@ -196,37 +189,14 @@ namespace FREYA_NAMESPACE
         glm::vec3 ambientColor     = glm::vec3(1.0f);
         float     ambientIntensity = 0.03f;
 
-        // --- Shadow maps (prefer SetShadowQuality presets) ---
-        /// No effect: the sun uses the virtual shadow map.
-        std::uint32_t shadowCascadeCount  = 4;
-        std::uint32_t shadowMapResolution = 2048;
-        float         shadowBias          = 0.002f;
-        /// World-space penumbra radius hint (scaled by cascade texel size).
-        float shadowLightSize = 0.03f;
-        /// Soft-shadow kernel clamp in shadow-map texels.
-        float         shadowMaxSoftness   = 8.0f;
-        float         shadowMinVisibility = 0.0f;
-        std::uint32_t maxSpotShadows      = 4;
-        std::uint32_t maxPointShadows     = 2;
-        std::uint32_t shadowSampleCount   = 16;
-        /// No effect (cascades were replaced by the virtual shadow map).
-        float shadowCascadeBlend = 0.0f;
-        /// No effect (cascades were replaced by the virtual shadow map).
-        float       shadowCascadeDistance = 80.0f;
+        // --- Shadow maps (prefer SetShadowQuality) ---
+        /// Level reported by Renderer::GetShadowQuality. Shadows on/off is
+        /// RenderFlags::Shadows; the levels currently render identically.
+        ShadowQuality shadowQuality = ShadowQuality::High;
+        /// Lower bound of the shadow visibility (0 = fully dark allowed).
+        float       shadowMinVisibility = 0.0f;
         RenderFlags renderFlags =
             RenderFlags::Shadows | RenderFlags::Ssao | RenderFlags::Bloom;
-        /// No effect (the directional shadow mask was removed).
-        std::uint32_t shadowMaskResolutionDivisor = 2;
-        /// No effect (the virtual shadow map caches pages instead).
-        std::uint32_t shadowCascadeUpdatePeriod = 2;
-        /// Absolute point cube face size; 0 = shadowMapResolution / divisor.
-        std::uint32_t shadowPointResolution        = 0;
-        std::uint32_t shadowPointResolutionDivisor = 2;
-        /// Absolute spot map size; 0 = cascade res / divisor.
-        std::uint32_t shadowSpotResolution        = 0;
-        std::uint32_t shadowSpotResolutionDivisor = 2;
-        /// When >1, rebuild a stable point cube every N frames.
-        std::uint32_t shadowPointUpdatePeriod = 2;
         /// Physical 128x128 pages of the sun's virtual shadow map
         /// (64 KiB each; 2048 = 128 MiB). Clamped to [64, 4096].
         std::uint32_t vsmPhysicalPages = 2048;

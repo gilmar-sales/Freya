@@ -149,9 +149,6 @@ int main(int, const char**)
                 .SetIblIntensity(0.1f)
                 .SetEnvironmentMapPath(kEnvironment)
                 .SetShadowQuality(fra::ShadowQuality::High)
-                .SetShadowBias(0.001f)
-                .SetShadowLightSize(0.02f)
-                .SetShadowMaxSoftness(5.f)
                 .SetShadowMinVisibility(0.f)
                 .SetFullscreen(false);
         },

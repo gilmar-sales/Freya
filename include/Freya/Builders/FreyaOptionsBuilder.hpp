@@ -107,54 +107,12 @@ namespace FREYA_NAMESPACE
 
         FreyaOptionsBuilder& SetEnvironmentMapPath(const std::string& path);
 
-        FreyaOptionsBuilder& SetShadowCascadeCount(std::uint32_t count);
-
-        FreyaOptionsBuilder& SetShadowMapResolution(std::uint32_t resolution);
-
-        FreyaOptionsBuilder& SetShadowBias(float bias);
-
-        /**
-         * @brief Max view-space range of directional CSM (meters).
-         * Independent of draw distance; keep modest for contact quality.
-         */
-        FreyaOptionsBuilder& SetShadowCascadeDistance(float distance);
-
-        /**
-         * @brief Fraction of each cascade split used to blend into the next
-         * (0 = hard seam, 0.3 = smooth 30% overlap). Higher values hide
-         * cascade banding at the cost of sampling two cascades per pixel in
-         * the blend zone.
-         */
-        FreyaOptionsBuilder& SetShadowCascadeBlend(float blend);
-
-        FreyaOptionsBuilder& SetShadowLightSize(float lightSize);
-
-        FreyaOptionsBuilder& SetShadowMaxSoftness(float maxSoftness);
-
         FreyaOptionsBuilder& SetShadowMinVisibility(float minVisibility);
 
-        FreyaOptionsBuilder& SetMaxSpotShadows(std::uint32_t count);
-
-        FreyaOptionsBuilder& SetMaxPointShadows(std::uint32_t count);
-
-        FreyaOptionsBuilder& SetShadowPointResolution(std::uint32_t resolution);
-
-        FreyaOptionsBuilder& SetShadowPointResolutionDivisor(
-            std::uint32_t divisor);
-
-        FreyaOptionsBuilder& SetShadowSpotResolution(std::uint32_t resolution);
-
-        FreyaOptionsBuilder& SetShadowSpotResolutionDivisor(
-            std::uint32_t divisor);
-
-        FreyaOptionsBuilder& SetShadowPointUpdatePeriod(std::uint32_t period);
-
-        FreyaOptionsBuilder& SetShadowSampleCount(std::uint32_t count);
-
         /**
-         * @brief Applies a ShadowQuality preset (resolution, cascades,
-         * spot/point slots, soft-shadow tap count). Bias / light size /
-         * softness knobs are left unchanged.
+         * @brief Enables or disables shadows and records the quality level
+         * reported by Renderer::GetShadowQuality. Off clears
+         * RenderFlags::Shadows.
          */
         FreyaOptionsBuilder& SetShadowQuality(ShadowQuality quality);
 

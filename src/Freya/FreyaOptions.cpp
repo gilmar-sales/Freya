@@ -30,97 +30,11 @@ namespace FREYA_NAMESPACE
                           std::max(1u, full.height / divisor) };
     }
 
-    std::uint32_t ResolveShadowSideResolution(std::uint32_t cascadeResolution,
-                                              std::uint32_t absolute,
-                                              std::uint32_t divisor)
-    {
-        if (absolute > 0)
-            return absolute;
-        return std::max(1u, cascadeResolution / std::max(1u, divisor));
-    }
-
     void ApplyShadowQuality(FreyaOptions& options, ShadowQuality quality)
     {
-        if (quality == ShadowQuality::Off)
-        {
-            SetFlag(options.renderFlags, RenderFlags::Shadows, false);
-            return;
-        }
-
-        SetFlag(options.renderFlags, RenderFlags::Shadows, true);
-        switch (quality)
-        {
-            case ShadowQuality::Low:
-                options.shadowMapResolution          = 512;
-                options.shadowCascadeCount           = 2;
-                options.maxSpotShadows               = 2;
-                options.maxPointShadows              = 2;
-                options.shadowSampleCount            = 4;
-                options.shadowCascadeBlend           = 0.0f;
-                options.shadowCascadeDistance        = 40.0f;
-                options.shadowPointResolution        = 0;
-                options.shadowPointResolutionDivisor = 2;
-                options.shadowSpotResolution         = 0;
-                options.shadowSpotResolutionDivisor  = 2;
-                options.shadowPointUpdatePeriod      = 2;
-                options.shadowCascadeUpdatePeriod    = 2;
-                options.shadowMaskResolutionDivisor  = 2;
-                SetFlag(options.renderFlags, RenderFlags::ShadowMask, false);
-                break;
-            case ShadowQuality::Medium:
-                options.shadowMapResolution          = 1024;
-                options.shadowCascadeCount           = 3;
-                options.maxSpotShadows               = 4;
-                options.maxPointShadows              = 2;
-                options.shadowSampleCount            = 8;
-                options.shadowCascadeBlend           = 0.0f;
-                options.shadowCascadeDistance        = 60.0f;
-                options.shadowPointResolution        = 0;
-                options.shadowPointResolutionDivisor = 2;
-                options.shadowSpotResolution         = 0;
-                options.shadowSpotResolutionDivisor  = 2;
-                options.shadowPointUpdatePeriod      = 2;
-                options.shadowCascadeUpdatePeriod    = 2;
-                options.shadowMaskResolutionDivisor  = 2;
-                SetFlag(options.renderFlags, RenderFlags::ShadowMask, false);
-                break;
-            case ShadowQuality::High:
-                options.shadowMapResolution          = 2048;
-                options.shadowCascadeCount           = 4;
-                options.maxSpotShadows               = 4;
-                options.maxPointShadows              = 2;
-                options.shadowSampleCount            = 16;
-                options.shadowCascadeBlend           = 0.05f;
-                options.shadowCascadeDistance        = 80.0f;
-                options.shadowPointResolution        = 0;
-                options.shadowPointResolutionDivisor = 1;
-                options.shadowSpotResolution         = 0;
-                options.shadowSpotResolutionDivisor  = 1;
-                options.shadowPointUpdatePeriod      = 2;
-                options.shadowCascadeUpdatePeriod    = 2;
-                options.shadowMaskResolutionDivisor  = 1;
-                SetFlag(options.renderFlags, RenderFlags::ShadowMask, false);
-                break;
-            case ShadowQuality::Ultra:
-                options.shadowMapResolution          = 4096;
-                options.shadowCascadeCount           = 4;
-                options.maxSpotShadows               = 4;
-                options.maxPointShadows              = 2;
-                options.shadowSampleCount            = 16;
-                options.shadowCascadeBlend           = 0.1f;
-                options.shadowCascadeDistance        = 120.0f;
-                options.shadowPointResolution        = 0;
-                options.shadowPointResolutionDivisor = 1;
-                options.shadowSpotResolution         = 0;
-                options.shadowSpotResolutionDivisor  = 1;
-                options.shadowPointUpdatePeriod      = 1;
-                options.shadowCascadeUpdatePeriod    = 1;
-                options.shadowMaskResolutionDivisor  = 1;
-                SetFlag(options.renderFlags, RenderFlags::ShadowMask, false);
-                break;
-            case ShadowQuality::Off:
-                break;
-        }
+        options.shadowQuality = quality;
+        SetFlag(options.renderFlags, RenderFlags::Shadows,
+                quality != ShadowQuality::Off);
     }
 
     void ApplySsaoQuality(FreyaOptions& options, SsaoQuality quality)

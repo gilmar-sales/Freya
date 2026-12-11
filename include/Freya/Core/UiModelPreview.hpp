@@ -59,7 +59,7 @@ namespace FREYA_NAMESPACE
      * TexturePool-owned handle (HUD portrait, etc.).
      *
      * Post-process follows FreyaOptions: RenderFlags::Ssao /
-     * RenderFlags::ShadowMask / RenderFlags::Bloom
+     * RenderFlags::Bloom
      * (same stack as the main window path).
      *
      * Threading: Record only from the frame stage (render thread). Orbit

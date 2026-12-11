@@ -38,24 +38,6 @@ namespace FREYA_NAMESPACE
         void ReserveSceneInstances(std::uint32_t count);
         void EndSceneInstances();
 
-        [[deprecated("Use Scene::Upload or Begin/Upload/EndSceneInstances")]]
-        void Draw(MeshHandle         meshId,
-                  MaterialHandle     materialId,
-                  std::uint32_t      entityId = kPickMissId,
-                  SceneInstanceFlags flags = SceneInstanceFlags::CastShadows);
-
-        [[deprecated("Use Scene::Upload or Begin/Upload/EndSceneInstances")]]
-        void DrawInstanced(
-            MeshHandle         meshId,
-            MaterialHandle     materialId,
-            size_t             instanceCount,
-            size_t             firstInstance = 0,
-            SceneInstanceFlags flags         = SceneInstanceFlags::CastShadows,
-            std::uint32_t      entityId      = kPickMissId);
-
-        [[deprecated("Use Scene::Upload or Begin/Upload/EndSceneInstances")]]
-        void SetInstanceModels(const glm::mat4* models, std::size_t count);
-
         void RequestCullFrameDump();
         bool TryConsumeCullFrameDump(CullFrameSnapshot& out);
 

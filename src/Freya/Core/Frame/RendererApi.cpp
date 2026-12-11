@@ -349,32 +349,6 @@ namespace FREYA_NAMESPACE
         mRenderer.EndSceneInstances();
     }
 
-    void RendererAdvanced::Draw(const MeshHandle         meshId,
-                                const MaterialHandle     materialId,
-                                const std::uint32_t      entityId,
-                                const SceneInstanceFlags flags)
-    {
-        mRenderer.ImplPtr()->Draw(meshId, materialId, entityId, flags);
-    }
-
-    void RendererAdvanced::DrawInstanced(
-        const MeshHandle         meshId,
-        const MaterialHandle     materialId,
-        const size_t             instanceCount,
-        const size_t             firstInstance,
-        const SceneInstanceFlags flags,
-        const std::uint32_t      entityId)
-    {
-        mRenderer.ImplPtr()->DrawInstanced(
-            meshId, materialId, instanceCount, firstInstance, flags, entityId);
-    }
-
-    void RendererAdvanced::SetInstanceModels(const glm::mat4*  models,
-                                             const std::size_t count)
-    {
-        mRenderer.ImplPtr()->SetInstanceModels(models, count);
-    }
-
     void RendererAdvanced::RequestCullFrameDump()
     {
         mRenderer.ImplPtr()->RequestCullFrameDump();

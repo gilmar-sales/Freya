@@ -411,6 +411,3 @@ adv.ReserveSceneInstances(static_cast<std::uint32_t>(instances.size()));
 adv.UploadSceneInstances(instances);
 adv.EndSceneInstances();
 ```
-
-Legacy path: `SetInstanceModels` + `Draw` / `DrawInstanced` still works and is
-expanded into Begin/Upload/End internally.

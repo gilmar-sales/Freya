@@ -158,26 +158,10 @@ freya.WithOptions([](fra::FreyaOptionsBuilder& freyaOptions) {
 | `ambientColor` | `glm::vec3` | `{1,1,1}` | Flat ambient tint |
 | `ambientIntensity` | `float` | `0.03f` | Flat ambient fill |
 | `renderFlags` | `RenderFlags` | `Shadows \| Ssao \| Bloom` | Pipeline features (`SetEnableShadows/Ssao/Bloom()` / `WithReverseZ()`) |
-| `shadowCascadeCount` | `std::uint32_t` | `4` | Unused (sun uses the virtual shadow map) |
-| `shadowMapResolution` | `std::uint32_t` | `2048` | Unused (virtual shadow maps) |
-| `shadowBias` | `float` | `0.002f` | Unused (VSM biases scale with texel size) |
-| `shadowLightSize` | `float` | `0.03f` | Unused |
-| `shadowMaxSoftness` | `float` | `8.0f` | Unused |
+| `shadowQuality` | `ShadowQuality` | `High` | Level set by `SetShadowQuality` and reported by `GetShadowQuality`; on/off is `RenderFlags::Shadows`. All on-levels currently render alike |
 | `shadowMinVisibility` | `float` | `0.0f` | Minimum shadow visibility floor |
-| `maxSpotShadows` | `std::uint32_t` | `4` | Unused (up to 64 VSM views, nearest lights first) |
-| `maxPointShadows` | `std::uint32_t` | `2` | Unused (a point light takes 6 VSM views) |
-| `shadowSampleCount` | `std::uint32_t` | `16` | < 9: 2x2 PCF; otherwise 4x4 tent PCF |
-| `shadowCascadeBlend` | `float` | `0.0f` | Unused |
-| `shadowCascadeDistance` | `float` | `80.0f` | Unused |
-| `shadowMaskResolutionDivisor` | `std::uint32_t` | `2` | Unused |
-| `shadowCascadeUpdatePeriod` | `std::uint32_t` | `2` | Unused |
 | `vsmPhysicalPages` | `std::uint32_t` | `2048` | Virtual shadow map page pool, shared by all lights (64 KiB/page, 64–4096) |
 | `vsmResolutionScale` | `float` | `1.0f` | VSM texel size vs. screen pixel (2 = half res) |
-| `shadowPointResolution` | `std::uint32_t` | `0` | Unused |
-| `shadowPointResolutionDivisor` | `std::uint32_t` | `2` | Unused |
-| `shadowSpotResolution` | `std::uint32_t` | `0` | Unused |
-| `shadowSpotResolutionDivisor` | `std::uint32_t` | `2` | Unused |
-| `shadowPointUpdatePeriod` | `std::uint32_t` | `2` | Unused (pages are cached) |
 | `depthPrecision` | `DepthPrecision` | `Standard` | D24 default; `Low` for D16, `High` for D32F via `SetDepthPrecision()` / `SetHighPrecisionDepth()` |
 | `shaderRoot` | `std::string` | `./Resources/Shaders` | SPIR-V directory root |
 | `shaderSourceRoot` | `std::string` | `""` | GLSL tree compiled at runtime in place of matching `.spv` ([Shaders](shaders.md)) |

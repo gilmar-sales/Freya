@@ -534,9 +534,6 @@ int main(int, const char**)
                 .SetEnvironmentMapPath("./Resources/Environments/"
                                        "horn-koppe_spring_4k.hdr")
                 .SetShadowQuality(fra::ShadowQuality::High)
-                .SetShadowBias(0.001f)
-                .SetShadowLightSize(0.018f)
-                .SetShadowMaxSoftness(5.f)
                 .SetShadowMinVisibility(0.f);
         },
         [](skr::LoggingExtension& l) {

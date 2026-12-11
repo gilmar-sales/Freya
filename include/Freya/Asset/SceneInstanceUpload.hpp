@@ -32,7 +32,4 @@ namespace FREYA_NAMESPACE
         std::uint32_t      boneCount   = 0;
     };
 
-    [[nodiscard]] SceneInstanceFlags MakeSceneInstanceFlags(
-        SceneInstanceFlags flags);
-
 } // namespace FREYA_NAMESPACE

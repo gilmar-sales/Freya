@@ -687,9 +687,6 @@ int main(int, const char**)
                 .WithReverseZ()
                 .SetIblIntensity(0.12f)
                 .SetShadowQuality(fra::ShadowQuality::High)
-                .SetShadowBias(0.002f)
-                .SetShadowLightSize(0.035f)
-                .SetShadowMaxSoftness(8.0f)
                 .SetShadowMinVisibility(0.0f)
                 .SetFullscreen(false);
             FreyaExamples::ConfigureShaderHotReload(freyaOptions);
