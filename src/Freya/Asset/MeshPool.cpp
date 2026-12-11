@@ -643,11 +643,11 @@ namespace FREYA_NAMESPACE
             std::optional<TextureHandle> roughness;
             std::optional<TextureHandle> metalness;
             MaterialFlags                flags = MaterialFlags::ReceiveShadow;
-            AlphaMode                    alphaMode = AlphaMode::Opaque;
-            float                        metalnessFactor = 0.f;
-            float                        aoFactor        = 1.f;
-            float                        alphaCutoff     = 0.f;
-            float                        clearcoat       = 0.f;
+            AlphaMode                    alphaMode          = AlphaMode::Opaque;
+            float                        metalnessFactor    = 0.f;
+            float                        aoFactor           = 1.f;
+            float                        alphaCutoff        = 0.f;
+            float                        clearcoat          = 0.f;
             float                        clearcoatRoughness = 0.03f;
             float                        transmission       = 0.f;
             float                        ior                = 1.5f;
@@ -725,8 +725,8 @@ namespace FREYA_NAMESPACE
 
             if (!albedo)
             {
-                albedo = loadFirstTexture(mat, scene, directory,
-                                          { aiTextureType_OPACITY }, cache);
+                albedo = loadFirstTexture(
+                    mat, scene, directory, { aiTextureType_OPACITY }, cache);
             }
 
             aiColor4D base(1.f, 1.f, 1.f, 1.f);
@@ -964,8 +964,16 @@ namespace FREYA_NAMESPACE
             {
                 mImpl->device->WaitIdle();
             }
+            catch (const std::exception& e)
+            {
+                // Expected after a device loss; the destructor must not throw.
+                mImpl->logger->LogWarning(
+                    "MeshPool: WaitIdle failed during shutdown: {}", e.what());
+            }
             catch (...)
             {
+                mImpl->logger->LogWarning(
+                    "MeshPool: WaitIdle failed during shutdown");
             }
         }
     }

@@ -623,7 +623,7 @@ namespace FREYA_NAMESPACE
         mChunkFlags.assign(chunks, 1u);
         ParallelFor(count, kParallelInstanceGrain,
                     [&](const std::uint32_t begin, const std::uint32_t end,
-                        const std::uint32_t chunk) {
+                        std::uint32_t) {
                         for (std::uint32_t i = begin; i < end; ++i)
                         {
                             sortKeys[i] = UploadSortKey {
@@ -632,7 +632,6 @@ namespace FREYA_NAMESPACE
                                 .uploadIndex = i,
                             };
                         }
-                        (void) chunk;
                     });
 
         // Order check per chunk, including each chunk's left boundary.

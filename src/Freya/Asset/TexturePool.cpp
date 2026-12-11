@@ -17,7 +17,6 @@
 #include "Freya/Builders/ImageBuilder.hpp"
 #include "Freya/Containers/SlotMap.hpp" // src/Freya/Containers (internal)
 #include "Freya/Containers/SlotRecycleQueue.hpp" // src/Freya/Containers
-#include "Freya/Core/SpinLock.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/TransferCommandPool.hpp"
 #include "Freya/Internal/DeviceEpoch.hpp"
@@ -130,7 +129,7 @@ namespace FREYA_NAMESPACE
 
         // Guards `textures`, `recycled` draining and bindless writes. Never
         // held across a GPU wait.
-        mutable SpinLock                lock;
+        mutable std::mutex              lock;
         SlotMap<Texture, TextureHandle> textures {
             "TexturePool: bindless texture heap exhausted", kTextureSlotCapacity
         };
@@ -321,7 +320,7 @@ namespace FREYA_NAMESPACE
 
         TextureHandle handle;
         {
-            SpinLockGuard guard(i.lock);
+            std::lock_guard guard(i.lock);
             i.reclaimSlots();
             handle = i.insertOwned(Texture {
                 .image        = image,
@@ -433,7 +432,7 @@ namespace FREYA_NAMESPACE
 
         TextureHandle handle;
         {
-            SpinLockGuard guard(i.lock);
+            std::lock_guard guard(i.lock);
             i.reclaimSlots();
             handle = i.insertOwned(Texture {
                 .image        = texelImage,
@@ -464,8 +463,8 @@ namespace FREYA_NAMESPACE
         std::uint32_t   height = 0;
         TextureFormat   format {};
         {
-            SpinLockGuard guard(i.lock);
-            const auto*   texture = i.textures.Find(id);
+            std::lock_guard guard(i.lock);
+            const auto*     texture = i.textures.Find(id);
             if (texture == nullptr || !texture->streamed || texture->external ||
                 level >= texture->image->GetMipLevels())
                 return UploadTicket {};
@@ -582,7 +581,7 @@ namespace FREYA_NAMESPACE
 
         TextureHandle handle;
         {
-            SpinLockGuard guard(i.lock);
+            std::lock_guard guard(i.lock);
             i.reclaimSlots();
             handle = i.textures.Insert(Texture {
                 .image        = {},
@@ -605,8 +604,8 @@ namespace FREYA_NAMESPACE
     {
         auto& i = *mImpl;
         {
-            SpinLockGuard guard(i.lock);
-            const auto*   texture = i.textures.Find(id);
+            std::lock_guard guard(i.lock);
+            const auto*     texture = i.textures.Find(id);
             if (texture == nullptr || !texture->external)
                 return;
 
@@ -699,8 +698,8 @@ namespace FREYA_NAMESPACE
         if (!i.device->ObjectNamesEnabled())
             return;
 
-        SpinLockGuard guard(i.lock);
-        auto*         texture = i.textures.Find(id);
+        std::lock_guard guard(i.lock);
+        auto*           texture = i.textures.Find(id);
         if (texture == nullptr || texture->external || !texture->image)
             return;
 
@@ -797,7 +796,10 @@ namespace FREYA_NAMESPACE
         if (!state)
             throw std::runtime_error("TexturePool: transfer submit failed");
 
-        device->Get().waitForFences(1, &state->fence, VK_TRUE, UINT64_MAX);
+        const auto waitResult =
+            device->Get().waitForFences(1, &state->fence, VK_TRUE, UINT64_MAX);
+        if (waitResult != vk::Result::eSuccess)
+            throw std::runtime_error("TexturePool: transfer wait failed");
         if (device->Get().getFenceStatus(state->fence) != vk::Result::eSuccess)
             throw std::runtime_error("TexturePool: transfer did not complete");
     }
@@ -826,16 +828,16 @@ namespace FREYA_NAMESPACE
 
     bool TexturePool::Contains(const TextureHandle id) const
     {
-        SpinLockGuard guard(mImpl->lock);
+        std::lock_guard guard(mImpl->lock);
         return mImpl->textures.Contains(id);
     }
 
     std::optional<TextureView> TexturePool::GetView(
         const TextureHandle id) const
     {
-        auto&         i = *mImpl;
-        SpinLockGuard guard(i.lock);
-        const auto*   texture = i.textures.Find(id);
+        auto&           i = *mImpl;
+        std::lock_guard guard(i.lock);
+        const auto*     texture = i.textures.Find(id);
         if (texture == nullptr)
             return std::nullopt;
 
@@ -855,8 +857,8 @@ namespace FREYA_NAMESPACE
 
     PoolStats TexturePool::GetStats() const
     {
-        auto&         i = *mImpl;
-        SpinLockGuard guard(i.lock);
+        auto&           i = *mImpl;
+        std::lock_guard guard(i.lock);
         PoolStats stats { .live = i.textures.Size(),
                           .capacity =
                               static_cast<std::uint32_t>(kTextureSlotCapacity),
@@ -911,8 +913,8 @@ namespace FREYA_NAMESPACE
         vk::Sampler     samplerToFree {};
         bool            wasExternal = false;
         {
-            SpinLockGuard guard(i.lock);
-            const auto*   texture = i.textures.Find(id);
+            std::lock_guard guard(i.lock);
+            const auto*     texture = i.textures.Find(id);
             if (texture == nullptr)
                 return;
 

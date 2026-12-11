@@ -5,6 +5,7 @@
 #include <atomic>
 #include <cstdint>
 #include <numeric>
+#include <stdexcept>
 #include <vector>
 
 TEST(ParallelFor, CoversEveryIndexExactlyOnce)
@@ -80,4 +81,36 @@ TEST(ParallelFor, RepeatedJobsDoNotInterfere)
         for (std::uint32_t i = 0; i < kCount; ++i)
             ASSERT_EQ(hits[i], 1u) << "round " << round << " index " << i;
     }
+}
+
+TEST(ParallelFor, BodyExceptionIsRethrownAfterAllChunksFinish)
+{
+    constexpr std::uint32_t    kCount = 16'384;
+    constexpr std::uint32_t    kGrain = 64;
+    std::atomic<std::uint32_t> finished { 0 };
+
+    EXPECT_THROW(
+        fra::ParallelFor(
+            kCount, kGrain,
+            [&](std::uint32_t begin, std::uint32_t end, std::uint32_t) {
+                if (begin == 0)
+                    throw std::runtime_error("body failed");
+                finished.fetch_add(end - begin);
+            }),
+        std::runtime_error);
+
+    // Run only returned after every other chunk completed, so the body's
+    // captured state is no longer referenced by the pool.
+    EXPECT_GT(finished.load(), 0u);
+
+    // The pool stays usable after a failed job.
+    std::vector<std::uint32_t> hits(kCount, 0);
+    fra::ParallelFor(
+        kCount, kGrain,
+        [&](std::uint32_t begin, std::uint32_t end, std::uint32_t) {
+            for (auto i = begin; i < end; ++i)
+                ++hits[i];
+        });
+    for (std::uint32_t i = 0; i < kCount; ++i)
+        ASSERT_EQ(hits[i], 1u) << "index " << i;
 }

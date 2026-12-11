@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <atomic>
 #include <condition_variable>
+#include <exception>
 #include <mutex>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace FREYA_NAMESPACE
@@ -46,11 +48,6 @@ namespace FREYA_NAMESPACE
                     thread.join();
             }
 
-            [[nodiscard]] std::uint32_t Threads() const
-            {
-                return static_cast<std::uint32_t>(mThreads.size()) + 1u;
-            }
-
             void Run(const std::uint32_t count, const std::uint32_t chunks,
                      const Body& body)
             {
@@ -61,6 +58,7 @@ namespace FREYA_NAMESPACE
                     mBody   = &body;
                     mCount  = count;
                     mChunks = chunks;
+                    mError  = nullptr;
                     mNextChunk.store(0, std::memory_order_relaxed);
                     mRemaining.store(chunks, std::memory_order_relaxed);
                     ++mGeneration;
@@ -71,16 +69,27 @@ namespace FREYA_NAMESPACE
 
                 // Wait for all chunks AND for every worker that joined this
                 // job to leave runChunks, so none touches the job state
-                // after Run returns (the next Run rewrites it).
-                std::unique_lock lock(mMutex);
-                mDone.wait(lock, [&] {
-                    return mRemaining.load(std::memory_order_acquire) == 0 &&
-                           mActive == 0;
-                });
-                mBody = nullptr;
+                // after Run returns (the next Run rewrites it). This holds
+                // even when a body threw: the error is rethrown only below.
+                std::exception_ptr error;
+                {
+                    std::unique_lock lock(mMutex);
+                    mDone.wait(lock, [&] {
+                        return mRemaining.load(std::memory_order_acquire) ==
+                                   0 &&
+                               mActive == 0;
+                    });
+                    mBody = nullptr;
+                    error = std::exchange(mError, nullptr);
+                }
+                if (error)
+                    std::rethrow_exception(error);
             }
 
           private:
+            // Runs chunks until none are left. A throwing body is recorded
+            // (first error wins) instead of unwinding past the job state,
+            // so every chunk is still accounted for and Run can wait safely.
             void runChunks()
             {
                 for (;;)
@@ -94,7 +103,16 @@ namespace FREYA_NAMESPACE
                     const auto end = static_cast<std::uint32_t>(
                         (static_cast<std::uint64_t>(mCount) * (chunk + 1)) /
                         mChunks);
-                    (*mBody)(begin, end, chunk);
+                    try
+                    {
+                        (*mBody)(begin, end, chunk);
+                    }
+                    catch (...)
+                    {
+                        std::lock_guard lock(mMutex);
+                        if (!mError)
+                            mError = std::current_exception();
+                    }
                     if (mRemaining.fetch_sub(1, std::memory_order_acq_rel) == 1)
                     {
                         std::lock_guard lock(mMutex);
@@ -137,6 +155,7 @@ namespace FREYA_NAMESPACE
             bool                     mStop       = false;
             std::uint64_t            mGeneration = 0;
             std::uint32_t            mActive     = 0; ///< workers in a job
+            std::exception_ptr       mError; ///< first error thrown by a body
 
             const Body*                mBody   = nullptr;
             std::uint32_t              mCount  = 0;

@@ -129,7 +129,7 @@ namespace FREYA_NAMESPACE
                                                const char* requestingSource,
                                                size_t /*includeDepth*/) override
             {
-                auto*          data = new IncludeData();
+                auto           data = std::make_unique<IncludeData>();
                 const fs::path requested(requestedSource);
 
                 std::vector<fs::path> candidates;
@@ -156,18 +156,20 @@ namespace FREYA_NAMESPACE
                     const auto resolved = NormalizePath(candidate);
                     data->name          = resolved.generic_string();
                     AddDependency(*mDependencies, resolved);
-                    return data->Fill();
+                    return Own(std::move(data));
                 }
 
                 // Empty source_name signals failure; content is the message.
                 data->content = "cannot find include file \"" +
                                 std::string(requestedSource) + "\"";
-                return data->Fill();
+                return Own(std::move(data));
             }
 
             void ReleaseInclude(shaderc_include_result* result) override
             {
-                delete static_cast<IncludeData*>(result->user_data);
+                // Re-own the pointer handed out by Own(); freed on scope exit.
+                std::unique_ptr<IncludeData> owned(
+                    static_cast<IncludeData*>(result->user_data));
             }
 
           private:
@@ -187,6 +189,12 @@ namespace FREYA_NAMESPACE
                     return &result;
                 }
             };
+
+            // Ownership passes to shaderc until ReleaseInclude is called.
+            static shaderc_include_result* Own(std::unique_ptr<IncludeData> d)
+            {
+                return d.release()->Fill();
+            }
 
             std::vector<fs::path>  mIncludeDirs;
             std::vector<fs::path>* mDependencies;

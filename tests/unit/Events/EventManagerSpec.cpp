@@ -1,10 +1,10 @@
 #include <Freya/Events/EventManager.hpp>
 #include <Freya/Events/Keyboard.hpp>
 
+#include <Skirnir/Skirnir.hpp>
 #include <atomic>
 #include <chrono>
 #include <future>
-#include <memory>
 #include <thread>
 #include <vector>
 
@@ -65,7 +65,7 @@ namespace
     template <typename Fn>
     bool FinishesWithin(std::chrono::milliseconds limit, Fn work)
     {
-        auto done = std::make_shared<std::promise<void>>();
+        auto done = skr::MakeArc<std::promise<void>>();
         auto fut  = done->get_future();
         std::thread([done, work = std::move(work)]() mutable {
             work();
@@ -79,8 +79,8 @@ TEST(EventManager, ListenerMayUnsubscribeItselfWithoutDeadlock)
 {
     // Regression: Publisher::Publish held its mutex while invoking listeners,
     // so a listener calling Unsubscribe on the same event type deadlocked.
-    auto events = std::make_shared<fra::EventManager>();
-    auto sub    = std::make_shared<fra::EventSubscription>(0);
+    auto events = skr::MakeArc<fra::EventManager>();
+    auto sub    = skr::MakeArc<fra::EventSubscription>(0);
     int  calls  = 0;
 
     *sub = events->Subscribe<fra::KeyPressedEvent>(
@@ -99,8 +99,8 @@ TEST(EventManager, ListenerMayUnsubscribeItselfWithoutDeadlock)
 TEST(EventManager, ListenerMaySubscribeNewListenerWithoutDeadlock)
 {
     // Regression: same mutex re-entry as above, via Subscribe.
-    auto events = std::make_shared<fra::EventManager>();
-    auto added  = std::make_shared<std::atomic<int>>(0);
+    auto events = skr::MakeArc<fra::EventManager>();
+    auto added  = skr::MakeArc<std::atomic<int>>(0);
 
     events->Subscribe<fra::KeyPressedEvent>(
         [events, added](fra::KeyPressedEvent&) {

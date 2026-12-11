@@ -3,7 +3,6 @@
 #include "Freya/Asset/AssetStats.hpp"
 #include "Freya/Asset/TextureFormat.hpp"
 #include "Freya/Asset/UploadTicket.hpp"
-#include "Freya/Core/SpinLock.hpp"
 #include "Freya/Scene/AssetHandle.hpp"
 
 #include <Skirnir/Skirnir.hpp>

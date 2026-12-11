@@ -14,8 +14,19 @@ namespace FREYA_NAMESPACE
 {
     struct AbstractApplication::MultiWindowState
     {
+        // Single source of truth. `windows` only mirrors slots[i].window for
+        // SecondaryWindows(); it is rebuilt by SyncWindows() and never edited
+        // on its own, so the two cannot drift apart.
         std::vector<WindowSlot>       slots;
         std::vector<skr::Arc<Window>> windows;
+
+        void SyncWindows()
+        {
+            windows.clear();
+            windows.reserve(slots.size());
+            for (const auto& slot : slots)
+                windows.push_back(slot.window);
+        }
     };
 
     namespace
@@ -125,8 +136,8 @@ namespace FREYA_NAMESPACE
 
         auto slot   = CreateWindowSlot(mRootServiceProvider, builder.Build());
         auto window = slot.window;
-        mMultiWindow->windows.push_back(window);
         mMultiWindow->slots.push_back(std::move(slot));
+        mMultiWindow->SyncWindows();
         return window;
     }
 
@@ -227,40 +238,55 @@ namespace FREYA_NAMESPACE
                     "forced by FreyaOptions::debugForceDeviceLostFrame");
             }
 
-            auto& slots   = mMultiWindow->slots;
-            auto& windows = mMultiWindow->windows;
+            auto&      multi = *mMultiWindow;
+            const auto closed =
+                std::erase_if(multi.slots, [](const WindowSlot& slot) {
+                    return !slot.window->IsRunning();
+                });
+            if (closed != 0)
+                multi.SyncWindows();
 
-            for (std::size_t i = 0; i < slots.size();)
+            // Index loop: UpdateSecondaryWindow may call CreateWindow, which
+            // appends to slots. Take a copy of the Arc so the window stays
+            // valid even if the vector reallocates during the callback.
+            for (std::size_t i = 0; i < multi.slots.size(); ++i)
             {
-                if (!slots[i].window->IsRunning())
-                {
-                    slots.erase(slots.begin() + static_cast<std::ptrdiff_t>(i));
-                    windows.erase(
-                        windows.begin() + static_cast<std::ptrdiff_t>(i));
-                    continue;
-                }
-
-                slots[i].window->Update();
-                UpdateSecondaryWindow(slots[i].window);
-                ++i;
+                const auto window = multi.slots[i].window;
+                window->Update();
+                UpdateSecondaryWindow(window);
             }
         };
 
-        while (mWindow->IsRunning())
+        // Released on every exit path, including an error that escapes a
+        // frame or a failed device recreation.
+        const auto shutDown = [&] {
+            mMultiWindow->slots.clear();
+            mMultiWindow->SyncWindows();
+            ShutDown();
+        };
+
+        try
         {
-            try
+            while (mWindow->IsRunning())
             {
-                runFrame();
-            }
-            catch (const vk::DeviceLostError&)
-            {
-                RecreateDevice();
+                try
+                {
+                    runFrame();
+                }
+                catch (const vk::DeviceLostError&)
+                {
+                    // A second loss during recreation propagates to the
+                    // outer handler, which still shuts the app down.
+                    RecreateDevice();
+                }
             }
         }
-
-        mMultiWindow->slots.clear();
-        mMultiWindow->windows.clear();
-        ShutDown();
+        catch (...)
+        {
+            shutDown();
+            throw;
+        }
+        shutDown();
     }
 
 } // namespace FREYA_NAMESPACE
