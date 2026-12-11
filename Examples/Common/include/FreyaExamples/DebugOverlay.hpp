@@ -15,7 +15,10 @@ namespace FreyaExamples
      *
      * The overlay owns a separate UiContext that records into the renderer's
      * shared UiDraw queue, so it composes on top of an app's own game UI
-     * without sharing frame state. Toggle with F1.
+     * without sharing frame state. It draws two windows: "Frame Stats"
+     * (CPU/GPU timing and frame info, top-right) and "Freya Settings"
+     * (quality, rendering, post-processing, animation, lights, debug views,
+     * GPU cull). Both toggle with F1.
      *
      * Needs `Resources/Fonts/NotoSans-Regular.ttf` next to the executable
      * (copied by add_freya_example()).
@@ -89,6 +92,13 @@ namespace FreyaExamples
       private:
         void applyPendingSwapchainChanges();
         void pollCullFrameDump(fra::Renderer& renderer);
+        void drawFrameWindow(fra::Renderer&           renderer,
+                             const fra::FreyaOptions& options,
+                             float                    cpuFrameMs,
+                             float                    cpuUpdateMs);
+        void drawSettingsWindow(fra::Renderer&     renderer,
+                                fra::FreyaOptions& options,
+                                fra::LightService* lights);
 
         bool                        mInitialized = false;
         bool                        mEnabled     = true;
@@ -100,10 +110,15 @@ namespace FreyaExamples
         /// Guards the key listener (events have no unsubscribe API yet).
         skr::Arc<bool> mAlive = skr::MakeArc<bool>(true);
 
-        float mLastContentH = 900.f; ///< scroll extent estimate (logical px)
+        // Scroll extent estimates per window (logical px).
+        float mLastFrameContentH    = 300.f;
+        float mLastSettingsContentH = 900.f;
 
         bool mPendingVSync      = false;
         bool mPendingVSyncValue = false;
+        /// Set when a change needs a swapchain / stage rebuild (e.g. motion
+        /// blur builds its pass in Rebuild). Applied between frames.
+        bool mPendingRebuild = false;
 
         std::chrono::steady_clock::time_point mUpdateStart {};
         std::chrono::steady_clock::time_point mLastDraw {};

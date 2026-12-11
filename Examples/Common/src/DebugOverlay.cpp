@@ -28,11 +28,13 @@ namespace FreyaExamples
 
         // Window content metrics (logical px; the overlay UI runs at the
         // host UI scale).
-        constexpr float kWindowW   = 400.f;
-        constexpr float kContentW  = kWindowW - 36.f;
-        constexpr float kRowH      = 30.f;
-        constexpr float kHeaderH   = 38.f;
-        constexpr float kWrapWidth = kContentW - 8.f;
+        constexpr float kWindowW    = 400.f;
+        constexpr float kContentW   = kWindowW - 36.f;
+        constexpr float kRowH       = 30.f;
+        constexpr float kHeaderH    = 38.f;
+        constexpr float kWrapWidth  = kContentW - 8.f;
+        constexpr float kSliderH    = 24.f;
+        constexpr float kSliderRowH = 58.f;
 
         template <typename... Args>
         std::string Format(const char* fmt, Args... args)
@@ -115,16 +117,27 @@ namespace FreyaExamples
         mEvents            = nullptr;
         mPendingVSync      = false;
         mPendingVSyncValue = false;
+        mPendingRebuild    = false;
     }
 
     void DebugOverlay::applyPendingSwapchainChanges()
     {
-        if (!mPendingVSync || !mRenderer)
+        if (!mRenderer)
             return;
-        mPendingVSync = false;
-        // Between frames: no open command buffer, safe to rebuild.
-        if (mRenderer->GetVSync() != mPendingVSyncValue)
-            mRenderer->SetVSync(mPendingVSyncValue);
+
+        if (mPendingVSync)
+        {
+            mPendingVSync = false;
+            // Between frames: no open command buffer, safe to rebuild.
+            if (mRenderer->GetVSync() != mPendingVSyncValue)
+                mRenderer->SetVSync(mPendingVSyncValue);
+        }
+
+        if (mPendingRebuild)
+        {
+            mPendingRebuild = false;
+            mRenderer->RebuildSwapChain();
+        }
     }
 
     void DebugOverlay::BeginFrame()
@@ -183,34 +196,48 @@ namespace FreyaExamples
         auto& ui = mUi;
         ui.Begin(dt, fb);
 
-        // Tall enough to show the first sections without scrolling.
-        const float winH = std::clamp(ui.LogicalSize().y - 24.f, 320.f, 900.f);
+        drawFrameWindow(renderer, options, cpuFrameMs, cpuUpdateMs);
+        drawSettingsWindow(renderer, options, lights);
+
+        ui.End();
+
+        pollCullFrameDump(renderer);
+    }
+
+    void DebugOverlay::drawFrameWindow(fra::Renderer&           renderer,
+                                       const fra::FreyaOptions& options,
+                                       const float              cpuFrameMs,
+                                       const float              cpuUpdateMs)
+    {
+        auto& ui = mUi;
+
+        const float winH = std::clamp(ui.LogicalSize().y - 24.f, 200.f, 460.f);
 
         fra::UiWindowOpts winOpts {};
-        winOpts.defaultPos  = { 12.f, 12.f };
+        winOpts.defaultPos = {
+            std::max(12.f, ui.LogicalSize().x - kWindowW - 12.f), 12.f
+        };
         winOpts.defaultSize = { kWindowW, winH };
         winOpts.closable    = false;
 
         float contentH = 0.f;
-        if (ui.BeginWindow("freya_debug", "Freya Debug  (F1 hide)",
-                           { kWindowW, winH }, winOpts))
+        if (ui.BeginWindow("freya_frame", "Frame Stats", { kWindowW, winH },
+                           winOpts))
         {
-            ui.BeginScrollView("freya_debug_scroll",
-                               { kWindowW - 16.f, winH - 64.f },
-                               mLastContentH);
+            ui.BeginScrollView("freya_frame_scroll",
+                               { kWindowW - 16.f, winH - 48.f },
+                               mLastFrameContentH);
 
             // ---- Timing -------------------------------------------------
             contentH += kHeaderH;
-            if (ui.CollapsingHeader("dbg_timing", "Timing", true))
+            if (ui.CollapsingHeader("frm_timing", "Timing", true))
             {
                 StatRow(ui, "t_cpu", "CPU frame",
                         Format("%.2f ms (%.1f FPS)", cpuFrameMs,
                                cpuFrameMs > 1e-3f ? 1000.f / cpuFrameMs : 0.f));
                 StatRow(ui, "t_upd", "CPU update",
                         Format("%.2f ms", cpuUpdateMs));
-                StatRow(ui, "t_res", "Render",
-                        Format("%ux%u", options.width, options.height));
-                contentH += 3 * 24.f;
+                contentH += 2 * 24.f;
 
                 fra::FrameGpuTimingSample gpu {};
                 if (renderer.PollFrameGpuTiming(gpu) && gpu.enabled)
@@ -237,6 +264,51 @@ namespace FreyaExamples
                     kWrapWidth, 12.f);
                 contentH += 64.f;
             }
+
+            // ---- Frame --------------------------------------------------
+            contentH += kHeaderH;
+            if (ui.CollapsingHeader("frm_frame", "Frame", true))
+            {
+                StatRow(ui, "f_res", "Render resolution",
+                        Format("%ux%u", options.width, options.height));
+                StatRow(ui, "f_idx", "Frame index",
+                        Format("%u of %u in flight",
+                               renderer.GetCurrentFrameIndex(),
+                               renderer.GetFrameCount()));
+                StatRow(ui, "f_msaa", "MSAA samples",
+                        Format("%ux", renderer.GetSamples()));
+                contentH += 3 * 24.f;
+            }
+
+            ui.EndScrollView();
+            mLastFrameContentH = contentH + 24.f;
+        }
+        ui.EndWindow();
+    }
+
+    void DebugOverlay::drawSettingsWindow(fra::Renderer&     renderer,
+                                          fra::FreyaOptions& options,
+                                          fra::LightService* lights)
+    {
+        auto& ui = mUi;
+
+        // Tall enough to show the first sections without scrolling.
+        const float winH = std::clamp(ui.LogicalSize().y - 24.f, 320.f, 900.f);
+
+        fra::UiWindowOpts winOpts {};
+        winOpts.defaultPos  = { 12.f, 12.f };
+        winOpts.defaultSize = { kWindowW, winH };
+        winOpts.closable    = false;
+
+        const glm::vec2 sliderSize { kContentW, kSliderH };
+
+        float contentH = 0.f;
+        if (ui.BeginWindow("freya_debug", "Freya Settings  (F1 hide)",
+                           { kWindowW, winH }, winOpts))
+        {
+            ui.BeginScrollView("freya_debug_scroll",
+                               { kWindowW - 16.f, winH - 64.f },
+                               mLastSettingsContentH);
 
             // ---- Quality ------------------------------------------------
             contentH += kHeaderH;
@@ -271,6 +343,91 @@ namespace FreyaExamples
                     mPendingVSyncValue = vsync;
                 }
                 contentH += 4 * 58.f + 2 * kRowH;
+            }
+
+            // ---- Rendering ----------------------------------------------
+            contentH += kHeaderH;
+            if (ui.CollapsingHeader("dbg_render", "Rendering", true))
+            {
+                float drawDistance = renderer.GetDrawDistance();
+                if (ui.SliderFloat("Draw distance", &drawDistance, 50.f, 5000.f,
+                                   sliderSize))
+                    renderer.SetDrawDistance(drawDistance);
+
+                float ambient = options.ambientIntensity;
+                if (ui.SliderFloat("Ambient intensity", &ambient, 0.f, 1.f,
+                                   sliderSize))
+                {
+                    options.ambientIntensity = ambient;
+                    renderer.SetAmbient(options.ambientColor, ambient);
+                }
+                contentH += 2 * kSliderRowH;
+
+                if (lights != nullptr)
+                {
+                    float exposure = lights->GetExposure();
+                    if (ui.SliderFloat("Exposure", &exposure, 0.f, 4.f,
+                                       sliderSize))
+                        lights->SetExposure(exposure);
+
+                    float ibl = lights->GetIblIntensity();
+                    if (ui.SliderFloat("IBL intensity", &ibl, 0.f, 2.f,
+                                       sliderSize))
+                        lights->SetIblIntensity(ibl);
+                    contentH += 2 * kSliderRowH;
+                }
+            }
+
+            // ---- Post-processing ----------------------------------------
+            contentH += kHeaderH;
+            if (ui.CollapsingHeader("dbg_post", "Post-processing", true))
+            {
+                // Bloom and motion blur knobs are read from FreyaOptions
+                // every frame, so writing the options is enough.
+                ui.SliderFloat("Bloom threshold", &options.bloomThreshold, 0.f,
+                               3.f, sliderSize);
+                ui.SliderFloat("Bloom extract scale",
+                               &options.bloomExtractScale, 0.f, 4.f,
+                               sliderSize);
+                ui.SliderFloat("Bloom strength", &options.bloomStrength, 0.f,
+                               2.f, sliderSize);
+                contentH += 3 * kSliderRowH;
+
+                bool motionBlur =
+                    HasFlag(options.renderFlags, fra::RenderFlags::MotionBlur);
+                if (ui.Checkbox("Motion blur", &motionBlur))
+                {
+                    SetFlag(options.renderFlags, fra::RenderFlags::MotionBlur,
+                            motionBlur);
+                    // The pass is built in the stage's Rebuild, not per frame.
+                    mPendingRebuild = true;
+                }
+                contentH += kRowH;
+
+                if (motionBlur)
+                {
+                    ui.SliderFloat("Blur shutter", &options.motionBlurShutter,
+                                   0.f, 1.f, sliderSize);
+                    ui.SliderFloat("Blur max pixels",
+                                   &options.motionBlurMaxPixels, 1.f, 64.f,
+                                   sliderSize);
+                    contentH += 2 * kSliderRowH;
+                }
+            }
+
+            // ---- Animation ----------------------------------------------
+            contentH += kHeaderH;
+            if (ui.CollapsingHeader("dbg_anim", "Animation", true))
+            {
+                bool animLod = HasFlag(options.animFlags, fra::AnimFlags::Lod);
+                if (ui.Checkbox("Animation LOD", &animLod))
+                    SetFlag(options.animFlags, fra::AnimFlags::Lod, animLod);
+                ui.TextWrapped(
+                    "Read by apps that schedule skinning with "
+                    "fra::UpdateAnimLodTier / ConsumeAnimLodTick (SkinnedFox). "
+                    "Quantized joints are set at startup.",
+                    kWrapWidth, 12.f);
+                contentH += kRowH + 48.f;
             }
 
             // ---- Lights -------------------------------------------------
@@ -320,7 +477,6 @@ namespace FreyaExamples
                 if (ui.Checkbox("Debug draw", &dbgDraw))
                     renderer.SetDebugDrawEnabled(dbgDraw);
 
-                const glm::vec2 sliderSize { kContentW, 24.f };
                 ui.SliderFloat("SSAO radius", &options.ssaoRadius, 0.05f, 2.0f,
                                sliderSize);
                 renderer.SetSsaoRadius(options.ssaoRadius);
@@ -377,12 +533,9 @@ namespace FreyaExamples
             }
 
             ui.EndScrollView();
-            mLastContentH = contentH + 24.f;
+            mLastSettingsContentH = contentH + 24.f;
         }
         ui.EndWindow();
-        ui.End();
-
-        pollCullFrameDump(renderer);
     }
 
     void DebugOverlay::pollCullFrameDump(fra::Renderer& renderer)

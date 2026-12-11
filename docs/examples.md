@@ -173,25 +173,44 @@ Reuse helpers from `FreyaExamples::`:
 - `CreateGroundPlane` — procedural ground quad
 - `FindClipContaining` — animation clip name search
 - `CycleQuality` / `QualityName` — Low→…→Off quality enums
-- `DebugOverlay` — panel built on the engine UI (`fra::UiContext`; quality /
-  SSAO debug views / CPU + per-stage GPU ms via Vulkan timestamps). Toggle
-  with F1; scales with resolution like the game UI; needs
+- `DebugOverlay` — panels built on the engine UI (`fra::UiContext`; Frame
+  Stats and Freya Settings windows: quality, rendering, post-processing,
+  CPU + per-stage GPU ms via Vulkan timestamps). Toggle with F1; scales with
+  resolution like the game UI; needs
   `Resources/Fonts/NotoSans-Regular.ttf` (copied by `add_freya_example()`).
 - `ConfigureLogging` — console + `*.log` file sink (`FREYA_LOG_FILE`,
   `FREYA_LOG_CONSOLE=0`)
 
 ## Debug overlay
 
-All eight examples enable `FreyaExamples::DebugOverlay` on startup. The panel
-shows:
+The examples enable `FreyaExamples::DebugOverlay` on startup. It draws two
+windows, both hidden together with F1:
 
-- **Timing** — CPU frame/update ms, render resolution, and GPU ms per
-  `IFrameStage` from `Renderer::PollFrameGpuTiming` (Vulkan timestamps on
-  desktop). This is **not** Mali HWCPipe (`PTILES` / late-ZS); those
-  counters are Arm-only.
-- **Quality** — Shadow / SSAO / Bloom / VSync
+**Frame Stats** (top-right, read-only):
+
+- **Timing** — CPU frame/update ms, and GPU ms per `IFrameStage` from
+  `Renderer::PollFrameGpuTiming` (Vulkan timestamps on desktop). This is **not**
+  Mali HWCPipe (`PTILES` / late-ZS); those counters are Arm-only.
+- **Frame** — render resolution, frame index / frames in flight, MSAA samples.
+
+**Freya Settings** (top-left):
+
+- **Quality** — Shadow / SSAO / Bloom presets, FXAA, VSync (applied between
+  frames).
+- **Rendering** — draw distance, ambient intensity, and (when a `LightService`
+  is passed) exposure and IBL intensity.
+- **Post-processing** — bloom threshold / extract scale / strength, and motion
+  blur (toggle, shutter, max pixels). Toggling motion blur schedules a swapchain
+  rebuild, since its pass is built in the stage's `Rebuild`.
+- **Animation** — Animation LOD toggle (`AnimFlags::Lod`). Only apps that
+  schedule skinning with the `fra::*AnimLod*` helpers react to it (SkinnedFox).
+- **Lights** — mute each light type (`LightService::SetLightTypeFlags`).
 - **Debug views** — deferred G-buffer / SSAO / shadows (`DeferredDebugView`),
-  debug draw, SSAO knobs
+  debug draw, SSAO knobs.
+- **GPU Cull** — cull frame dump and AABB wireframe.
+
+Settings that only apply at startup (MSAA, ReverseZ, depth precision, shadow
+map sizes, quantized joints) are not exposed in the overlay.
 
 The overlay records into the renderer's shared UI draw queue on top of the
 scene (no offscreen viewport target needed). FlyCam ignores mouse look while
