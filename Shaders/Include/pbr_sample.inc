@@ -4,6 +4,10 @@
 #include "material_gpu.inc"
 #include "pbr_common.inc"
 
+// Texture mip LOD bias of the frame, from the upscaler (0 when off). Set in
+// the vertex shader from ProjectionUniformBuffer::renderParams.
+layout (location = 10) flat in float inMaterialMipBias;
+
 vec4 SampleBindless(uint index, vec2 uv)
 {
     if (index == kBindlessWhiteTexture)
@@ -12,7 +16,7 @@ vec4 SampleBindless(uint index, vec2 uv)
     if (index == kBindlessBlackTexture)
         return vec4(0.0, 0.0, 0.0, 1.0);
 
-    return texture(uTextures[nonuniformEXT(index)], uv);
+    return texture(uTextures[nonuniformEXT(index)], uv, inMaterialMipBias);
 }
 
 void SamplePbrMaps(MaterialGPU mat, vec2 uv, out float roughness,
@@ -41,7 +45,9 @@ vec3 SampleEmissive(MaterialGPU mat, vec2 uv)
         dot(mat.emissiveFactor.rgb, vec3(1.0)) <= 0.0)
         return vec3(0.0);
     return srgbToLinear(
-               texture(uTextures[nonuniformEXT(mat.emissiveIndex)], uv).rgb) *
+               texture(uTextures[nonuniformEXT(mat.emissiveIndex)], uv,
+                   inMaterialMipBias)
+               .rgb) *
            mat.emissiveFactor.rgb;
 }
 

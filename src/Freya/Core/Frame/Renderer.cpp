@@ -1029,6 +1029,7 @@ namespace FREYA_NAMESPACE
     {
         auto upload               = source;
         upload.prevViewProjection = mPrevViewProjection;
+        upload.renderParams.x     = upscalerMipBias();
         return upload;
     }
 
@@ -1051,6 +1052,18 @@ namespace FREYA_NAMESPACE
             Extent2D { render.width, render.height },
             Extent2D { output.width, output.height });
         return JitterPixels(mJitterIndex, phaseCount);
+    }
+
+    float Renderer::Impl::upscalerMipBias() const
+    {
+        if (!mUpscaler || mFreyaOptions->upscaler == UpscalerKind::None)
+            return 0.0f;
+        const auto render = getRenderExtent();
+        const auto output = getOutputExtent();
+        if (render.width == 0 || output.width == 0)
+            return 0.0f;
+        return std::log2(static_cast<float>(render.width) /
+                         static_cast<float>(output.width));
     }
 
     void Renderer::Impl::setUnjitteredProjection(

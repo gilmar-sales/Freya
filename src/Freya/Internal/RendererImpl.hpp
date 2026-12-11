@@ -124,13 +124,13 @@ namespace FREYA_NAMESPACE
         void CommitSceneFrame();
 
         void UploadBoneMatrices(std::span<const glm::mat4> bones);
-        void UploadBoneMatrices(
-            std::uint32_t boneOffset, std::span<const glm::mat4> bones);
+        void UploadBoneMatrices(std::uint32_t              boneOffset,
+                                std::span<const glm::mat4> bones);
         void BeginBoneMatrixUploads();
         void ReserveBoneMatrixUploads(std::uint32_t uploadCount,
                                       std::uint32_t totalMatrices);
-        void UploadBoneMatrixUploads(
-            std::uint32_t boneOffset, std::span<const glm::mat4> bones);
+        void UploadBoneMatrixUploads(std::uint32_t              boneOffset,
+                                     std::span<const glm::mat4> bones);
         void EndBoneMatrixUploads();
 
         void ExecuteDrawCommands(
@@ -226,10 +226,10 @@ namespace FREYA_NAMESPACE
         void UploadGpuAnimBoneMask(std::span<const float> weights);
         void UploadGpuAnimRestJoints(std::span<const GpuFloatJoint> joints);
         void UploadGpuAnimRestJoints(std::span<const GpuQuantJoint> joints);
-        void UploadGpuAnimRestJoints(
-            std::uint32_t skeletonSlot, std::span<const GpuFloatJoint> joints);
-        void UploadGpuAnimRestJoints(
-            std::uint32_t skeletonSlot, std::span<const GpuQuantJoint> joints);
+        void UploadGpuAnimRestJoints(std::uint32_t skeletonSlot,
+                                     std::span<const GpuFloatJoint> joints);
+        void UploadGpuAnimRestJoints(std::uint32_t skeletonSlot,
+                                     std::span<const GpuQuantJoint> joints);
         void SetGpuAnimRigIndices(std::uint32_t lookJoint, std::uint32_t ikRoot,
                                   std::uint32_t ikMid, std::uint32_t ikTip,
                                   std::uint32_t rootJoint,
@@ -264,6 +264,11 @@ namespace FREYA_NAMESPACE
         /// Jitter for the next frame: a Halton phase when the active upscaler
         /// wants jitter, zero otherwise.
         [[nodiscard]] glm::vec2 currentJitter() const;
+
+        /// Texture mip LOD bias that keeps texture detail at output
+        /// resolution: log2(render / output), negative when upscaling. Zero
+        /// without an upscaler.
+        [[nodiscard]] float upscalerMipBias() const;
 
         /// Stores the unjittered camera and makes mCurrentProjection a
         /// jittered copy of it.

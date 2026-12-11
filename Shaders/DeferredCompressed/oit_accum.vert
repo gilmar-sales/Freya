@@ -9,6 +9,7 @@ layout(set = 0, binding = 0) uniform ProjectionUniformBuffer {
     vec4 _pad2;
     mat4 invViewProjection;
     mat4 prevViewProjection;
+    vec4 renderParams; // x: texture mip LOD bias (upscaler)
 } pub;
 
 layout(std430, set = 3, binding = 0) readonly buffer BoneBuffer {
@@ -35,6 +36,7 @@ layout (location = 2) out vec3 outColor;
 layout (location = 3) flat out uint outMaterialId;
 layout (location = 4) out float outViewZ;
 layout (location = 5) out vec3 outWorldNormal;
+layout (location = 10) flat out float outMaterialMipBias;
 
 const uint kNoSkin = 0xFFFFFFFFu;
 
@@ -69,6 +71,7 @@ void main() {
     outColor = inColor;
     outMaterialId = inInstanceIds.x;
     outViewZ = abs((pub.view * worldPos).z);
+    outMaterialMipBias = pub.renderParams.x;
 
     mat3 normalMat = mat3(inModel);
     outWorldNormal = normalize(normalMat * localN);

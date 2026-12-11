@@ -22,6 +22,9 @@ namespace FREYA_NAMESPACE
         alignas(64) glm::vec4 ambientLight;
         alignas(64) glm::mat4 invViewProjection;
         alignas(64) glm::mat4 prevViewProjection;
+        /// x: texture mip LOD bias of the upscaler (0 when off). The rest is
+        /// reserved. Read by the G-buffer and OIT vertex shaders.
+        alignas(16) glm::vec4 renderParams {};
     };
 
     /// Per-frame light header (UBO). The lights themselves live in a

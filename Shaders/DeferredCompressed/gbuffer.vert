@@ -10,6 +10,7 @@ layout(binding = 0) uniform ProjectionUniformBuffer {
     vec4 _pad2;
     mat4 invViewProjection;
     mat4 prevViewProjection;
+    vec4 renderParams; // x: texture mip LOD bias (upscaler)
 } pub;
 
 layout(std430, set = 2, binding = 0) readonly buffer BoneBuffer {
@@ -37,6 +38,7 @@ layout (location = 5) out vec3 outColor;
 layout (location = 6) out vec3 outCurrClip; // current clip xyw
 layout (location = 8) out vec3 outPrevClip; // previous-frame clip xyw
 layout (location = 7) flat out uint outMaterialId;
+layout (location = 10) flat out float outMaterialMipBias;
 
 const uint kNoSkin = 0xFFFFFFFFu;
 
@@ -90,6 +92,7 @@ void main() {
     vec4 currClip = pub.proj * pub.view * worldPos;
     vec4 prevClip = pub.prevViewProjection * prevWorldPos;
     outCurrClip = currClip.xyw;
+    outMaterialMipBias = pub.renderParams.x;
     outPrevClip = prevClip.xyw;
 
     vec3 T = normalize(vec3(inModel * vec4(localT, 0.0)));

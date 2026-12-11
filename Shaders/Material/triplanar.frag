@@ -43,11 +43,11 @@ vec4 TriplanarSample(uint texIndex, vec3 worldPos, vec3 weights) {
         return vec4(1.0);
 
     vec4 x = texture(uTextures[nonuniformEXT(texIndex)],
-                     worldPos.zy * kTriScale);
+                     worldPos.zy * kTriScale, inMaterialMipBias);
     vec4 y = texture(uTextures[nonuniformEXT(texIndex)],
-                     worldPos.xz * kTriScale);
+                     worldPos.xz * kTriScale, inMaterialMipBias);
     vec4 z = texture(uTextures[nonuniformEXT(texIndex)],
-                     worldPos.xy * kTriScale);
+                     worldPos.xy * kTriScale, inMaterialMipBias);
 
     return x * weights.x + y * weights.y + z * weights.z;
 }

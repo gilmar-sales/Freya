@@ -67,7 +67,8 @@ void main() {
     MaterialGPU mat = materials[inMaterialId];
 
     vec4 albedoSample =
-        texture(uTextures[nonuniformEXT(mat.albedoIndex)], inTexCoord);
+        texture(uTextures[nonuniformEXT(mat.albedoIndex)], inTexCoord,
+                inMaterialMipBias);
     float baseAlpha = clamp(albedoSample.a * mat.albedoFactor.a, 0.0, 1.0);
     if (baseAlpha < 1e-4 && mat.transmission < 1e-3)
         discard;
@@ -76,7 +77,8 @@ void main() {
         srgbToLinear(albedoSample.rgb) * inColor * mat.albedoFactor.rgb;
     vec3 emissiveLin =
         srgbToLinear(
-            texture(uTextures[nonuniformEXT(mat.emissiveIndex)], inTexCoord)
+            texture(uTextures[nonuniformEXT(mat.emissiveIndex)], inTexCoord,
+                    inMaterialMipBias)
                 .rgb) *
         mat.emissiveFactor.rgb * kEmissiveIntensity;
 
