@@ -53,9 +53,6 @@ namespace FREYA_NAMESPACE
 
         auto fraPhysicalDevice = skr::MakeArc<PhysicalDevice>(physicalDevice);
 
-        mFreyaOptions->sampleCount =
-            fraPhysicalDevice->QuerySamplesSupport(mFreyaOptions->sampleCount);
-
         return fraPhysicalDevice;
     }
 

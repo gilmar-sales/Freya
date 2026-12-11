@@ -148,7 +148,6 @@ freya.WithOptions([](fra::FreyaOptionsBuilder& freyaOptions) {
 | `width` | `std::uint32_t` | `800` | Window width |
 | `height` | `std::uint32_t` | `600` | Window height |
 | `windowFlags` | `WindowFlags` | `VSync \| Fullscreen` | Presentation flags (`SetVSync()` / `SetFullscreen()` / `SetWindowFlags()`) |
-| `sampleCount` | `std::uint32_t` | `1` | Retained for compatibility (scene path is single-sample) |
 | `frameCount` | `std::uint32_t` | `3` | Number of frames in flight |
 | `clearColor` | `glm::vec4` | `{0,0,0,0}` | Clear color |
 | `drawDistance` | `float` | `1000.0f` | Render distance |

@@ -40,7 +40,6 @@ freya.WithOptions([](fra::FreyaOptionsBuilder& freyaOptions) {
         .SetWidth(1920)
         .SetHeight(1080)
         .SetVSync(false)
-        .SetSampleCount(8)
         .SetFullscreen(false)
         .SetDrawDistance(1000.0f)
         .SetShadowQuality(fra::ShadowQuality::Medium);

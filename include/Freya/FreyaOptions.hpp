@@ -181,13 +181,12 @@ namespace FREYA_NAMESPACE
      */
     struct FreyaOptions
     {
-        std::string   title     = "Freya Window";
-        std::uint32_t width     = 800;
-        std::uint32_t height    = 600;
-        WindowFlags windowFlags = WindowFlags::VSync | WindowFlags::Fullscreen;
-        std::uint32_t sampleCount  = 1;
-        std::uint32_t frameCount   = 3;
-        glm::vec4     clearColor   = { 0.0f, 0.0f, 0.0f, 0.0f };
+        std::string   title      = "Freya Window";
+        std::uint32_t width      = 800;
+        std::uint32_t height     = 600;
+        WindowFlags windowFlags  = WindowFlags::VSync | WindowFlags::Fullscreen;
+        std::uint32_t frameCount = 3;
+        glm::vec4     clearColor = { 0.0f, 0.0f, 0.0f, 0.0f };
         float         drawDistance = 1000.0f;
         std::uint32_t maxLights    = 1024;
         float         iblIntensity = 0.7f;

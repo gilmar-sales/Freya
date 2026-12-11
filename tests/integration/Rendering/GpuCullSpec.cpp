@@ -312,7 +312,6 @@ namespace
                                     .SetWidth(64)
                                     .SetHeight(64)
                                     .SetVSync(false)
-                                    .SetSampleCount(1)
                                     .SetFullscreen(false)
                                     .WithReverseZ(true)
                                     .SetShaderRoot(FREYA_SHADER_ROOT);

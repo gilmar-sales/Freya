@@ -276,9 +276,7 @@ namespace FreyaExamples
                         Format("%u of %u in flight",
                                renderer.GetCurrentFrameIndex(),
                                renderer.GetFrameCount()));
-                StatRow(ui, "f_msaa", "MSAA samples",
-                        Format("%ux", renderer.GetSamples()));
-                contentH += 3 * 24.f;
+                contentH += 2 * 24.f;
             }
 
             ui.EndScrollView();

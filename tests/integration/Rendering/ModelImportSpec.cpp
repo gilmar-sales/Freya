@@ -141,7 +141,6 @@ TEST(ModelImport, PrepareCommitAndRejectGarbageFromMemory)
                                 .SetWidth(64)
                                 .SetHeight(64)
                                 .SetVSync(false)
-                                .SetSampleCount(1)
                                 .SetFullscreen(false)
                                 .SetShaderRoot(FREYA_SHADER_ROOT);
                         });

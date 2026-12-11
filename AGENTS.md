@@ -169,7 +169,7 @@
   Override `UpdateSecondaryWindow` and draw with `GetRenderer(*window)`
   (see IndustrialPipeLamp, F10).
 - `FreyaOptions` fields: title, dimensions, `windowFlags` (VSync/Fullscreen),
-  `sampleCount`, `frameCount`, `clearColor`, `drawDistance`, `maxLights`, `renderFlags`
+  `frameCount`, `clearColor`, `drawDistance`, `maxLights`, `renderFlags`
   (Shadows, Ssao, Bloom, ReverseZ, ShadowMask), `animFlags` (Lod, QuantizeJoints)
   `shaderRoot`, `shaderSourceRoot` and `shaderHotReload`.
 - Application code includes `<Freya/Freya.hpp>`.

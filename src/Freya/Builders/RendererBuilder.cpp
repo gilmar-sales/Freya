@@ -39,9 +39,8 @@ namespace FREYA_NAMESPACE
 
     skr::Arc<Renderer> RendererBuilder::Build()
     {
-        mLogger->LogTrace("Creating renderer - Frame count: {} - Samples: {}",
-                          mFreyaOptions->frameCount,
-                          static_cast<int>(mFreyaOptions->sampleCount));
+        mLogger->LogTrace("Creating renderer - Frame count: {}",
+                          mFreyaOptions->frameCount);
 
         auto deferredPass =
             mServiceProvider->GetService<DeferredCompressedPassBuilder>()

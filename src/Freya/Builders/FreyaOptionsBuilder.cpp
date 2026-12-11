@@ -46,13 +46,6 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
-    FreyaOptionsBuilder& FreyaOptionsBuilder::SetSampleCount(
-        std::uint32_t sampleCount)
-    {
-        mFreyaOptions->sampleCount = sampleCount;
-        return *this;
-    }
-
     FreyaOptionsBuilder& FreyaOptionsBuilder::SetFrameCount(
         std::uint32_t frameCount)
     {

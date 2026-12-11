@@ -132,7 +132,6 @@ TEST(SwapChainResize, RetiresPreviousChainWhileReferencesRemainAlive)
                                     .SetWidth(64)
                                     .SetHeight(64)
                                     .SetVSync(false)
-                                    .SetSampleCount(1)
                                     .SetShaderRoot(FREYA_SHADER_ROOT);
                             });
                     })

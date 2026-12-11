@@ -94,9 +94,6 @@ namespace FREYA_NAMESPACE
         void                      SetVSync(bool enabled);
         void                      SetWindowFlags(WindowFlags flags);
 
-        void                        SetSamples(std::uint32_t samples);
-        [[nodiscard]] std::uint32_t GetSamples() const;
-
         [[nodiscard]] float GetDrawDistance() const;
         void                SetDrawDistance(float drawDistance);
 

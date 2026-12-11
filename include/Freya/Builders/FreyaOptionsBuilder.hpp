@@ -70,13 +70,6 @@ namespace FREYA_NAMESPACE
         FreyaOptionsBuilder& SetFullscreen(bool enabled);
 
         /**
-         * @brief Sets MSAA sample count.
-         * @param sampleCount Sample count (1, 2, 4, 8, 16, 32, 64)
-         * @return Reference to this for chaining
-         */
-        FreyaOptionsBuilder& SetSampleCount(std::uint32_t sampleCount);
-
-        /**
          * @brief Sets frame count (swapchain image count).
          * @param frameCount Number of frames
          * @return Reference to this for chaining

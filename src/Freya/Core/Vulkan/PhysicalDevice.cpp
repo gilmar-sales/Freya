@@ -49,46 +49,6 @@ namespace FREYA_NAMESPACE
         return 0;
     }
 
-    std::uint32_t PhysicalDevice::QuerySamplesSupport(
-        const std::uint32_t desired) const
-    {
-        const auto vkDesiredSamples =
-            static_cast<vk::SampleCountFlagBits>(desired);
-
-        const auto deviceProperties = mPhysicalDevice.getProperties();
-
-        const auto counts =
-            deviceProperties.limits.framebufferColorSampleCounts &
-            deviceProperties.limits.framebufferDepthSampleCounts;
-
-        const auto samples = std::vector<vk::SampleCountFlagBits> {
-            vk::SampleCountFlagBits::e64, vk::SampleCountFlagBits::e32,
-            vk::SampleCountFlagBits::e16, vk::SampleCountFlagBits::e8,
-            vk::SampleCountFlagBits::e4,  vk::SampleCountFlagBits::e2,
-        };
-
-        for (auto& sample : samples)
-        {
-            if (sample & counts & vkDesiredSamples)
-            {
-                return static_cast<std::uint32_t>(sample);
-            }
-        }
-
-        if (vkDesiredSamples != vk::SampleCountFlagBits::e1)
-        {
-            for (auto& sample : samples)
-            {
-                if (sample & counts)
-                {
-                    return static_cast<std::uint32_t>(sample);
-                }
-            }
-        }
-
-        return 1;
-    }
-
     vk::Format PhysicalDevice::GetDepthFormat(DepthPrecision precision) const
     {
         const auto lowCandidates = std::vector {

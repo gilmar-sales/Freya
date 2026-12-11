@@ -12,7 +12,7 @@ namespace FREYA_NAMESPACE
      *
      * Used to seed the main window scope and to clone options for secondary
      * windows. PhysicalDevice / Surface builders may mutate the main-window
-     * options Arc (sampleCount / frameCount); secondary clones inherit those
+     * options Arc (frameCount); secondary clones inherit those
      * clamps when created after the main window.
      */
     struct FreyaOptionsTemplate

@@ -191,7 +191,7 @@ windows, both hidden together with F1:
 - **Timing** — CPU frame/update ms, and GPU ms per `IFrameStage` from
   `Renderer::PollFrameGpuTiming` (Vulkan timestamps on desktop). This is **not**
   Mali HWCPipe (`PTILES` / late-ZS); those counters are Arm-only.
-- **Frame** — render resolution, frame index / frames in flight, MSAA samples.
+- **Frame** — render resolution, frame index / frames in flight.
 
 **Freya Settings** (top-left):
 
@@ -213,7 +213,7 @@ windows, both hidden together with F1:
   views run SSAO, and bloom / motion blur are off while a debug view is active.
 - **GPU Cull** — cull frame dump and AABB wireframe.
 
-Settings that only apply at startup (MSAA, ReverseZ, depth precision, shadow
+Settings that only apply at startup (ReverseZ, depth precision, shadow
 map sizes, quantized joints) are not exposed in the overlay.
 
 The overlay records into the renderer's shared UI draw queue on top of the

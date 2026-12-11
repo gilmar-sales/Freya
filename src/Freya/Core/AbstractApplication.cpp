@@ -61,7 +61,7 @@ namespace FREYA_NAMESPACE
             mRootServiceProvider->GetService<FreyaOptionsTemplate>();
 
         // Main window seeds the shared template Arc so PhysicalDevice /
-        // Surface clamps (sampleCount / frameCount) update the template for
+        // Surface clamps (frameCount) update the template for
         // later CreateWindow clones.
         auto mainSlot =
             CreateWindowSlot(mRootServiceProvider, defaults->options);

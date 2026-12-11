@@ -107,7 +107,6 @@ namespace FREYA_NAMESPACE
         void SetBloomQuality(BloomQuality quality);
         void SetVSync(bool vSync);
         void SetWindowFlags(WindowFlags flags);
-        void SetSamples(std::uint32_t samples);
         void SetDrawDistance(float drawDistance);
 
         void SetOutputTarget(const skr::Arc<RenderTarget>& target);

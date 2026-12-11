@@ -155,16 +155,6 @@ namespace FREYA_NAMESPACE
         mImpl->SetWindowFlags(flags);
     }
 
-    void Renderer::SetSamples(const std::uint32_t samples)
-    {
-        mImpl->SetSamples(samples);
-    }
-
-    std::uint32_t Renderer::GetSamples() const
-    {
-        return mImpl->mFreyaOptions->sampleCount;
-    }
-
     float Renderer::GetDrawDistance() const
     {
         return mImpl->mFreyaOptions->drawDistance;

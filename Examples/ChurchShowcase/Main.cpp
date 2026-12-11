@@ -529,7 +529,6 @@ int main(int, const char**)
                 .SetWidth(1920)
                 .SetHeight(1080)
                 .SetVSync(false)
-                .SetSampleCount(8)
                 .WithReverseZ()
                 .SetIblIntensity(0.04f)
                 .SetEnvironmentMapPath("./Resources/Environments/"

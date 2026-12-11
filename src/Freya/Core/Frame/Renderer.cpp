@@ -920,14 +920,6 @@ namespace FREYA_NAMESPACE
         RebuildSwapChain();
     }
 
-    void Renderer::Impl::SetSamples(const std::uint32_t samples)
-    {
-        if (mFreyaOptions->sampleCount == samples)
-            return;
-        mFreyaOptions->sampleCount = samples;
-        RebuildSwapChain();
-    }
-
     void Renderer::Impl::SetDrawDistance(const float drawDistance)
     {
         mFreyaOptions->drawDistance = drawDistance;

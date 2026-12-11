@@ -72,15 +72,6 @@ namespace FREYA_NAMESPACE
                                           std::uint32_t& outIndex) const;
 
         /**
-         * @brief Queries the device's supported sample count for a desired
-         * value.
-         * @param desired Desired sample count (as vk::SampleCountFlagBits
-         * value)
-         * @return The actual supported sample count, clamped to device limits
-         */
-        std::uint32_t QuerySamplesSupport(std::uint32_t desired) const;
-
-        /**
          * @brief Returns the best supported depth format for a precision.
          * @param precision Standard prefers D24 (vendor recommended);
          * High prefers 32-bit float depth.

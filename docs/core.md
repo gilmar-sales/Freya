@@ -156,7 +156,6 @@ See [Flexibility](flexibility.md).
 | `EndFrame()` | `EndScene()` + `Present()` |
 | `RebuildSwapChain()` | Recreate swap chain (e.g., on resize) |
 | `SetVSync(bool)` / `SetWindowFlags(WindowFlags)` | Enable/disable vertical sync / set presentation flags |
-| `SetSamples(uint32_t)` | Set MSAA sample count |
 | `SetDrawDistance(float)` | Set render distance |
 | `Begin/Reserve/Upload/EndSceneInstances` | Cumulative TRS upload (prefer `Scene::Upload`) |
 | `Begin/Reserve/Upload/EndBoneMatrixUploads` | Cumulative CPU bone palette upload |
