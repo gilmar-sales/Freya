@@ -33,7 +33,8 @@ namespace FREYA_NAMESPACE
         const skr::Arc<BoneMatrixResources>&         boneResources,
         const vk::Sampler                            gbufferSampler,
         const vk::Extent2D                           extent,
-        LightCullResources                           lightCull) :
+        LightCullResources                           lightCull,
+        EmissiveImageFactory                         emissiveFactory) :
         mDevice(device), mFreyaOptions(freyaOptions), mSurface(surface),
         mRenderPass(renderPass), mVertexPipelineLayout(vertexPipelineLayout),
         mFullscreenPipelineLayout(fullscreenPipelineLayout),
@@ -53,6 +54,7 @@ namespace FREYA_NAMESPACE
         mCullInvProjection(lightingSets.size(), glm::mat4(1.0f)),
         mCullPerspective(lightingSets.size(), true)
     {
+        mEmissiveFactory            = std::move(emissiveFactory);
         mPipelines[DefDepthPrePass] = depthPrepassPipeline;
         mPipelines[DefGBufferPass] =
             mGBufferTechniques.empty() ? vk::Pipeline {}
@@ -103,6 +105,7 @@ namespace FREYA_NAMESPACE
 
         vkDevice.destroySampler(mGbufferSampler);
 
+        mEmissiveCopies.clear();
         mSlotImages.clear();
         mMaterialResources.reset();
 
@@ -311,6 +314,8 @@ namespace FREYA_NAMESPACE
     {
         auto commandBuffer = commandPool->GetCommandBuffer();
 
+        syncEmissiveCopies();
+
         const auto ssaoView = ssaoImage->GetImageView();
         if (frameIndex < mLightingSets.size() &&
             (frameIndex >= mBoundSsaoViews.size() ||
@@ -433,7 +438,9 @@ namespace FREYA_NAMESPACE
 
         if (debugView == DeferredDebugView::Emissive)
         {
-            const auto emissive = slot.emissiveCopy->GetImage();
+            const auto emissive =
+                mEmissiveCopies[frameIndex % mEmissiveCopies.size()]
+                    ->GetImage();
             transition(scene, sceneLayout, vk::ImageLayout::eTransferSrcOptimal,
                        sceneSrcStage, sceneSrcAccess,
                        vk::PipelineStageFlagBits::eTransfer,
@@ -481,6 +488,51 @@ namespace FREYA_NAMESPACE
                    vk::PipelineStageFlagBits::eColorAttachmentOutput,
                    vk::AccessFlagBits::eColorAttachmentRead |
                        vk::AccessFlagBits::eColorAttachmentWrite);
+    }
+
+    void DeferredCompressedPass::syncEmissiveCopies() const
+    {
+        const bool wanted =
+            mFreyaOptions->deferredDebugView == DeferredDebugView::Emissive &&
+            mEmissiveFactory;
+        if (wanted == !mEmissiveCopies.empty())
+            return;
+
+        // The lighting sets of in-flight frames reference these images.
+        mDevice->WaitIdle();
+
+        if (wanted)
+        {
+            mEmissiveCopies.reserve(mSlotImages.size());
+            for (std::size_t i = 0; i < mSlotImages.size(); ++i)
+                mEmissiveCopies.push_back(mEmissiveFactory());
+        }
+        else
+        {
+            mEmissiveCopies.clear();
+        }
+
+        for (std::size_t i = 0; i < mLightingSets.size(); ++i)
+        {
+            const auto view =
+                wanted ? mEmissiveCopies[i % mEmissiveCopies.size()]
+                             ->GetImageView()
+                       : Slot(static_cast<std::uint32_t>(i))
+                             .albedo->GetImageView();
+            const auto info =
+                vk::DescriptorImageInfo {}
+                    .setSampler(mGbufferSampler)
+                    .setImageView(view)
+                    .setImageLayout(vk::ImageLayout::eShaderReadOnlyOptimal);
+            mDevice->Get().updateDescriptorSets(
+                vk::WriteDescriptorSet {}
+                    .setDstSet(mLightingSets[i])
+                    .setDstBinding(27)
+                    .setDescriptorType(
+                        vk::DescriptorType::eCombinedImageSampler)
+                    .setImageInfo(info),
+                nullptr);
+        }
     }
 
     void DeferredCompressedPass::CullLights(

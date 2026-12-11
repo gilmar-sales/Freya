@@ -12,6 +12,7 @@
 #include "Freya/Core/Vulkan/UniformBuffer.hpp"
 #include "Freya/FreyaOptions.hpp"
 
+#include <functional>
 #include <vector>
 
 namespace FREYA_NAMESPACE
@@ -57,10 +58,10 @@ namespace FREYA_NAMESPACE
         skr::Arc<Image> sceneColor;
         skr::Arc<Image> velocity;
         skr::Arc<Image> depth;
-        /// Copy of sceneColor (emissive) taken before lighting, only when
-        /// the Emissive debug view is active. Sampled by lighting.
-        skr::Arc<Image> emissiveCopy;
     };
+
+    /// Creates a full-resolution image with the sceneColor format/usage.
+    using EmissiveImageFactory = std::function<skr::Arc<Image>()>;
 
     /**
      * @brief Tiled light culling (light_cull.comp) owned by the deferred
@@ -108,7 +109,8 @@ namespace FREYA_NAMESPACE
             const skr::Arc<BoneMatrixResources>&         boneResources,
             const vk::Sampler                            gbufferSampler,
             vk::Extent2D                                 extent,
-            LightCullResources                           lightCull);
+            LightCullResources                           lightCull,
+            EmissiveImageFactory                         emissiveFactory);
 
         ~DeferredCompressedPass();
 
@@ -253,6 +255,16 @@ namespace FREYA_NAMESPACE
         /// added on top of the emissive term (lighting blends additively).
         void recordLightingDebugInputs(const vk::CommandBuffer& commandBuffer,
                                        std::uint32_t frameIndex) const;
+
+        /// Allocates the per-slot emissive copies when the Emissive view is
+        /// selected and frees them when it is left. While absent, binding 27
+        /// points at the slot's albedo view (valid layout, never sampled), so
+        /// the memory costs nothing outside that debug view.
+        void syncEmissiveCopies() const;
+
+        /// Per flight slot; empty unless the Emissive debug view is active.
+        mutable std::vector<skr::Arc<Image>> mEmissiveCopies;
+        EmissiveImageFactory                 mEmissiveFactory;
 
         const GBufferSlotImages& Slot(std::uint32_t frameIndex) const
         {

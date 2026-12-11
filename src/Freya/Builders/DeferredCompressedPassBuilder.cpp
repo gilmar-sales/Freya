@@ -300,13 +300,12 @@ namespace FREYA_NAMESPACE
         for (std::uint32_t i = 0; i < mFreyaOptions->frameCount; ++i)
         {
             slotImages.push_back(GBufferSlotImages {
-                .albedo       = createImage(ImageUsage::GBufferAlbedo),
-                .normal       = createImage(ImageUsage::GBufferNormal),
-                .pbr          = createImage(ImageUsage::GBufferPbr),
-                .sceneColor   = createImage(ImageUsage::GBufferSceneColor),
-                .velocity     = createImage(ImageUsage::GBufferVelocity),
-                .depth        = createImage(ImageUsage::Depth),
-                .emissiveCopy = createImage(ImageUsage::GBufferSceneColor),
+                .albedo     = createImage(ImageUsage::GBufferAlbedo),
+                .normal     = createImage(ImageUsage::GBufferNormal),
+                .pbr        = createImage(ImageUsage::GBufferPbr),
+                .sceneColor = createImage(ImageUsage::GBufferSceneColor),
+                .velocity   = createImage(ImageUsage::GBufferVelocity),
+                .depth      = createImage(ImageUsage::Depth),
             });
         }
 
@@ -452,8 +451,11 @@ namespace FREYA_NAMESPACE
                     .setOffset(sizeof(ProjectionUniformBuffer) * frameIndex)
                     .setRange(sizeof(ProjectionUniformBuffer));
 
+            // Placeholder: the real emissive copy only exists while the
+            // Emissive debug view is active (DeferredCompressedPass swaps it
+            // in). Albedo is always in ShaderReadOnlyOptimal during lighting.
             const auto emissiveInfo =
-                makeCisInfo(slotImages[frameIndex].emissiveCopy->GetImageView(),
+                makeCisInfo(slotImages[frameIndex].albedo->GetImageView(),
                             vk::ImageLayout::eShaderReadOnlyOptimal);
 
             auto gbufferWrites = std::array {
@@ -821,7 +823,14 @@ namespace FREYA_NAMESPACE
             framebuffers, lightingRenderPass, lightingFramebuffers,
             lightingSetLayout, lightingDescriptorPool, lightingSets,
             mMaterialResources, mBoneResources, gbufferSampler, extent,
-            std::move(lightCull));
+            std::move(lightCull), [provider = mServiceProvider, extent]() {
+                return provider->GetService<ImageBuilder>()
+                    ->SetUsage(ImageUsage::GBufferSceneColor)
+                    .SetWidth(extent.width)
+                    .SetHeight(extent.height)
+                    .SetSamples(vk::SampleCountFlagBits::e1)
+                    .Build();
+            });
     }
 
     LightCullResources DeferredCompressedPassBuilder::createLightCull(
