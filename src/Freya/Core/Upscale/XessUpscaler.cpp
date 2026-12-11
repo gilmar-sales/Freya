@@ -216,11 +216,12 @@ namespace FREYA_NAMESPACE
         params.responsivePixelMaskTexture.image     = nullptr;
         params.responsivePixelMaskTexture.imageView = nullptr;
 
-        // Doc: the effective jitter is the negated camera jitter. Our
-        // projection shifts the image by +jitterPixels, so XeSS gets the
-        // negated shift on both axes.
-        params.jitterOffsetX = -inputs.jitterPixels.x;
-        params.jitterOffsetY = -inputs.jitterPixels.y;
+        // The projection shifts the image by +jitterPixels (x right, y down),
+        // and XeSS takes the same shift on both axes. Checked on screen: with
+        // the Y sign negated (as the Intel VK sample passes it) the image
+        // shook, with +jitterPixels.y it is stable.
+        params.jitterOffsetX = inputs.jitterPixels.x;
+        params.jitterOffsetY = inputs.jitterPixels.y;
         params.exposureScale = 1.0f;
         params.resetHistory  = mResetHistory || inputs.resetHistory ? 1u : 0u;
         params.inputWidth    = inputs.renderExtent.width;
