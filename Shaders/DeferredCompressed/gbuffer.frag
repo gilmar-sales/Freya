@@ -14,7 +14,7 @@ layout (location = 0) out vec4 outAlbedo;     // RGB albedo (gamma), A matID
 layout (location = 1) out vec4 outNormal;     // oct normal, rough|variant, flags
 layout (location = 2) out vec2 outPbr;        // R metal, G AO | coat nibbles
 layout (location = 3) out vec4 outSceneColor; // HDR emissive (alpha unused)
-layout (location = 4) out vec2 outVelocity;   // UV-space motion
+layout (location = 4) out vec2 outVelocity;   // pixel motion (render target)
 
 layout (set = 1, binding = 0) uniform sampler2D uTextures[];
 

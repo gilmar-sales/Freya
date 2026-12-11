@@ -325,12 +325,9 @@ namespace FREYA_NAMESPACE
                                   inputs.jitterPixels.y };
         // FSR expects motion vectors as (previous - current) in pixels, Y down
         // (FSR 3.1 guide, "Providing motion vectors"). Freya velocity is
-        // (current - previous) in UV units, Y down, so both axes are negated
-        // and scaled by the render size.
-        dispatch.motionVectorScale = {
-            -static_cast<float>(mRenderExtent.width),
-            -static_cast<float>(mRenderExtent.height)
-        };
+        // (current - previous) in render pixels, Y down, so both axes are
+        // negated and the scale is -1.
+        dispatch.motionVectorScale = { -1.0f, -1.0f };
         dispatch.renderSize  = { mRenderExtent.width, mRenderExtent.height };
         dispatch.upscaleSize = { mOutputExtent.width, mOutputExtent.height };
         dispatch.enableSharpening        = false;

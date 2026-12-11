@@ -86,19 +86,23 @@ void main() {
     outColor = inColor;
     outMaterialId = inInstanceIds.x;
 
-    // Motion in UV space from the current and previous view-projections.
-    // renderParams.y selects the flavour: 1 = with the upscaler's jitter (FSR
-    // cancels it), 0 = without (XeSS). The CPU sends the previous matrix of the
-    // same flavour. Clip xyw go to the fragment shader, which divides per pixel
+    // Motion from the current and previous view-projections. renderParams.y
+    // selects the flavour: 1 = with the upscaler's jitter (FSR cancels it),
+    // 0 = without (XeSS). The CPU sends the previous matrix of the same
+    // flavour. Clip xyw go to the fragment shader, which divides per pixel
     // (see Include/velocity.inc); a per-vertex divide breaks across the near
     // plane.
+    // xy are scaled by the render size, so the fragment velocity comes out in
+    // pixels of the render target. The scale is constant over the frame, so
+    // the interpolation stays exact.
     vec4 currClip = pub.renderParams.y > 0.5
                         ? pub.proj * pub.view * worldPos
                         : pub.unjitteredViewProjection * worldPos;
     vec4 prevClip = pub.prevViewProjection * prevWorldPos;
-    outCurrClip = currClip.xyw;
+    vec2 renderSize = pub.renderParams.zw;
+    outCurrClip = vec3(currClip.xy * renderSize, currClip.w);
     outMaterialMipBias = pub.renderParams.x;
-    outPrevClip = prevClip.xyw;
+    outPrevClip = vec3(prevClip.xy * renderSize, prevClip.w);
 
     vec3 T = normalize(vec3(inModel * vec4(localT, 0.0)));
     vec3 N = normalize(vec3(inModel * vec4(localN, 0.0)));
