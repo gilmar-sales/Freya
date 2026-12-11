@@ -74,6 +74,14 @@ namespace FREYA_NAMESPACE
             Extent2D renderExtent, Extent2D outputExtent) const = 0;
 
         /**
+         * @brief True when the backend wants motion vectors that include the
+         * projection jitter and cancels it itself (FSR with
+         * FFX_UPSCALE_ENABLE_MOTION_VECTORS_JITTER_CANCELLATION). False when
+         * motion vectors must be jitter-free (XeSS).
+         */
+        [[nodiscard]] virtual bool MotionIncludesJitter() const = 0;
+
+        /**
          * @brief Records the upscale of one frame into commandBuffer.
          */
         virtual void Execute(vk::CommandBuffer         commandBuffer,

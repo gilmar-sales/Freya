@@ -53,6 +53,11 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] std::uint32_t JitterPhaseCount(
             Extent2D renderExtent, Extent2D outputExtent) const override;
 
+        [[nodiscard]] bool MotionIncludesJitter() const override
+        {
+            return true;
+        }
+
         void Execute(vk::CommandBuffer         commandBuffer,
                      const UpscaleFrameInputs& inputs) override;
 

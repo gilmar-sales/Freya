@@ -217,8 +217,8 @@ namespace FREYA_NAMESPACE
         desc.header.type  = FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE;
         desc.header.pNext = &backend.header;
         // Colour is linear HDR (not tonemapped). Motion vectors are at
-        // render resolution and include the projection jitter of both frames,
-        // which FSR removes itself.
+        // render resolution and include the projection jitter of both frames
+        // (IUpscaler::MotionIncludesJitter); FSR removes it itself.
         desc.flags = static_cast<std::uint32_t>(
             FFX_UPSCALE_ENABLE_HIGH_DYNAMIC_RANGE |
             FFX_UPSCALE_ENABLE_MOTION_VECTORS_JITTER_CANCELLATION |

@@ -9,6 +9,7 @@ layout(set = 0, binding = 0) uniform ProjectionUniformBuffer {
     vec4 _pad2;
     mat4 invViewProjection;
     mat4 prevViewProjection;
+    mat4 unjitteredViewProjection; // current, without upscaler jitter
     vec4 renderParams; // x: texture mip LOD bias (upscaler)
 } pub;
 

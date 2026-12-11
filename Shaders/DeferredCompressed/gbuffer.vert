@@ -10,6 +10,7 @@ layout(binding = 0) uniform ProjectionUniformBuffer {
     vec4 _pad2;
     mat4 invViewProjection;
     mat4 prevViewProjection;
+    mat4 unjitteredViewProjection; // current, without upscaler jitter
     vec4 renderParams; // x: texture mip LOD bias (upscaler)
 } pub;
 
@@ -86,10 +87,14 @@ void main() {
     outMaterialId = inInstanceIds.x;
 
     // Motion in UV space from the current and previous view-projections.
-    // Rasterization and motion both use pub.proj.
-    // Clip xyw go to the fragment shader, which divides per pixel (see
-    // Include/velocity.inc); a per-vertex divide breaks across the near plane.
-    vec4 currClip = pub.proj * pub.view * worldPos;
+    // renderParams.y selects the flavour: 1 = with the upscaler's jitter (FSR
+    // cancels it), 0 = without (XeSS). The CPU sends the previous matrix of the
+    // same flavour. Clip xyw go to the fragment shader, which divides per pixel
+    // (see Include/velocity.inc); a per-vertex divide breaks across the near
+    // plane.
+    vec4 currClip = pub.renderParams.y > 0.5
+                        ? pub.proj * pub.view * worldPos
+                        : pub.unjitteredViewProjection * worldPos;
     vec4 prevClip = pub.prevViewProjection * prevWorldPos;
     outCurrClip = currClip.xyw;
     outMaterialMipBias = pub.renderParams.x;

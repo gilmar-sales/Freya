@@ -296,7 +296,8 @@ namespace FREYA_NAMESPACE
         extent.width  = std::max<std::uint32_t>(extent.width, 1);
         extent.height = std::max<std::uint32_t>(extent.height, 1);
 
-        mPrevViewProjection = glm::mat4(1.0f);
+        mPrevViewProjection           = glm::mat4(1.0f);
+        mPrevUnjitteredViewProjection = glm::mat4(1.0f);
 
         auto ctx = makeFrameContext();
         for (auto& stage : mFrameStages)
@@ -1027,19 +1028,32 @@ namespace FREYA_NAMESPACE
     ProjectionUniformBuffer Renderer::Impl::prepareDeferredProjection(
         const ProjectionUniformBuffer& source) const
     {
-        auto upload               = source;
-        upload.prevViewProjection = mPrevViewProjection;
-        upload.renderParams.x     = upscalerMipBias();
+        auto upload = source;
+        // The velocity shader picks the current matrix by renderParams.y, so
+        // the previous one must be the same flavour.
+        const bool jitteredMotion = velocityIncludesJitter();
+        upload.prevViewProjection =
+            jitteredMotion ? mPrevViewProjection
+                           : mPrevUnjitteredViewProjection;
+        upload.unjitteredViewProjection =
+            mUnjitteredProjection.projection * mUnjitteredProjection.view;
+        upload.renderParams.x = upscalerMipBias();
+        upload.renderParams.y = jitteredMotion ? 1.0f : 0.0f;
         return upload;
     }
 
     void Renderer::Impl::commitPrevViewProjection()
     {
-        // Jittered on purpose: the velocity must see both frames' jitter so
-        // the upscaler can cancel it.
         mPrevViewProjection =
             mCurrentProjection.projection * mCurrentProjection.view;
+        mPrevUnjitteredViewProjection =
+            mUnjitteredProjection.projection * mUnjitteredProjection.view;
         ++mJitterIndex;
+    }
+
+    bool Renderer::Impl::velocityIncludesJitter() const
+    {
+        return mUpscaler && mUpscaler->MotionIncludesJitter();
     }
 
     glm::vec2 Renderer::Impl::currentJitter() const
