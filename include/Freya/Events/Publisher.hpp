@@ -27,7 +27,9 @@ namespace FREYA_NAMESPACE
         {
             std::lock_guard lock { mMutex };
             const auto      id = mNextId++;
-            mListeners.push_back({ id, std::forward<EventListener>(listener) });
+            mListeners.push_back(
+                { id,
+                  EventListener(std::forward<decltype(listener)>(listener)) });
             return id;
         }
 
@@ -44,10 +46,17 @@ namespace FREYA_NAMESPACE
             }
         }
 
+        /// Listeners run without the lock held, so a listener may Subscribe or
+        /// Unsubscribe on this publisher. Changes made during a Publish take
+        /// effect from the next Publish; the current one uses the snapshot.
         void Publish(TEvent event)
         {
-            std::lock_guard lock { mMutex };
-            for (const auto& entry : mListeners)
+            std::vector<ListenerEntry> snapshot;
+            {
+                std::lock_guard lock { mMutex };
+                snapshot = mListeners;
+            }
+            for (const auto& entry : snapshot)
                 entry.listener(event);
         }
 

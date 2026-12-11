@@ -20,7 +20,9 @@ namespace FREYA_NAMESPACE
                                      bool             memoryPriorityExt,
                                      bool             memoryBudgetExt)
     {
-        mImpl            = new Impl;
+        // Owned by unique_ptr so a throw below releases it: a constructor that
+        // throws never runs the destructor.
+        mImpl            = std::make_unique<Impl>();
         mImpl->budgetExt = memoryBudgetExt;
         VmaAllocatorCreateInfo createInfo {};
         createInfo.physicalDevice   = physicalDevice;
@@ -62,13 +64,8 @@ namespace FREYA_NAMESPACE
 
     MemoryAllocator::~MemoryAllocator()
     {
-        if (mImpl != nullptr)
-        {
-            if (mImpl->allocator != VK_NULL_HANDLE)
-                vmaDestroyAllocator(mImpl->allocator);
-            delete mImpl;
-            mImpl = nullptr;
-        }
+        if (mImpl && mImpl->allocator != VK_NULL_HANDLE)
+            vmaDestroyAllocator(mImpl->allocator);
     }
 
     BufferAllocation MemoryAllocator::CreateBuffer(

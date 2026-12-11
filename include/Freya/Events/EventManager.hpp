@@ -1,5 +1,7 @@
 #pragma once
 
+#include <memory>
+#include <mutex>
 #include <unordered_map>
 
 #include "Freya/Events/Events.hpp"
@@ -9,37 +11,36 @@ namespace FREYA_NAMESPACE
 {
     /**
      * @brief Pub/sub event dispatcher for type-safe event handling.
+     *
+     * Thread-safe: the publisher map is guarded by a mutex. Publishers are
+     * never removed before the manager is destroyed, so the pointer returned
+     * by FindPublisher stays valid after the lock is released.
      */
     class EventManager
     {
       public:
-        ~EventManager()
-        {
-            for (auto& entry : mPublishers)
-                delete entry.second;
-            mPublishers.clear();
-        }
-
         template <typename T>
             requires IsEvent<T>
         EventSubscription Subscribe(auto&& listener)
         {
-            return GetPublisher<T>()->Subscribe(listener);
+            return GetPublisher<T>()->Subscribe(
+                std::forward<decltype(listener)>(listener));
         }
 
         template <typename T>
             requires IsEvent<T>
         void Unsubscribe(EventSubscription subscription)
         {
-            if (mPublishers.contains(GetEventId<T>()))
-                GetPublisher<T>()->Unsubscribe(subscription);
+            if (auto* publisher = FindPublisher<T>())
+                publisher->Unsubscribe(subscription);
         }
 
         template <typename T>
             requires IsEvent<T>
         void Send(T event)
         {
-            GetPublisher<T>()->Publish(event);
+            if (auto* publisher = FindPublisher<T>())
+                publisher->Publish(event);
         }
 
       private:
@@ -47,14 +48,25 @@ namespace FREYA_NAMESPACE
             requires IsEvent<T>
         Publisher<T>* GetPublisher()
         {
-            if (!mPublishers.contains(GetEventId<T>()))
-            {
-                mPublishers[GetEventId<T>()] = new Publisher<T>();
-            }
-
-            return static_cast<Publisher<T>*>(mPublishers[GetEventId<T>()]);
+            std::lock_guard lock { mMutex };
+            auto&           slot = mPublishers[GetEventId<T>()];
+            if (!slot)
+                slot = std::make_unique<Publisher<T>>();
+            return static_cast<Publisher<T>*>(slot.get());
         }
 
-        std::unordered_map<EventId, IPublisher*> mPublishers;
+        template <typename T>
+            requires IsEvent<T>
+        Publisher<T>* FindPublisher()
+        {
+            std::lock_guard lock { mMutex };
+            const auto      it = mPublishers.find(GetEventId<T>());
+            return it == mPublishers.end()
+                       ? nullptr
+                       : static_cast<Publisher<T>*>(it->second.get());
+        }
+
+        std::mutex                                               mMutex;
+        std::unordered_map<EventId, std::unique_ptr<IPublisher>> mPublishers;
     };
 } // namespace FREYA_NAMESPACE

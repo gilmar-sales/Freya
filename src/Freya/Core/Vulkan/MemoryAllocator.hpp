@@ -2,6 +2,8 @@
 
 #include "Freya/Asset/AssetStats.hpp"
 
+#include <memory>
+
 #include <vulkan/vulkan.h>
 
 namespace FREYA_NAMESPACE
@@ -115,7 +117,7 @@ namespace FREYA_NAMESPACE
 
       private:
         struct Impl;
-        Impl* mImpl = nullptr;
+        std::unique_ptr<Impl> mImpl;
     };
 
 } // namespace FREYA_NAMESPACE
