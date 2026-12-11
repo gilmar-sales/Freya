@@ -962,7 +962,9 @@ namespace FREYA_NAMESPACE
         const auto cameraUp =
             glm::normalize(glm::cross(cameraForward, cameraRight));
 
-        const auto near = 1.0f;
+        // A 1 m near plane clipped geometry closer than a metre to the
+        // camera, which is common indoors. 0.1 m keeps it visible.
+        const auto near = 0.1f;
         const auto far  = mFreyaOptions->drawDistance;
 
         auto projectionUniformBuffer = ProjectionUniformBuffer {
