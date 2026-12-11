@@ -217,9 +217,11 @@ namespace FREYA_NAMESPACE
         desc.header.type  = FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE;
         desc.header.pNext = &backend.header;
         // Colour is linear HDR (not tonemapped). Motion vectors are at
-        // render resolution, without jitter cancellation.
+        // render resolution and include the projection jitter of both frames,
+        // which FSR removes itself.
         desc.flags = static_cast<std::uint32_t>(
             FFX_UPSCALE_ENABLE_HIGH_DYNAMIC_RANGE |
+            FFX_UPSCALE_ENABLE_MOTION_VECTORS_JITTER_CANCELLATION |
             (mReverseZ ? FFX_UPSCALE_ENABLE_DEPTH_INVERTED : 0));
         desc.maxRenderSize  = { renderExtent.width, renderExtent.height };
         desc.maxUpscaleSize = { outputExtent.width, outputExtent.height };
@@ -313,16 +315,21 @@ namespace FREYA_NAMESPACE
                             FFX_API_RESOURCE_USAGE_UAV),
             FFX_API_RESOURCE_STATE_UNORDERED_ACCESS);
 
+        // jitterPixels is the shift of the image caused by the projection
+        // (see ApplyJitter). FSR removes the jitter with
+        // mv -= (jitterOffsetPrev - jitterOffsetCurr) on motion vectors that
+        // are (previous - current), so jitterOffset must be that same shift,
+        // not its negation. Checked against FidelityFX SDK 1.1.4
+        // ffx_fsr3upscaler.cpp and ffx_fsr3upscaler_callbacks_hlsl.h.
         dispatch.jitterOffset = { inputs.jitterPixels.x,
                                   inputs.jitterPixels.y };
-        // Freya velocity is (current - previous) in UV units, Y down. The FSR
-        // sample writes (previous - current) with Y flipped: same Y sign, and
-        // the opposite X sign. Only X is negated. Magnitudes are the render
-        // size, as the FSR 3.1 guide requires. The X sign is unverified on
-        // screen.
+        // FSR expects motion vectors as (previous - current) in pixels, Y down
+        // (FSR 3.1 guide, "Providing motion vectors"). Freya velocity is
+        // (current - previous) in UV units, Y down, so both axes are negated
+        // and scaled by the render size.
         dispatch.motionVectorScale = {
             -static_cast<float>(mRenderExtent.width),
-            static_cast<float>(mRenderExtent.height)
+            -static_cast<float>(mRenderExtent.height)
         };
         dispatch.renderSize  = { mRenderExtent.width, mRenderExtent.height };
         dispatch.upscaleSize = { mOutputExtent.width, mOutputExtent.height };

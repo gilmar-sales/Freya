@@ -526,8 +526,10 @@ namespace FREYA_NAMESPACE
         inputs.velocity     = deferred->GetVelocityImage(ctx.frameIndex);
         inputs.renderExtent = ctx.renderExtent;
         inputs.outputExtent = ctx.outputExtent;
-        inputs.cameraNear   = ctx.cameraNear;
-        inputs.cameraFar    = ctx.options->drawDistance;
+        if (ctx.jitterPixels)
+            inputs.jitterPixels = *ctx.jitterPixels;
+        inputs.cameraNear = ctx.cameraNear;
+        inputs.cameraFar  = ctx.options->drawDistance;
         // Vertical FOV from the projection's y scale: P[1][1] = 1 / tan(fov/2).
         if (ctx.projection)
             inputs.cameraFovYRadians =

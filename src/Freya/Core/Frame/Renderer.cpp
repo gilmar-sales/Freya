@@ -10,7 +10,6 @@
 #include "Freya/Builders/DeferredCompressedPassBuilder.hpp"
 #include "Freya/Builders/GpuAnimPassBuilder.hpp"
 #include "Freya/Builders/ImageBuilder.hpp"
-#include "Freya/Core/Upscale/UpscalerFactory.hpp"
 #include "Freya/Builders/RenderTargetBuilder.hpp"
 #include "Freya/Builders/ShadowPassBuilder.hpp"
 #include "Freya/Builders/SwapChainBuilder.hpp"
@@ -19,6 +18,8 @@
 #include "Freya/Core/IPlatform.hpp"
 #include "Freya/Core/Passes/PickPass.hpp"
 #include "Freya/Core/Passes/ShadowPass.hpp"
+#include "Freya/Core/Upscale/Jitter.hpp"
+#include "Freya/Core/Upscale/UpscalerFactory.hpp"
 #include "Freya/Core/Vulkan/Buffer.hpp"
 #include "Freya/Core/Vulkan/CommandPool.hpp"
 #include "Freya/Core/Vulkan/DebugLabels.hpp"
@@ -392,6 +393,7 @@ namespace FREYA_NAMESPACE
         ctx.bloom                      = &mBloomPass;
         ctx.motionBlur                 = &mMotionBlurPass;
         ctx.upscaler                   = &mUpscaler;
+        ctx.jitterPixels               = &mJitterPixels;
         ctx.composite                  = &mCompositePass;
         ctx.debugDrawPass              = &mDebugDrawPass;
         ctx.billboardPass              = &mBillboardPass;
@@ -1002,14 +1004,13 @@ namespace FREYA_NAMESPACE
                                       mFreyaOptions->ambientIntensity)
         };
 
+        setUnjitteredProjection(projectionUniformBuffer);
         for (auto frameIndex = 0; frameIndex < mFreyaOptions->frameCount;
              frameIndex++)
         {
             mDeferredPass->UpdateProjection(
-                prepareDeferredProjection(projectionUniformBuffer), frameIndex);
+                prepareDeferredProjection(mCurrentProjection), frameIndex);
         }
-
-        mCurrentProjection = projectionUniformBuffer;
     }
 
     glm::mat4 Renderer::Impl::CalculateProjectionMatrix(const float near,
@@ -1033,23 +1034,51 @@ namespace FREYA_NAMESPACE
 
     void Renderer::Impl::commitPrevViewProjection()
     {
+        // Jittered on purpose: the velocity must see both frames' jitter so
+        // the upscaler can cancel it.
         mPrevViewProjection =
             mCurrentProjection.projection * mCurrentProjection.view;
+        ++mJitterIndex;
+    }
+
+    glm::vec2 Renderer::Impl::currentJitter() const
+    {
+        if (!mUpscaler || mFreyaOptions->upscaler == UpscalerKind::None)
+            return { 0.0f, 0.0f };
+        const auto render     = getRenderExtent();
+        const auto output     = getOutputExtent();
+        const auto phaseCount = mUpscaler->JitterPhaseCount(
+            Extent2D { render.width, render.height },
+            Extent2D { output.width, output.height });
+        return JitterPixels(mJitterIndex, phaseCount);
+    }
+
+    void Renderer::Impl::setUnjitteredProjection(
+        const ProjectionUniformBuffer& camera)
+    {
+        mUnjitteredProjection = camera;
+        mJitterPixels         = currentJitter();
+
+        const auto extent  = getRenderExtent();
+        mCurrentProjection = camera;
+        ApplyJitter(mCurrentProjection.projection, mJitterPixels,
+                    { static_cast<float>(extent.width),
+                      static_cast<float>(extent.height) });
     }
 
     void Renderer::Impl::UpdateProjection(
         ProjectionUniformBuffer& projectionUniformBuffer)
     {
         const auto frameIndex = mSwapChain->GetCurrentFrameIndex();
+        setUnjitteredProjection(projectionUniformBuffer);
         mDeferredPass->UpdateProjection(
-            prepareDeferredProjection(projectionUniformBuffer), frameIndex);
-        mCurrentProjection = projectionUniformBuffer;
+            prepareDeferredProjection(mCurrentProjection), frameIndex);
     }
 
     void Renderer::Impl::UpdateCamera(
         const glm::vec3& position, const glm::vec3& target, const glm::vec3& up)
     {
-        auto projectionUniformBuffer = mCurrentProjection;
+        auto projectionUniformBuffer = mUnjitteredProjection;
         projectionUniformBuffer.view = glm::lookAt(position, target, up);
         UpdateProjection(projectionUniformBuffer);
 
@@ -1074,7 +1103,7 @@ namespace FREYA_NAMESPACE
                                     static_cast<float>(extent.height)
                               : 16.0f / 9.0f;
 
-        auto projectionUniformBuffer = mCurrentProjection;
+        auto projectionUniformBuffer = mUnjitteredProjection;
         projectionUniformBuffer.view = glm::lookAt(position, target, up);
         projectionUniformBuffer.projection =
             MakeProjection(fovRadians, aspect, nearPlane, farPlane);
@@ -1095,7 +1124,8 @@ namespace FREYA_NAMESPACE
 
     void Renderer::Impl::SetAmbient(const glm::vec3& color, float intensity)
     {
-        mCurrentProjection.ambientLight = glm::vec4(color, intensity);
+        mUnjitteredProjection.ambientLight = glm::vec4(color, intensity);
+        mCurrentProjection.ambientLight    = glm::vec4(color, intensity);
         for (std::uint32_t frameIndex = 0;
              frameIndex < mFreyaOptions->frameCount;
              ++frameIndex)

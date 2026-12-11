@@ -124,13 +124,13 @@ namespace FREYA_NAMESPACE
         void CommitSceneFrame();
 
         void UploadBoneMatrices(std::span<const glm::mat4> bones);
-        void UploadBoneMatrices(
-            std::uint32_t boneOffset, std::span<const glm::mat4> bones);
+        void UploadBoneMatrices(std::uint32_t              boneOffset,
+                                std::span<const glm::mat4> bones);
         void BeginBoneMatrixUploads();
         void ReserveBoneMatrixUploads(std::uint32_t uploadCount,
                                       std::uint32_t totalMatrices);
-        void UploadBoneMatrixUploads(
-            std::uint32_t boneOffset, std::span<const glm::mat4> bones);
+        void UploadBoneMatrixUploads(std::uint32_t              boneOffset,
+                                     std::span<const glm::mat4> bones);
         void EndBoneMatrixUploads();
 
         void ExecuteDrawCommands(
@@ -226,10 +226,10 @@ namespace FREYA_NAMESPACE
         void UploadGpuAnimBoneMask(std::span<const float> weights);
         void UploadGpuAnimRestJoints(std::span<const GpuFloatJoint> joints);
         void UploadGpuAnimRestJoints(std::span<const GpuQuantJoint> joints);
-        void UploadGpuAnimRestJoints(
-            std::uint32_t skeletonSlot, std::span<const GpuFloatJoint> joints);
-        void UploadGpuAnimRestJoints(
-            std::uint32_t skeletonSlot, std::span<const GpuQuantJoint> joints);
+        void UploadGpuAnimRestJoints(std::uint32_t skeletonSlot,
+                                     std::span<const GpuFloatJoint> joints);
+        void UploadGpuAnimRestJoints(std::uint32_t skeletonSlot,
+                                     std::span<const GpuQuantJoint> joints);
         void SetGpuAnimRigIndices(std::uint32_t lookJoint, std::uint32_t ikRoot,
                                   std::uint32_t ikMid, std::uint32_t ikTip,
                                   std::uint32_t rootJoint,
@@ -260,6 +260,14 @@ namespace FREYA_NAMESPACE
             const ProjectionUniformBuffer& source) const;
 
         void commitPrevViewProjection();
+
+        /// Jitter for the next frame: a Halton phase when the active upscaler
+        /// wants jitter, zero otherwise.
+        [[nodiscard]] glm::vec2 currentJitter() const;
+
+        /// Stores the unjittered camera and makes mCurrentProjection a
+        /// jittered copy of it.
+        void setUnjitteredProjection(const ProjectionUniformBuffer& camera);
 
         void beginUIPass();
 
@@ -336,9 +344,16 @@ namespace FREYA_NAMESPACE
 
         std::optional<WindowResizeEvent> mResizeEvent;
 
+        /// Camera as set by the application, without sub-pixel jitter. The
+        /// jittered copy in mCurrentProjection is rebuilt from it each time,
+        /// so the jitter never accumulates.
+        ProjectionUniformBuffer mUnjitteredProjection;
         ProjectionUniformBuffer mCurrentProjection;
         glm::mat4               mPrevViewProjection { 1.0f };
-        vk::Sampler             mCompositeSampler;
+        /// Sub-pixel jitter of the frame being recorded, in render pixels.
+        glm::vec2     mJitterPixels { 0.0f, 0.0f };
+        std::uint32_t mJitterIndex = 0;
+        vk::Sampler   mCompositeSampler;
 
         skr::Arc<Image> mBloomFallbackImage;
         skr::Arc<Image> mSsaoFallbackImage;

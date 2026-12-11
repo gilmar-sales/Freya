@@ -60,20 +60,22 @@ namespace FREYA_NAMESPACE
 
         ProjectionUniformBuffer* projection = nullptr;
 
-        skr::Arc<DeferredCompressedPass>* deferred           = nullptr;
-        skr::Arc<SsaoPass>*               ssaoPass           = nullptr;
-        skr::Arc<TranslucentPass>*        translucent        = nullptr;
-        skr::Arc<BloomPass>*              bloom              = nullptr;
-        skr::Arc<CompositePass>*          composite          = nullptr;
-        skr::Arc<MotionBlurPass>*         motionBlur         = nullptr;
-        skr::Arc<IUpscaler>*              upscaler           = nullptr;
-        skr::Arc<ShadowPass>*             shadow             = nullptr;
-        skr::Arc<PickPass>*               pick               = nullptr;
-        skr::Arc<LightService>*           lights             = nullptr;
-        skr::Arc<Image>*                  bloomFallbackImage = nullptr;
-        skr::Arc<Image>*                  ssaoFallbackImage  = nullptr;
-        vk::Sampler*                      compositeSampler   = nullptr;
-        skr::Arc<RenderTarget>*           outputTarget       = nullptr;
+        skr::Arc<DeferredCompressedPass>* deferred    = nullptr;
+        skr::Arc<SsaoPass>*               ssaoPass    = nullptr;
+        skr::Arc<TranslucentPass>*        translucent = nullptr;
+        skr::Arc<BloomPass>*              bloom       = nullptr;
+        skr::Arc<CompositePass>*          composite   = nullptr;
+        skr::Arc<MotionBlurPass>*         motionBlur  = nullptr;
+        skr::Arc<IUpscaler>*              upscaler    = nullptr;
+        /// Sub-pixel jitter of this frame, in render pixels.
+        const glm::vec2*        jitterPixels       = nullptr;
+        skr::Arc<ShadowPass>*   shadow             = nullptr;
+        skr::Arc<PickPass>*     pick               = nullptr;
+        skr::Arc<LightService>* lights             = nullptr;
+        skr::Arc<Image>*        bloomFallbackImage = nullptr;
+        skr::Arc<Image>*        ssaoFallbackImage  = nullptr;
+        vk::Sampler*            compositeSampler   = nullptr;
+        skr::Arc<RenderTarget>* outputTarget       = nullptr;
 
         skr::Arc<DebugDrawPass>* debugDrawPass  = nullptr;
         skr::Arc<BillboardPass>* billboardPass  = nullptr;
