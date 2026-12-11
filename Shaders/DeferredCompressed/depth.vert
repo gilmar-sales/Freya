@@ -9,7 +9,6 @@ layout(binding = 0) uniform ProjectionUniformBuffer {
     vec4 _pad2;
     mat4 invViewProjection;
     mat4 prevViewProjection;
-    mat4 unjitteredProjection;
 } pub;
 
 layout(std430, set = 2, binding = 0) readonly buffer BoneBuffer {

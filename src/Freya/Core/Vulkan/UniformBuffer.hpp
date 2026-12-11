@@ -22,7 +22,6 @@ namespace FREYA_NAMESPACE
         alignas(64) glm::vec4 ambientLight;
         alignas(64) glm::mat4 invViewProjection;
         alignas(64) glm::mat4 prevViewProjection;
-        alignas(64) glm::mat4 unjitteredProjection;
     };
 
     /// Per-frame light header (UBO). The lights themselves live in a

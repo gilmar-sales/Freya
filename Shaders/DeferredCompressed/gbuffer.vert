@@ -2,7 +2,7 @@
 
 layout(binding = 0) uniform ProjectionUniformBuffer {
     mat4 view;
-    mat4 proj; // jittered
+    mat4 proj;
     vec4 ambientLight;
     // Match C++ alignas(64) padding before invViewProjection.
     vec4 _pad0;
@@ -10,7 +10,6 @@ layout(binding = 0) uniform ProjectionUniformBuffer {
     vec4 _pad2;
     mat4 invViewProjection;
     mat4 prevViewProjection;
-    mat4 unjitteredProjection;
 } pub;
 
 layout(std430, set = 2, binding = 0) readonly buffer BoneBuffer {
@@ -35,7 +34,7 @@ layout (location = 0) out vec3 outPosition;
 layout (location = 1) out vec2 outTexCoord;
 layout (location = 2) out mat3 outTBN;
 layout (location = 5) out vec3 outColor;
-layout (location = 6) out vec3 outCurrClip; // unjittered clip xyw
+layout (location = 6) out vec3 outCurrClip; // current clip xyw
 layout (location = 8) out vec3 outPrevClip; // previous-frame clip xyw
 layout (location = 7) flat out uint outMaterialId;
 
@@ -84,12 +83,11 @@ void main() {
     outColor = inColor;
     outMaterialId = inInstanceIds.x;
 
-    // Motion in UV space from UNJITTERED projections only. Including the
-    // Sub-pixel jitter here would contaminate velocity and cause shimmer.
-    // Rasterization still uses pub.proj (jittered) via gl_Position above.
+    // Motion in UV space from the current and previous view-projections.
+    // Rasterization and motion both use pub.proj.
     // Clip xyw go to the fragment shader, which divides per pixel (see
     // Include/velocity.inc); a per-vertex divide breaks across the near plane.
-    vec4 currClip = pub.unjitteredProjection * pub.view * worldPos;
+    vec4 currClip = pub.proj * pub.view * worldPos;
     vec4 prevClip = pub.prevViewProjection * prevWorldPos;
     outCurrClip = currClip.xyw;
     outPrevClip = prevClip.xyw;

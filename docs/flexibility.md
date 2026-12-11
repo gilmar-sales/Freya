@@ -64,7 +64,7 @@ Defaults match the previous always-on post stack. Disabling SSAO still runs
 lighting with a white AO fallback. Disabling bloom clears the bloom tap so
 composite stays dark for that input.
 
-Motion vectors use G-buffer velocity (current unjittered VP vs
+Motion vectors use G-buffer velocity (current VP vs
 `prevViewProjection`, plus per-instance previous model matrices). Prefer
 `Renderer::BeginSceneInstances` / `UploadSceneInstances` /
 `EndSceneInstances` so Freya maintains that history; drawing

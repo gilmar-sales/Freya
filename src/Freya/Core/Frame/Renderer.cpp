@@ -228,6 +228,7 @@ namespace FREYA_NAMESPACE
         mBillboardPass.reset();
         mUiPass.reset();
         mBloomPass.reset();
+        mMotionBlurPass.reset();
         mCompositePass.reset();
         mSwapChain.reset();
         mSurface.reset();
@@ -317,6 +318,7 @@ namespace FREYA_NAMESPACE
             skr::MakeArc<SsaoFrameStage>(),
             skr::MakeArc<VirtualShadowFrameStage>(),
             skr::MakeArc<LightingFrameStage>(),
+            skr::MakeArc<MotionBlurFrameStage>(),
             skr::MakeArc<TranslucentFrameStage>(),
             skr::MakeArc<BillboardVfxFrameStage>(),
             skr::MakeArc<BloomFrameStage>(),
@@ -380,6 +382,7 @@ namespace FREYA_NAMESPACE
         ctx.ssaoPass                   = &mSsaoPass;
         ctx.translucent                = &mTranslucentPass;
         ctx.bloom                      = &mBloomPass;
+        ctx.motionBlur                 = &mMotionBlurPass;
         ctx.composite                  = &mCompositePass;
         ctx.debugDrawPass              = &mDebugDrawPass;
         ctx.billboardPass              = &mBillboardPass;
@@ -475,8 +478,8 @@ namespace FREYA_NAMESPACE
         ctx.drawDebugOverlay   = [this]() {
             if (!mDebugDrawEnabled || !mDebugDrawPass || mDebugDraw.Empty())
                 return;
-            const glm::mat4 viewProj = mCurrentProjection.unjitteredProjection *
-                                       mCurrentProjection.view;
+            const glm::mat4 viewProj =
+                mCurrentProjection.projection * mCurrentProjection.view;
             mDebugDrawPass->Draw(mSwapChain, mCommandPool,
                                  mDebugDraw.Vertices(), viewProj);
         };
@@ -983,8 +986,6 @@ namespace FREYA_NAMESPACE
         }
 
         mCurrentProjection = projectionUniformBuffer;
-        mCurrentProjection.unjitteredProjection =
-            projectionUniformBuffer.projection;
     }
 
     glm::mat4 Renderer::Impl::CalculateProjectionMatrix(const float near,
@@ -999,11 +1000,10 @@ namespace FREYA_NAMESPACE
     }
 
     ProjectionUniformBuffer Renderer::Impl::prepareDeferredProjection(
-        const ProjectionUniformBuffer& unjittered) const
+        const ProjectionUniformBuffer& source) const
     {
-        auto upload                 = unjittered;
-        upload.prevViewProjection   = mPrevViewProjection;
-        upload.unjitteredProjection = unjittered.projection;
+        auto upload               = source;
+        upload.prevViewProjection = mPrevViewProjection;
         return upload;
     }
 
@@ -1020,8 +1020,6 @@ namespace FREYA_NAMESPACE
         mDeferredPass->UpdateProjection(
             prepareDeferredProjection(projectionUniformBuffer), frameIndex);
         mCurrentProjection = projectionUniformBuffer;
-        mCurrentProjection.unjitteredProjection =
-            projectionUniformBuffer.projection;
     }
 
     void Renderer::Impl::UpdateCamera(

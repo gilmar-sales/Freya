@@ -132,7 +132,11 @@ namespace FREYA_NAMESPACE
         /// virtual shadow map. Kept for source compatibility.
         ShadowMask = 16u,
         ReverseZ   = 32u,
-        Fxaa       = 64u
+        Fxaa       = 64u,
+        /// Per-pixel motion blur on the opaque scene, driven by the G-buffer
+        /// velocity (tune with motionBlurShutter / motionBlurMaxPixels). Off by
+        /// default.
+        MotionBlur = 128u
     };
 
     /**
@@ -272,6 +276,11 @@ namespace FREYA_NAMESPACE
         float         bloomThreshold         = 0.75f;
         float         bloomExtractScale      = 1.0f;
         float         bloomStrength          = 0.8f;
+
+        /// Motion blur: fraction of the frame interval blurred, and the clamp
+        /// on the blur length in pixels (used with RenderFlags::MotionBlur).
+        float motionBlurShutter   = 0.5f;
+        float motionBlurMaxPixels = 24.0f;
 
         /// When AnimFlags::Lod is unset, every skinned actor evaluates / skins
         /// each frame.

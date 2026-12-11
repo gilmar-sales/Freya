@@ -16,6 +16,7 @@
 #include "Freya/Core/LightService.hpp"
 #include "Freya/Core/Passes/BloomPass.hpp"
 #include "Freya/Core/Passes/CompositePass.hpp"
+#include "Freya/Core/Passes/MotionBlurPass.hpp"
 #include "Freya/Core/Passes/DebugDrawPass.hpp"
 #include "Freya/Core/Passes/DeferredCompressedPass.hpp"
 #include "Freya/Core/Passes/PickPass.hpp"
@@ -275,7 +276,7 @@ namespace FREYA_NAMESPACE
                             bool                   tonemapHdr = false);
 
         ProjectionUniformBuffer prepareDeferredProjection(
-            const ProjectionUniformBuffer& unjittered) const;
+            const ProjectionUniformBuffer& source) const;
 
         void commitPrevViewProjection();
 
@@ -318,6 +319,7 @@ namespace FREYA_NAMESPACE
         skr::Arc<BloomPass>              mBloomPass;
         skr::Arc<SsaoPass>               mSsaoPass;
         skr::Arc<CompositePass>          mCompositePass;
+        skr::Arc<MotionBlurPass>         mMotionBlurPass;
         skr::Arc<DebugDrawPass>          mDebugDrawPass;
         skr::Arc<BillboardPass>          mBillboardPass;
         skr::Arc<UiPass>                 mUiPass;

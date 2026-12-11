@@ -12,6 +12,7 @@
 #include "Freya/Builders/BoneMatrixResourcesBuilder.hpp"
 #include "Freya/Builders/CommandPoolBuilder.hpp"
 #include "Freya/Builders/CompositePassBuilder.hpp"
+#include "Freya/Builders/MotionBlurPassBuilder.hpp"
 #include "Freya/Builders/DebugDrawPassBuilder.hpp"
 #include "Freya/Builders/DeferredCompressedPassBuilder.hpp"
 #include "Freya/Builders/DeviceBuilder.hpp"
@@ -226,6 +227,7 @@ namespace FREYA_NAMESPACE
         services.AddTransient<BloomPassBuilder>();
         services.AddTransient<SsaoPassBuilder>();
         services.AddTransient<CompositePassBuilder>();
+        services.AddTransient<MotionBlurPassBuilder>();
         services.AddTransient<PostProcessBuilder>();
         services.AddTransient<DebugDrawPassBuilder>();
         services.AddTransient<BillboardPassBuilder>();

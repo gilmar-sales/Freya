@@ -60,7 +60,7 @@ namespace FREYA_NAMESPACE
                       const skr::Arc<Image>&       depthImage,
                       const skr::Arc<Image>&       normalImage,
                       const glm::mat4&             view,
-                      const glm::mat4&             unjitteredProjection,
+                      const glm::mat4&             projection,
                       bool                         reverseZ,
                       float                        radius    = 0.5f,
                       float                        bias      = 0.025f,

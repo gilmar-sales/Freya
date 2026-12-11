@@ -7,6 +7,7 @@
 #include "Freya/Builders/BloomPassBuilder.hpp"
 #include "Freya/Builders/CompositePassBuilder.hpp"
 #include "Freya/Builders/DebugDrawPassBuilder.hpp"
+#include "Freya/Builders/MotionBlurPassBuilder.hpp"
 #include "Freya/Builders/DeferredCompressedPassBuilder.hpp"
 #include "Freya/Builders/ImageBuilder.hpp"
 #include "Freya/Builders/SsaoPassBuilder.hpp"
@@ -60,7 +61,7 @@ namespace FREYA_NAMESPACE
         if (ctx.DispatchCull && ctx.projection)
         {
             const auto viewProj =
-                ctx.projection->unjitteredProjection * ctx.projection->view;
+                ctx.projection->projection * ctx.projection->view;
             ctx.DispatchCull(viewProj, CullMode::Camera, kTechniqueFilterAll);
         }
 
@@ -89,9 +90,8 @@ namespace FREYA_NAMESPACE
             return;
 
         const glm::mat4 viewProj =
-            ctx.projection
-                ? ctx.projection->unjitteredProjection * ctx.projection->view
-                : glm::mat4(1.0f);
+            ctx.projection ? ctx.projection->projection * ctx.projection->view
+                           : glm::mat4(1.0f);
 
         std::uint32_t usedMask = 0x1u;
         if (ctx.usedTechniqueMask)
@@ -207,7 +207,7 @@ namespace FREYA_NAMESPACE
                        (*ctx.deferred)->GetDepthImage(ctx.frameIndex),
                        (*ctx.deferred)->GetNormalImage(ctx.frameIndex),
                        ctx.projection->view,
-                       ctx.projection->unjitteredProjection,
+                       ctx.projection->projection,
                        HasFlag(ctx.options->renderFlags, RenderFlags::ReverseZ),
                        ctx.options->ssaoRadius,
                        ctx.options->ssaoBias,
@@ -292,6 +292,38 @@ namespace FREYA_NAMESPACE
         (*ctx.deferred)->EndLighting(ctx.commandPool);
     }
 
+    void MotionBlurFrameStage::Rebuild(StageContext&         stageCtx,
+                                       skr::ServiceProvider& sp)
+    {
+        auto& ctx = AsRenderFrameContext(stageCtx);
+        if (!ctx.motionBlur)
+            return;
+        ctx.motionBlur->reset();
+        if (!HasFlag(ctx.options->renderFlags, RenderFlags::MotionBlur))
+            return;
+        *ctx.motionBlur = sp.GetService<MotionBlurPassBuilder>()->Build(
+            ctx.VkExtent(), ctx.options->frameCount);
+    }
+
+    void MotionBlurFrameStage::Execute(StageContext& stageCtx)
+    {
+        auto& ctx = AsRenderFrameContext(stageCtx);
+        if (!HasFlag(ctx.options->renderFlags, RenderFlags::MotionBlur))
+            return;
+        if (!ctx.motionBlur || !*ctx.motionBlur || !ctx.deferred ||
+            !*ctx.deferred)
+            return;
+
+        const MotionBlurParams params {
+            .shutter   = ctx.options->motionBlurShutter,
+            .maxPixels = ctx.options->motionBlurMaxPixels,
+        };
+        (*ctx.motionBlur)
+            ->Apply(ctx.commandPool, ctx.frameIndex,
+                    (*ctx.deferred)->GetSceneColorImage(ctx.frameIndex),
+                    (*ctx.deferred)->GetVelocityImage(ctx.frameIndex), params);
+    }
+
     void TranslucentFrameStage::Rebuild(StageContext&         stageCtx,
                                         skr::ServiceProvider& sp)
     {
@@ -316,7 +348,7 @@ namespace FREYA_NAMESPACE
         if (ctx.DispatchCull)
         {
             const auto viewProj =
-                ctx.projection->unjitteredProjection * ctx.projection->view;
+                ctx.projection->projection * ctx.projection->view;
             ctx.DispatchCull(viewProj, CullMode::Translucent,
                              kTechniqueFilterAll);
         }
@@ -379,7 +411,7 @@ namespace FREYA_NAMESPACE
         (*ctx.billboardPass)
             ->Draw(ctx.commandPool, ctx.swapChain, BillboardTarget::Hdr,
                    BillboardLayer::Vfx, *ctx.billboardDraw, proj.view,
-                   proj.unjitteredProjection);
+                   proj.projection);
     }
 
     void BillboardUiFrameStage::Rebuild(StageContext&         stageCtx,
@@ -417,7 +449,7 @@ namespace FREYA_NAMESPACE
         (*ctx.billboardPass)
             ->Draw(ctx.commandPool, ctx.swapChain, BillboardTarget::Ldr,
                    BillboardLayer::Ui, *ctx.billboardDraw, proj.view,
-                   proj.unjitteredProjection);
+                   proj.projection);
     }
 
     void BloomFrameStage::Rebuild(StageContext&         stageCtx,

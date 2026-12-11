@@ -243,7 +243,7 @@ namespace FREYA_NAMESPACE
         const skr::Arc<Image>&       depthImage,
         const skr::Arc<Image>&       normalImage,
         const glm::mat4&             view,
-        const glm::mat4&             unjitteredProjection,
+        const glm::mat4&             projection,
         const bool                   reverseZ,
         const float                  radius,
         const float                  bias,
@@ -254,9 +254,9 @@ namespace FREYA_NAMESPACE
         mDevice->BeginDebugLabel(commandBuffer, DebugLabel::Ssao);
 
         SsaoCameraBuffer cam {};
-        cam.invProjection = glm::inverse(unjitteredProjection);
+        cam.invProjection = glm::inverse(projection);
         cam.view          = view;
-        cam.projection    = unjitteredProjection;
+        cam.projection    = projection;
         cam.params        = glm::vec4(radius, bias, power, intensity);
         cam.res = glm::vec4(1.0f / static_cast<float>(mSsaoExtent.width),
                             1.0f / static_cast<float>(mSsaoExtent.height),

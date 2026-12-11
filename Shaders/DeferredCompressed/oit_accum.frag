@@ -21,7 +21,6 @@ layout (set = 0, binding = 0) uniform ProjectionUniformBuffer {
     vec4 _pad2;
     mat4 invViewProjection;
     mat4 prevViewProjection;
-    mat4 unjitteredProjection;
 } pub;
 
 layout (set = 1, binding = 0) uniform sampler2D uTextures[];

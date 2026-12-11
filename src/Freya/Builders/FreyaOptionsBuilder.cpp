@@ -340,6 +340,18 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
+    FreyaOptionsBuilder& FreyaOptionsBuilder::SetMotionBlurShutter(float shutter)
+    {
+        mFreyaOptions->motionBlurShutter = shutter;
+        return *this;
+    }
+
+    FreyaOptionsBuilder& FreyaOptionsBuilder::SetMotionBlurMaxPixels(float pixels)
+    {
+        mFreyaOptions->motionBlurMaxPixels = pixels;
+        return *this;
+    }
+
     FreyaOptionsBuilder& FreyaOptionsBuilder::WithReverseZ(bool value)
     {
         SetFlag(mFreyaOptions->renderFlags, RenderFlags::ReverseZ, value);
@@ -420,6 +432,12 @@ namespace FREYA_NAMESPACE
     FreyaOptionsBuilder& FreyaOptionsBuilder::SetEnableBloom(bool enable)
     {
         SetFlag(mFreyaOptions->renderFlags, RenderFlags::Bloom, enable);
+        return *this;
+    }
+
+    FreyaOptionsBuilder& FreyaOptionsBuilder::SetEnableMotionBlur(bool enable)
+    {
+        SetFlag(mFreyaOptions->renderFlags, RenderFlags::MotionBlur, enable);
         return *this;
     }
 

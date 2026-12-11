@@ -50,6 +50,14 @@ namespace FREYA_NAMESPACE
         void                      Execute(StageContext& ctx) override;
     };
 
+    class MotionBlurFrameStage : public IFrameStage
+    {
+      public:
+        [[nodiscard]] const char* Name() const override { return "MotionBlur"; }
+        void Rebuild(StageContext& ctx, skr::ServiceProvider& sp) override;
+        void Execute(StageContext& ctx) override;
+    };
+
     class TranslucentFrameStage : public IFrameStage
     {
       public:

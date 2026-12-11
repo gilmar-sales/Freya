@@ -205,6 +205,9 @@ namespace FREYA_NAMESPACE
 
         FreyaOptionsBuilder& SetBloomStrength(float strength);
 
+        FreyaOptionsBuilder& SetMotionBlurShutter(float shutter);
+        FreyaOptionsBuilder& SetMotionBlurMaxPixels(float pixels);
+
         FreyaOptionsBuilder& WithReverseZ(bool value = true);
 
         /**
@@ -254,6 +257,7 @@ namespace FREYA_NAMESPACE
         FreyaOptionsBuilder& SetEnableSsao(bool enable);
 
         FreyaOptionsBuilder& SetEnableBloom(bool enable);
+        FreyaOptionsBuilder& SetEnableMotionBlur(bool enable);
 
         FreyaOptionsBuilder& SetEnableFxaa(bool enable);
 

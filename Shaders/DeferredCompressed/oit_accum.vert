@@ -2,14 +2,13 @@
 
 layout(set = 0, binding = 0) uniform ProjectionUniformBuffer {
     mat4 view;
-    mat4 proj; // jittered
+    mat4 proj;
     vec4 ambientLight;
     vec4 _pad0;
     vec4 _pad1;
     vec4 _pad2;
     mat4 invViewProjection;
     mat4 prevViewProjection;
-    mat4 unjitteredProjection;
 } pub;
 
 layout(std430, set = 3, binding = 0) readonly buffer BoneBuffer {

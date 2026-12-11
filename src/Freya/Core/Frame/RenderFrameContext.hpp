@@ -7,6 +7,7 @@
 #include "Freya/Core/LightService.hpp"
 #include "Freya/Core/Passes/BloomPass.hpp"
 #include "Freya/Core/Passes/CompositePass.hpp"
+#include "Freya/Core/Passes/MotionBlurPass.hpp"
 #include "Freya/Core/Passes/DebugDrawPass.hpp"
 #include "Freya/Core/Passes/DeferredCompressedPass.hpp"
 #include "Freya/Core/Passes/PickPass.hpp"
@@ -54,6 +55,7 @@ namespace FREYA_NAMESPACE
         skr::Arc<TranslucentPass>*        translucent        = nullptr;
         skr::Arc<BloomPass>*              bloom              = nullptr;
         skr::Arc<CompositePass>*          composite          = nullptr;
+        skr::Arc<MotionBlurPass>*         motionBlur         = nullptr;
         skr::Arc<ShadowPass>*             shadow             = nullptr;
         skr::Arc<PickPass>*               pick               = nullptr;
         skr::Arc<LightService>*           lights             = nullptr;

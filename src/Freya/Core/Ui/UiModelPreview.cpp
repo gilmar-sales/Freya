@@ -393,8 +393,7 @@ namespace FREYA_NAMESPACE
                 glm::radians(orbit.fovDegrees), aspect, orbit.nearPlane,
                 orbit.farPlane,
                 HasFlag(options->renderFlags, RenderFlags::ReverseZ));
-            projection.unjitteredProjection = projection.projection;
-            projection.prevViewProjection   = prevViewProjection;
+            projection.prevViewProjection = prevViewProjection;
             projection.invViewProjection =
                 glm::inverse(projection.projection * projection.view);
             cameraNear = orbit.nearPlane;
@@ -559,8 +558,7 @@ namespace FREYA_NAMESPACE
             }
 
             const vk::Extent2D vkExtent { extent.x, extent.y };
-            const glm::mat4    viewProj =
-                projection.unjitteredProjection * projection.view;
+            const glm::mat4 viewProj = projection.projection * projection.view;
             const glm::vec3 cameraPos =
                 glm::vec3(glm::inverse(projection.view)[3]);
             const bool reverseZ =
@@ -629,8 +627,8 @@ namespace FREYA_NAMESPACE
             {
                 ssao->Dispatch(cmdPool, deferred->GetDepthImage(frameIndex),
                                deferred->GetNormalImage(frameIndex),
-                               projection.view, projection.unjitteredProjection,
-                               reverseZ, options->ssaoRadius, options->ssaoBias,
+                               projection.view, projection.projection, reverseZ,
+                               options->ssaoRadius, options->ssaoBias,
                                options->ssaoPower, options->ssaoIntensity);
             }
 
@@ -647,8 +645,8 @@ namespace FREYA_NAMESPACE
                 shadow->GetVirtualShadowMap()->Render(
                     cmdPool, *indirect, deferred->GetDepthImage(frameIndex),
                     deferred->GetNormalImage(frameIndex), lightInputs,
-                    projection.view, projection.projection, vkExtent,
-                    reverseZ, frameIndex);
+                    projection.view, projection.projection, vkExtent, reverseZ,
+                    frameIndex);
             }
 
             auto ssaoImage = ssao ? ssao->GetOutputImage() : ssaoFallback;
