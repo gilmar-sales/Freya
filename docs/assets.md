@@ -157,6 +157,17 @@ fra::TextureHandle fromMemory = texturePool->CreateTextureFromMemory(
 
 Both paths create a mipmapped image and linear anisotropic sampler.
 
+To bind a texture outside the pool (for example an ImGui image), read its
+view and sampler. The result is empty when the handle is null or stale:
+
+```cpp
+if (auto view = texturePool->GetView(handle))
+{
+    // view->imageView / view->sampler are opaque VkImageView / VkSampler.
+    // They stay valid only while `handle` is live (see Contains).
+}
+```
+
 ## MaterialPool
 
 ```cpp

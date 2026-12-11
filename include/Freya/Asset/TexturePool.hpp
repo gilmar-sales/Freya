@@ -19,6 +19,19 @@
 
 namespace FREYA_NAMESPACE
 {
+    /**
+     * @brief Opaque view of a live texture for external consumers (ImGui,
+     * custom passes). Valid only while the handle is live; the pool does not
+     * extend the lifetime of the returned objects.
+     */
+    struct TextureView
+    {
+        void*         imageView = nullptr; ///< VkImageView, sampled-ready
+        void*         sampler   = nullptr; ///< VkSampler
+        std::uint32_t width     = 0;
+        std::uint32_t height    = 0;
+    };
+
     class TexturePool
     {
       public:
@@ -110,6 +123,15 @@ namespace FREYA_NAMESPACE
         void UnregisterExternal(TextureHandle id);
 
         [[nodiscard]] bool Contains(TextureHandle id) const;
+
+        /**
+         * @brief View and sampler of a live texture, for binding outside the
+         * pool (e.g. ImGui_ImplVulkan_AddTexture).
+         *
+         * @return nullopt when @p id is null or stale (see Contains).
+         */
+        [[nodiscard]] std::optional<TextureView> GetView(
+            TextureHandle id) const;
 
         /**
          * @brief Bindless heap slot for @p id (white=0, black=1, texture slot

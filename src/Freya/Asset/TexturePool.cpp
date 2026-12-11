@@ -830,6 +830,29 @@ namespace FREYA_NAMESPACE
         return mImpl->textures.Contains(id);
     }
 
+    std::optional<TextureView> TexturePool::GetView(
+        const TextureHandle id) const
+    {
+        auto&         i = *mImpl;
+        SpinLockGuard guard(i.lock);
+        const auto*   texture = i.textures.Find(id);
+        if (texture == nullptr)
+            return std::nullopt;
+
+        const auto view =
+            texture->external
+                ? static_cast<VkImageView>(texture->externalView)
+                : static_cast<VkImageView>(texture->image->GetImageView());
+
+        return TextureView {
+            .imageView = reinterpret_cast<void*>(view),
+            .sampler   = reinterpret_cast<void*>(
+                static_cast<VkSampler>(texture->sampler)),
+            .width  = texture->width,
+            .height = texture->height,
+        };
+    }
+
     PoolStats TexturePool::GetStats() const
     {
         auto&         i = *mImpl;
