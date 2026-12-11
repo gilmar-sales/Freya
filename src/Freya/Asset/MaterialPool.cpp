@@ -108,8 +108,7 @@ namespace FREYA_NAMESPACE
         {
             SpinLockGuard guard(i.lock);
             i.reclaimSlots();
-            handle = i.materials.Insert(
-                Impl::Record { .data = builder.mData });
+            handle = i.materials.Insert(Impl::Record { .data = builder.mData });
             i.writeBindlessMaterial(handle.Index(), builder.mData);
         }
 
@@ -117,7 +116,7 @@ namespace FREYA_NAMESPACE
         return handle;
     }
 
-    bool MaterialPool::Update(const MaterialHandle        id,
+    bool MaterialPool::Update(const MaterialHandle   id,
                               const MaterialBuilder& builder)
     {
         auto&         i = *mImpl;
@@ -139,14 +138,14 @@ namespace FREYA_NAMESPACE
         if (record == nullptr)
             return false;
 
-        builder.mData     = record->data;
+        builder.mData      = record->data;
         builder.mDebugName = record->debugName;
         return true;
     }
 
     MaterialDrawInfo MaterialPool::GetDrawInfo(MaterialHandle id) const
     {
-        SpinLockGuard guard(mImpl->lock);
+        SpinLockGuard    guard(mImpl->lock);
         MaterialDrawInfo draw {};
         if (const auto* record = mImpl->materials.Find(id))
         {
@@ -222,8 +221,8 @@ namespace FREYA_NAMESPACE
             resolveIndex(info.metalness, kBindlessBlackTexture);
         gpu.occlusionIndex =
             resolveIndex(info.occlusion, kBindlessWhiteTexture);
-        if (HasFlag(info.flags, MaterialFlags::PackedMR) && !info.occlusion &&
-            info.roughness)
+        if (HasFlag(info.flags, MaterialFlags::PackedOcclusion) &&
+            !info.occlusion && info.roughness)
             gpu.occlusionIndex = gpu.roughnessIndex;
 
         gpu.albedoFactor       = info.albedoFactor;

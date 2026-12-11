@@ -712,6 +712,7 @@ namespace FREYA_NAMESPACE
             else if (samePacked || (metalTex && !roughTex))
             {
                 SetFlag(flags, MaterialFlags::PackedMR, true);
+                SetFlag(flags, MaterialFlags::PackedOcclusion, true);
                 roughness = metalTex ? metalTex : roughTex;
             }
             else

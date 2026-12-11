@@ -21,7 +21,12 @@ namespace FREYA_NAMESPACE
         PackedMR      = 1u,
         Unlit         = 2u,
         DoubleSided   = 4u,
-        ReceiveShadow = 8u
+        ReceiveShadow = 8u,
+        /// Set only for non-glTF packed ORM maps: with no separate occlusion
+        /// texture, AO is read from the packed map's .r. glTF
+        /// metallic-roughness maps leave .r unused, so glTF materials never set
+        /// this flag.
+        PackedOcclusion = 16u
     };
 
     enum class CullFlags : std::uint32_t

@@ -245,8 +245,10 @@ shadows). G-buffer `albedo.a` stores an 8-bit material ID
 Empty texture optionals use engine fallbacks (white or black). Alpha cutout
 samples albedo alpha × `albedoFactor.a` in the G-buffer and shadow passes
 (Mask). Packed metallic-roughness maps (glTF): roughness from `.g`, metal
-from `.b`; AO from `occlusion` `.r` or the packed map `.r` when no
-separate occlusion texture is set. `unlit` skips deferred/OIT analytic
+from `.b`. AO comes from `occlusion` `.r`; with no occlusion texture it is
+white (1.0), as the glTF spec requires. Only non-glTF packed ORM maps
+(`PackedOcclusion`) read AO from the packed map's `.r` when no separate
+occlusion texture is set. `unlit` skips deferred/OIT analytic
 lights (emissive still writes scene color). `doubleSided` is lit on
 back-faces via no-cull G-buffer + flipped N.
 
