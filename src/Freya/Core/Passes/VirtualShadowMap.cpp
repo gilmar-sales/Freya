@@ -949,9 +949,7 @@ namespace FREYA_NAMESPACE
             glm::vec4(1.5f, 1.0f, 1.0f,
                       std::clamp(mOptions->shadowMinVisibility, 0.0f, 0.95f));
         ubo.control = glm::uvec4(
-            mResetPending ? 1u : 0u, mPoolPages, lightInputs.tileCountX,
-            // Low / Medium quality: 2x2 PCF.
-            mOptions->shadowSampleCount < 9 ? 2u : 0u);
+            mResetPending ? 1u : 0u, mPoolPages, lightInputs.tileCountX, 0u);
         writeLevels(cameraLight, lightView, frameIndex);
         mUniforms->Copy(&ubo, sizeof(ubo),
                         vk::DeviceSize { frameIndex % mFrameCount } *
