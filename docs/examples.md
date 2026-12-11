@@ -208,7 +208,9 @@ windows, both hidden together with F1:
 - **Debug views** — deferred G-buffer / SSAO / shadows / emissive
   (`DeferredDebugView`; the Emissive view copies the emissive RT before
   lighting, and every debug view clears it so emissive is not added on top),
-  debug draw, SSAO knobs.
+  debug draw, SSAO knobs. Views skip work they do not show: only Lit and
+  Shadows run the virtual shadow map and light culling, only Lit and the SSAO
+  views run SSAO, and bloom / motion blur are off while a debug view is active.
 - **GPU Cull** — cull frame dump and AABB wireframe.
 
 Settings that only apply at startup (MSAA, ReverseZ, depth precision, shadow

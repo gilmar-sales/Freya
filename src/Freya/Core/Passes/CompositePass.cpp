@@ -109,7 +109,11 @@ namespace FREYA_NAMESPACE
             float tonemapHdr;
             float bloomStrength;
             float fxaaEnabled;
-        } push { tonemapHdr, mFreyaOptions->bloomStrength,
+        } push { tonemapHdr,
+                 // Debug output has no bloom; bloom stage is skipped too.
+                 IsDeferredDebugActive(mFreyaOptions->deferredDebugView)
+                     ? 0.f
+                     : mFreyaOptions->bloomStrength,
                  HasFlag(mFreyaOptions->renderFlags, RenderFlags::Fxaa) &&
                          tonemapHdr > 0.5f
                      ? 1.0f

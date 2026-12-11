@@ -366,7 +366,9 @@ namespace FREYA_NAMESPACE
 
         mDevice->BeginDebugLabel(commandBuffer, DebugLabel::DeferredLighting);
 
-        if (!mLightsCulled)
+        // Light tiles are only read by the lit path and the Shadows view.
+        if (!mLightsCulled &&
+            DebugViewNeedsShadowData(mFreyaOptions->deferredDebugView))
             CullLights(commandPool, frameIndex);
 
         const auto lightingFbIndex =

@@ -10,6 +10,19 @@ namespace FREYA_NAMESPACE
         return view != DeferredDebugView::None;
     }
 
+    bool DebugViewNeedsShadowData(DeferredDebugView view)
+    {
+        return view == DeferredDebugView::None ||
+               view == DeferredDebugView::Shadows;
+    }
+
+    bool DebugViewNeedsSsao(DeferredDebugView view)
+    {
+        return view == DeferredDebugView::None ||
+               view == DeferredDebugView::SsaoBlurred ||
+               view == DeferredDebugView::SsaoRaw;
+    }
+
     Extent2D ScaledExtent(Extent2D full, std::uint32_t divisor)
     {
         divisor = std::max(1u, divisor);

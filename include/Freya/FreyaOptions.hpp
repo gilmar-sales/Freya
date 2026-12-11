@@ -67,6 +67,13 @@ namespace FREYA_NAMESPACE
 
     [[nodiscard]] bool IsDeferredDebugActive(DeferredDebugView view);
 
+    /// True when the view reads shadow data (VSM render + light tiles):
+    /// the lit path and the Shadows view. Other debug views skip it.
+    [[nodiscard]] bool DebugViewNeedsShadowData(DeferredDebugView view);
+
+    /// True when the view reads SSAO: the lit path and the SSAO views.
+    [[nodiscard]] bool DebugViewNeedsSsao(DeferredDebugView view);
+
     /**
      * @brief Bloom resolution + extract / composite strength preset.
      */

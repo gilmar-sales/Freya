@@ -199,6 +199,10 @@ namespace FREYA_NAMESPACE
     void SsaoFrameStage::Execute(StageContext& stageCtx)
     {
         auto& ctx = AsRenderFrameContext(stageCtx);
+        // Debug views that do not show SSAO skip the dispatch; lighting
+        // keeps the last result bound and never reads it for them.
+        if (!DebugViewNeedsSsao(ctx.options->deferredDebugView))
+            return;
         if (!ctx.ssaoPass || !*ctx.ssaoPass || !ctx.deferred || !*ctx.deferred)
             return;
 
@@ -219,6 +223,9 @@ namespace FREYA_NAMESPACE
     {
         auto& ctx = AsRenderFrameContext(stageCtx);
         if (!HasFlag(ctx.options->renderFlags, RenderFlags::Shadows))
+            return;
+        // Update and Render stay paired: skip both when no view reads them.
+        if (!DebugViewNeedsShadowData(ctx.options->deferredDebugView))
             return;
         if (!ctx.shadow || !*ctx.shadow || !ctx.deferred || !*ctx.deferred ||
             !ctx.indirectDraw || !ctx.projection || !ctx.lights ||
@@ -309,6 +316,9 @@ namespace FREYA_NAMESPACE
     {
         auto& ctx = AsRenderFrameContext(stageCtx);
         if (!HasFlag(ctx.options->renderFlags, RenderFlags::MotionBlur))
+            return;
+        // Debug output is not a rendered frame: do not blur it.
+        if (IsDeferredDebugActive(ctx.options->deferredDebugView))
             return;
         if (!ctx.motionBlur || !*ctx.motionBlur || !ctx.deferred ||
             !*ctx.deferred)
@@ -489,8 +499,10 @@ namespace FREYA_NAMESPACE
     {
         auto& ctx = AsRenderFrameContext(stageCtx);
         // Bloom off: the composite samples a 1x1 black texture, so there is
-        // no full-res target to clear here.
-        if (!ctx.bloom || !*ctx.bloom)
+        // no full-res target to clear here. Debug views skip it too; the
+        // composite zeroes its strength for them.
+        if (!ctx.bloom || !*ctx.bloom ||
+            IsDeferredDebugActive(ctx.options->deferredDebugView))
             return;
 
         if ((!ctx.translucent || !*ctx.translucent) && ctx.deferred &&
