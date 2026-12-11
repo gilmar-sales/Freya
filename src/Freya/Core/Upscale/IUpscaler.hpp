@@ -25,6 +25,10 @@ namespace FREYA_NAMESPACE
         skr::Arc<Image> sceneColor;
         skr::Arc<Image> depth;
         skr::Arc<Image> velocity;
+        /// R8 render-resolution coverage of translucents and billboards (1 =
+        /// the pixel has no valid motion vector and must not reuse history).
+        /// Null when no mask was produced this frame.
+        skr::Arc<Image> reactiveMask;
 
         Extent2D renderExtent {};
         Extent2D outputExtent {};

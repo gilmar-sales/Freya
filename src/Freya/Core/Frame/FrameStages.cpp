@@ -394,22 +394,25 @@ namespace FREYA_NAMESPACE
         *ctx.billboardPass = sp.GetService<BillboardPassBuilder>()->Build(
             ctx.swapChain, depth, ctx.VkExtent());
 
+        // The HDR pass writes the reactive mask (translucent coverage) next
+        // to the scene color, so both come from the translucent pass. It is
+        // always built with the renderer; without it no HDR target is bound.
         std::vector<skr::Arc<Image>> colors;
+        std::vector<skr::Arc<Image>> masks;
         if (ctx.translucent && *ctx.translucent)
         {
             colors.reserve(ctx.options->frameCount);
+            masks.reserve(ctx.options->frameCount);
             for (std::uint32_t i = 0; i < ctx.options->frameCount; ++i)
+            {
                 colors.push_back(
                     (*ctx.translucent)->GetSceneWithTranslucency(i));
-        }
-        else if (ctx.deferred && *ctx.deferred)
-        {
-            for (std::uint32_t i = 0; i < ctx.options->frameCount; ++i)
-                colors.push_back((*ctx.deferred)->GetSceneColorImage(i));
+                masks.push_back((*ctx.translucent)->GetReactiveMask(i));
+            }
         }
         if (*ctx.billboardPass)
             (*ctx.billboardPass)
-                ->UpdateHdrTargets(colors, depth, ctx.VkExtent());
+                ->UpdateHdrTargets(colors, masks, depth, ctx.VkExtent());
     }
 
     void BillboardVfxFrameStage::Execute(StageContext& stageCtx)
@@ -524,6 +527,9 @@ namespace FREYA_NAMESPACE
         inputs.sceneColor   = sceneColor;
         inputs.depth        = deferred->GetDepthImage(ctx.frameIndex);
         inputs.velocity     = deferred->GetVelocityImage(ctx.frameIndex);
+        if (ctx.translucent && *ctx.translucent)
+            inputs.reactiveMask =
+                (*ctx.translucent)->GetReactiveMask(ctx.frameIndex);
         inputs.renderExtent = ctx.renderExtent;
         inputs.outputExtent = ctx.outputExtent;
         if (ctx.jitterPixels)
@@ -539,7 +545,24 @@ namespace FREYA_NAMESPACE
         inputs.frameIndex = ctx.frameIndex;
         if (!inputs.sceneColor || !inputs.depth || !inputs.velocity)
             return;
-        (*ctx.upscaler)->Execute(ctx.commandPool->GetCommandBuffer(), inputs);
+        const auto commandBuffer = ctx.commandPool->GetCommandBuffer();
+        if (inputs.reactiveMask)
+        {
+            // The mask is a color attachment of the translucent resolve and
+            // the billboard HDR pass; the upscaler reads it in compute.
+            vk::ImageMemoryBarrier toRead {};
+            toRead.setOldLayout(vk::ImageLayout::eShaderReadOnlyOptimal)
+                .setNewLayout(vk::ImageLayout::eShaderReadOnlyOptimal)
+                .setSrcAccessMask(vk::AccessFlagBits::eColorAttachmentWrite)
+                .setDstAccessMask(vk::AccessFlagBits::eShaderRead)
+                .setImage(inputs.reactiveMask->GetImage())
+                .setSubresourceRange(vk::ImageSubresourceRange(
+                    vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1));
+            commandBuffer.pipelineBarrier(
+                vk::PipelineStageFlagBits::eColorAttachmentOutput,
+                vk::PipelineStageFlagBits::eComputeShader, {}, {}, {}, toRead);
+        }
+        (*ctx.upscaler)->Execute(commandBuffer, inputs);
     }
 
     void BloomFrameStage::Rebuild(StageContext&         stageCtx,

@@ -41,7 +41,7 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] vk::Pipeline createPipeline(
             vk::ShaderModule vert, vk::ShaderModule frag,
             vk::PipelineLayout layout, vk::RenderPass renderPass, bool additive,
-            bool depthTest) const;
+            bool depthTest, bool withMask = false) const;
 
         skr::Arc<Device>                      mDevice;
         skr::Arc<PhysicalDevice>              mPhysicalDevice;

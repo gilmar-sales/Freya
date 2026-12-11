@@ -309,6 +309,14 @@ namespace FREYA_NAMESPACE
             DescribeTexture(velocityFormat, mRenderExtent,
                             FFX_API_RESOURCE_USAGE_READ_ONLY),
             FFX_API_RESOURCE_STATE_COMPUTE_READ);
+        // Translucent and billboard coverage: FSR does not reuse history
+        // there (their velocity is not the surface's). Null when absent.
+        if (inputs.reactiveMask)
+            dispatch.reactive = ffxApiGetResourceVK(
+                static_cast<VkImage>(inputs.reactiveMask->GetImage()),
+                DescribeTexture(VK_FORMAT_R8_UNORM, mRenderExtent,
+                                FFX_API_RESOURCE_USAGE_READ_ONLY),
+                FFX_API_RESOURCE_STATE_COMPUTE_READ);
         dispatch.output = ffxApiGetResourceVK(
             static_cast<VkImage>(output->GetImage()),
             DescribeTexture(VK_FORMAT_R16G16B16A16_SFLOAT, mOutputExtent,

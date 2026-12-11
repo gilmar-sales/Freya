@@ -38,6 +38,8 @@ namespace FREYA_NAMESPACE
             oitReveal,
         std::vector<skr::Arc<Image>>
             sceneWithTranslucency,
+        std::vector<skr::Arc<Image>>
+            reactiveMask,
         std::vector<vk::Framebuffer>
             accumulateFramebuffers,
         std::vector<vk::Framebuffer>
@@ -62,6 +64,7 @@ namespace FREYA_NAMESPACE
         mResolveSets(resolveSets), mOitAccum(std::move(oitAccum)),
         mOitReveal(std::move(oitReveal)),
         mSceneWithTranslucency(std::move(sceneWithTranslucency)),
+        mReactiveMask(std::move(reactiveMask)),
         mAccumulateFramebuffers(std::move(accumulateFramebuffers)),
         mResolveFramebuffers(std::move(resolveFramebuffers)), mSampler(sampler),
         mDepthFormat(depthFormat), mExtent(extent),
@@ -96,6 +99,7 @@ namespace FREYA_NAMESPACE
         mOitAccum.clear();
         mOitReveal.clear();
         mSceneWithTranslucency.clear();
+        mReactiveMask.clear();
         mUniformBuffer.reset();
         mMaterialResources.reset();
         mBoneResources.reset();

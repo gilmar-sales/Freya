@@ -56,6 +56,8 @@ namespace FREYA_NAMESPACE
                 oitReveal,
             std::vector<skr::Arc<Image>>
                 sceneWithTranslucency,
+            std::vector<skr::Arc<Image>>
+                reactiveMask,
             std::vector<vk::Framebuffer>
                 accumulateFramebuffers,
             std::vector<vk::Framebuffer>
@@ -77,6 +79,16 @@ namespace FREYA_NAMESPACE
             if (frameIndex >= mSceneWithTranslucency.size())
                 return {};
             return mSceneWithTranslucency[frameIndex];
+        }
+
+        /// Translucent coverage (R8, render resolution), written by Resolve
+        /// and then raised by the billboard passes. Read by the upscaler.
+        [[nodiscard]] skr::Arc<Image> GetReactiveMask(
+            std::uint32_t frameIndex) const
+        {
+            if (frameIndex >= mReactiveMask.size())
+                return {};
+            return mReactiveMask[frameIndex];
         }
 
         void UpdateProjection(const ProjectionUniformBuffer& buffer,
@@ -123,6 +135,7 @@ namespace FREYA_NAMESPACE
         std::vector<skr::Arc<Image>> mOitAccum;
         std::vector<skr::Arc<Image>> mOitReveal;
         std::vector<skr::Arc<Image>> mSceneWithTranslucency;
+        std::vector<skr::Arc<Image>> mReactiveMask;
 
         std::vector<vk::Framebuffer> mAccumulateFramebuffers;
         std::vector<vk::Framebuffer> mResolveFramebuffers;

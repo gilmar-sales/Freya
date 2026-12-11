@@ -147,12 +147,14 @@ namespace FREYA_NAMESPACE
 
     void BillboardPass::UpdateHdrTargets(
         const std::span<const skr::Arc<Image>> colors,
+        const std::span<const skr::Arc<Image>> masks,
         const skr::Arc<Image>& depth, const vk::Extent2D extent)
     {
         mDevice->WaitIdle();
         destroyHdrFramebuffers();
         mHdrExtent = extent;
-        if (!depth || colors.empty() || !mHdrRenderPass)
+        if (!depth || colors.empty() || colors.size() != masks.size() ||
+            !mHdrRenderPass)
             return;
 
         mHdrDepthView = depth->GetImageView();
@@ -161,10 +163,11 @@ namespace FREYA_NAMESPACE
         mHdrColorViews.resize(colors.size());
         for (std::size_t i = 0; i < colors.size(); ++i)
         {
-            if (!colors[i])
+            if (!colors[i] || !masks[i])
                 continue;
             mHdrColorViews[i] = colors[i]->GetImageView();
-            auto views        = std::array { mHdrColorViews[i], mHdrDepthView };
+            auto views        = std::array { mHdrColorViews[i], mHdrDepthView,
+                                      masks[i]->GetImageView() };
             mHdrFramebuffers[i] = mDevice->Get().createFramebuffer(
                 vk::FramebufferCreateInfo()
                     .setRenderPass(mHdrRenderPass)

@@ -74,6 +74,7 @@ namespace FREYA_NAMESPACE
         std::vector<skr::Arc<Image>> oitAccum(frameCount);
         std::vector<skr::Arc<Image>> oitReveal(frameCount);
         std::vector<skr::Arc<Image>> sceneWithTranslucency(frameCount);
+        std::vector<skr::Arc<Image>> reactiveMask(frameCount);
         for (std::uint32_t i = 0; i < frameCount; ++i)
         {
             oitAccum[i] = createImage(ImageUsage::GBufferSceneColor,
@@ -82,6 +83,8 @@ namespace FREYA_NAMESPACE
                 createImage(ImageUsage::Color, RenderFormats::OitReveal);
             sceneWithTranslucency[i] = createImage(
                 ImageUsage::GBufferSceneColor, RenderFormats::HdrScene);
+            reactiveMask[i] =
+                createImage(ImageUsage::Color, RenderFormats::ReactiveMask);
         }
 
         auto sampler = mDevice->Get().createSampler(
@@ -173,7 +176,7 @@ namespace FREYA_NAMESPACE
                 .setSubpasses(accumSubpass)
                 .setDependencies(accumDeps));
 
-        auto resolveAttachment =
+        auto resolveAttachments = std::array {
             vk::AttachmentDescription()
                 .setFormat(RenderFormats::HdrScene)
                 .setSamples(vk::SampleCountFlagBits::e1)
@@ -182,16 +185,29 @@ namespace FREYA_NAMESPACE
                 .setStencilLoadOp(vk::AttachmentLoadOp::eDontCare)
                 .setStencilStoreOp(vk::AttachmentStoreOp::eDontCare)
                 .setInitialLayout(vk::ImageLayout::eUndefined)
-                .setFinalLayout(vk::ImageLayout::eShaderReadOnlyOptimal);
+                .setFinalLayout(vk::ImageLayout::eShaderReadOnlyOptimal),
+            vk::AttachmentDescription()
+                .setFormat(RenderFormats::ReactiveMask)
+                .setSamples(vk::SampleCountFlagBits::e1)
+                .setLoadOp(vk::AttachmentLoadOp::eDontCare)
+                .setStoreOp(vk::AttachmentStoreOp::eStore)
+                .setStencilLoadOp(vk::AttachmentLoadOp::eDontCare)
+                .setStencilStoreOp(vk::AttachmentStoreOp::eDontCare)
+                .setInitialLayout(vk::ImageLayout::eUndefined)
+                .setFinalLayout(vk::ImageLayout::eShaderReadOnlyOptimal),
+        };
 
-        auto resolveColorRef =
+        auto resolveColorRefs = std::array {
             vk::AttachmentReference().setAttachment(0).setLayout(
-                vk::ImageLayout::eColorAttachmentOptimal);
+                vk::ImageLayout::eColorAttachmentOptimal),
+            vk::AttachmentReference().setAttachment(1).setLayout(
+                vk::ImageLayout::eColorAttachmentOptimal),
+        };
 
         auto resolveSubpass =
             vk::SubpassDescription()
                 .setPipelineBindPoint(vk::PipelineBindPoint::eGraphics)
-                .setColorAttachments(resolveColorRef);
+                .setColorAttachments(resolveColorRefs);
 
         auto resolveDeps = std::array {
             vk::SubpassDependency()
@@ -217,7 +233,7 @@ namespace FREYA_NAMESPACE
 
         auto resolveRenderPass = mDevice->Get().createRenderPass(
             vk::RenderPassCreateInfo()
-                .setAttachments(resolveAttachment)
+                .setAttachments(resolveAttachments)
                 .setSubpasses(resolveSubpass)
                 .setDependencies(resolveDeps));
 
@@ -580,9 +596,15 @@ namespace FREYA_NAMESPACE
                                    vk::ColorComponentFlagBits::eG |
                                    vk::ColorComponentFlagBits::eB |
                                    vk::ColorComponentFlagBits::eA);
+        auto resolveMaskBlend =
+            vk::PipelineColorBlendAttachmentState()
+                .setBlendEnable(false)
+                .setColorWriteMask(vk::ColorComponentFlagBits::eR);
+        auto resolveBlendAttachments =
+            std::array { resolveBlend, resolveMaskBlend };
         auto resolveBlendState =
             vk::PipelineColorBlendStateCreateInfo().setAttachments(
-                resolveBlend);
+                resolveBlendAttachments);
         auto noDepth = vk::PipelineDepthStencilStateCreateInfo()
                            .setDepthTestEnable(false)
                            .setDepthWriteEnable(false);
@@ -623,10 +645,14 @@ namespace FREYA_NAMESPACE
                     .setHeight(extent.height)
                     .setLayers(1));
 
+            auto resolveFbAttachments = std::array {
+                sceneWithTranslucency[i]->GetImageView(),
+                reactiveMask[i]->GetImageView(),
+            };
             resolveFramebuffers[i] = mDevice->Get().createFramebuffer(
                 vk::FramebufferCreateInfo()
                     .setRenderPass(resolveRenderPass)
-                    .setAttachments(sceneWithTranslucency[i]->GetImageView())
+                    .setAttachments(resolveFbAttachments)
                     .setWidth(extent.width)
                     .setHeight(extent.height)
                     .setLayers(1));
@@ -639,8 +665,9 @@ namespace FREYA_NAMESPACE
             resolvePipeline, uniformBuffer, cameraSetLayout, cameraPool,
             cameraSets, glassSetLayout, glassPool, glassSets, resolveSetLayout,
             resolvePool, resolveSets, std::move(oitAccum), std::move(oitReveal),
-            std::move(sceneWithTranslucency), std::move(accumulateFramebuffers),
-            std::move(resolveFramebuffers), sampler, depthFormat, extent);
+            std::move(sceneWithTranslucency), std::move(reactiveMask),
+            std::move(accumulateFramebuffers), std::move(resolveFramebuffers),
+            sampler, depthFormat, extent);
     }
 
 } // namespace FREYA_NAMESPACE

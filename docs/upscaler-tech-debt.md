@@ -3,30 +3,37 @@
 Pendências conhecidas do upscaling (FSR 3.1 e a base `IUpscaler`). Cada item
 diz o que falta, por que importa e o que é preciso para resolver.
 
-## Máscara reativa (reactive / transparency-and-composition)
+## Máscara reativa (reactive / responsive pixel mask)
 
-**Estado:** não implementada. O `UpscaleFrameInputs` não tem reactive mask e o
-`Fsr3Upscaler` não passa `reactive` nem `transparencyAndComposition` ao
-dispatch.
+**Estado:** implementada para FSR (`dispatch.reactive`) e XeSS
+(`responsivePixelMaskTexture`). Não usa `transparencyAndComposition`.
 
-**Impacto:** pixels de translúcidos (OIT), billboards e partículas não escrevem
-velocity, então o FSR reaproveita histórico errado neles. Resultado esperado:
-fantasmas e rastros atrás de efeitos.
+**Como funciona:** uma imagem R8 em resolução de render, uma por frame em
+voo, é escrita em duas etapas. O resolve do WBOIT grava a cobertura
+translúcida (`alpha` do fragmento, derivado de `reveal`). Depois, o HDR do
+billboard escreve `alpha` com blend `max`, então billboards sobrepostos
+mantêm a maior cobertura. A máscara fica em `ShaderReadOnly` entre passes, e
+uma barreira antes do upscaler liga a escrita de cor à leitura em compute.
 
-**Para resolver:** os passes de translúcido e billboard escrevem uma máscara
-R8 (render resolution), limpa a cada frame, e o `Fsr3Upscaler` a passa como
-`reactive` (e, se necessário, `transparencyAndComposition`). A alternativa
-mais barata é o `ffxDispatchDescUpscaleGenerateReactiveMask` do SDK, menos
-preciso.
+**Impacto:** pixels de translúcidos e billboards têm velocity zero, então o
+histórico não deve ser reaproveitado ali. Sem a máscara havia fantasmas e
+rastros atrás de efeitos.
+
+**Limitações:**
+- O billboard LDR (pós-composite, sem upscale) não escreve máscara, porque
+  não passa pelo upscaler.
+- Se o passe translúcido não existir, os billboards HDR não são desenhados
+  (o caminho antigo, direto na cena, foi removido). Hoje o passe é sempre
+  construído com o renderer.
+- O valor é `alpha`, sem ponderação extra. Ainda não validado visualmente:
+  conferir no `TranslucencyShowcase`.
 
 ## Velocity de objetos sem motion vector
 
-**Estado:** pixels sem geometria opaca (translúcidos, billboards) têm velocity
-zero. O jitter não é cancelado neles.
+**Estado:** a velocity dos pixels translúcidos continua zero. A máscara acima
+cobre o efeito de histórico, mas não corrige a velocity em si.
 
-**Impacto:** tremor residual nesses pixels, a ser verificado visualmente.
-
-**Para resolver:** junto com a máscara reativa acima.
+**Impacto:** residual apenas onde a máscara é parcial (bordas de translúcido).
 
 ## Motion blur com jitter
 

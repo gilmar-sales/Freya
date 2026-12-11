@@ -56,10 +56,25 @@ namespace FREYA_NAMESPACE
                 .setStencilStoreOp(vk::AttachmentStoreOp::eDontCare)
                 .setInitialLayout(vk::ImageLayout::eDepthStencilReadOnlyOptimal)
                 .setFinalLayout(vk::ImageLayout::eDepthStencilReadOnlyOptimal),
+            // Reactive mask (translucent coverage): kept in shader-read
+            // layout outside this pass, written as a color attachment inside.
+            vk::AttachmentDescription()
+                .setFormat(RenderFormats::ReactiveMask)
+                .setSamples(vk::SampleCountFlagBits::e1)
+                .setLoadOp(vk::AttachmentLoadOp::eLoad)
+                .setStoreOp(vk::AttachmentStoreOp::eStore)
+                .setStencilLoadOp(vk::AttachmentLoadOp::eDontCare)
+                .setStencilStoreOp(vk::AttachmentStoreOp::eDontCare)
+                .setInitialLayout(vk::ImageLayout::eShaderReadOnlyOptimal)
+                .setFinalLayout(vk::ImageLayout::eShaderReadOnlyOptimal),
         };
 
-        auto colorRef = vk::AttachmentReference().setAttachment(0).setLayout(
-            vk::ImageLayout::eColorAttachmentOptimal);
+        auto colorRefs = std::array {
+            vk::AttachmentReference().setAttachment(0).setLayout(
+                vk::ImageLayout::eColorAttachmentOptimal),
+            vk::AttachmentReference().setAttachment(2).setLayout(
+                vk::ImageLayout::eColorAttachmentOptimal),
+        };
         auto depthRef = vk::AttachmentReference().setAttachment(1).setLayout(
             vk::ImageLayout::eDepthStencilReadOnlyOptimal);
         auto depthInputRef =
@@ -69,7 +84,7 @@ namespace FREYA_NAMESPACE
         auto subpass =
             vk::SubpassDescription()
                 .setPipelineBindPoint(vk::PipelineBindPoint::eGraphics)
-                .setColorAttachments(colorRef)
+                .setColorAttachments(colorRefs)
                 .setPDepthStencilAttachment(&depthRef)
                 .setInputAttachments(depthInputRef);
 
@@ -275,7 +290,7 @@ namespace FREYA_NAMESPACE
     vk::Pipeline BillboardPassBuilder::createPipeline(
         const vk::ShaderModule vert, const vk::ShaderModule frag,
         const vk::PipelineLayout layout, const vk::RenderPass renderPass,
-        const bool additive, const bool depthTest) const
+        const bool additive, const bool depthTest, const bool withMask) const
     {
         auto stages = std::array {
             vk::PipelineShaderStageCreateInfo()
@@ -332,9 +347,23 @@ namespace FREYA_NAMESPACE
                                    vk::ColorComponentFlagBits::eG |
                                    vk::ColorComponentFlagBits::eB |
                                    vk::ColorComponentFlagBits::eA);
+        auto maskBlend = vk::PipelineColorBlendAttachmentState()
+                             .setBlendEnable(true)
+                             .setSrcColorBlendFactor(vk::BlendFactor::eOne)
+                             .setDstColorBlendFactor(vk::BlendFactor::eOne)
+                             .setColorBlendOp(vk::BlendOp::eMax)
+                             .setSrcAlphaBlendFactor(vk::BlendFactor::eOne)
+                             .setDstAlphaBlendFactor(vk::BlendFactor::eOne)
+                             .setAlphaBlendOp(vk::BlendOp::eMax)
+                             .setColorWriteMask(vk::ColorComponentFlagBits::eR);
+        std::vector<vk::PipelineColorBlendAttachmentState> blendAttachments {
+            blendAttachment
+        };
+        if (withMask)
+            blendAttachments.push_back(maskBlend);
         auto blendState = vk::PipelineColorBlendStateCreateInfo()
                               .setLogicOpEnable(false)
-                              .setAttachments(blendAttachment);
+                              .setAttachments(blendAttachments);
 
         const bool reverseZ =
             HasFlag(mFreyaOptions->renderFlags, RenderFlags::ReverseZ);
@@ -387,6 +416,8 @@ namespace FREYA_NAMESPACE
         auto connectedVertShader =
             loadShader("Billboard/billboard_connected.vert.spv");
         auto fragShader = loadShader("Billboard/billboard.frag.spv");
+        // HDR pass only: also writes the reactive mask (attachment 2).
+        auto fragHdrShader = loadShader("Billboard/billboard_hdr.frag.spv");
 
         auto instanceBinding =
             vk::DescriptorSetLayoutBinding()
@@ -439,14 +470,15 @@ namespace FREYA_NAMESPACE
         auto                     v  = vertShader->Get();
         auto                     cv = connectedVertShader->Get();
         auto                     f  = fragShader->Get();
+        auto                     fh = fragHdrShader->Get();
         hdr.alphaDepth =
-            createPipeline(v, f, pipelineLayout, hdrPass, false, true);
+            createPipeline(v, fh, pipelineLayout, hdrPass, false, true, true);
         hdr.alphaNoDepth =
-            createPipeline(v, f, pipelineLayout, hdrPass, false, false);
+            createPipeline(v, fh, pipelineLayout, hdrPass, false, false, true);
         hdr.addDepth =
-            createPipeline(v, f, pipelineLayout, hdrPass, true, true);
+            createPipeline(v, fh, pipelineLayout, hdrPass, true, true, true);
         hdr.addNoDepth =
-            createPipeline(v, f, pipelineLayout, hdrPass, true, false);
+            createPipeline(v, fh, pipelineLayout, hdrPass, true, false, true);
         ldr.alphaDepth =
             createPipeline(v, f, pipelineLayout, ldrPass, false, true);
         ldr.alphaNoDepth =
@@ -464,13 +496,13 @@ namespace FREYA_NAMESPACE
         offscreenLdr.addNoDepth =
             createPipeline(v, f, pipelineLayout, offscreenLdrPass, true, false);
         hdrConnected.alphaDepth =
-            createPipeline(cv, f, pipelineLayout, hdrPass, false, true);
+            createPipeline(cv, fh, pipelineLayout, hdrPass, false, true, true);
         hdrConnected.alphaNoDepth =
-            createPipeline(cv, f, pipelineLayout, hdrPass, false, false);
+            createPipeline(cv, fh, pipelineLayout, hdrPass, false, false, true);
         hdrConnected.addDepth =
-            createPipeline(cv, f, pipelineLayout, hdrPass, true, true);
+            createPipeline(cv, fh, pipelineLayout, hdrPass, true, true, true);
         hdrConnected.addNoDepth =
-            createPipeline(cv, f, pipelineLayout, hdrPass, true, false);
+            createPipeline(cv, fh, pipelineLayout, hdrPass, true, false, true);
         ldrConnected.alphaDepth =
             createPipeline(cv, f, pipelineLayout, ldrPass, false, true);
         ldrConnected.alphaNoDepth =

@@ -211,8 +211,17 @@ namespace FREYA_NAMESPACE
             ViewInfo(output, VK_IMAGE_ASPECT_COLOR_BIT, inputs.outputExtent);
         params.exposureScaleTexture.image           = nullptr;
         params.exposureScaleTexture.imageView       = nullptr;
-        params.responsivePixelMaskTexture.image     = nullptr;
-        params.responsivePixelMaskTexture.imageView = nullptr;
+        // 1.0 where the pixel has no valid motion vector (translucents,
+        // billboards): XeSS then ignores its history there.
+        if (inputs.reactiveMask)
+            params.responsivePixelMaskTexture = ViewInfo(
+                inputs.reactiveMask, VK_IMAGE_ASPECT_COLOR_BIT,
+                inputs.renderExtent);
+        else
+        {
+            params.responsivePixelMaskTexture.image     = nullptr;
+            params.responsivePixelMaskTexture.imageView = nullptr;
+        }
 
         // The projection shifts the image by +jitterPixels (x right, y down),
         // and XeSS takes the same shift on both axes. Checked on screen: with
