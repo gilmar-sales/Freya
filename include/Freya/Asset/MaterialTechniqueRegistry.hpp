@@ -14,7 +14,7 @@ namespace FREYA_NAMESPACE
      * Technique 0 is always the stock deferred PBR G-buffer. Apps register
      * additional fragments (same vertex contract / attachments as
      * `DeferredCompressed/gbuffer.frag`) and assign
-     * `MaterialCreateInfo::techniqueId`. SPIR-V paths are relative to
+     * `MaterialBuilder::SetTechniqueId`. SPIR-V paths are relative to
      * `FreyaOptions::shaderRoot`. Register during `StartUp` before the first
      * deferred rebuild.
      */

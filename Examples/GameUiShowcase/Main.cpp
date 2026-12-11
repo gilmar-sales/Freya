@@ -257,7 +257,9 @@ class MainApp final : public fra::AbstractApplication
 
         mGroundMesh = FreyaExamples::CreateGroundPlane(
             *mMeshPool, 40.0f, glm::vec3(0.35f, 0.36f, 0.38f));
-        mGroundMaterial = mMaterialPool->Create({});
+        mGroundMaterial = GetMainServiceProvider()
+                              ->GetService<fra::MaterialBuilder>()
+                              ->Build();
 
         mLightService->AddLight(fra::MakeDirectionalLight(
             glm::vec3(-0.3f, -1.0f, -0.2f), glm::vec3(1.0f, 0.96f, 0.9f),

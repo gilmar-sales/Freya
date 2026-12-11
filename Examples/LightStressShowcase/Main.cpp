@@ -144,19 +144,23 @@ class MainApp final : public fra::AbstractApplication
 
         const auto ground = FreyaExamples::CreateGroundPlane(
             *mMeshPool, 44.f, glm::vec3(0.22f));
-        const auto groundMaterial = mMaterialPool->Create({
-            .albedoFactor    = { 0.25f, 0.27f, 0.30f, 1.f },
-            .roughnessFactor = 0.82f,
-        });
+        const auto groundMaterial =
+            GetMainServiceProvider()
+                ->GetService<fra::MaterialBuilder>()
+                ->SetAlbedoFactor({ 0.25f, 0.27f, 0.30f, 1.f })
+                .SetRoughnessFactor(0.82f)
+                .Build();
         AddInstance(ground, groundMaterial, glm::mat4(1.f), 1u);
 
         const auto block =
             BuildBox(*mMeshPool, { -0.8f, 0.f, -0.8f }, { 0.8f, 1.8f, 0.8f });
-        const auto    blockMaterial = mMaterialPool->Create({
-            .albedoFactor    = { 0.48f, 0.50f, 0.54f, 1.f },
-            .roughnessFactor = 0.68f,
-        });
-        std::uint32_t entityId      = 10u;
+        const auto blockMaterial =
+            GetMainServiceProvider()
+                ->GetService<fra::MaterialBuilder>()
+                ->SetAlbedoFactor({ 0.48f, 0.50f, 0.54f, 1.f })
+                .SetRoughnessFactor(0.68f)
+                .Build();
+        std::uint32_t entityId = 10u;
         for (int z = -3; z <= 3; ++z)
             for (int x = -3; x <= 3; ++x)
             {

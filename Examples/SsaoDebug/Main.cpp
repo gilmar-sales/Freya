@@ -40,11 +40,13 @@ class MainApp final : public fra::AbstractApplication
 
         mGroundMesh = FreyaExamples::CreateGroundPlane(
             *mMeshPool, 20.0f, glm::vec3(0.72f, 0.72f, 0.76f));
-        mGroundMaterial = mMaterialPool->Create({
-            .albedoFactor    = { 0.45f, 0.45f, 0.48f, 1.0f },
-            .roughnessFactor = 0.9f,
-            .metalnessFactor = 0.0f,
-        });
+        mGroundMaterial =
+            GetMainServiceProvider()
+                ->GetService<fra::MaterialBuilder>()
+                ->SetAlbedoFactor({ 0.45f, 0.45f, 0.48f, 1.0f })
+                .SetRoughnessFactor(0.9f)
+                .SetMetalnessFactor(0.0f)
+                .Build();
 
         mHelmetModel = mMeshPool->CreateModelFromFile(
             "./Resources/Models/DamagedHelmet.gltf");

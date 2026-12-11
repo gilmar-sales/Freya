@@ -22,7 +22,7 @@ Treat as **app-stable**:
 
 - `FreyaOptions` / `FreyaOptionsBuilder`
 - `FreyaExtension::WithOptions`
-- `MeshPool` / `TexturePool` / `MaterialPool` / `MaterialCreateInfo`
+- `MeshPool` / `TexturePool` / `MaterialPool` / `MaterialBuilder`
   (including `PreparedModel` with `PrepareModelFromFile` /
   `PrepareModelFromMemory` / `CommitModel`, `PrepareSkinnedModelFromFile` /
   `SkinnedImportOptions` / `CommitSkinnedModel`, `SkinnedModel` /
@@ -58,7 +58,7 @@ Treat as **app-stable**:
 - `Window::NativeWindow` (opaque `void*` = `SDL_Window*`)
 - `PostProcess` + `PostProcessBuilder` (`<Freya/Advanced.hpp>`) +
   instance `postProcess->MakeStage()` (not a static factory)
-- `MaterialTechniqueRegistry` + `MaterialCreateInfo::techniqueId`
+- `MaterialTechniqueRegistry` + `MaterialBuilder::SetTechniqueId`
   (`<Freya/Advanced.hpp>`)
 - `LightingTechniqueRegistry` (global deferred lighting fragment override;
   `<Freya/Advanced.hpp>`)

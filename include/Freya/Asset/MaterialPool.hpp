@@ -15,6 +15,7 @@
 namespace FREYA_NAMESPACE
 {
     class TexturePool;
+    class MaterialBuilder;
 
     class MaterialPool
     {
@@ -25,15 +26,14 @@ namespace FREYA_NAMESPACE
 
         ~MaterialPool();
 
+        /**
+         * @brief Creates a material from up to six texture files.
+         *
+         * Files map to albedo, normal, roughness, emissive, metalness and
+         * occlusion, in that order. Missing entries are skipped.
+         */
         MaterialHandle CreateFromTextureFiles(
             std::vector<std::string> texturesPath);
-
-        MaterialHandle Create(const MaterialCreateInfo& createInfo);
-
-        void Update(MaterialHandle id, const MaterialCreateInfo& createInfo);
-
-        [[nodiscard]] const MaterialCreateInfo& GetCreateInfo(
-            MaterialHandle id) const;
 
         /**
          * @brief Compact technique/alpha for GPU instance packing.
@@ -57,6 +57,17 @@ namespace FREYA_NAMESPACE
         void SetDebugName(MaterialHandle id, std::string_view name);
 
       private:
+        friend class MaterialBuilder;
+
+        /// Creates a material from the builder's fields.
+        MaterialHandle Create(const MaterialBuilder& builder);
+
+        /// Overwrites a live material. Returns false when the handle is stale.
+        bool Update(MaterialHandle id, const MaterialBuilder& builder);
+
+        /// Copies a live material's fields into `builder`.
+        bool Read(MaterialHandle id, MaterialBuilder& builder) const;
+
         std::unique_ptr<Impl> mImpl;
     };
 

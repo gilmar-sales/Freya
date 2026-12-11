@@ -88,19 +88,23 @@ class MainApp final : public fra::AbstractApplication
 
         const auto floor =
             FreyaExamples::CreateGroundPlane(*mMeshPool, 26.f, glm::vec3(0.2f));
-        const auto floorMat = mMaterialPool->Create({
-            .albedoFactor    = { 0.28f, 0.30f, 0.34f, 1.f },
-            .roughnessFactor = 0.7f,
-        });
+        const auto floorMat =
+            GetMainServiceProvider()
+                ->GetService<fra::MaterialBuilder>()
+                ->SetAlbedoFactor({ 0.28f, 0.30f, 0.34f, 1.f })
+                .SetRoughnessFactor(0.7f)
+                .Build();
         AddInstance(floor, floorMat,
                     glm::scale(glm::mat4(1.f), glm::vec3(1.f, 1.f, 1.f)), 1);
 
-        const auto box    = BuildBox(*mMeshPool);
-        const auto opaque = mMaterialPool->Create({
-            .albedoFactor    = { 0.8f, 0.82f, 0.86f, 1.f },
-            .roughnessFactor = 0.35f,
-            .metalnessFactor = 0.15f,
-        });
+        const auto box = BuildBox(*mMeshPool);
+        const auto opaque =
+            GetMainServiceProvider()
+                ->GetService<fra::MaterialBuilder>()
+                ->SetAlbedoFactor({ 0.8f, 0.82f, 0.86f, 1.f })
+                .SetRoughnessFactor(0.35f)
+                .SetMetalnessFactor(0.15f)
+                .Build();
         for (int x = -2; x <= 2; ++x)
         {
             auto transform =
@@ -117,16 +121,18 @@ class MainApp final : public fra::AbstractApplication
         };
         for (std::size_t i = 0; i < colors.size(); ++i)
         {
-            const auto material  = mMaterialPool->Create({
-                .albedoFactor    = { colors[i].r, colors[i].g, colors[i].b,
-                                     0.22f },
-                .roughnessFactor = 0.08f,
-                .metalnessFactor = 0.f,
-                .alphaMode       = fra::AlphaMode::Blend,
-                .transmission    = 0.88f,
-                .ior             = 1.46f,
-            });
-            auto       transform = glm::translate(
+            const auto material =
+                GetMainServiceProvider()
+                    ->GetService<fra::MaterialBuilder>()
+                    ->SetAlbedoFactor(
+                        { colors[i].r, colors[i].g, colors[i].b, 0.22f })
+                    .SetRoughnessFactor(0.08f)
+                    .SetMetalnessFactor(0.f)
+                    .SetAlphaMode(fra::AlphaMode::Blend)
+                    .SetTransmission(0.88f)
+                    .SetIor(1.46f)
+                    .Build();
+            auto transform = glm::translate(
                 glm::mat4(1.f),
                 { (static_cast<float>(i) - 1.f) * 3.1f, 1.7f, 1.2f });
             transform = glm::scale(transform, { 0.95f, 1.7f, 0.12f });

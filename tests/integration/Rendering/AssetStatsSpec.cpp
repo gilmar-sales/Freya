@@ -20,6 +20,7 @@ namespace
         bool        budgetReported    = false;
         bool        meshCounted       = false;
         bool        materialCounted   = false;
+        bool        builderCounted    = false;
         bool        pressureEdgeOnce  = false;
         bool        statsReturnToBase = false;
         std::string error;
@@ -98,11 +99,20 @@ namespace
                             3 * sizeof(std::uint32_t);
                 meshes->Destroy(mesh);
 
-                fra::MaterialCreateInfo info {};
-                const auto              material = materials->Create(info);
+                const auto material = fra::MaterialBuilder(materials).Build();
                 gResult.materialCounted =
                     materials->GetStats().live == matBase.live + 1;
                 materials->Destroy(material);
+
+                const auto built = fra::MaterialBuilder(materials)
+                                       .SetAlphaMode(fra::AlphaMode::Mask)
+                                       .SetAlphaCutoff(0.5f)
+                                       .SetDebugName("AssetStatsBuilder")
+                                       .Build();
+                gResult.builderCounted =
+                    materials->Contains(built) &&
+                    materials->GetStats().live == matBase.live + 1;
+                materials->Destroy(built);
 
                 textures->Destroy(rgba);
                 gResult.statsReturnToBase =
@@ -175,6 +185,7 @@ TEST(AssetStats, CountsBytesBudgetAndPressureEdges)
     EXPECT_TRUE(gResult.budgetReported);
     EXPECT_TRUE(gResult.meshCounted);
     EXPECT_TRUE(gResult.materialCounted);
+    EXPECT_TRUE(gResult.builderCounted);
     EXPECT_TRUE(gResult.pressureEdgeOnce);
     EXPECT_TRUE(gResult.statsReturnToBase);
 }

@@ -205,13 +205,12 @@ class MainApp final : public fra::AbstractApplication
                 if (event.key == fra::KeyCode::F10)
                 {
                     mGroundTriplanar = !mGroundTriplanar;
-                    fra::MaterialCreateInfo info =
-                        mMaterialPool->GetCreateInfo(mGroundMaterial);
-                    info.techniqueId =
-                        mGroundTriplanar
-                            ? mTriplanarTechnique
-                            : fra::MaterialTechniqueRegistry::kDefaultTechnique;
-                    mMaterialPool->Update(mGroundMaterial, info);
+                    fra::MaterialBuilder::Edit(mMaterialPool, mGroundMaterial)
+                        .SetTechniqueId(
+                            mGroundTriplanar
+                                ? mTriplanarTechnique
+                                : fra::MaterialTechniqueRegistry::kDefaultTechnique)
+                        .Apply();
                     std::cout << "Ground triplanar: "
                               << (mGroundTriplanar ? "on" : "off") << '\n';
                     updateTitle();
@@ -222,10 +221,10 @@ class MainApp final : public fra::AbstractApplication
                     mEyesUnlit      = !mEyesUnlit;
                     auto setEyeTech = [&](fra::MaterialHandle id,
                                           std::uint32_t       cellOrDefault) {
-                        auto info = mMaterialPool->GetCreateInfo(id);
-                        info.techniqueId =
-                            mEyesUnlit ? mUnlitTechnique : cellOrDefault;
-                        mMaterialPool->Update(id, info);
+                        fra::MaterialBuilder::Edit(mMaterialPool, id)
+                            .SetTechniqueId(mEyesUnlit ? mUnlitTechnique
+                                                       : cellOrDefault)
+                            .Apply();
                     };
                     setEyeTech(mEyeMaterial, mCellTechnique);
                     setEyeTech(
@@ -408,34 +407,38 @@ class MainApp final : public fra::AbstractApplication
 
         mGroundMesh = FreyaExamples::CreateGroundPlane(
             *mMeshPool, 8.0f, glm::vec3(0.72f, 0.78f, 0.55f));
-        mGroundMaterial = mMaterialPool->Create({
-            .albedo          = bodyAAlbedo,
-            .albedoFactor    = { 0.75f, 0.82f, 0.55f, 1.0f },
-            .roughnessFactor = 0.95f,
-            .metalnessFactor = 0.0f,
-        });
+        mGroundMaterial = GetMainServiceProvider()
+                              ->GetService<fra::MaterialBuilder>()
+                              ->SetAlbedo(bodyAAlbedo)
+                              .SetAlbedoFactor({ 0.75f, 0.82f, 0.55f, 1.0f })
+                              .SetRoughnessFactor(0.95f)
+                              .SetMetalnessFactor(0.0f)
+                              .Build();
 
         auto makeBodyMats =
             [&](fra::MaterialHandle& eye, fra::MaterialHandle& bodyB,
                 fra::MaterialHandle& bodyA, std::uint32_t techniqueId) {
-                eye   = mMaterialPool->Create({
-                    .albedo          = eyeAlbedo,
-                    .roughnessFactor = 1.0f,
-                    .metalnessFactor = 0.0f,
-                    .techniqueId     = techniqueId,
-                });
-                bodyB = mMaterialPool->Create({
-                    .albedo          = bodyBAlbedo,
-                    .roughnessFactor = 1.0f,
-                    .metalnessFactor = 0.0f,
-                    .techniqueId     = techniqueId,
-                });
-                bodyA = mMaterialPool->Create({
-                    .albedo          = bodyAAlbedo,
-                    .roughnessFactor = 1.0f,
-                    .metalnessFactor = 0.0f,
-                    .techniqueId     = techniqueId,
-                });
+                eye = GetMainServiceProvider()
+                          ->GetService<fra::MaterialBuilder>()
+                          ->SetAlbedo(eyeAlbedo)
+                          .SetRoughnessFactor(1.0f)
+                          .SetMetalnessFactor(0.0f)
+                          .SetTechniqueId(techniqueId)
+                          .Build();
+                bodyB = GetMainServiceProvider()
+                            ->GetService<fra::MaterialBuilder>()
+                            ->SetAlbedo(bodyBAlbedo)
+                            .SetRoughnessFactor(1.0f)
+                            .SetMetalnessFactor(0.0f)
+                            .SetTechniqueId(techniqueId)
+                            .Build();
+                bodyA = GetMainServiceProvider()
+                            ->GetService<fra::MaterialBuilder>()
+                            ->SetAlbedo(bodyAAlbedo)
+                            .SetRoughnessFactor(1.0f)
+                            .SetMetalnessFactor(0.0f)
+                            .SetTechniqueId(techniqueId)
+                            .Build();
             };
 
         makeBodyMats(mEyeMaterial, mBodyBMaterial, mBodyAMaterial,

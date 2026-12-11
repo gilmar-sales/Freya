@@ -26,6 +26,7 @@
 #include "Freya/Asset/BakedAnimation.hpp"
 #include "Freya/Asset/FontAtlas.hpp"
 #include "Freya/Asset/Material.hpp"
+#include "Freya/Asset/MaterialBuilder.hpp"
 #include "Freya/Asset/MaterialPool.hpp"
 #include "Freya/Asset/MeshPool.hpp"
 #include "Freya/Asset/Pose.hpp"

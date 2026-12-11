@@ -37,6 +37,7 @@
 #include "Freya/Asset/BoneMatrixResources.hpp"
 #include "Freya/Asset/LightingTechniqueRegistry.hpp"
 #include "Freya/Asset/MaterialDescriptorResources.hpp"
+#include "Freya/Asset/MaterialBuilder.hpp"
 #include "Freya/Asset/MaterialPool.hpp"
 #include "Freya/Asset/MaterialTechniqueRegistry.hpp"
 #include "Freya/Asset/MeshPool.hpp"
@@ -133,6 +134,12 @@ namespace FREYA_NAMESPACE
 
             services.template AddSingleton<TexturePool>();
             services.template AddSingleton<MaterialPool>();
+            // Transient: each GetService call returns a fresh builder.
+            services.template AddTransient<MaterialBuilder>(
+                [](skr::ServiceProvider& serviceProvider) {
+                    return skr::MakeArc<MaterialBuilder>(
+                        serviceProvider.GetService<MaterialPool>());
+                });
             services.template AddSingleton<MeshPool>();
 
             services.template AddScoped<LightService>();
@@ -277,6 +284,7 @@ namespace FREYA_NAMESPACE
         root.Remove<IndirectDrawSystem>();
         root.Remove<LightService>();
         root.Remove<MaterialDescriptorResources>();
+        root.Remove<MaterialBuilder>();
         root.Remove<MaterialPool>();
         root.Remove<MeshPool>();
         root.Remove<PickPass>();

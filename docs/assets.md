@@ -170,35 +170,33 @@ if (auto view = texturePool->GetView(handle))
 
 ## MaterialPool
 
+Materials are created and edited with `MaterialBuilder`. Each
+`GetService<fra::MaterialBuilder>()` call returns a fresh builder bound to the
+`MaterialPool`:
+
 ```cpp
 auto materialPool = serviceProvider->GetService<fra::MaterialPool>();
 
-fra::MaterialHandle material = materialPool->Create(fra::MaterialCreateInfo {
-    .albedo     = albedoId,
-    .normal     = normalId,
-    .roughness  = roughnessId, // or packed ORM / metallicRoughness
-    .emissive   = emissiveId,
-    .metalness  = metalnessId, // ignored when packedMetallicRoughness
-    .occlusion  = aoId,        // .r; packed ORM uses roughness.r if unset
-    .albedoFactor    = { 1.f, 1.f, 1.f, 1.f },
-    .roughnessFactor = 1.f,
-    .metalnessFactor = 1.f,
-    .emissiveFactor  = { 1.f, 1.f, 1.f },
-    .aoFactor        = 1.f,   // multiplies sampled AO into G-buffer
-    .alphaCutoff     = 0.f,   // Mask: discard when alpha < cutoff
-    .alphaMode       = fra::AlphaMode::Opaque, // Opaque | Mask | Blend
-    .clearcoat          = 0.f,    // deferred GGX clearcoat weight
-    .clearcoatRoughness = 0.03f,  // glTF-style default
-    .transmission       = 0.f,    // >0: OIT + screen-space refraction
-    .ior                = 1.5f,   // refraction bend (glass ≈ 1.5)
-    .packedMetallicRoughness = false, // G=rough, B=metal (glTF)
-    .unlit                   = false, // skip lighting (emissive only)
-    .doubleSided             = false, // G-buffer flips back-face N
-    .receiveShadows          = true,
-    .techniqueId             = 0, // opaque G-buffer technique (0 = stock PBR)
-});
+fra::MaterialHandle foliage = serviceProvider->GetService<fra::MaterialBuilder>()
+                                  ->SetAlbedo(albedoId)
+                                  .SetNormal(normalId)
+                                  .SetAlphaMode(fra::AlphaMode::Mask)
+                                  .SetAlphaCutoff(0.5f)
+                                  .SetFlags(fra::MaterialFlags::ReceiveShadow)
+                                  .SetDebugName("Foliage")
+                                  .Build();
 
-// albedo, normal, roughness, emissive, metalness, occlusion — missing slots skip.
+// Or construct one directly from a pool:
+fra::MaterialHandle other = fra::MaterialBuilder(materialPool)
+                                .SetAlbedoFactor({ 0.5f, 0.5f, 0.5f, 1.f })
+                                .Build();
+
+// Edit a live material. Apply() returns false if the handle is stale.
+fra::MaterialBuilder::Edit(materialPool, foliage)
+    .SetTechniqueId(techniqueId)
+    .Apply();
+
+// Missing texture slots use white or black fallbacks.
 fra::MaterialHandle fromFiles = materialPool->CreateFromTextureFiles({
     "./Resources/Textures/albedo.png",
     "./Resources/Textures/normal.png",
@@ -207,9 +205,15 @@ fra::MaterialHandle fromFiles = materialPool->CreateFromTextureFiles({
     "./Resources/Textures/metalness.png",
     "./Resources/Textures/ao.png",
 });
-
-materialPool->Update(material, updatedCreateInfo);
 ```
+
+The setters cover the material fields: texture slots (`SetAlbedo`, `SetNormal`,
+`SetRoughness`, `SetEmissive`, `SetMetalness`, `SetOcclusion`), factors
+(`SetAlbedoFactor`, `SetRoughnessFactor`, `SetMetalnessFactor`,
+`SetEmissiveFactor`, `SetAoFactor`), coverage and optics (`SetAlphaMode`,
+`SetAlphaCutoff`, `SetClearcoat`, `SetClearcoatRoughness`, `SetTransmission`,
+`SetIor`), `SetFlags` (PackedMR, Unlit, DoubleSided, ReceiveShadow),
+`SetTechniqueId` and `SetDebugName`.
 
 `AlphaMode::Opaque` / `Mask` stay in the deferred MDI camera cull. `Mask`
 uses `alphaCutoff` cutout in the G-buffer **and** in the shadow pass
@@ -303,7 +307,7 @@ GPU memory, and the engine decides what to destroy.
 |-----|----------|
 | `TexturePool::Create*`, `Destroy`, `Contains`, `GetStats`, `GetStagingBytes`, `GetGpuMemoryBudget` | Any thread. Table access is under the pool's lock. |
 | `TexturePool::UploadMip`, `UploadMipAsync`, `UploadTicket::Status` / `Wait` | Any thread. Uploads are serialized by an upload mutex. `Wait` blocks only on the GPU fence. |
-| `MaterialPool::Create`, `Destroy`, `GetCreateInfo`, `GetStats` | Any thread. Table access is under the pool's lock. The returned reference is valid until the next mutation. |
+| `MaterialBuilder::Build`, `Edit`, `Apply`, `MaterialPool::Destroy`, `GetDrawInfo`, `GetStats` | Any thread. Table access is under the pool's lock. |
 | `MeshPool::CreateMesh`, `Destroy`, `GetMesh`, `GetStats` | Table access is under the pool's lock. Creation uploads through the transfer queue, so call it from the GPU thread. |
 | `MeshPool::PrepareModelFromFile`, `PrepareModelFromMemory` | Any thread. Reads only the file or bytes and builds CPU data. |
 | `PrepareSkinnedModelFromFile`, `PreparedSkinnedModel::Description` | Any thread. Free function, CPU only. Reads the file and builds the rig and vertex data. |

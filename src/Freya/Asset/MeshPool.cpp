@@ -3,6 +3,7 @@
 #include "Freya/Asset/AssimpImport.hpp"
 #include "Freya/Asset/SkinnedModelImportImpl.hpp"
 
+#include "Freya/Asset/MaterialBuilder.hpp"
 #include "Freya/Asset/MaterialPool.hpp"
 #include "Freya/Asset/MeshLod.hpp"
 #include "Freya/Asset/MeshPoolGpu.hpp"
@@ -636,26 +637,41 @@ namespace FREYA_NAMESPACE
             const std::string&                              directory,
             std::unordered_map<std::string, TextureHandle>& cache)
         {
-            MaterialCreateInfo info {};
-            info.metalnessFactor = 0.f;
+            // Values the mapping below reads back are kept as locals; the
+            // rest go straight into the builder at the end.
+            std::optional<TextureHandle> albedo;
+            std::optional<TextureHandle> roughness;
+            std::optional<TextureHandle> metalness;
+            MaterialFlags                flags = MaterialFlags::ReceiveShadow;
+            AlphaMode                    alphaMode = AlphaMode::Opaque;
+            float                        metalnessFactor = 0.f;
+            float                        aoFactor        = 1.f;
+            float                        alphaCutoff     = 0.f;
+            float                        clearcoat       = 0.f;
+            float                        clearcoatRoughness = 0.03f;
+            float                        transmission       = 0.f;
+            float                        ior                = 1.5f;
+            glm::vec4                    albedoFactor { 1.f, 1.f, 1.f, 1.f };
+            float                        roughnessFactor = 1.f;
+            glm::vec3                    emissiveFactor { 1.f, 1.f, 1.f };
 
-            info.albedo = loadFirstTexture(
-                mat, scene, directory,
-                { aiTextureType_BASE_COLOR, aiTextureType_DIFFUSE }, cache);
-            info.normal = loadFirstTexture(
+            const auto normal = loadFirstTexture(
                 mat, scene, directory,
                 { aiTextureType_NORMALS, aiTextureType_NORMAL_CAMERA,
                   aiTextureType_HEIGHT },
                 cache);
-            info.emissive = loadFirstTexture(
+            const auto emissive = loadFirstTexture(
                 mat, scene, directory,
                 { aiTextureType_EMISSIVE, aiTextureType_EMISSION_COLOR },
                 cache);
-            info.occlusion = loadFirstTexture(
+            const auto occlusion = loadFirstTexture(
                 mat, scene, directory,
                 { aiTextureType_AMBIENT_OCCLUSION, aiTextureType_LIGHTMAP,
                   aiTextureType_AMBIENT },
                 cache);
+            albedo = loadFirstTexture(
+                mat, scene, directory,
+                { aiTextureType_BASE_COLOR, aiTextureType_DIFFUSE }, cache);
 
             aiString metalPath;
             aiString roughPath;
@@ -690,28 +706,27 @@ namespace FREYA_NAMESPACE
                                         normalizeSlashes(roughPath.C_Str());
             if (packedTex)
             {
-                SetFlag(info.flags, MaterialFlags::PackedMR, true);
-                info.roughness = packedTex;
+                SetFlag(flags, MaterialFlags::PackedMR, true);
+                roughness = packedTex;
             }
             else if (samePacked || (metalTex && !roughTex))
             {
-                SetFlag(info.flags, MaterialFlags::PackedMR, true);
-                info.roughness = metalTex ? metalTex : roughTex;
+                SetFlag(flags, MaterialFlags::PackedMR, true);
+                roughness = metalTex ? metalTex : roughTex;
             }
             else
             {
-                info.roughness = roughTex;
-                info.metalness = metalTex;
+                roughness = roughTex;
+                metalness = metalTex;
             }
 
-            if (info.occlusion && info.roughness &&
-                *info.occlusion == *info.roughness)
-                SetFlag(info.flags, MaterialFlags::PackedMR, true);
+            if (occlusion && roughness && *occlusion == *roughness)
+                SetFlag(flags, MaterialFlags::PackedMR, true);
 
-            if (!info.albedo)
+            if (!albedo)
             {
-                info.albedo = loadFirstTexture(
-                    mat, scene, directory, { aiTextureType_OPACITY }, cache);
+                albedo = loadFirstTexture(mat, scene, directory,
+                                          { aiTextureType_OPACITY }, cache);
             }
 
             aiColor4D base(1.f, 1.f, 1.f, 1.f);
@@ -721,85 +736,107 @@ namespace FREYA_NAMESPACE
                 if (mat->Get(AI_MATKEY_COLOR_DIFFUSE, diffuse) == AI_SUCCESS)
                     base = aiColor4D(diffuse.r, diffuse.g, diffuse.b, 1.f);
             }
-            info.albedoFactor = glm::vec4(base.r, base.g, base.b, base.a);
+            albedoFactor = glm::vec4(base.r, base.g, base.b, base.a);
 
             float metallic = 0.f;
             if (mat->Get(AI_MATKEY_METALLIC_FACTOR, metallic) == AI_SUCCESS)
-                info.metalnessFactor = metallic;
+                metalnessFactor = metallic;
 
-            float roughness = 1.f;
-            if (mat->Get(AI_MATKEY_ROUGHNESS_FACTOR, roughness) == AI_SUCCESS)
-                info.roughnessFactor = roughness;
+            float roughnessValue = 1.f;
+            if (mat->Get(AI_MATKEY_ROUGHNESS_FACTOR, roughnessValue) ==
+                AI_SUCCESS)
+                roughnessFactor = roughnessValue;
 
-            aiColor3D emissive(1.f, 1.f, 1.f);
-            if (mat->Get(AI_MATKEY_COLOR_EMISSIVE, emissive) == AI_SUCCESS)
-                info.emissiveFactor = { emissive.r, emissive.g, emissive.b };
+            aiColor3D emissiveColor(1.f, 1.f, 1.f);
+            if (mat->Get(AI_MATKEY_COLOR_EMISSIVE, emissiveColor) == AI_SUCCESS)
+                emissiveFactor = { emissiveColor.r, emissiveColor.g,
+                                   emissiveColor.b };
 
             float emissiveIntensity = 1.f;
             if (mat->Get(AI_MATKEY_EMISSIVE_INTENSITY, emissiveIntensity) ==
                 AI_SUCCESS)
-                info.emissiveFactor *= emissiveIntensity;
+                emissiveFactor *= emissiveIntensity;
 
             float aoStrength = 1.f;
             if (mat->Get(AI_MATKEY_GLTF_TEXTURE_STRENGTH(
                              aiTextureType_AMBIENT_OCCLUSION, 0),
                          aoStrength) == AI_SUCCESS)
-                info.aoFactor = aoStrength;
+                aoFactor = aoStrength;
 
             float opacity = 1.f;
             mat->Get(AI_MATKEY_OPACITY, opacity);
-            info.albedoFactor.a *= opacity;
+            albedoFactor.a *= opacity;
 
-            aiString alphaMode;
-            if (mat->Get(AI_MATKEY_GLTF_ALPHAMODE, alphaMode) == AI_SUCCESS)
+            aiString alphaModeName;
+            if (mat->Get(AI_MATKEY_GLTF_ALPHAMODE, alphaModeName) == AI_SUCCESS)
             {
-                const std::string mode = alphaMode.C_Str();
+                const std::string mode = alphaModeName.C_Str();
                 if (mode == "MASK")
-                    info.alphaMode = AlphaMode::Mask;
+                    alphaMode = AlphaMode::Mask;
                 else if (mode == "BLEND")
-                    info.alphaMode = AlphaMode::Blend;
+                    alphaMode = AlphaMode::Blend;
             }
-            else if (info.albedoFactor.a < 0.99f)
+            else if (albedoFactor.a < 0.99f)
             {
-                info.alphaMode = AlphaMode::Blend;
+                alphaMode = AlphaMode::Blend;
             }
 
-            float cutoff = 0.5f;
-            if (mat->Get(AI_MATKEY_GLTF_ALPHACUTOFF, cutoff) == AI_SUCCESS)
-                info.alphaCutoff = cutoff;
-            else if (info.alphaMode == AlphaMode::Mask)
-                info.alphaCutoff = 0.5f;
+            float cutoffValue = 0.5f;
+            if (mat->Get(AI_MATKEY_GLTF_ALPHACUTOFF, cutoffValue) == AI_SUCCESS)
+                alphaCutoff = cutoffValue;
+            else if (alphaMode == AlphaMode::Mask)
+                alphaCutoff = 0.5f;
 
             int twoSided = 0;
             if (mat->Get(AI_MATKEY_TWOSIDED, twoSided) == AI_SUCCESS)
-                SetFlag(info.flags, MaterialFlags::DoubleSided, twoSided != 0);
+                SetFlag(flags, MaterialFlags::DoubleSided, twoSided != 0);
 
             int shading = 0;
             if (mat->Get(AI_MATKEY_SHADING_MODEL, shading) == AI_SUCCESS)
-                SetFlag(info.flags, MaterialFlags::Unlit,
+                SetFlag(flags, MaterialFlags::Unlit,
                         shading == aiShadingMode_Unlit);
 
-            float clearcoat = 0.f;
-            if (mat->Get(AI_MATKEY_CLEARCOAT_FACTOR, clearcoat) == AI_SUCCESS)
-                info.clearcoat = clearcoat;
+            float clearcoatValue = 0.f;
+            if (mat->Get(AI_MATKEY_CLEARCOAT_FACTOR, clearcoatValue) ==
+                AI_SUCCESS)
+                clearcoat = clearcoatValue;
             float coatRough = 0.03f;
             if (mat->Get(AI_MATKEY_CLEARCOAT_ROUGHNESS_FACTOR, coatRough) ==
                 AI_SUCCESS)
-                info.clearcoatRoughness = coatRough;
+                clearcoatRoughness = coatRough;
 
-            float transmission = 0.f;
-            if (mat->Get(AI_MATKEY_TRANSMISSION_FACTOR, transmission) ==
+            float transmissionValue = 0.f;
+            if (mat->Get(AI_MATKEY_TRANSMISSION_FACTOR, transmissionValue) ==
                 AI_SUCCESS)
             {
-                info.transmission = transmission;
-                if (transmission > 1e-3f && info.alphaMode == AlphaMode::Opaque)
-                    info.alphaMode = AlphaMode::Blend;
+                transmission = transmissionValue;
+                if (transmission > 1e-3f && alphaMode == AlphaMode::Opaque)
+                    alphaMode = AlphaMode::Blend;
             }
-            float ior = 1.5f;
-            if (mat->Get(AI_MATKEY_REFRACTI, ior) == AI_SUCCESS)
-                info.ior = ior;
+            float iorValue = 1.5f;
+            if (mat->Get(AI_MATKEY_REFRACTI, iorValue) == AI_SUCCESS)
+                ior = iorValue;
 
-            return materialPool->Create(info);
+            return MaterialBuilder(materialPool)
+                .SetAlbedo(albedo)
+                .SetNormal(normal)
+                .SetRoughness(roughness)
+                .SetEmissive(emissive)
+                .SetMetalness(metalness)
+                .SetOcclusion(occlusion)
+                .SetAlbedoFactor(albedoFactor)
+                .SetRoughnessFactor(roughnessFactor)
+                .SetMetalnessFactor(metalnessFactor)
+                .SetEmissiveFactor(emissiveFactor)
+                .SetAoFactor(aoFactor)
+                .SetAlphaCutoff(alphaCutoff)
+                .SetAlphaMode(alphaMode)
+                .SetClearcoat(clearcoat)
+                .SetClearcoatRoughness(clearcoatRoughness)
+                .SetTransmission(transmission)
+                .SetIor(ior)
+                .SetFlags(flags)
+                .Build();
         }
 
         std::vector<MaterialHandle> importAllMaterials(

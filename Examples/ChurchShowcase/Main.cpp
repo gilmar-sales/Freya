@@ -223,17 +223,20 @@ class MainApp final : public fra::AbstractApplication
     // ── Materials ─────────────────────────────────────────────────────────
     void buildMaterials()
     {
-        mStoneMat = mMaterialPool->Create({
-            .albedoFactor    = { 0.76f, 0.70f, 0.60f, 1.f },
-            .roughnessFactor = 0.88f,
-            .metalnessFactor = 0.f,
-        });
+        mStoneMat = GetMainServiceProvider()
+                        ->GetService<fra::MaterialBuilder>()
+                        ->SetAlbedoFactor({ 0.76f, 0.70f, 0.60f, 1.f })
+                        .SetRoughnessFactor(0.88f)
+                        .SetMetalnessFactor(0.f)
+                        .Build();
 
-        mDarkStoneMat = mMaterialPool->Create({
-            .albedoFactor    = { 0.40f, 0.35f, 0.28f, 1.f },
-            .roughnessFactor = 0.82f,
-            .metalnessFactor = 0.f,
-        });
+        mDarkStoneMat =
+            GetMainServiceProvider()
+                ->GetService<fra::MaterialBuilder>()
+                ->SetAlbedoFactor({ 0.40f, 0.35f, 0.28f, 1.f })
+                .SetRoughnessFactor(0.82f)
+                .SetMetalnessFactor(0.f)
+                .Build();
 
         // Amber / blue / crimson / emerald stained glass
         const std::array<glm::vec4, 4> tints { {
@@ -244,17 +247,19 @@ class MainApp final : public fra::AbstractApplication
         } };
         for (std::size_t i = 0; i < 4; ++i)
         {
-            mGlassMat[i] = mMaterialPool->Create({
-                .albedoFactor    = tints[i],
-                .roughnessFactor = 0.03f,
-                .metalnessFactor = 0.f,
-                .emissiveFactor  = glm::vec3(tints[i]) * 0.4f,
-                .alphaMode       = fra::AlphaMode::Blend,
-                .transmission    = 0.88f,
-                .ior             = 1.52f,
-                .flags           = fra::MaterialFlags::DoubleSided |
-                                   fra::MaterialFlags::ReceiveShadow,
-            });
+            mGlassMat[i] =
+                GetMainServiceProvider()
+                    ->GetService<fra::MaterialBuilder>()
+                    ->SetAlbedoFactor(tints[i])
+                    .SetRoughnessFactor(0.03f)
+                    .SetMetalnessFactor(0.f)
+                    .SetEmissiveFactor(glm::vec3(tints[i]) * 0.4f)
+                    .SetAlphaMode(fra::AlphaMode::Blend)
+                    .SetTransmission(0.88f)
+                    .SetIor(1.52f)
+                    .SetFlags(fra::MaterialFlags::DoubleSided |
+                              fra::MaterialFlags::ReceiveShadow)
+                    .Build();
         }
     }
 

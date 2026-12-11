@@ -1,6 +1,7 @@
 #include "Freya/Asset/MaterialPool.hpp"
 
 #include "Freya/Asset/GpuScene.hpp"
+#include "Freya/Asset/MaterialBuilder.hpp"
 #include "Freya/Asset/MaterialDescriptorResources.hpp"
 #include "Freya/Asset/TexturePool.hpp"
 #include "Freya/Containers/SlotMap.hpp" // src/Freya/Containers (internal)
@@ -14,6 +15,13 @@ namespace FREYA_NAMESPACE
 {
     struct MaterialPool::Impl
     {
+        // CPU-side record of one live material.
+        struct Record
+        {
+            MaterialBuilder::Data data;
+            std::string           debugName; ///< CPU-only, used in log output
+        };
+
         skr::Arc<MaterialDescriptorResources> materialsRes;
         skr::Arc<TexturePool>                 texturePool;
         skr::Arc<Device>                      device;
@@ -23,7 +31,7 @@ namespace FREYA_NAMESPACE
         // texture pool's lock, never after it.
         mutable SpinLock lock;
         // Slot index is the GPU material index (MaterialGPU::materialId).
-        SlotMap<Material, MaterialHandle> materials {
+        SlotMap<Record, MaterialHandle> materials {
             "MaterialPool: material slots exhausted", kMaxMaterialSets
         };
         // Released slots wait here until the device retires draws that may
@@ -38,8 +46,8 @@ namespace FREYA_NAMESPACE
             });
         }
 
-        void writeBindlessMaterial(std::uint32_t             index,
-                                   const MaterialCreateInfo& info);
+        void writeBindlessMaterial(std::uint32_t                index,
+                                   const MaterialBuilder::Data& info);
     };
 
     MaterialPool::MaterialPool(
@@ -62,7 +70,7 @@ namespace FREYA_NAMESPACE
         if (!mImpl || !mImpl->materialsRes)
             return;
 
-        mImpl->materials.ForEach([&](MaterialHandle handle, Material&) {
+        mImpl->materials.ForEach([&](MaterialHandle handle, Impl::Record&) {
             mImpl->materialsRes->WriteMaterial(handle.Index(), MaterialGPU {});
         });
     }
@@ -70,28 +78,29 @@ namespace FREYA_NAMESPACE
     MaterialHandle MaterialPool::CreateFromTextureFiles(
         std::vector<std::string> texturesPath)
     {
-        auto&              i = *mImpl;
-        MaterialCreateInfo info {};
+        auto&           i = *mImpl;
+        MaterialBuilder builder { skr::Arc<MaterialPool> {} };
+        auto&           data = builder.mData;
         if (!texturesPath.empty())
-            info.albedo = i.texturePool->CreateTextureFromFile(texturesPath[0]);
+            data.albedo = i.texturePool->CreateTextureFromFile(texturesPath[0]);
         if (texturesPath.size() > 1)
-            info.normal = i.texturePool->CreateTextureFromFile(texturesPath[1]);
+            data.normal = i.texturePool->CreateTextureFromFile(texturesPath[1]);
         if (texturesPath.size() > 2)
-            info.roughness =
+            data.roughness =
                 i.texturePool->CreateTextureFromFile(texturesPath[2]);
         if (texturesPath.size() > 3)
-            info.emissive =
+            data.emissive =
                 i.texturePool->CreateTextureFromFile(texturesPath[3]);
         if (texturesPath.size() > 4)
-            info.metalness =
+            data.metalness =
                 i.texturePool->CreateTextureFromFile(texturesPath[4]);
         if (texturesPath.size() > 5)
-            info.occlusion =
+            data.occlusion =
                 i.texturePool->CreateTextureFromFile(texturesPath[5]);
-        return Create(info);
+        return Create(builder);
     }
 
-    MaterialHandle MaterialPool::Create(const MaterialCreateInfo& createInfo)
+    MaterialHandle MaterialPool::Create(const MaterialBuilder& builder)
     {
         auto& i = *mImpl;
 
@@ -99,43 +108,51 @@ namespace FREYA_NAMESPACE
         {
             SpinLockGuard guard(i.lock);
             i.reclaimSlots();
-            handle = i.materials.Insert(Material { .createInfo = createInfo });
-            i.writeBindlessMaterial(handle.Index(), createInfo);
+            handle = i.materials.Insert(
+                Impl::Record { .data = builder.mData });
+            i.writeBindlessMaterial(handle.Index(), builder.mData);
         }
 
         i.logger->LogTrace("MaterialPool::Create id={}", handle.Index());
         return handle;
     }
 
-    void MaterialPool::Update(MaterialHandle            id,
-                              const MaterialCreateInfo& createInfo)
+    bool MaterialPool::Update(const MaterialHandle        id,
+                              const MaterialBuilder& builder)
     {
         auto&         i = *mImpl;
         SpinLockGuard guard(i.lock);
-        auto*         material = i.materials.Find(id);
-        if (material == nullptr)
-            return;
+        auto*         record = i.materials.Find(id);
+        if (record == nullptr)
+            return false;
 
-        material->createInfo = createInfo;
-        i.writeBindlessMaterial(id.Index(), createInfo);
+        record->data = builder.mData;
+        i.writeBindlessMaterial(id.Index(), builder.mData);
+        return true;
     }
 
-    const MaterialCreateInfo& MaterialPool::GetCreateInfo(
-        MaterialHandle id) const
+    bool MaterialPool::Read(const MaterialHandle id,
+                            MaterialBuilder&     builder) const
     {
-        static const MaterialCreateInfo kEmpty {};
-        SpinLockGuard                   guard(mImpl->lock);
-        const auto*                     material = mImpl->materials.Find(id);
-        // The reference stays valid only until the next pool mutation.
-        return material != nullptr ? material->createInfo : kEmpty;
+        SpinLockGuard guard(mImpl->lock);
+        const auto*   record = mImpl->materials.Find(id);
+        if (record == nullptr)
+            return false;
+
+        builder.mData     = record->data;
+        builder.mDebugName = record->debugName;
+        return true;
     }
 
     MaterialDrawInfo MaterialPool::GetDrawInfo(MaterialHandle id) const
     {
-        const auto&      info = GetCreateInfo(id);
+        SpinLockGuard guard(mImpl->lock);
         MaterialDrawInfo draw {};
-        draw.techniqueId = info.techniqueId;
-        draw.alphaMode   = info.alphaMode;
+        if (const auto* record = mImpl->materials.Find(id))
+        {
+            draw.techniqueId = record->data.techniqueId;
+            draw.alphaMode   = record->data.alphaMode;
+        }
         return draw;
     }
 
@@ -162,7 +179,7 @@ namespace FREYA_NAMESPACE
             if (!i.materials.Contains(id))
                 return;
 
-            i.writeBindlessMaterial(id.Index(), MaterialCreateInfo {});
+            i.writeBindlessMaterial(id.Index(), MaterialBuilder::Data {});
             i.materials.Release(id);
         }
 
@@ -180,12 +197,12 @@ namespace FREYA_NAMESPACE
     {
         auto&         i = *mImpl;
         SpinLockGuard guard(i.lock);
-        if (auto* material = i.materials.Find(id))
-            material->debugName.assign(name);
+        if (auto* record = i.materials.Find(id))
+            record->debugName.assign(name);
     }
 
     void MaterialPool::Impl::writeBindlessMaterial(
-        const std::uint32_t index, const MaterialCreateInfo& info)
+        const std::uint32_t index, const MaterialBuilder::Data& info)
     {
         auto resolveIndex = [&](const std::optional<TextureHandle>& textureId,
                                 const std::uint32_t fallback) -> std::uint32_t {

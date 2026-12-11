@@ -1,0 +1,262 @@
+#pragma once
+
+#include "Freya/Asset/AssetFlags.hpp"
+#include "Freya/Asset/Material.hpp"
+#include "Freya/Asset/MaterialPool.hpp"
+#include "Freya/Scene/AssetHandle.hpp"
+
+#include <Skirnir/Skirnir.hpp>
+
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+
+#include <glm/glm.hpp>
+
+namespace FREYA_NAMESPACE
+{
+    /**
+     * @brief Fluent builder for materials in a MaterialPool.
+     *
+     * Unset fields keep their defaults. Texture slots left unset use white
+     * or black fallbacks.
+     *
+     * - Build() creates a new material and returns its handle.
+     * - Edit() starts from a live material, and Apply() writes the changes
+     *   back to it.
+     *
+     * The builder can be reused for further Build() calls.
+     *
+     * @code
+     * auto foliage = fra::MaterialBuilder(materialPool)
+     *                    .SetAlbedo(albedoId)
+     *                    .SetNormal(normalId)
+     *                    .SetAlphaMode(fra::AlphaMode::Mask)
+     *                    .SetAlphaCutoff(0.5f)
+     *                    .SetDebugName("Foliage")
+     *                    .Build();
+     *
+     * fra::MaterialBuilder::Edit(materialPool, foliage)
+     *     .SetTechniqueId(techniqueId)
+     *     .Apply();
+     * @endcode
+     */
+    class MaterialBuilder
+    {
+      public:
+        /**
+         * @brief Constructs a builder with default material fields.
+         * @param pool Pool that receives the material
+         */
+        explicit MaterialBuilder(skr::Arc<MaterialPool> pool);
+
+        /**
+         * @brief Starts from an existing material's fields.
+         *
+         * If `material` is stale, the builder keeps the defaults and Apply()
+         * returns false.
+         * @param pool     Pool that owns the material
+         * @param material Live material to copy
+         * @return Builder targeting `material`
+         */
+        [[nodiscard]] static MaterialBuilder Edit(skr::Arc<MaterialPool> pool,
+                                                  MaterialHandle material);
+
+        /// @name Textures
+        /// @{
+        MaterialBuilder& SetAlbedo(std::optional<TextureHandle> texture)
+        {
+            mData.albedo = texture;
+            return *this;
+        }
+
+        MaterialBuilder& SetNormal(std::optional<TextureHandle> texture)
+        {
+            mData.normal = texture;
+            return *this;
+        }
+
+        MaterialBuilder& SetRoughness(std::optional<TextureHandle> texture)
+        {
+            mData.roughness = texture;
+            return *this;
+        }
+
+        MaterialBuilder& SetEmissive(std::optional<TextureHandle> texture)
+        {
+            mData.emissive = texture;
+            return *this;
+        }
+
+        MaterialBuilder& SetMetalness(std::optional<TextureHandle> texture)
+        {
+            mData.metalness = texture;
+            return *this;
+        }
+
+        /// Ambient occlusion, sampled as .r.
+        MaterialBuilder& SetOcclusion(std::optional<TextureHandle> texture)
+        {
+            mData.occlusion = texture;
+            return *this;
+        }
+        /// @}
+
+        /// @name Factors (multiply the sampled values)
+        /// @{
+        MaterialBuilder& SetAlbedoFactor(const glm::vec4& factor)
+        {
+            mData.albedoFactor = factor;
+            return *this;
+        }
+
+        MaterialBuilder& SetRoughnessFactor(float factor)
+        {
+            mData.roughnessFactor = factor;
+            return *this;
+        }
+
+        MaterialBuilder& SetMetalnessFactor(float factor)
+        {
+            mData.metalnessFactor = factor;
+            return *this;
+        }
+
+        MaterialBuilder& SetEmissiveFactor(const glm::vec3& factor)
+        {
+            mData.emissiveFactor = factor;
+            return *this;
+        }
+
+        /// Constant AO written to the G-buffer.
+        MaterialBuilder& SetAoFactor(float factor)
+        {
+            mData.aoFactor = factor;
+            return *this;
+        }
+        /// @}
+
+        /// @name Coverage and optics
+        /// @{
+        /// Mask discard threshold; ignored unless the mode is Mask.
+        MaterialBuilder& SetAlphaCutoff(float cutoff)
+        {
+            mData.alphaCutoff = cutoff;
+            return *this;
+        }
+
+        MaterialBuilder& SetAlphaMode(AlphaMode mode)
+        {
+            mData.alphaMode = mode;
+            return *this;
+        }
+
+        MaterialBuilder& SetClearcoat(float weight)
+        {
+            mData.clearcoat = weight;
+            return *this;
+        }
+
+        MaterialBuilder& SetClearcoatRoughness(float roughness)
+        {
+            mData.clearcoatRoughness = roughness;
+            return *this;
+        }
+
+        /// Above zero enables OIT and screen-space refraction.
+        MaterialBuilder& SetTransmission(float transmission)
+        {
+            mData.transmission = transmission;
+            return *this;
+        }
+
+        /// Index of refraction; ignored when transmission is 0.
+        MaterialBuilder& SetIor(float ior)
+        {
+            mData.ior = ior;
+            return *this;
+        }
+        /// @}
+
+        /// @name Flags and technique
+        /// @{
+        /// Replaces the whole MaterialFlags set (PackedMR, Unlit,
+        /// DoubleSided, ReceiveShadow).
+        MaterialBuilder& SetFlags(MaterialFlags flags)
+        {
+            mData.flags = flags;
+            return *this;
+        }
+
+        /// Opaque G-buffer technique (see MaterialTechniqueRegistry; 0 is
+        /// the stock PBR path).
+        MaterialBuilder& SetTechniqueId(std::uint32_t techniqueId)
+        {
+            mData.techniqueId = techniqueId;
+            return *this;
+        }
+        /// @}
+
+        /**
+         * @brief Sets a diagnostic name shown in log output.
+         *
+         * Applied by Build() and Apply(). An empty name leaves the material's
+         * name unchanged on Apply() and unnamed on Build().
+         * @param name Name for the material
+         * @return Reference to this for chaining
+         */
+        MaterialBuilder& SetDebugName(std::string_view name)
+        {
+            mDebugName = std::string(name);
+            return *this;
+        }
+
+        /**
+         * @brief Creates a new material from the current fields.
+         * @return Handle of the new material
+         */
+        [[nodiscard]] MaterialHandle Build();
+
+        /**
+         * @brief Writes the current fields to the material given to Edit().
+         * @return false when the builder has no target or the material is
+         *         stale; nothing is written in that case
+         */
+        bool Apply();
+
+      private:
+        friend class MaterialPool;
+
+        /// Material fields. The pool stores and reads these.
+        struct Data
+        {
+            std::optional<TextureHandle> albedo;
+            std::optional<TextureHandle> normal;
+            std::optional<TextureHandle> roughness;
+            std::optional<TextureHandle> emissive;
+            std::optional<TextureHandle> metalness;
+            std::optional<TextureHandle> occlusion;
+
+            glm::vec4     albedoFactor { 1.f, 1.f, 1.f, 1.f };
+            float         roughnessFactor    = 1.f;
+            float         metalnessFactor    = 1.f;
+            glm::vec3     emissiveFactor { 1.f, 1.f, 1.f };
+            float         aoFactor           = 1.f;
+            float         alphaCutoff        = 0.f;
+            AlphaMode     alphaMode          = AlphaMode::Opaque;
+            float         clearcoat          = 0.f;
+            float         clearcoatRoughness = 0.03f;
+            float         transmission       = 0.f;
+            float         ior                = 1.5f;
+            MaterialFlags flags              = MaterialFlags::ReceiveShadow;
+            std::uint32_t techniqueId        = 0;
+        };
+
+        skr::Arc<MaterialPool>       mPool; ///< Pool that receives the material
+        Data                         mData {};
+        std::string                  mDebugName;
+        std::optional<MaterialHandle> mTarget; ///< Set by Edit()
+    };
+
+} // namespace FREYA_NAMESPACE

@@ -26,82 +26,14 @@ namespace FREYA_NAMESPACE
     };
 
     /**
-     * @brief Parameters for creating or updating a material.
-     *
-     * Empty texture optionals use white/black fallbacks (current look).
-     * Identity factors (defaults) leave sampled values unchanged.
-     *
-     * @param albedo           Albedo texture ID (optional)
-     * @param normal           Normal map texture ID (optional)
-     * @param roughness        Roughness map texture ID (optional)
-     * @param emissive         Emissive texture ID (optional)
-     * @param metalness        Metalness map texture ID (optional)
-     * @param occlusion        AO map texture ID (optional, sampled as .r)
-     * @param flags            MaterialFlags (PackedMR, Unlit, DoubleSided,
-     *                         ReceiveShadow)
-     * @param albedoFactor     Multiplies sampled albedo (default white);
-     *                         .a multiplies albedo alpha for Mask/Blend
-     * @param roughnessFactor  Multiplies sampled roughness (default 1)
-     * @param metalnessFactor  Multiplies sampled metalness (default 1;
-     *                         black metalness fallback → 0)
-     * @param emissiveFactor   Multiplies sampled emissive (default white)
-     * @param aoFactor         Constant AO written to G-buffer (default 1);
-     *                         coated materials store coat roughness in
-     *                         PBR.b instead
-     * @param alphaCutoff      Mask discard threshold (albedo.a * factor.a);
-     *                         ignored when alphaMode is not Mask
-     * @param alphaMode        Opaque, Mask (cutout), or Blend (WBOIT)
-     * @param clearcoat        Clearcoat weight 0–1 (deferred GGX layer)
-     * @param clearcoatRoughness Clearcoat GGX roughness (glTF default ~0.03)
-     * @param transmission     0–1 light transmitted through the surface
-     *                         (WBOIT + screen-space refraction when >0)
-     * @param ior              Index of refraction for refraction bend
-     *                         (glTF default 1.5; ignored if transmission=0)
-     * @param techniqueId      Opaque G-buffer technique
-     *                         (`MaterialTechniqueRegistry`; 0 = stock PBR)
-     */
-    struct MaterialCreateInfo
-    {
-        std::optional<TextureHandle> albedo;
-        std::optional<TextureHandle> normal;
-        std::optional<TextureHandle> roughness;
-        std::optional<TextureHandle> emissive;
-        std::optional<TextureHandle> metalness;
-        std::optional<TextureHandle> occlusion;
-
-        glm::vec4     albedoFactor { 1.f, 1.f, 1.f, 1.f };
-        float         roughnessFactor = 1.f;
-        float         metalnessFactor = 1.f;
-        glm::vec3     emissiveFactor { 1.f, 1.f, 1.f };
-        float         aoFactor           = 1.f;
-        float         alphaCutoff        = 0.f;
-        AlphaMode     alphaMode          = AlphaMode::Opaque;
-        float         clearcoat          = 0.f;
-        float         clearcoatRoughness = 0.03f;
-        float         transmission       = 0.f;
-        float         ior                = 1.5f;
-        MaterialFlags flags              = MaterialFlags::ReceiveShadow;
-        std::uint32_t techniqueId        = 0;
-    };
-
-    /**
      * @brief Hot draw metadata (technique + coverage) for scene upload.
      *
-     * Avoids walking the full MaterialCreateInfo on the instance upload path.
+     * Avoids copying the full material on the instance upload path.
      */
     struct MaterialDrawInfo
     {
         std::uint32_t techniqueId = 0;
         AlphaMode     alphaMode   = AlphaMode::Opaque;
-    };
-
-    /**
-     * @brief CPU material record. GPU state lives in the bindless table.
-     */
-    struct Material
-    {
-        MaterialCreateInfo createInfo;
-        std::string        debugName; ///< CPU-only, used in log output
     };
 
 } // namespace FREYA_NAMESPACE

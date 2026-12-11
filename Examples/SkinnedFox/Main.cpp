@@ -319,10 +319,12 @@ class MainApp final : public fra::AbstractApplication
 
         mGroundMesh = FreyaExamples::CreateGroundPlane(
             *mMeshPool, 0.5f, glm::vec3(1.f, 1.f, 1.f), false);
-        mGroundMaterial = mMaterialPool->Create({
-            .albedoFactor    = { 0.35f, 0.38f, 0.32f, 1.f },
-            .roughnessFactor = 0.9f,
-        });
+        mGroundMaterial =
+            GetMainServiceProvider()
+                ->GetService<fra::MaterialBuilder>()
+                ->SetAlbedoFactor({ 0.35f, 0.38f, 0.32f, 1.f })
+                .SetRoughnessFactor(0.9f)
+                .Build();
 
         auto key = fra::MakeDirectionalLight(glm::vec3(-0.35f, -1.0f, -0.25f),
                                              glm::vec3(1.0f, 0.97f, 0.92f),

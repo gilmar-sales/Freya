@@ -12,10 +12,10 @@ deferred stack without forking the renderer.
 | SPIR-V root | `SetShaderRoot("./Resources/Shaders")` |
 | Frame graph | `RendererAdvanced::InsertFrameStage` / `ReplaceFrameStage` via `fra::Advanced(*mRenderer)` (`<Freya/Advanced.hpp>`) |
 | Custom post shaders | `PostProcessBuilder` + `BindMaterial` (G-buffer albedo.a IDs) |
-| Custom G-buffer shaders | `MaterialTechniqueRegistry` + `MaterialCreateInfo::techniqueId` |
+| Custom G-buffer shaders | `MaterialTechniqueRegistry` + `MaterialBuilder::SetTechniqueId` |
 | Textures from memory | `TexturePool::CreateTextureFromMemory` |
 | Meshes from memory | `MeshPool::CreateMesh` (optional auto / explicit LODs) |
-| Materials | `MaterialCreateInfo` (AO map, packed MR, unlit, double-sided) |
+| Materials | `MaterialBuilder` (AO map, packed MR, unlit, double-sided) |
 | Model import | `MeshPool::CreateModelFromFile` (Assimp PBR + auto mesh LODs) |
 
 ## Feature flags
@@ -220,7 +220,7 @@ materials, not the ground).
 
 Opaque draws use stock `DeferredCompressed/gbuffer.frag` (technique 0).
 Register alternate fragments that keep the same vertex inputs and G-buffer
-attachments, then assign `MaterialCreateInfo::techniqueId`:
+attachments, then set the material's technique with `SetTechniqueId`:
 
 ```cpp
 auto* techniques =
@@ -229,10 +229,10 @@ const auto cellTech =
     techniques->Register("CellGBuffer", "Cell/gbuffer_cell.frag.spv");
 // Rebuild deferred pipelines after Register (e.g. RebuildSwapChain).
 
-auto mat = materialPool->Create({
-    .albedo      = albedoTex,
-    .techniqueId = cellTech,
-});
+auto mat = fra::MaterialBuilder(materialPool)
+               .SetAlbedo(albedoTex)
+               .SetTechniqueId(cellTech)
+               .Build();
 ```
 
 Up to `kMaxTechniques` (8) slots. Shadow / pick / OIT stay on stock
@@ -283,7 +283,7 @@ Not in this release (documented for planning):
 - Event unsubscribe API
 
 WBOIT translucency supports physical glass: `transmission` / `ior` on
-`MaterialCreateInfo` drive screen-space refraction of opaque HDR plus IBL
+`MaterialBuilder::SetTransmission` / `SetIor` drive screen-space refraction of opaque HDR plus IBL
 in `oit_accum`. Non-transmission `AlphaMode::Blend` keeps the weighted
 coverage path. Instances use a dedicated MDI cull (`CullMode::Translucent`),
 resolve over opaque before Bloom, then Composite tonemaps the combined

@@ -115,26 +115,31 @@ class MainApp final : public fra::AbstractApplication
         mSofaMetalness = mTexturePool->CreateTextureFromFile(
             "./Resources/Textures/industrial_pipe_lamp_metal.png");
 
-        mSofaMaterial = mMaterialPool->Create(
-            { .albedo             = mSofaAlbedo,
-              .normal             = mSofaNormal,
-              .roughness          = mSofaRoughness,
-              .emissive           = mSofaEmissive,
-              .metalness          = mSofaMetalness,
-              .clearcoat          = 0.85f,
-              .clearcoatRoughness = 0.08f });
+        mSofaMaterial =
+            GetMainServiceProvider()
+                ->GetService<fra::MaterialBuilder>()
+                ->SetAlbedo(mSofaAlbedo)
+                .SetNormal(mSofaNormal)
+                .SetRoughness(mSofaRoughness)
+                .SetEmissive(mSofaEmissive)
+                .SetMetalness(mSofaMetalness)
+                .SetClearcoat(0.85f)
+                .SetClearcoatRoughness(0.08f)
+                .Build();
 
         // Warm amber glass — transmission + IOR drive screen-space refraction.
-        mBulbMaterial = mMaterialPool->Create({
-            .emissive        = mSofaEmissive,
-            .albedoFactor    = { 0.95f, 0.78f, 0.45f, 0.12f },
-            .roughnessFactor = 0.04f,
-            .metalnessFactor = 0.0f,
-            .emissiveFactor  = { 0.40f, 0.24f, 0.08f },
-            .alphaMode       = fra::AlphaMode::Blend,
-            .transmission    = 0.92f,
-            .ior             = 1.5f,
-        });
+        mBulbMaterial =
+            GetMainServiceProvider()
+                ->GetService<fra::MaterialBuilder>()
+                ->SetEmissive(mSofaEmissive)
+                .SetAlbedoFactor({ 0.95f, 0.78f, 0.45f, 0.12f })
+                .SetRoughnessFactor(0.04f)
+                .SetMetalnessFactor(0.0f)
+                .SetEmissiveFactor({ 0.40f, 0.24f, 0.08f })
+                .SetAlphaMode(fra::AlphaMode::Blend)
+                .SetTransmission(0.92f)
+                .SetIor(1.5f)
+                .Build();
 
         mLampModel = mMeshPool->CreateModelFromFile(
             "./Resources/Models/industrial_pipe_lamp.glb");
@@ -150,7 +155,9 @@ class MainApp final : public fra::AbstractApplication
 
         mGroundMesh = FreyaExamples::CreateGroundPlane(
             *mMeshPool, 80.0f, glm::vec3(0.72f, 0.72f, 0.76f));
-        mGroundMaterial = mMaterialPool->Create({});
+        mGroundMaterial = GetMainServiceProvider()
+                              ->GetService<fra::MaterialBuilder>()
+                              ->Build();
 
         // Fill lights stay dim so local casters dominate when diagnosed.
         // castShadows is toggled one-at-a-time (spots all share mode 4).

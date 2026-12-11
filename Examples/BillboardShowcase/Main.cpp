@@ -74,10 +74,11 @@ class MainApp final : public fra::AbstractApplication
 
         mGroundMesh = FreyaExamples::CreateGroundPlane(
             *mMeshPool, 20.f, glm::vec3(0.15f));
-        mGroundMat = mMaterialPool->Create({
-            .albedoFactor    = { 0.18f, 0.18f, 0.18f, 1.f },
-            .roughnessFactor = 0.9f,
-        });
+        mGroundMat = GetMainServiceProvider()
+                         ->GetService<fra::MaterialBuilder>()
+                         ->SetAlbedoFactor({ 0.18f, 0.18f, 0.18f, 1.f })
+                         .SetRoughnessFactor(0.9f)
+                         .Build();
         {
             fra::Scene::Instance g {};
             g.transform = fra::SceneTransform::FromMatrix(glm::mat4(1.f));

@@ -327,8 +327,7 @@ namespace
                 texturePool->SetDebugName(tex, "");
                 texturePool->SetDebugName(fra::TextureHandle {}, "null");
 
-                const auto mat =
-                    materialPool->Create(fra::MaterialCreateInfo {});
+                const auto mat = fra::MaterialBuilder(materialPool).Build();
                 materialPool->SetDebugName(mat, "probe material");
                 materialPool->SetDebugName(fra::MaterialHandle {}, "null");
 
