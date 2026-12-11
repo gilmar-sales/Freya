@@ -356,13 +356,22 @@ namespace FreyaExamples
                     renderer.SetDrawDistance(drawDistance);
 
                 float ambient = options.ambientIntensity;
-                if (ui.SliderFloat("Ambient intensity", &ambient, 0.f, 1.f,
+                if (ui.SliderFloat("Ambient intensity", &ambient, 0.f, 0.5f,
                                    sliderSize))
                 {
                     options.ambientIntensity = ambient;
                     renderer.SetAmbient(options.ambientColor, ambient);
                 }
                 contentH += 2 * kSliderRowH;
+
+                ui.Label("Ambient color", 14.f);
+                glm::vec3 ambientColor = options.ambientColor;
+                if (ui.ColorEdit("dbg_ambient_color", &ambientColor))
+                {
+                    options.ambientColor = ambientColor;
+                    renderer.SetAmbient(ambientColor, options.ambientIntensity);
+                }
+                contentH += kRowH + 3 * kSliderRowH / 2;
 
                 if (lights != nullptr)
                 {
@@ -377,6 +386,21 @@ namespace FreyaExamples
                         lights->SetIblIntensity(ibl);
                     contentH += 2 * kSliderRowH;
                 }
+
+                // SSAO tuning sits next to the SSAO quality preset (Quality).
+                ui.SliderFloat("SSAO radius", &options.ssaoRadius, 0.05f, 2.0f,
+                               sliderSize);
+                renderer.SetSsaoRadius(options.ssaoRadius);
+                ui.SliderFloat("SSAO bias", &options.ssaoBias, 0.0f, 0.1f,
+                               sliderSize);
+                renderer.SetSsaoBias(options.ssaoBias);
+                ui.SliderFloat("SSAO power", &options.ssaoPower, 0.5f, 4.0f,
+                               sliderSize);
+                renderer.SetSsaoPower(options.ssaoPower);
+                ui.SliderFloat("SSAO intensity", &options.ssaoIntensity, 0.0f,
+                               2.0f, sliderSize);
+                renderer.SetSsaoIntensity(options.ssaoIntensity);
+                contentH += 4 * kSliderRowH;
             }
 
             // ---- Post-processing ----------------------------------------
@@ -477,20 +501,7 @@ namespace FreyaExamples
                 bool dbgDraw = renderer.IsDebugDrawEnabled();
                 if (ui.Checkbox("Debug draw", &dbgDraw))
                     renderer.SetDebugDrawEnabled(dbgDraw);
-
-                ui.SliderFloat("SSAO radius", &options.ssaoRadius, 0.05f, 2.0f,
-                               sliderSize);
-                renderer.SetSsaoRadius(options.ssaoRadius);
-                ui.SliderFloat("SSAO bias", &options.ssaoBias, 0.0f, 0.1f,
-                               sliderSize);
-                renderer.SetSsaoBias(options.ssaoBias);
-                ui.SliderFloat("SSAO power", &options.ssaoPower, 0.5f, 4.0f,
-                               sliderSize);
-                renderer.SetSsaoPower(options.ssaoPower);
-                ui.SliderFloat("SSAO intensity", &options.ssaoIntensity, 0.0f,
-                               2.0f, sliderSize);
-                renderer.SetSsaoIntensity(options.ssaoIntensity);
-                contentH += 58.f + kRowH + 4 * 34.f;
+                contentH += 58.f + kRowH;
             }
 
             // ---- GPU Cull -----------------------------------------------
