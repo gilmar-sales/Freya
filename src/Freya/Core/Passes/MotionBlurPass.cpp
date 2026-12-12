@@ -215,6 +215,8 @@ namespace FREYA_NAMESPACE
             .texelY    = 1.0f / static_cast<float>(mExtent.height),
             .shutter   = params.shutter,
             .maxPixels = params.maxPixels,
+            .jitterX   = params.jitterX,
+            .jitterY   = params.jitterY,
         };
         cmd.pushConstants(mPipelineLayout, vk::ShaderStageFlagBits::eFragment,
                           0, sizeof(push), &push);

@@ -1071,6 +1071,8 @@ namespace FREYA_NAMESPACE
             mCurrentProjection.projection * mCurrentProjection.view;
         mPrevUnjitteredViewProjection =
             mUnjitteredProjection.projection * mUnjitteredProjection.view;
+        // The previous matrix carries this frame's jitter: keep it with it.
+        mPrevJitterPixels = mJitterPixels;
         ++mJitterIndex;
     }
 
@@ -1109,15 +1111,24 @@ namespace FREYA_NAMESPACE
         mUnjitteredProjection = camera;
         mJitterPixels         = currentJitter();
 
-        // A jump of more than kCameraCutDistance metres in one update is a
-        // cut, not motion: the upscaler's history would smear across it.
-        constexpr float kCameraCutDistance = 5.0f;
-        const auto cameraPosition = glm::vec3(glm::inverse(camera.view)[3]);
+        // A jump of more than kCameraCutDistance metres, or a turn of more
+        // than kCameraCutAngleDegrees, in one update is a cut, not motion: the
+        // upscaler's history would smear across it.
+        constexpr float kCameraCutDistance     = 5.0f;
+        constexpr float kCameraCutAngleDegrees = 30.0f;
+        const auto      cameraToWorld          = glm::inverse(camera.view);
+        const auto cameraPosition = glm::vec3(cameraToWorld[3]);
+        // View space looks down -Z: the world forward is the negated Z axis.
+        const auto cameraForward =
+            glm::normalize(-glm::vec3(cameraToWorld[2]));
         if (mHasLastCameraPosition &&
-            glm::distance(cameraPosition, mLastCameraPosition) >
-                kCameraCutDistance)
+            (glm::distance(cameraPosition, mLastCameraPosition) >
+                 kCameraCutDistance ||
+             glm::dot(cameraForward, mLastCameraForward) <
+                 glm::cos(glm::radians(kCameraCutAngleDegrees))))
             mResetUpscalerHistory = true;
         mLastCameraPosition    = cameraPosition;
+        mLastCameraForward     = cameraForward;
         mHasLastCameraPosition = true;
 
         const auto extent  = getRenderExtent();
@@ -1818,6 +1829,9 @@ namespace FREYA_NAMESPACE
         ctx.frameTimeDeltaMs     = mFrameTimeDeltaMs;
         ctx.resetUpscalerHistory = mResetUpscalerHistory;
         mResetUpscalerHistory    = false;
+        ctx.velocityJitterDelta  = velocityIncludesJitter()
+                                       ? mPrevJitterPixels - mJitterPixels
+                                       : glm::vec2 { 0.0f, 0.0f };
         const auto commandBuffer = mCommandPool->GetCommandBuffer();
         const auto frameIndex    = mSwapChain->GetCurrentFrameIndex();
         const auto frameCount    = mSwapChain->GetFrameCount();

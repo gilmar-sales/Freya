@@ -62,17 +62,6 @@ própria (a máscara reativa cobre o histórico deles).
 
 **Para resolver:** validar visualmente no `TranslucencyShowcase` e no Sponza.
 
-## Motion blur com jitter
-
-**Estado:** o motion blur (desligado por padrão) lê a velocity, que contém o
-jitter quando o upscaler está ativo.
-
-**Impacto:** borrão levemente deslocado a cada frame quando motion blur e
-upscaler estão ligados juntos.
-
-**Para resolver:** remover o jitter da velocity lida pelo motion blur, por
-exemplo subtraindo a diferença de jitter do frame atual e do anterior.
-
 ## Sharpening pós-upscaler
 
 **Estado:** passe RCAS (`Shaders/Post/sharpen.comp`) após o upscaler, igual para
@@ -90,16 +79,25 @@ dispatch quando o valor é 0.
 ## Aviso de validação `rw_luma_history`
 
 **Estado:** aparece em todo dispatch do FSR. O shader interno do FSR acessa a
-imagem como `Rgba8`, e a view é `R16G16B16A16_SFLOAT`.
+imagem como `Rgba8`, e a view é `R16G16B16A16_SFLOAT`. O Freya não passa nenhum
+recurso de luma ao FSR: a imagem é alocada pelo próprio SDK no contexto.
 
-**Impacto:** não foi determinado se o resultado é usado. Pode ser só um aviso
-do SDK, mas não foi verificado contra a versão em uso.
+**Impacto:** o formato não é controlado pelo Freya. Não foi determinado se o
+resultado é usado.
 
-**Para resolver:** comparar com a view esperada pelo SDK 1.1.4 e confirmar se o
-aviso existe no exemplo oficial.
+**Para resolver:** testar uma versão diferente do runtime do FSR, ou o exemplo
+oficial, para ver se o aviso some. Não encontrei nada público sobre esse
+recurso.
 
 ## Resolvido
 
+- **Jitter no motion blur:** o velocity do FSR inclui o jitter. O motion blur
+  recebe `jitter anterior − jitter atual` e o remove antes de borrar. Pixels
+  sem velocity (céu) não são alterados. O jitter anterior é guardado junto da
+  matriz anterior, em `commitPrevViewProjection`.
+- **Corte de câmera por rotação:** além de 5 m, uma virada de mais de 30° em um
+  update reseta o histórico do upscaler. O limite de 30° é um palpite, e pode
+  pegar pans rápidos legítimos (o custo é só um reset de qualidade).
 - **Tremulação dependente da resolução:** a causa era o render extent do
   renderer (arredondado com `lround`) não bater com o `ceil` do XeSS. Com isso
   o contexto do XeSS era recriado a cada resize e o upscaler não rodava em
@@ -108,17 +106,6 @@ aviso existe no exemplo oficial.
   1.3+ (`xessGetOptimalInputResolution`).
 - **Jitter:** sequência mais longa (32·s² no XeSS, 4× a contagem do SDK no FSR),
   para reduzir o shimmer.
-
-## Corte de câmera por distância fixa
-
-**Estado:** o histórico do upscaler é resetado quando a câmera anda mais de
-5 m em um update (`kCameraCutDistance` em `Renderer.cpp`).
-
-**Impacto:** cortes por rotação brusca (sem mudança de posição) não resetam o
-histórico. Movimentos rápidos pequenos podem ser tratados como corte.
-
-**Para resolver:** detectar também a mudança de orientação, ou expor um reset
-explícito na API.
 
 ## Plataformas
 

@@ -17,6 +17,10 @@ namespace FREYA_NAMESPACE
     {
         float shutter   = 0.5f;  ///< Fraction of the frame interval blurred.
         float maxPixels = 24.0f; ///< Clamp on the blur length, in pixels.
+        /// Jitter carried by the velocity (previous - current jitter, in
+        /// render pixels), removed before blurring. Zero without jitter.
+        float jitterX = 0.0f;
+        float jitterY = 0.0f;
     };
 
     /**
@@ -41,6 +45,8 @@ namespace FREYA_NAMESPACE
             float texelY;
             float shutter;
             float maxPixels;
+            float jitterX;
+            float jitterY;
         };
 
         MotionBlurPass(const skr::Arc<Device>&        device,

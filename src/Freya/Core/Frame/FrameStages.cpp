@@ -330,6 +330,8 @@ namespace FREYA_NAMESPACE
         const MotionBlurParams params {
             .shutter   = ctx.options->motionBlurShutter,
             .maxPixels = ctx.options->motionBlurMaxPixels,
+            .jitterX   = ctx.velocityJitterDelta.x,
+            .jitterY   = ctx.velocityJitterDelta.y,
         };
         (*ctx.motionBlur)
             ->Apply(ctx.commandPool, ctx.frameIndex,

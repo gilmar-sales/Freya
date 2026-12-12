@@ -381,6 +381,9 @@ namespace FREYA_NAMESPACE
         /// Camera position of the last projection, to detect camera cuts.
         glm::vec3   mLastCameraPosition { 0.0f };
         bool        mHasLastCameraPosition = false;
+        glm::vec3   mLastCameraForward { 0.0f, 0.0f, -1.0f };
+        /// Jitter of the projection committed as the previous one.
+        glm::vec2 mPrevJitterPixels { 0.0f, 0.0f };
         bool        mResetUpscalerHistory  = false;
         vk::Sampler mCompositeSampler;
 

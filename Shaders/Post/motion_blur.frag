@@ -16,14 +16,20 @@ layout (push_constant) uniform Params {
     vec2  texel;     // 1 / resolution
     float shutter;   // fraction of the frame interval that is blurred
     float maxPixels; // clamp on the blur length, in pixels
+    vec2  jitter;    // upscaler jitter carried by the velocity (pixels)
 } pc;
 
 const int kSamples = 12;
 
 void main() {
     // Velocity is in pixels of the velocity target; back to UV for sampling.
-    vec2 v = texture(uVelocity, inUV).rg / vec2(textureSize(uVelocity, 0)) *
-             pc.shutter;
+    // With FSR the velocity includes the projection jitter; remove it so the
+    // blur follows the scene's motion only. Zero marks pixels the G-buffer did
+    // not write (sky) and is left alone.
+    vec2 vPx = texture(uVelocity, inUV).rg;
+    if (dot(vPx, vPx) > 0.0)
+        vPx -= pc.jitter;
+    vec2 v = vPx / vec2(textureSize(uVelocity, 0)) * pc.shutter;
 
     // v / texel is the length in pixels.
     float lengthPx = length(v / pc.texel);

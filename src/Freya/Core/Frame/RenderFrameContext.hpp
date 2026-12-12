@@ -77,6 +77,9 @@ namespace FREYA_NAMESPACE
         float frameTimeDeltaMs = 16.7f;
         /// The camera jumped this frame: drop the upscaler's history.
         bool resetUpscalerHistory = false;
+        /// Jitter carried by this frame's velocity (previous - current, in
+        /// render pixels); zero when the velocity has no jitter.
+        glm::vec2 velocityJitterDelta { 0.0f, 0.0f };
         /// Sub-pixel jitter of this frame, in render pixels.
         const glm::vec2*        jitterPixels       = nullptr;
         skr::Arc<ShadowPass>*   shadow             = nullptr;
