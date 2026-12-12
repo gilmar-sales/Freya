@@ -352,6 +352,12 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
+    FreyaOptionsBuilder& FreyaOptionsBuilder::SetSharpness(float sharpness)
+    {
+        mFreyaOptions->sharpness = sharpness;
+        return *this;
+    }
+
     FreyaOptionsBuilder& FreyaOptionsBuilder::SetMeshLodPixelRef(float pixels)
     {
         mFreyaOptions->meshLodPixelRef = std::max(1.0f, pixels);

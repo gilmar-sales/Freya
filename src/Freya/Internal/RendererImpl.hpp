@@ -29,6 +29,7 @@
 #include "Freya/Core/UiDraw.hpp"
 #include "Freya/Core/UiModelPreview.hpp"
 #include "Freya/Core/Upscale/IUpscaler.hpp"
+#include "Freya/Core/Upscale/SharpenPass.hpp"
 #include "Freya/Core/Vulkan/CommandPool.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/Instance.hpp"
@@ -98,6 +99,7 @@ namespace FREYA_NAMESPACE
         void SetBloomQuality(BloomQuality quality);
         void SetUpscaler(UpscalerKind kind);
         void SetUpscalerQuality(UpscalerQuality quality);
+        void SetSharpness(float sharpness);
         void SetVSync(bool vSync);
         void SetWindowFlags(WindowFlags flags);
         void SetDrawDistance(float drawDistance);
@@ -320,6 +322,7 @@ namespace FREYA_NAMESPACE
         skr::Arc<CompositePass>          mCompositePass;
         skr::Arc<MotionBlurPass>         mMotionBlurPass;
         skr::Arc<IUpscaler>              mUpscaler;
+        skr::Arc<SharpenPass>            mSharpen;
         skr::Arc<DebugDrawPass>          mDebugDrawPass;
         skr::Arc<BillboardPass>          mBillboardPass;
         skr::Arc<UiPass>                 mUiPass;

@@ -398,6 +398,11 @@ namespace FreyaExamples
                     renderer.SetUpscalerQuality(
                         static_cast<fra::UpscalerQuality>(upscaleQuality));
 
+                float sharpness = renderer.GetSharpness();
+                if (ui.SliderFloat("Sharpness", &sharpness, 0.f, 1.f,
+                                   sliderSize))
+                    renderer.SetSharpness(sharpness);
+
                 // Defer SetVSync: rebuilding the swapchain mid-frame (open
                 // CB / stale image index / new framebuffer count) aborts.
                 bool vsync =
@@ -407,7 +412,7 @@ namespace FreyaExamples
                     mPendingVSync      = true;
                     mPendingVSyncValue = vsync;
                 }
-                contentH += 6 * 58.f + 2 * kRowH;
+                contentH += 6 * 58.f + 2 * kRowH + kSliderRowH;
             }
 
             // ---- Rendering ----------------------------------------------

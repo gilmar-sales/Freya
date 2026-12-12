@@ -161,6 +161,16 @@ namespace FREYA_NAMESPACE
         return mImpl->mFreyaOptions->upscalerQuality;
     }
 
+    void Renderer::SetSharpness(const float sharpness)
+    {
+        mImpl->SetSharpness(sharpness);
+    }
+
+    float Renderer::GetSharpness() const
+    {
+        return mImpl->mFreyaOptions->sharpness;
+    }
+
     bool Renderer::GetVSync() const
     {
         return HasFlag(mImpl->mFreyaOptions->windowFlags, WindowFlags::VSync);

@@ -298,6 +298,11 @@ namespace FREYA_NAMESPACE
         /// Render scale preset used when the upscaler is active.
         UpscalerQuality upscalerQuality = UpscalerQuality::Quality;
 
+        /// RCAS-style sharpening of the upscaler output: 0 = off (exact
+        /// copy), 1 = strongest. Applies to every upscaler backend and needs
+        /// no rebuild when changed.
+        float sharpness = 0.0f;
+
         /// When AnimFlags::Lod is unset, every skinned actor evaluates / skins
         /// each frame.
         AnimFlags animFlags = AnimFlags::Lod | AnimFlags::QuantizeJoints;

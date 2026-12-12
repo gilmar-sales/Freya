@@ -17,6 +17,7 @@
 #include "Freya/Core/StageContext.hpp"
 #include "Freya/Core/Ui/UiPass.hpp"
 #include "Freya/Core/Upscale/IUpscaler.hpp"
+#include "Freya/Core/Upscale/SharpenPass.hpp"
 #include "Freya/Core/Vulkan/CommandPool.hpp"
 #include "Freya/Core/Vulkan/SwapChain.hpp"
 #include "Freya/Core/Vulkan/UniformBuffer.hpp"
@@ -67,6 +68,8 @@ namespace FREYA_NAMESPACE
         skr::Arc<CompositePass>*          composite   = nullptr;
         skr::Arc<MotionBlurPass>*         motionBlur  = nullptr;
         skr::Arc<IUpscaler>*              upscaler    = nullptr;
+        /// Sharpens the upscaler output; null when no upscaler is active.
+        skr::Arc<SharpenPass>* sharpen = nullptr;
         /// Real time since the previous frame, for the upscaler.
         float frameTimeDeltaMs = 16.7f;
         /// The camera jumped this frame: drop the upscaler's history.

@@ -405,6 +405,7 @@ namespace FREYA_NAMESPACE
         ctx.bloom                      = &mBloomPass;
         ctx.motionBlur                 = &mMotionBlurPass;
         ctx.upscaler                   = &mUpscaler;
+        ctx.sharpen                    = &mSharpen;
         ctx.jitterPixels               = &mJitterPixels;
         ctx.composite                  = &mCompositePass;
         ctx.debugDrawPass              = &mDebugDrawPass;
@@ -760,6 +761,12 @@ namespace FREYA_NAMESPACE
         mDevice->WaitIdle();
         mFreyaOptions->upscalerQuality = quality;
         rebuildSceneResources();
+    }
+
+    void Renderer::Impl::SetSharpness(const float sharpness)
+    {
+        // Read per frame by the sharpen pass: no scene rebuild needed.
+        mFreyaOptions->sharpness = std::clamp(sharpness, 0.0f, 1.0f);
     }
 
     void Renderer::Impl::SetOutputTarget(const skr::Arc<RenderTarget>& target)

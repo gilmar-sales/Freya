@@ -10,6 +10,7 @@
 #include "Freya/Builders/DeferredCompressedPassBuilder.hpp"
 #include "Freya/Builders/ImageBuilder.hpp"
 #include "Freya/Builders/MotionBlurPassBuilder.hpp"
+#include "Freya/Builders/SharpenPassBuilder.hpp"
 #include "Freya/Builders/SsaoPassBuilder.hpp"
 #include "Freya/Builders/TranslucentPassBuilder.hpp"
 #include "Freya/Builders/UiPassBuilder.hpp"
@@ -487,6 +488,8 @@ namespace FREYA_NAMESPACE
                                     skr::ServiceProvider& sp)
     {
         auto& ctx = AsRenderFrameContext(stageCtx);
+        if (ctx.sharpen)
+            ctx.sharpen->reset();
         if (!ctx.upscaler)
             return;
         ctx.upscaler->reset();
@@ -498,8 +501,21 @@ namespace FREYA_NAMESPACE
             ctx.options->upscaler, device, sp,
             HasFlag(ctx.options->renderFlags, RenderFlags::ReverseZ),
             ctx.options->frameCount, ctx.options->upscalerQuality);
-        if (*ctx.upscaler)
-            (*ctx.upscaler)->Resize(ctx.renderExtent, ctx.outputExtent);
+        if (!*ctx.upscaler)
+            return;
+        (*ctx.upscaler)->Resize(ctx.renderExtent, ctx.outputExtent);
+
+        // The sharpen pass reads the upscaler outputs, so it is built after
+        // Resize. It runs for every backend, keeping FSR and XeSS identical.
+        if (!ctx.sharpen)
+            return;
+        std::vector<skr::Arc<Image>> upscaled;
+        upscaled.reserve(ctx.options->frameCount);
+        for (std::uint32_t frame = 0; frame < ctx.options->frameCount; ++frame)
+            upscaled.push_back((*ctx.upscaler)->GetOutputImage(frame));
+        *ctx.sharpen = SharpenPassBuilder(device, ctx.options->shaderRoot, sp)
+                           .Build(upscaled, ctx.outputExtent,
+                                  ctx.options->frameCount);
     }
 
     void UpscaleFrameStage::Execute(StageContext& stageCtx)
@@ -563,6 +579,9 @@ namespace FREYA_NAMESPACE
                 vk::PipelineStageFlagBits::eComputeShader, {}, {}, {}, toRead);
         }
         (*ctx.upscaler)->Execute(commandBuffer, inputs);
+        if (ctx.sharpen && *ctx.sharpen)
+            (*ctx.sharpen)->Execute(commandBuffer, inputs.frameIndex,
+                                    ctx.options->sharpness);
     }
 
     void BloomFrameStage::Rebuild(StageContext&         stageCtx,
@@ -666,6 +685,8 @@ namespace FREYA_NAMESPACE
                 return {};
             if (IsDeferredDebugActive(ctx.options->deferredDebugView))
                 return {};
+            if (ctx.sharpen && *ctx.sharpen)
+                return (*ctx.sharpen)->GetOutputImage(frame);
             return (*ctx.upscaler)->GetOutputImage(frame);
         }
     } // namespace

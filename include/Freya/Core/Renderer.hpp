@@ -104,6 +104,11 @@ namespace FREYA_NAMESPACE
         void SetUpscalerQuality(UpscalerQuality quality);
         [[nodiscard]] UpscalerQuality GetUpscalerQuality() const;
 
+        /// Sharpening of the upscaler output, 0 (off) to 1. Takes effect on
+        /// the next frame without rebuilding the scene resources.
+        void                 SetSharpness(float sharpness);
+        [[nodiscard]] float GetSharpness() const;
+
         [[nodiscard]] WindowFlags GetVSyncFlags() const;
         [[nodiscard]] bool        GetVSync() const;
         void                      SetVSync(bool enabled);
