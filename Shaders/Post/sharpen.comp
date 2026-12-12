@@ -1,0 +1,55 @@
+#version 450
+#extension GL_EXT_samplerless_texture_functions : require
+
+// RCAS-style sharpening after the upscaler (lobe limit and cross ring from
+// FidelityFX FSR 1.0 RCAS). Works on a tonemapped copy (x / (1 + x)), so HDR
+// values above 1 do not break the [0, 1] assumptions of the filter; the result
+// is mapped back to HDR.
+
+layout (local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+layout (set = 0, binding = 0) uniform texture2D uInput;
+layout (set = 0, binding = 1, rgba16f) uniform writeonly image2D uOutput;
+
+layout (push_constant) uniform Push {
+    float sharpness; // 0 = off, 1 = strongest lobe
+    uint  width;
+    uint  height;
+} pc;
+
+vec4 Fetch(ivec2 p) {
+    p = clamp(p, ivec2(0), ivec2(int(pc.width) - 1, int(pc.height) - 1));
+    vec4 x = texelFetch(uInput, p, 0);
+    return vec4(x.rgb / (1.0 + x.rgb), x.a);
+}
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    if (p.x >= int(pc.width) || p.y >= int(pc.height))
+        return;
+
+    vec4 ec = texelFetch(uInput, p, 0);
+    // Sharpness 0 is an exact copy: skip the tonemap round trip.
+    if (pc.sharpness <= 0.0) {
+        imageStore(uOutput, p, ec);
+        return;
+    }
+    vec3 e = ec.rgb / (1.0 + ec.rgb);
+    vec3 b = Fetch(p + ivec2(0, -1)).rgb;
+    vec3 d = Fetch(p + ivec2(-1, 0)).rgb;
+    vec3 f = Fetch(p + ivec2(1, 0)).rgb;
+    vec3 h = Fetch(p + ivec2(0, 1)).rgb;
+
+    vec3 mn4 = min(min(b, d), min(f, h));
+    vec3 mx4 = max(max(b, d), max(f, h));
+    vec3 hitMin = min(mn4, e) / (4.0 * max(mx4, vec3(1e-5)));
+    vec3 hitMax = (1.0 - max(mx4, e)) /
+                  (4.0 * min(mn4, vec3(1.0 - 1e-4)) - 4.0);
+    vec3 lobeRgb = max(-hitMin, hitMax);
+    float lobe = max(-0.1875, min(min(lobeRgb.r, lobeRgb.g), lobeRgb.b)) *
+                 clamp(pc.sharpness, 0.0, 1.0);
+
+    vec3 t = (lobe * (b + d + f + h) + e) / (4.0 * lobe + 1.0);
+    t = clamp(t, vec3(0.0), vec3(1.0 - 1e-4));
+    imageStore(uOutput, p, vec4(t / (1.0 - t), ec.a));
+}

@@ -91,6 +91,17 @@ namespace FREYA_NAMESPACE
         void Execute(StageContext& ctx) override;
     };
 
+    /// Temporal upscale of the scene colour. Runs after the transparent and
+    /// billboard passes, before bloom and composite. Does nothing while no
+    /// upscaler backend is active.
+    class UpscaleFrameStage : public IFrameStage
+    {
+      public:
+        [[nodiscard]] const char* Name() const override { return "Upscale"; }
+        void Rebuild(StageContext& ctx, skr::ServiceProvider& sp) override;
+        void Execute(StageContext& ctx) override;
+    };
+
     class BloomFrameStage : public IFrameStage
     {
       public:

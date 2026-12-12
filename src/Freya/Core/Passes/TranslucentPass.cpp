@@ -38,6 +38,14 @@ namespace FREYA_NAMESPACE
             oitReveal,
         std::vector<skr::Arc<Image>>
             sceneWithTranslucency,
+        std::vector<skr::Arc<Image>>
+            reactiveMask,
+        std::vector<skr::Arc<Image>>
+            oitVelocityAccum,
+        std::vector<skr::Arc<Image>>
+            translucentVelocity,
+        std::vector<skr::Arc<Image>>
+            transparencyComposition,
         std::vector<vk::Framebuffer>
             accumulateFramebuffers,
         std::vector<vk::Framebuffer>
@@ -62,6 +70,10 @@ namespace FREYA_NAMESPACE
         mResolveSets(resolveSets), mOitAccum(std::move(oitAccum)),
         mOitReveal(std::move(oitReveal)),
         mSceneWithTranslucency(std::move(sceneWithTranslucency)),
+        mReactiveMask(std::move(reactiveMask)),
+        mOitVelocityAccum(std::move(oitVelocityAccum)),
+        mTranslucentVelocity(std::move(translucentVelocity)),
+        mTransparencyComposition(std::move(transparencyComposition)),
         mAccumulateFramebuffers(std::move(accumulateFramebuffers)),
         mResolveFramebuffers(std::move(resolveFramebuffers)), mSampler(sampler),
         mDepthFormat(depthFormat), mExtent(extent),
@@ -96,6 +108,10 @@ namespace FREYA_NAMESPACE
         mOitAccum.clear();
         mOitReveal.clear();
         mSceneWithTranslucency.clear();
+        mReactiveMask.clear();
+        mOitVelocityAccum.clear();
+        mTranslucentVelocity.clear();
+        mTransparencyComposition.clear();
         mUniformBuffer.reset();
         mMaterialResources.reset();
         mBoneResources.reset();
@@ -154,6 +170,8 @@ namespace FREYA_NAMESPACE
                 vk::ClearColorValue(std::array { 0.f, 0.f, 0.f, 0.f })),
             vk::ClearValue().setColor(
                 vk::ClearColorValue(std::array { 1.f, 0.f, 0.f, 0.f })),
+            vk::ClearValue().setColor(
+                vk::ClearColorValue(std::array { 0.f, 0.f, 0.f, 0.f })),
             vk::ClearValue().setDepthStencil(
                 vk::ClearDepthStencilValue().setDepth(0.f)),
         };

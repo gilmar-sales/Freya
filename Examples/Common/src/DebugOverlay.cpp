@@ -20,6 +20,19 @@ namespace FreyaExamples
             "Low", "Medium", "High", "Ultra", "Off"
         };
 
+        // Upscaler backend, in combo order (index -> kind).
+        constexpr std::array<fra::UpscalerKind, 3> kBackendKinds = {
+            fra::UpscalerKind::None, fra::UpscalerKind::Fsr3,
+            fra::UpscalerKind::Xess
+        };
+
+        // Upscaler render scale presets, in fra::UpscalerQuality order.
+        constexpr std::array<std::string_view, 7> kUpscaleQualityItems = {
+            "Native AA",     "Ultra Quality Plus", "Ultra Quality",
+            "Quality",       "Balanced",           "Performance",
+            "Ultra Performance"
+        };
+
         constexpr std::array<std::string_view, 13> kDebugViews = {
             "Lit",       "Albedo",       "Normal",      "Depth",
             "Roughness", "Metalness",    "Material AO", "Material ID",
@@ -64,6 +77,44 @@ namespace FreyaExamples
             return ui.ComboBox(id,
                                std::span<const std::string_view>(kQualityItems),
                                value, { kContentW, 30.f });
+        }
+
+        // Backend combo. A backend whose runtime is missing stays selectable
+        // but is marked: the renderer then runs without upscaling. Returns true
+        // when changed.
+        bool BackendCombo(fra::UiContext& ui, const fra::Renderer& renderer,
+                          int* value)
+        {
+            const auto label =
+                [&renderer](fra::UpscalerKind kind, const char* name) {
+                    std::string text = name;
+                    if (kind != fra::UpscalerKind::None &&
+                        !renderer.IsUpscalerAvailable(kind))
+                        text += " (unavailable)";
+                    return text;
+                };
+            const std::array<std::string, 3> labels = {
+                label(fra::UpscalerKind::None, "Off"),
+                label(fra::UpscalerKind::Fsr3, "AMD FSR 3.1"),
+                label(fra::UpscalerKind::Xess, "Intel XeSS"),
+            };
+            const std::array<std::string_view, 3> items = {
+                labels[0], labels[1], labels[2]
+            };
+            ui.Label("Upscaler", 14.f);
+            return ui.ComboBox("Upscaler",
+                               std::span<const std::string_view>(items), value,
+                               { kContentW, 30.f });
+        }
+
+        // Upscaler render scale combo. Returns true when changed.
+        bool UpscaleQualityCombo(fra::UiContext& ui, int* value)
+        {
+            ui.Label("Upscale quality", 14.f);
+            return ui.ComboBox(
+                "Upscale quality",
+                std::span<const std::string_view>(kUpscaleQualityItems), value,
+                { kContentW, 30.f });
         }
     } // namespace
 
@@ -332,6 +383,26 @@ namespace FreyaExamples
                 if (ui.Checkbox("FXAA", &fxaa))
                     renderer.SetFxaaEnabled(fxaa);
 
+                int backend = 0;
+                for (int i = 0; i < static_cast<int>(kBackendKinds.size()); ++i)
+                {
+                    if (kBackendKinds[i] == renderer.GetUpscaler())
+                        backend = i;
+                }
+                if (BackendCombo(ui, renderer, &backend))
+                    renderer.SetUpscaler(kBackendKinds[backend]);
+
+                int upscaleQuality =
+                    static_cast<int>(renderer.GetUpscalerQuality());
+                if (UpscaleQualityCombo(ui, &upscaleQuality))
+                    renderer.SetUpscalerQuality(
+                        static_cast<fra::UpscalerQuality>(upscaleQuality));
+
+                float sharpness = renderer.GetSharpness();
+                if (ui.SliderFloat("Sharpness", &sharpness, 0.f, 1.f,
+                                   sliderSize))
+                    renderer.SetSharpness(sharpness);
+
                 // Defer SetVSync: rebuilding the swapchain mid-frame (open
                 // CB / stale image index / new framebuffer count) aborts.
                 bool vsync =
@@ -341,7 +412,7 @@ namespace FreyaExamples
                     mPendingVSync      = true;
                     mPendingVSyncValue = vsync;
                 }
-                contentH += 4 * 58.f + 2 * kRowH;
+                contentH += 6 * 58.f + 2 * kRowH + kSliderRowH;
             }
 
             // ---- Rendering ----------------------------------------------

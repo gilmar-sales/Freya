@@ -1,3 +1,5 @@
+#include "../Support/GpuTestUpscaler.hpp"
+
 #include <Freya/Freya.hpp>
 
 #include <gtest/gtest.h>
@@ -149,6 +151,7 @@ TEST(AssetStats, CountsBytesBudgetAndPressureEdges)
                 .WithExtension<fra::FreyaExtension>(
                     [](fra::FreyaExtension freya) {
                         freya.WithOptions([](fra::FreyaOptionsBuilder& o) {
+                            FreyaGpuTests::ApplyTestUpscaler(o);
                             o.SetTitle("AssetStats")
                                 .SetWidth(64)
                                 .SetHeight(64)

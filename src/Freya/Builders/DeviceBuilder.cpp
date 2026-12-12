@@ -1,10 +1,12 @@
 #include "Freya/Builders/DeviceBuilder.hpp"
 
+#include "Freya/Core/Upscale/XessRuntime.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/MemoryAllocator.hpp"
 #include "Freya/Core/Vulkan/Surface.hpp"
 
 #include <algorithm>
+#include <cstring>
 
 namespace FREYA_NAMESPACE
 {
@@ -127,7 +129,10 @@ namespace FREYA_NAMESPACE
                 .setShaderSampledImageArrayNonUniformIndexing(true)
                 .setDescriptorBindingPartiallyBound(true)
                 .setDescriptorBindingSampledImageUpdateAfterBind(true)
-                .setDescriptorBindingStorageBufferUpdateAfterBind(true);
+                .setDescriptorBindingStorageBufferUpdateAfterBind(true)
+                // FSR 3.1 (amd_fidelityfx_vk.dll) SPIR-V declares Float16.
+                // Enabled only when the GPU has it.
+                .setShaderFloat16(vulkan12Features.shaderFloat16);
         enabled12.setPNext(&enabled13);
 
         auto enabled11 = vk::PhysicalDeviceVulkan11Features {}
@@ -146,6 +151,9 @@ namespace FREYA_NAMESPACE
                 .setIndependentBlend(true)
                 .setFragmentStoresAndAtomics(true)
                 .setShaderClipDistance(true)
+                // FSR 3.1 SPIR-V declares Int16. Enabled only when the GPU
+                // has it.
+                .setShaderInt16(features2.features.shaderInt16)
                 // Enabled only when the GPU has it; TexturePool checks
                 // SupportsSampledFormat before using BC formats.
                 .setTextureCompressionBC(
@@ -161,6 +169,34 @@ namespace FREYA_NAMESPACE
         mDeviceExtensions.insert(mDeviceExtensions.end(),
                                  optionalExtensions.begin(),
                                  optionalExtensions.end());
+
+        // XeSS prerequisites are part of device creation, so they are requested
+        // whenever libxess.dll is present, not only when XeSS is the startup
+        // choice: the upscaler can be switched to XeSS at run time.
+        if (mUpscaler == UpscalerKind::Xess || XessRuntime::Available())
+        {
+            const auto vkInstance = static_cast<VkInstance>(mInstance->Get());
+            const auto vkPhysical =
+                static_cast<VkPhysicalDevice>(mPhysicalDevice->Get());
+
+            // Only the extensions this adapter offers; a duplicate name would
+            // be rejected by vkCreateDevice.
+            auto xessExtensions = mPhysicalDevice->FilterSupportedExtensions(
+                XessRuntime::RequiredDeviceExtensions(vkInstance, vkPhysical));
+            for (const auto* extension : xessExtensions)
+            {
+                const bool present = std::ranges::any_of(
+                    mDeviceExtensions, [extension](const char* enabled) {
+                        return std::strcmp(enabled, extension) == 0;
+                    });
+                if (!present)
+                    mDeviceExtensions.push_back(extension);
+            }
+
+            XessRuntime::PatchDeviceFeatures(
+                vkInstance, vkPhysical,
+                reinterpret_cast<VkPhysicalDeviceFeatures2*>(&features2Enable));
+        }
 
         auto createInfo =
             vk::DeviceCreateInfo()

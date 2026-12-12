@@ -1,3 +1,5 @@
+#include "../Support/GpuTestUpscaler.hpp"
+
 #include <Freya/Freya.hpp>
 
 #include <gtest/gtest.h>
@@ -161,6 +163,7 @@ TEST(TexturePoolConcurrency, ConcurrentCreateAndDestroyKeepsTableConsistent)
                     .WithExtension<fra::FreyaExtension>(
                         [](fra::FreyaExtension freya) {
                             freya.WithOptions([](fra::FreyaOptionsBuilder& o) {
+                                FreyaGpuTests::ApplyTestUpscaler(o);
                                 o.SetTitle("TexturePoolConcurrency")
                                     .SetWidth(64)
                                     .SetHeight(64)
@@ -261,6 +264,7 @@ TEST(TexturePoolConcurrency, BindlessHeapExhaustionIsAnExplicitError)
                 .WithExtension<fra::FreyaExtension>(
                     [](fra::FreyaExtension freya) {
                         freya.WithOptions([](fra::FreyaOptionsBuilder& o) {
+                            FreyaGpuTests::ApplyTestUpscaler(o);
                             o.SetTitle("TexturePoolExhaustion")
                                 .SetWidth(64)
                                 .SetHeight(64)
@@ -366,6 +370,7 @@ TEST(AssetDebugNames, NamingIsSafeWithoutDebugUtils)
                 .WithExtension<fra::FreyaExtension>(
                     [](fra::FreyaExtension freya) {
                         freya.WithOptions([](fra::FreyaOptionsBuilder& o) {
+                            FreyaGpuTests::ApplyTestUpscaler(o);
                             o.SetTitle("AssetDebugNames")
                                 .SetWidth(64)
                                 .SetHeight(64)

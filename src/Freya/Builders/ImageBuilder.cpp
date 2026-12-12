@@ -92,6 +92,8 @@ namespace FREYA_NAMESPACE
                                    vk::ImageUsageFlagBits::eTransferDst);
                 break;
             case ImageUsage::Ssao:
+            case ImageUsage::UpscaleOutput:
+            case ImageUsage::UpscaleMotion:
                 imageInfo.setUsage(vk::ImageUsageFlagBits::eStorage |
                                    vk::ImageUsageFlagBits::eSampled);
                 break;
@@ -428,6 +430,8 @@ namespace FREYA_NAMESPACE
             case ImageUsage::GBufferVelocity:
             case ImageUsage::HiZDepth:
             case ImageUsage::Ssao:
+            case ImageUsage::UpscaleOutput:
+            case ImageUsage::UpscaleMotion:
                 aspect = vk::ImageAspectFlagBits::eColor;
                 break;
             case ImageUsage::Depth:
@@ -505,6 +509,14 @@ namespace FREYA_NAMESPACE
                 break;
             case ImageUsage::Ssao:
                 mFormat = vk::Format::eR8Unorm;
+                break;
+            case ImageUsage::UpscaleOutput:
+                // Storage-writable: B10G11R11 has no guaranteed storage.
+                mFormat = vk::Format::eR16G16B16A16Sfloat;
+                break;
+            case ImageUsage::UpscaleMotion:
+                // Same layout as the G-buffer velocity the upscaler reads.
+                mFormat = vk::Format::eR16G16Sfloat;
                 break;
             default:
                 break;

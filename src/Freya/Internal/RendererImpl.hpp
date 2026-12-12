@@ -16,9 +16,9 @@
 #include "Freya/Core/LightService.hpp"
 #include "Freya/Core/Passes/BloomPass.hpp"
 #include "Freya/Core/Passes/CompositePass.hpp"
-#include "Freya/Core/Passes/MotionBlurPass.hpp"
 #include "Freya/Core/Passes/DebugDrawPass.hpp"
 #include "Freya/Core/Passes/DeferredCompressedPass.hpp"
+#include "Freya/Core/Passes/MotionBlurPass.hpp"
 #include "Freya/Core/Passes/PickPass.hpp"
 #include "Freya/Core/Passes/ShadowPass.hpp"
 #include "Freya/Core/Passes/SsaoPass.hpp"
@@ -28,6 +28,9 @@
 #include "Freya/Core/UiContext.hpp"
 #include "Freya/Core/UiDraw.hpp"
 #include "Freya/Core/UiModelPreview.hpp"
+#include "Freya/Core/Upscale/IUpscaler.hpp"
+#include "Freya/Core/Upscale/SharpenPass.hpp"
+#include "Freya/Core/Upscale/VelocityDilatePass.hpp"
 #include "Freya/Core/Vulkan/CommandPool.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/Instance.hpp"
@@ -95,6 +98,9 @@ namespace FREYA_NAMESPACE
         void SetSsaoPower(float power);
         void SetSsaoIntensity(float intensity);
         void SetBloomQuality(BloomQuality quality);
+        void SetUpscaler(UpscalerKind kind);
+        void SetUpscalerQuality(UpscalerQuality quality);
+        void SetSharpness(float sharpness);
         void SetVSync(bool vSync);
         void SetWindowFlags(WindowFlags flags);
         void SetDrawDistance(float drawDistance);
@@ -239,7 +245,14 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] RenderTargetBuilder GetRenderTargetBuilder() const;
         void BindBuffer(const skr::Arc<Buffer>& buffer) const;
 
+        /// Final image size: swap chain or output target.
+        [[nodiscard]] vk::Extent2D getOutputExtent() const;
+        /// Size the scene renders at: getOutputExtent() divided by the
+        /// upscaler's render scale when the upscaler is active.
         [[nodiscard]] vk::Extent2D getRenderExtent() const;
+        /// Asks the selected upscaler for its input size (output itself when
+        /// no upscaler is active). Called once per scene rebuild.
+        [[nodiscard]] vk::Extent2D computeRenderExtent() const;
 
         void rebuildSceneResources();
 
@@ -253,6 +266,22 @@ namespace FREYA_NAMESPACE
             const ProjectionUniformBuffer& source) const;
 
         void commitPrevViewProjection();
+
+        /// Jitter for the next frame: a Halton phase when the active upscaler
+        /// wants jitter, zero otherwise.
+        [[nodiscard]] glm::vec2 currentJitter() const;
+
+        /// True when the active upscaler wants velocity with jitter (FSR).
+        [[nodiscard]] bool velocityIncludesJitter() const;
+
+        /// Texture mip LOD bias that keeps texture detail at output
+        /// resolution: log2(render / output), negative when upscaling. Zero
+        /// without an upscaler.
+        [[nodiscard]] float upscalerMipBias() const;
+
+        /// Stores the unjittered camera and makes mCurrentProjection a
+        /// jittered copy of it.
+        void setUnjitteredProjection(const ProjectionUniformBuffer& camera);
 
         void beginUIPass();
 
@@ -293,6 +322,9 @@ namespace FREYA_NAMESPACE
         skr::Arc<SsaoPass>               mSsaoPass;
         skr::Arc<CompositePass>          mCompositePass;
         skr::Arc<MotionBlurPass>         mMotionBlurPass;
+        skr::Arc<IUpscaler>              mUpscaler;
+        skr::Arc<SharpenPass>            mSharpen;
+        skr::Arc<VelocityDilatePass>     mVelocityDilate;
         skr::Arc<DebugDrawPass>          mDebugDrawPass;
         skr::Arc<BillboardPass>          mBillboardPass;
         skr::Arc<UiPass>                 mUiPass;
@@ -313,6 +345,7 @@ namespace FREYA_NAMESPACE
         float                            mCameraNear = 1.0f;
         skr::Arc<EventManager>           mEventManager;
         skr::Arc<FreyaOptions>           mFreyaOptions;
+        vk::Extent2D                     mRenderExtent {};
         ShadowQuality                    mShadowQuality = ShadowQuality::High;
         SsaoQuality                      mSsaoQuality   = SsaoQuality::Medium;
         BloomQuality                     mBloomQuality  = BloomQuality::Medium;
@@ -328,9 +361,31 @@ namespace FREYA_NAMESPACE
 
         std::optional<WindowResizeEvent> mResizeEvent;
 
+        /// Camera as set by the application, without sub-pixel jitter. The
+        /// jittered copy in mCurrentProjection is rebuilt from it each time,
+        /// so the jitter never accumulates.
+        ProjectionUniformBuffer mUnjitteredProjection;
         ProjectionUniformBuffer mCurrentProjection;
         glm::mat4               mPrevViewProjection { 1.0f };
-        vk::Sampler             mCompositeSampler;
+        /// Previous frame's view-projection without jitter (XeSS motion).
+        glm::mat4 mPrevUnjitteredViewProjection { 1.0f };
+        /// Sub-pixel jitter of the frame being recorded, in render pixels.
+        glm::vec2     mJitterPixels { 0.0f, 0.0f };
+        std::uint32_t mJitterIndex = 0;
+
+        /// Frame timing for the upscaler's temporal filter.
+        std::chrono::steady_clock::time_point mLastFrameStart {};
+        bool                                  mHasLastFrameStart = false;
+        float                                 mFrameTimeDeltaMs  = 16.7f;
+
+        /// Camera position of the last projection, to detect camera cuts.
+        glm::vec3   mLastCameraPosition { 0.0f };
+        bool        mHasLastCameraPosition = false;
+        glm::vec3   mLastCameraForward { 0.0f, 0.0f, -1.0f };
+        /// Jitter of the projection committed as the previous one.
+        glm::vec2 mPrevJitterPixels { 0.0f, 0.0f };
+        bool        mResetUpscalerHistory  = false;
+        vk::Sampler mCompositeSampler;
 
         skr::Arc<Image> mBloomFallbackImage;
         skr::Arc<Image> mSsaoFallbackImage;

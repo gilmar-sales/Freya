@@ -1,3 +1,5 @@
+#include "../Support/GpuTestUpscaler.hpp"
+
 #include <Freya/Freya.hpp>
 
 #include <gtest/gtest.h>
@@ -55,6 +57,7 @@ namespace
                         [&seed](fra::FreyaExtension freya) {
                             freya.WithOptions(
                                 [&seed](fra::FreyaOptionsBuilder& o) {
+                                    FreyaGpuTests::ApplyTestUpscaler(o);
                                     o.SetTitle("PipelineCache")
                                         .SetWidth(64)
                                         .SetHeight(64)

@@ -2,6 +2,7 @@
 
 #include "Freya/Core/Gpu/GpuAnimPass.hpp"
 #include "Freya/Core/RendererAdvanced.hpp"
+#include "Freya/Core/Upscale/UpscalerFactory.hpp"
 
 #include <functional>
 
@@ -135,6 +136,41 @@ namespace FREYA_NAMESPACE
         return HasFlag(mImpl->mFreyaOptions->renderFlags, RenderFlags::Fxaa);
     }
 
+    void Renderer::SetUpscaler(const UpscalerKind kind)
+    {
+        mImpl->SetUpscaler(kind);
+    }
+
+    UpscalerKind Renderer::GetUpscaler() const
+    {
+        return mImpl->mFreyaOptions->upscaler;
+    }
+
+    bool Renderer::IsUpscalerAvailable(const UpscalerKind kind) const
+    {
+        return UpscalerAvailable(kind);
+    }
+
+    void Renderer::SetUpscalerQuality(const UpscalerQuality quality)
+    {
+        mImpl->SetUpscalerQuality(quality);
+    }
+
+    UpscalerQuality Renderer::GetUpscalerQuality() const
+    {
+        return mImpl->mFreyaOptions->upscalerQuality;
+    }
+
+    void Renderer::SetSharpness(const float sharpness)
+    {
+        mImpl->SetSharpness(sharpness);
+    }
+
+    float Renderer::GetSharpness() const
+    {
+        return mImpl->mFreyaOptions->sharpness;
+    }
+
     bool Renderer::GetVSync() const
     {
         return HasFlag(mImpl->mFreyaOptions->windowFlags, WindowFlags::VSync);
@@ -196,8 +232,8 @@ namespace FREYA_NAMESPACE
         mImpl->UploadBoneMatrices(bones);
     }
 
-    void Renderer::UploadBoneMatrices(
-        const std::uint32_t boneOffset, const std::span<const glm::mat4> bones)
+    void Renderer::UploadBoneMatrices(const std::uint32_t boneOffset,
+                                      const std::span<const glm::mat4> bones)
     {
         mImpl->UploadBoneMatrices(boneOffset, bones);
     }

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/FreyaOptions.hpp"
+
 namespace FREYA_NAMESPACE
 {
     class PhysicalDevice;
@@ -59,6 +61,13 @@ namespace FREYA_NAMESPACE
             return *this;
         }
 
+        /// Upscaler whose runtime needs device extensions and features (XeSS).
+        DeviceBuilder& SetUpscaler(const UpscalerKind kind)
+        {
+            mUpscaler = kind;
+            return *this;
+        }
+
       protected:
         /**
          * @brief Finds queue families with graphics, present, and transfer
@@ -75,6 +84,7 @@ namespace FREYA_NAMESPACE
 
       private:
         std::vector<std::byte>               mPipelineCacheData;
+        UpscalerKind                         mUpscaler = UpscalerKind::None;
         skr::Arc<skr::Logger<DeviceBuilder>> mLogger;   ///< Logger reference
         skr::Arc<Instance>                   mInstance; ///< Instance reference
         skr::Arc<PhysicalDevice> mPhysicalDevice; ///< Physical device reference

@@ -7,15 +7,18 @@
 #include "Freya/Core/LightService.hpp"
 #include "Freya/Core/Passes/BloomPass.hpp"
 #include "Freya/Core/Passes/CompositePass.hpp"
-#include "Freya/Core/Passes/MotionBlurPass.hpp"
 #include "Freya/Core/Passes/DebugDrawPass.hpp"
 #include "Freya/Core/Passes/DeferredCompressedPass.hpp"
+#include "Freya/Core/Passes/MotionBlurPass.hpp"
 #include "Freya/Core/Passes/PickPass.hpp"
 #include "Freya/Core/Passes/ShadowPass.hpp"
 #include "Freya/Core/Passes/SsaoPass.hpp"
 #include "Freya/Core/Passes/TranslucentPass.hpp"
 #include "Freya/Core/StageContext.hpp"
 #include "Freya/Core/Ui/UiPass.hpp"
+#include "Freya/Core/Upscale/IUpscaler.hpp"
+#include "Freya/Core/Upscale/SharpenPass.hpp"
+#include "Freya/Core/Upscale/VelocityDilatePass.hpp"
 #include "Freya/Core/Vulkan/CommandPool.hpp"
 #include "Freya/Core/Vulkan/SwapChain.hpp"
 #include "Freya/Core/Vulkan/UniformBuffer.hpp"
@@ -45,24 +48,47 @@ namespace FREYA_NAMESPACE
             return ToVkExtent(renderExtent);
         }
 
+        /// True when the scene renders below the output resolution (an
+        /// upscaler is active). Scene-sized and output-sized attachments then
+        /// cannot share a framebuffer.
+        [[nodiscard]] bool IsScaled() const
+        {
+            return renderExtent.width != outputExtent.width ||
+                   renderExtent.height != outputExtent.height;
+        }
+
         skr::Arc<CommandPool> commandPool;
         skr::Arc<SwapChain>   swapChain;
 
         ProjectionUniformBuffer* projection = nullptr;
 
-        skr::Arc<DeferredCompressedPass>* deferred           = nullptr;
-        skr::Arc<SsaoPass>*               ssaoPass           = nullptr;
-        skr::Arc<TranslucentPass>*        translucent        = nullptr;
-        skr::Arc<BloomPass>*              bloom              = nullptr;
-        skr::Arc<CompositePass>*          composite          = nullptr;
-        skr::Arc<MotionBlurPass>*         motionBlur         = nullptr;
-        skr::Arc<ShadowPass>*             shadow             = nullptr;
-        skr::Arc<PickPass>*               pick               = nullptr;
-        skr::Arc<LightService>*           lights             = nullptr;
-        skr::Arc<Image>*                  bloomFallbackImage = nullptr;
-        skr::Arc<Image>*                  ssaoFallbackImage  = nullptr;
-        vk::Sampler*                      compositeSampler   = nullptr;
-        skr::Arc<RenderTarget>*           outputTarget       = nullptr;
+        skr::Arc<DeferredCompressedPass>* deferred    = nullptr;
+        skr::Arc<SsaoPass>*               ssaoPass    = nullptr;
+        skr::Arc<TranslucentPass>*        translucent = nullptr;
+        skr::Arc<BloomPass>*              bloom       = nullptr;
+        skr::Arc<CompositePass>*          composite   = nullptr;
+        skr::Arc<MotionBlurPass>*         motionBlur  = nullptr;
+        skr::Arc<IUpscaler>*              upscaler    = nullptr;
+        /// Sharpens the upscaler output; null when no upscaler is active.
+        skr::Arc<SharpenPass>* sharpen = nullptr;
+        /// Foremost-surface velocity for the upscaler; null without upscaler.
+        skr::Arc<VelocityDilatePass>* velocityDilate = nullptr;
+        /// Real time since the previous frame, for the upscaler.
+        float frameTimeDeltaMs = 16.7f;
+        /// The camera jumped this frame: drop the upscaler's history.
+        bool resetUpscalerHistory = false;
+        /// Jitter carried by this frame's velocity (previous - current, in
+        /// render pixels); zero when the velocity has no jitter.
+        glm::vec2 velocityJitterDelta { 0.0f, 0.0f };
+        /// Sub-pixel jitter of this frame, in render pixels.
+        const glm::vec2*        jitterPixels       = nullptr;
+        skr::Arc<ShadowPass>*   shadow             = nullptr;
+        skr::Arc<PickPass>*     pick               = nullptr;
+        skr::Arc<LightService>* lights             = nullptr;
+        skr::Arc<Image>*        bloomFallbackImage = nullptr;
+        skr::Arc<Image>*        ssaoFallbackImage  = nullptr;
+        vk::Sampler*            compositeSampler   = nullptr;
+        skr::Arc<RenderTarget>* outputTarget       = nullptr;
 
         skr::Arc<DebugDrawPass>* debugDrawPass  = nullptr;
         skr::Arc<BillboardPass>* billboardPass  = nullptr;
@@ -86,7 +112,7 @@ namespace FREYA_NAMESPACE
         std::function<void()> executePickDraws;
         /// Several culls behind one barrier pair (see DispatchCullBatch).
         std::function<void(std::span<const CullRequest>)> dispatchCullBatch;
-        std::function<void()>                         buildHiZ;
+        std::function<void()>                             buildHiZ;
         std::function<void(std::uint32_t, const skr::Arc<Image>&, bool)>
                                           beginComposite;
         std::function<void()>             commitPrevViewProjection;

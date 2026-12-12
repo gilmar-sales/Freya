@@ -1,0 +1,49 @@
+#version 450
+#extension GL_EXT_samplerless_texture_functions : require
+
+// Foremost-surface motion vectors for the upscaler. Each pixel takes the
+// velocity of the nearest surface in its 3x3 neighbourhood, so the edge of a
+// foreground object carries its own motion instead of the background's (the
+// XeSS guide asks for this; it also helps FSR at silhouettes).
+
+layout (local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+layout (set = 0, binding = 0) uniform texture2D uDepth;
+layout (set = 0, binding = 1) uniform texture2D uVelocity;
+layout (set = 0, binding = 2) uniform texture2D uTranslucentVelocity;
+layout (set = 0, binding = 3) uniform texture2D uCoverage; // translucent
+layout (set = 0, binding = 4, rg16f) uniform writeonly image2D uOutput;
+
+layout (push_constant) uniform Push {
+    uint width;
+    uint height;
+    uint reverseZ; // 1 when the depth buffer is inverted (nearest = largest)
+} pc;
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    if (p.x >= int(pc.width) || p.y >= int(pc.height))
+        return;
+
+    ivec2 last = ivec2(int(pc.width) - 1, int(pc.height) - 1);
+    ivec2 best = p;
+    float bestDepth = texelFetch(uDepth, p, 0).r;
+    for (int y = -1; y <= 1; ++y) {
+        for (int x = -1; x <= 1; ++x) {
+            ivec2 q = clamp(p + ivec2(x, y), ivec2(0), last);
+            float d = texelFetch(uDepth, q, 0).r;
+            bool nearer = (pc.reverseZ != 0u) ? (d > bestDepth) : (d < bestDepth);
+            if (nearer) {
+                bestDepth = d;
+                best = q;
+            }
+        }
+    }
+
+    // Translucent pixels show the translucent layer's own motion, weighted by
+    // its coverage; everywhere else the foremost opaque surface's motion.
+    vec2 opaque = texelFetch(uVelocity, best, 0).xy;
+    vec2 translucent = texelFetch(uTranslucentVelocity, p, 0).xy;
+    float coverage = clamp(texelFetch(uCoverage, p, 0).r, 0.0, 1.0);
+    imageStore(uOutput, p, vec4(mix(opaque, translucent, coverage), 0.0, 0.0));
+}

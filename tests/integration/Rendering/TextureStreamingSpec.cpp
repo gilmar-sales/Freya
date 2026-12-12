@@ -1,3 +1,5 @@
+#include "../Support/GpuTestUpscaler.hpp"
+
 #include <Freya/Freya.hpp>
 
 #include <gtest/gtest.h>
@@ -191,6 +193,7 @@ TEST(TextureStreaming, CompressedAndPlanarLevelsUploadInAnyOrder)
                 .WithExtension<fra::FreyaExtension>(
                     [](fra::FreyaExtension freya) {
                         freya.WithOptions([](fra::FreyaOptionsBuilder& o) {
+                            FreyaGpuTests::ApplyTestUpscaler(o);
                             o.SetTitle("TextureStreaming")
                                 .SetWidth(64)
                                 .SetHeight(64)

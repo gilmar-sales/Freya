@@ -22,8 +22,14 @@ namespace FREYA_NAMESPACE
             const skr::Arc<MaterialDescriptorResources>& materials,
             const skr::Arc<skr::ServiceProvider>&        serviceProvider);
 
+        /**
+         * @param renderExtent Scene resolution. When it differs from the
+         *        swap chain (upscaling), no LDR pass is built: the LDR pass
+         *        needs a swap-chain-sized framebuffer with the scene depth.
+         */
         skr::Arc<BillboardPass> Build(const skr::Arc<SwapChain>& swapChain,
-                                      const skr::Arc<Image>&     depthImage);
+                                      const skr::Arc<Image>&     depthImage,
+                                      vk::Extent2D renderExtent = {});
 
       private:
         [[nodiscard]] vk::RenderPass createHdrRenderPass(
@@ -35,7 +41,7 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] vk::Pipeline createPipeline(
             vk::ShaderModule vert, vk::ShaderModule frag,
             vk::PipelineLayout layout, vk::RenderPass renderPass, bool additive,
-            bool depthTest) const;
+            bool depthTest, bool withMask = false) const;
 
         skr::Arc<Device>                      mDevice;
         skr::Arc<PhysicalDevice>              mPhysicalDevice;

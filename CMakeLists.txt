@@ -170,6 +170,19 @@ if (FREYA_ENABLE_SHADER_COMPILER)
     target_compile_definitions(Freya PRIVATE FREYA_HAS_SHADERC=1)
 endif ()
 
+# Intel XeSS (optional). The SDK is not vendored: point this at an unpacked
+# XeSS SDK (the folder with inc/ and bin/). Headers are compiled against; the
+# runtime loads libxess.dll from the executable's directory.
+set(FREYA_XESS_SDK_DIR "" CACHE PATH
+        "Unpacked Intel XeSS SDK (contains inc/xess). Empty disables XeSS.")
+if (FREYA_XESS_SDK_DIR AND EXISTS "${FREYA_XESS_SDK_DIR}/inc/xess/xess_vk.h")
+    target_include_directories(Freya PRIVATE "${FREYA_XESS_SDK_DIR}/inc")
+    target_compile_definitions(Freya PRIVATE FREYA_HAS_XESS=1)
+    message(STATUS "Freya: XeSS enabled (${FREYA_XESS_SDK_DIR})")
+else ()
+    target_compile_definitions(Freya PRIVATE FREYA_HAS_XESS=0)
+endif ()
+
 target_precompile_headers(Freya PRIVATE
         <memory>
         <limits>

@@ -68,7 +68,10 @@ namespace FREYA_NAMESPACE
         BillboardPass(const BillboardPass&)            = delete;
         BillboardPass& operator=(const BillboardPass&) = delete;
 
+        /// colors and masks are per frame in flight and must be the same
+        /// size: the HDR pass draws into the color and the reactive mask.
         void UpdateHdrTargets(std::span<const skr::Arc<Image>> colors,
+                              std::span<const skr::Arc<Image>> masks,
                               const skr::Arc<Image>&           depth,
                               vk::Extent2D                     extent);
 

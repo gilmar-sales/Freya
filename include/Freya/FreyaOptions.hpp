@@ -87,6 +87,37 @@ namespace FREYA_NAMESPACE
     };
 
     /**
+     * @brief Temporal upscaler that renders below the output resolution.
+     *
+     * None renders at the output resolution. A backend that is not built in
+     * (or not supported by the device) falls back to None.
+     */
+    enum class UpscalerKind : std::uint32_t
+    {
+        None = 0, ///< native resolution, no upscaling
+        Fsr3,     ///< AMD FidelityFX Super Resolution 3.1 (Vulkan)
+        Xess,     ///< Intel XeSS super resolution (Vulkan). Needs
+                  ///< FREYA_XESS_SDK_DIR
+    };
+
+    /**
+     * @brief Render scale preset of the temporal upscaler.
+     *
+     * The scene renders at output / scale per axis. Ignored when the upscaler
+     * is None. Factors follow the FSR 3.1 integration guide.
+     */
+    enum class UpscalerQuality : std::uint32_t
+    {
+        NativeAA,         ///< 1.0x: anti-aliasing only, no scaling
+        UltraQualityPlus, ///< 1.3x (XeSS only; FSR uses 1.3x too)
+        UltraQuality,     ///< 1.5x (XeSS 1.3+; FSR uses 1.5x)
+        Quality,          ///< 1.5x FSR, 1.7x XeSS 1.3+
+        Balanced,         ///< 1.7x FSR, 2.0x XeSS 1.3+
+        Performance,      ///< 2.0x FSR, 2.3x XeSS 1.3+
+        UltraPerformance, ///< 3.0x
+    };
+
+    /**
      * @brief Animation rate LOD preset (crowd / many skinned actors).
      *
      * Controls distance bands and per-tier pose update rates in Hz
@@ -259,6 +290,18 @@ namespace FREYA_NAMESPACE
         /// on the blur length in pixels (used with RenderFlags::MotionBlur).
         float motionBlurShutter   = 0.5f;
         float motionBlurMaxPixels = 24.0f;
+
+        /// Temporal upscaler (see UpscalerKind). Stays None until the
+        /// selected backend is implemented; it then becomes the default.
+        UpscalerKind upscaler = UpscalerKind::None;
+
+        /// Render scale preset used when the upscaler is active.
+        UpscalerQuality upscalerQuality = UpscalerQuality::Quality;
+
+        /// RCAS-style sharpening of the upscaler output: 0 = off (exact
+        /// copy), 1 = strongest. Applies to every upscaler backend and needs
+        /// no rebuild when changed.
+        float sharpness = 0.0f;
 
         /// When AnimFlags::Lod is unset, every skinned actor evaluates / skins
         /// each frame.

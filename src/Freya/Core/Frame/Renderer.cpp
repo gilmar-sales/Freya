@@ -18,6 +18,8 @@
 #include "Freya/Core/IPlatform.hpp"
 #include "Freya/Core/Passes/PickPass.hpp"
 #include "Freya/Core/Passes/ShadowPass.hpp"
+#include "Freya/Core/Upscale/Jitter.hpp"
+#include "Freya/Core/Upscale/UpscalerFactory.hpp"
 #include "Freya/Core/Vulkan/Buffer.hpp"
 #include "Freya/Core/Vulkan/CommandPool.hpp"
 #include "Freya/Core/Vulkan/DebugLabels.hpp"
@@ -266,20 +268,47 @@ namespace FREYA_NAMESPACE
         rebuildSceneResources();
     }
 
-    vk::Extent2D Renderer::Impl::getRenderExtent() const
+    vk::Extent2D Renderer::Impl::getOutputExtent() const
     {
         if (mOutputTarget)
             return mOutputTarget->GetExtent();
         return mSwapChain->GetExtent();
     }
 
+    vk::Extent2D Renderer::Impl::getRenderExtent() const
+    {
+        return mRenderExtent;
+    }
+
+    vk::Extent2D Renderer::Impl::computeRenderExtent() const
+    {
+        const auto output = getOutputExtent();
+        const auto kind   = mFreyaOptions->upscaler;
+        if (!UpscalerAvailable(kind))
+            return output;
+
+        const auto upscaler = CreateUpscaler(
+            kind, mDevice, *mServiceProvider,
+            HasFlag(mFreyaOptions->renderFlags, RenderFlags::ReverseZ),
+            mFreyaOptions->frameCount, mFreyaOptions->upscalerQuality);
+        if (!upscaler)
+            return output;
+
+        const auto render = upscaler->QueryRenderExtent(
+            { output.width, output.height }, mFreyaOptions->upscalerQuality);
+        return { std::max<std::uint32_t>(render.width, 1u),
+                 std::max<std::uint32_t>(render.height, 1u) };
+    }
+
     void Renderer::Impl::rebuildSceneResources()
     {
+        mRenderExtent = computeRenderExtent();
         auto extent   = getRenderExtent();
         extent.width  = std::max<std::uint32_t>(extent.width, 1);
         extent.height = std::max<std::uint32_t>(extent.height, 1);
 
-        mPrevViewProjection = glm::mat4(1.0f);
+        mPrevViewProjection           = glm::mat4(1.0f);
+        mPrevUnjitteredViewProjection = glm::mat4(1.0f);
 
         auto ctx = makeFrameContext();
         for (auto& stage : mFrameStages)
@@ -310,6 +339,7 @@ namespace FREYA_NAMESPACE
             skr::MakeArc<MotionBlurFrameStage>(),
             skr::MakeArc<TranslucentFrameStage>(),
             skr::MakeArc<BillboardVfxFrameStage>(),
+            skr::MakeArc<UpscaleFrameStage>(),
             skr::MakeArc<BloomFrameStage>(),
             skr::MakeArc<CompositeFrameStage>(),
             skr::MakeArc<BillboardUiFrameStage>(),
@@ -347,13 +377,15 @@ namespace FREYA_NAMESPACE
     RenderFrameContext Renderer::Impl::makeFrameContext()
     {
         RenderFrameContext ctx;
-        ctx.commandPool     = mCommandPool;
-        ctx.swapChain       = mSwapChain;
-        ctx.options         = mFreyaOptions;
-        const auto vkExtent = getRenderExtent();
-        ctx.renderExtent    = Extent2D { vkExtent.width, vkExtent.height };
-        ctx.frameIndex      = mSwapChain->GetCurrentFrameIndex();
-        ctx.cameraNear      = mCameraNear;
+        ctx.commandPool      = mCommandPool;
+        ctx.swapChain        = mSwapChain;
+        ctx.options          = mFreyaOptions;
+        const auto vkExtent  = getRenderExtent();
+        ctx.renderExtent     = Extent2D { vkExtent.width, vkExtent.height };
+        const auto outExtent = getOutputExtent();
+        ctx.outputExtent     = Extent2D { outExtent.width, outExtent.height };
+        ctx.frameIndex       = mSwapChain->GetCurrentFrameIndex();
+        ctx.cameraNear       = mCameraNear;
 
         if (mCommandPool)
         {
@@ -372,6 +404,10 @@ namespace FREYA_NAMESPACE
         ctx.translucent                = &mTranslucentPass;
         ctx.bloom                      = &mBloomPass;
         ctx.motionBlur                 = &mMotionBlurPass;
+        ctx.upscaler                   = &mUpscaler;
+        ctx.sharpen                    = &mSharpen;
+        ctx.velocityDilate             = &mVelocityDilate;
+        ctx.jitterPixels               = &mJitterPixels;
         ctx.composite                  = &mCompositePass;
         ctx.debugDrawPass              = &mDebugDrawPass;
         ctx.billboardPass              = &mBillboardPass;
@@ -707,6 +743,33 @@ namespace FREYA_NAMESPACE
         rebuildSceneResources();
     }
 
+    void Renderer::Impl::SetUpscaler(const UpscalerKind kind)
+    {
+        if (mFreyaOptions->upscaler == kind)
+            return;
+
+        // UpscaleFrameStage::Rebuild recreates the backend from the option.
+        mDevice->WaitIdle();
+        mFreyaOptions->upscaler = kind;
+        rebuildSceneResources();
+    }
+
+    void Renderer::Impl::SetUpscalerQuality(const UpscalerQuality quality)
+    {
+        if (mFreyaOptions->upscalerQuality == quality)
+            return;
+
+        mDevice->WaitIdle();
+        mFreyaOptions->upscalerQuality = quality;
+        rebuildSceneResources();
+    }
+
+    void Renderer::Impl::SetSharpness(const float sharpness)
+    {
+        // Read per frame by the sharpen pass: no scene rebuild needed.
+        mFreyaOptions->sharpness = std::clamp(sharpness, 0.0f, 1.0f);
+    }
+
     void Renderer::Impl::SetOutputTarget(const skr::Arc<RenderTarget>& target)
     {
         mDevice->WaitIdle();
@@ -961,14 +1024,13 @@ namespace FREYA_NAMESPACE
                                       mFreyaOptions->ambientIntensity)
         };
 
+        setUnjitteredProjection(projectionUniformBuffer);
         for (auto frameIndex = 0; frameIndex < mFreyaOptions->frameCount;
              frameIndex++)
         {
             mDeferredPass->UpdateProjection(
-                prepareDeferredProjection(projectionUniformBuffer), frameIndex);
+                prepareDeferredProjection(mCurrentProjection), frameIndex);
         }
-
-        mCurrentProjection = projectionUniformBuffer;
     }
 
     glm::mat4 Renderer::Impl::CalculateProjectionMatrix(const float near,
@@ -985,8 +1047,21 @@ namespace FREYA_NAMESPACE
     ProjectionUniformBuffer Renderer::Impl::prepareDeferredProjection(
         const ProjectionUniformBuffer& source) const
     {
-        auto upload               = source;
-        upload.prevViewProjection = mPrevViewProjection;
+        auto upload = source;
+        // The velocity shader picks the current matrix by renderParams.y, so
+        // the previous one must be the same flavour.
+        const bool jitteredMotion = velocityIncludesJitter();
+        upload.prevViewProjection =
+            jitteredMotion ? mPrevViewProjection
+                           : mPrevUnjitteredViewProjection;
+        upload.unjitteredViewProjection =
+            mUnjitteredProjection.projection * mUnjitteredProjection.view;
+        upload.renderParams.x = upscalerMipBias();
+        upload.renderParams.y = jitteredMotion ? 1.0f : 0.0f;
+        // Velocity is written in pixels of the render target (gbuffer.vert).
+        const auto render     = getRenderExtent();
+        upload.renderParams.z = static_cast<float>(render.width);
+        upload.renderParams.w = static_cast<float>(render.height);
         return upload;
     }
 
@@ -994,21 +1069,88 @@ namespace FREYA_NAMESPACE
     {
         mPrevViewProjection =
             mCurrentProjection.projection * mCurrentProjection.view;
+        mPrevUnjitteredViewProjection =
+            mUnjitteredProjection.projection * mUnjitteredProjection.view;
+        // The previous matrix carries this frame's jitter: keep it with it.
+        mPrevJitterPixels = mJitterPixels;
+        ++mJitterIndex;
+    }
+
+    bool Renderer::Impl::velocityIncludesJitter() const
+    {
+        return mUpscaler && mUpscaler->MotionIncludesJitter();
+    }
+
+    glm::vec2 Renderer::Impl::currentJitter() const
+    {
+        if (!mUpscaler || mFreyaOptions->upscaler == UpscalerKind::None)
+            return { 0.0f, 0.0f };
+        const auto render     = getRenderExtent();
+        const auto output     = getOutputExtent();
+        const auto phaseCount = mUpscaler->JitterPhaseCount(
+            Extent2D { render.width, render.height },
+            Extent2D { output.width, output.height });
+        return JitterPixels(mJitterIndex, phaseCount);
+    }
+
+    float Renderer::Impl::upscalerMipBias() const
+    {
+        if (!mUpscaler || mFreyaOptions->upscaler == UpscalerKind::None)
+            return 0.0f;
+        const auto render = getRenderExtent();
+        const auto output = getOutputExtent();
+        if (render.width == 0 || output.width == 0)
+            return 0.0f;
+        return std::log2(static_cast<float>(render.width) /
+                         static_cast<float>(output.width));
+    }
+
+    void Renderer::Impl::setUnjitteredProjection(
+        const ProjectionUniformBuffer& camera)
+    {
+        mUnjitteredProjection = camera;
+        mJitterPixels         = currentJitter();
+
+        // A jump of more than kCameraCutDistance metres, or a turn of more
+        // than kCameraCutAngleDegrees, in one update is a cut, not motion: the
+        // upscaler's history would smear across it.
+        constexpr float kCameraCutDistance     = 5.0f;
+        constexpr float kCameraCutAngleDegrees = 30.0f;
+        const auto      cameraToWorld          = glm::inverse(camera.view);
+        const auto cameraPosition = glm::vec3(cameraToWorld[3]);
+        // View space looks down -Z: the world forward is the negated Z axis.
+        const auto cameraForward =
+            glm::normalize(-glm::vec3(cameraToWorld[2]));
+        if (mHasLastCameraPosition &&
+            (glm::distance(cameraPosition, mLastCameraPosition) >
+                 kCameraCutDistance ||
+             glm::dot(cameraForward, mLastCameraForward) <
+                 glm::cos(glm::radians(kCameraCutAngleDegrees))))
+            mResetUpscalerHistory = true;
+        mLastCameraPosition    = cameraPosition;
+        mLastCameraForward     = cameraForward;
+        mHasLastCameraPosition = true;
+
+        const auto extent  = getRenderExtent();
+        mCurrentProjection = camera;
+        ApplyJitter(mCurrentProjection.projection, mJitterPixels,
+                    { static_cast<float>(extent.width),
+                      static_cast<float>(extent.height) });
     }
 
     void Renderer::Impl::UpdateProjection(
         ProjectionUniformBuffer& projectionUniformBuffer)
     {
         const auto frameIndex = mSwapChain->GetCurrentFrameIndex();
+        setUnjitteredProjection(projectionUniformBuffer);
         mDeferredPass->UpdateProjection(
-            prepareDeferredProjection(projectionUniformBuffer), frameIndex);
-        mCurrentProjection = projectionUniformBuffer;
+            prepareDeferredProjection(mCurrentProjection), frameIndex);
     }
 
     void Renderer::Impl::UpdateCamera(
         const glm::vec3& position, const glm::vec3& target, const glm::vec3& up)
     {
-        auto projectionUniformBuffer = mCurrentProjection;
+        auto projectionUniformBuffer = mUnjitteredProjection;
         projectionUniformBuffer.view = glm::lookAt(position, target, up);
         UpdateProjection(projectionUniformBuffer);
 
@@ -1033,7 +1175,7 @@ namespace FREYA_NAMESPACE
                                     static_cast<float>(extent.height)
                               : 16.0f / 9.0f;
 
-        auto projectionUniformBuffer = mCurrentProjection;
+        auto projectionUniformBuffer = mUnjitteredProjection;
         projectionUniformBuffer.view = glm::lookAt(position, target, up);
         projectionUniformBuffer.projection =
             MakeProjection(fovRadians, aspect, nearPlane, farPlane);
@@ -1054,7 +1196,8 @@ namespace FREYA_NAMESPACE
 
     void Renderer::Impl::SetAmbient(const glm::vec3& color, float intensity)
     {
-        mCurrentProjection.ambientLight = glm::vec4(color, intensity);
+        mUnjitteredProjection.ambientLight = glm::vec4(color, intensity);
+        mCurrentProjection.ambientLight    = glm::vec4(color, intensity);
         for (std::uint32_t frameIndex = 0;
              frameIndex < mFreyaOptions->frameCount;
              ++frameIndex)
@@ -1672,7 +1815,23 @@ namespace FREYA_NAMESPACE
                 ? mUiContext.Scale()
                 : mUiContext.ScaleForExtent(
                       { mFreyaOptions->width, mFreyaOptions->height });
-        auto       ctx           = makeFrameContext();
+        // Frame time for the upscaler, measured between Render calls.
+        const auto now = std::chrono::steady_clock::now();
+        if (mHasLastFrameStart)
+            mFrameTimeDeltaMs = std::clamp(
+                std::chrono::duration<float, std::milli>(now - mLastFrameStart)
+                    .count(),
+                0.1f, 100.0f);
+        mLastFrameStart    = now;
+        mHasLastFrameStart = true;
+
+        auto ctx                 = makeFrameContext();
+        ctx.frameTimeDeltaMs     = mFrameTimeDeltaMs;
+        ctx.resetUpscalerHistory = mResetUpscalerHistory;
+        mResetUpscalerHistory    = false;
+        ctx.velocityJitterDelta  = velocityIncludesJitter()
+                                       ? mPrevJitterPixels - mJitterPixels
+                                       : glm::vec2 { 0.0f, 0.0f };
         const auto commandBuffer = mCommandPool->GetCommandBuffer();
         const auto frameIndex    = mSwapChain->GetCurrentFrameIndex();
         const auto frameCount    = mSwapChain->GetFrameCount();

@@ -56,9 +56,11 @@ namespace FREYA_NAMESPACE
             vk::Format::eD24UnormS8Uint,  vk::Format::eD32Sfloat,
             vk::Format::eD32SfloatS8Uint,
         };
+        // Freya does not use stencil, so the default prefers D32_SFLOAT.
+        // D24_UNORM_S8_UINT stays as a fallback for devices without D32.
         const auto standardCandidates = std::vector {
-            vk::Format::eD24UnormS8Uint,  vk::Format::eD16UnormS8Uint,
-            vk::Format::eD16Unorm,        vk::Format::eD32Sfloat,
+            vk::Format::eD32Sfloat,       vk::Format::eD24UnormS8Uint,
+            vk::Format::eD16UnormS8Uint,  vk::Format::eD16Unorm,
             vk::Format::eD32SfloatS8Uint,
         };
         const auto highCandidates = std::vector {

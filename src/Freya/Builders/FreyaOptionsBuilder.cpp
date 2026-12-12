@@ -230,13 +230,15 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
-    FreyaOptionsBuilder& FreyaOptionsBuilder::SetMotionBlurShutter(float shutter)
+    FreyaOptionsBuilder& FreyaOptionsBuilder::SetMotionBlurShutter(
+        float shutter)
     {
         mFreyaOptions->motionBlurShutter = shutter;
         return *this;
     }
 
-    FreyaOptionsBuilder& FreyaOptionsBuilder::SetMotionBlurMaxPixels(float pixels)
+    FreyaOptionsBuilder& FreyaOptionsBuilder::SetMotionBlurMaxPixels(
+        float pixels)
     {
         mFreyaOptions->motionBlurMaxPixels = pixels;
         return *this;
@@ -334,6 +336,25 @@ namespace FREYA_NAMESPACE
     FreyaOptionsBuilder& FreyaOptionsBuilder::SetEnableFxaa(bool enable)
     {
         SetFlag(mFreyaOptions->renderFlags, RenderFlags::Fxaa, enable);
+        return *this;
+    }
+
+    FreyaOptionsBuilder& FreyaOptionsBuilder::SetUpscaler(UpscalerKind kind)
+    {
+        mFreyaOptions->upscaler = kind;
+        return *this;
+    }
+
+    FreyaOptionsBuilder& FreyaOptionsBuilder::SetUpscalerQuality(
+        UpscalerQuality quality)
+    {
+        mFreyaOptions->upscalerQuality = quality;
+        return *this;
+    }
+
+    FreyaOptionsBuilder& FreyaOptionsBuilder::SetSharpness(float sharpness)
+    {
+        mFreyaOptions->sharpness = sharpness;
         return *this;
     }
 

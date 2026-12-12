@@ -1,6 +1,7 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
 #extension GL_EXT_nonuniform_qualifier : require
+#include "Include/velocity.inc"
 
 layout (location = 0) in vec3 inWorldPos;
 layout (location = 1) in vec2 inTexCoord;
@@ -8,9 +9,14 @@ layout (location = 2) in vec3 inColor;
 layout (location = 3) flat in uint inMaterialId;
 layout (location = 4) in float inViewZ;
 layout (location = 5) in vec3 inWorldNormal;
+layout (location = 6) in vec3 inCurrClip;
+layout (location = 7) in vec3 inPrevClip;
 
 layout (location = 0) out vec4 outAccum;
 layout (location = 1) out float outReveal;
+// Weighted pixel velocity: sum(v * alpha * w / kVelocityWeight). Resolve
+// divides by the same sum of alpha * w / kVelocityWeight (accum.a).
+layout (location = 2) out vec2 outVelocity;
 
 layout (set = 0, binding = 0) uniform ProjectionUniformBuffer {
     mat4 view;
@@ -59,6 +65,9 @@ const float kEmissiveIntensity = 1.25;
 #include "Include/pbr_shade.inc"
 #include "Include/pbr_ibl.inc"
 
+// Upper bound of wboitWeight: scales the velocity sum into half-float range.
+const float kVelocityWeight = 3e3;
+
 float wboitWeight(float z, float a) {
     return clamp(a * max(1e-2, 3e3 * pow(1.0 - z / 200.0, 3.0)), 1e-2, 3e3);
 }
@@ -67,7 +76,8 @@ void main() {
     MaterialGPU mat = materials[inMaterialId];
 
     vec4 albedoSample =
-        texture(uTextures[nonuniformEXT(mat.albedoIndex)], inTexCoord);
+        texture(uTextures[nonuniformEXT(mat.albedoIndex)], inTexCoord,
+                inMaterialMipBias);
     float baseAlpha = clamp(albedoSample.a * mat.albedoFactor.a, 0.0, 1.0);
     if (baseAlpha < 1e-4 && mat.transmission < 1e-3)
         discard;
@@ -76,7 +86,8 @@ void main() {
         srgbToLinear(albedoSample.rgb) * inColor * mat.albedoFactor.rgb;
     vec3 emissiveLin =
         srgbToLinear(
-            texture(uTextures[nonuniformEXT(mat.emissiveIndex)], inTexCoord)
+            texture(uTextures[nonuniformEXT(mat.emissiveIndex)], inTexCoord,
+                    inMaterialMipBias)
                 .rgb) *
         mat.emissiveFactor.rgb * kEmissiveIntensity;
 
@@ -166,4 +177,6 @@ void main() {
     float w = wboitWeight(max(inViewZ, 1e-3), alpha);
     outAccum = vec4(C * alpha * w, alpha * w);
     outReveal = alpha;
+    vec2 velocity = VelocityFromClip(inCurrClip, inPrevClip);
+    outVelocity = velocity * (alpha * w / kVelocityWeight);
 }

@@ -10,6 +10,8 @@ layout(binding = 0) uniform ProjectionUniformBuffer {
     vec4 _pad2;
     mat4 invViewProjection;
     mat4 prevViewProjection;
+    mat4 unjitteredViewProjection; // current, without upscaler jitter
+    vec4 renderParams; // x: texture mip LOD bias (upscaler)
 } pub;
 
 layout(std430, set = 2, binding = 0) readonly buffer BoneBuffer {
@@ -37,6 +39,7 @@ layout (location = 5) out vec3 outColor;
 layout (location = 6) out vec3 outCurrClip; // current clip xyw
 layout (location = 8) out vec3 outPrevClip; // previous-frame clip xyw
 layout (location = 7) flat out uint outMaterialId;
+layout (location = 10) flat out float outMaterialMipBias;
 
 const uint kNoSkin = 0xFFFFFFFFu;
 
@@ -83,14 +86,23 @@ void main() {
     outColor = inColor;
     outMaterialId = inInstanceIds.x;
 
-    // Motion in UV space from the current and previous view-projections.
-    // Rasterization and motion both use pub.proj.
-    // Clip xyw go to the fragment shader, which divides per pixel (see
-    // Include/velocity.inc); a per-vertex divide breaks across the near plane.
-    vec4 currClip = pub.proj * pub.view * worldPos;
+    // Motion from the current and previous view-projections. renderParams.y
+    // selects the flavour: 1 = with the upscaler's jitter (FSR cancels it),
+    // 0 = without (XeSS). The CPU sends the previous matrix of the same
+    // flavour. Clip xyw go to the fragment shader, which divides per pixel
+    // (see Include/velocity.inc); a per-vertex divide breaks across the near
+    // plane.
+    // xy are scaled by the render size, so the fragment velocity comes out in
+    // pixels of the render target. The scale is constant over the frame, so
+    // the interpolation stays exact.
+    vec4 currClip = pub.renderParams.y > 0.5
+                        ? pub.proj * pub.view * worldPos
+                        : pub.unjitteredViewProjection * worldPos;
     vec4 prevClip = pub.prevViewProjection * prevWorldPos;
-    outCurrClip = currClip.xyw;
-    outPrevClip = prevClip.xyw;
+    vec2 renderSize = pub.renderParams.zw;
+    outCurrClip = vec3(currClip.xy * renderSize, currClip.w);
+    outMaterialMipBias = pub.renderParams.x;
+    outPrevClip = vec3(prevClip.xy * renderSize, prevClip.w);
 
     vec3 T = normalize(vec3(inModel * vec4(localT, 0.0)));
     vec3 N = normalize(vec3(inModel * vec4(localN, 0.0)));

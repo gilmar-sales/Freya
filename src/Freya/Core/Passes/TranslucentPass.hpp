@@ -56,6 +56,14 @@ namespace FREYA_NAMESPACE
                 oitReveal,
             std::vector<skr::Arc<Image>>
                 sceneWithTranslucency,
+            std::vector<skr::Arc<Image>>
+                reactiveMask,
+            std::vector<skr::Arc<Image>>
+                oitVelocityAccum,
+            std::vector<skr::Arc<Image>>
+                translucentVelocity,
+            std::vector<skr::Arc<Image>>
+                transparencyComposition,
             std::vector<vk::Framebuffer>
                 accumulateFramebuffers,
             std::vector<vk::Framebuffer>
@@ -77,6 +85,36 @@ namespace FREYA_NAMESPACE
             if (frameIndex >= mSceneWithTranslucency.size())
                 return {};
             return mSceneWithTranslucency[frameIndex];
+        }
+
+        /// Translucent coverage (R8, render resolution), written by Resolve
+        /// and then raised by the billboard passes. Read by the upscaler.
+        [[nodiscard]] skr::Arc<Image> GetReactiveMask(
+            std::uint32_t frameIndex) const
+        {
+            if (frameIndex >= mReactiveMask.size())
+                return {};
+            return mReactiveMask[frameIndex];
+        }
+
+        /// Transparency and composition mask (R8, render resolution), FSR
+        /// only: the translucent coverage read as history protection.
+        [[nodiscard]] skr::Arc<Image> GetTransparencyComposition(
+            std::uint32_t frameIndex) const
+        {
+            if (frameIndex >= mTransparencyComposition.size())
+                return {};
+            return mTransparencyComposition[frameIndex];
+        }
+
+        /// Coverage-weighted velocity of the translucent layer (RG16F, render
+        /// resolution). Zero where the translucent coverage is zero.
+        [[nodiscard]] skr::Arc<Image> GetTranslucentVelocity(
+            std::uint32_t frameIndex) const
+        {
+            if (frameIndex >= mTranslucentVelocity.size())
+                return {};
+            return mTranslucentVelocity[frameIndex];
         }
 
         void UpdateProjection(const ProjectionUniformBuffer& buffer,
@@ -123,6 +161,10 @@ namespace FREYA_NAMESPACE
         std::vector<skr::Arc<Image>> mOitAccum;
         std::vector<skr::Arc<Image>> mOitReveal;
         std::vector<skr::Arc<Image>> mSceneWithTranslucency;
+        std::vector<skr::Arc<Image>> mReactiveMask;
+        std::vector<skr::Arc<Image>> mOitVelocityAccum;
+        std::vector<skr::Arc<Image>> mTranslucentVelocity;
+        std::vector<skr::Arc<Image>> mTransparencyComposition;
 
         std::vector<vk::Framebuffer> mAccumulateFramebuffers;
         std::vector<vk::Framebuffer> mResolveFramebuffers;

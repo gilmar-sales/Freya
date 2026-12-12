@@ -2,8 +2,9 @@
 
 // Per-pixel motion blur along the G-buffer velocity. `scene` is a copy of the
 // opaque HDR scene taken before this pass; the result is written back into
-// the scene image. `velocity` is the UV-space displacement of the surface
-// between the previous and the current frame (see Include/velocity.inc).
+// the scene image. `velocity` is the pixel displacement of the surface between
+// the previous and the current frame at render resolution (see
+// Include/velocity.inc).
 
 layout (location = 0) in vec2 inUV;
 layout (location = 0) out vec4 outColor;
@@ -15,14 +16,22 @@ layout (push_constant) uniform Params {
     vec2  texel;     // 1 / resolution
     float shutter;   // fraction of the frame interval that is blurred
     float maxPixels; // clamp on the blur length, in pixels
+    vec2  jitter;    // upscaler jitter carried by the velocity (pixels)
 } pc;
 
 const int kSamples = 12;
 
 void main() {
-    vec2 v = texture(uVelocity, inUV).rg * pc.shutter;
+    // Velocity is in pixels of the velocity target; back to UV for sampling.
+    // With FSR the velocity includes the projection jitter; remove it so the
+    // blur follows the scene's motion only. Zero marks pixels the G-buffer did
+    // not write (sky) and is left alone.
+    vec2 vPx = texture(uVelocity, inUV).rg;
+    if (dot(vPx, vPx) > 0.0)
+        vPx -= pc.jitter;
+    vec2 v = vPx / vec2(textureSize(uVelocity, 0)) * pc.shutter;
 
-    // Velocity is in UV units; v / texel is the length in pixels.
+    // v / texel is the length in pixels.
     float lengthPx = length(v / pc.texel);
     if (lengthPx > pc.maxPixels)
         v *= pc.maxPixels / lengthPx;
