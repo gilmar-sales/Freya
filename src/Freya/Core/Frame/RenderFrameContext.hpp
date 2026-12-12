@@ -5,6 +5,7 @@
 #include "Freya/Core/Gpu/GpuAnimPass.hpp"
 #include "Freya/Core/Gpu/IndirectDrawSystem.hpp"
 #include "Freya/Core/LightService.hpp"
+#include "Freya/Core/Passes/AutoExposurePass.hpp"
 #include "Freya/Core/Passes/BloomPass.hpp"
 #include "Freya/Core/Passes/CompositePass.hpp"
 #include "Freya/Core/Passes/DebugDrawPass.hpp"
@@ -62,13 +63,14 @@ namespace FREYA_NAMESPACE
 
         ProjectionUniformBuffer* projection = nullptr;
 
-        skr::Arc<DeferredCompressedPass>* deferred    = nullptr;
-        skr::Arc<SsaoPass>*               ssaoPass    = nullptr;
-        skr::Arc<TranslucentPass>*        translucent = nullptr;
-        skr::Arc<BloomPass>*              bloom       = nullptr;
-        skr::Arc<CompositePass>*          composite   = nullptr;
-        skr::Arc<MotionBlurPass>*         motionBlur  = nullptr;
-        skr::Arc<IUpscaler>*              upscaler    = nullptr;
+        skr::Arc<DeferredCompressedPass>* deferred     = nullptr;
+        skr::Arc<SsaoPass>*               ssaoPass     = nullptr;
+        skr::Arc<TranslucentPass>*        translucent  = nullptr;
+        skr::Arc<AutoExposurePass>*       autoExposure = nullptr;
+        skr::Arc<BloomPass>*              bloom        = nullptr;
+        skr::Arc<CompositePass>*          composite    = nullptr;
+        skr::Arc<MotionBlurPass>*         motionBlur   = nullptr;
+        skr::Arc<IUpscaler>*              upscaler     = nullptr;
         /// Sharpens the upscaler output; null when no upscaler is active.
         skr::Arc<SharpenPass>* sharpen = nullptr;
         /// Foremost-surface velocity for the upscaler; null without upscaler.

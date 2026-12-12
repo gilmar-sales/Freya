@@ -33,6 +33,11 @@ namespace FreyaExamples
             "Ultra Performance"
         };
 
+        // Auto exposure combo, in index order (0 = off, 1 = on).
+        constexpr std::array<std::string_view, 2> kAutoExposureItems = {
+            "Off", "On"
+        };
+
         constexpr std::array<std::string_view, 13> kDebugViews = {
             "Lit",       "Albedo",       "Normal",      "Depth",
             "Roughness", "Metalness",    "Material AO", "Material ID",
@@ -383,6 +388,16 @@ namespace FreyaExamples
                 if (ui.Checkbox("FXAA", &fxaa))
                     renderer.SetFxaaEnabled(fxaa);
 
+                int autoExposure = renderer.IsAutoExposureEnabled() ? 1 : 0;
+                ui.Label("Auto exposure", 14.f);
+                if (ui.ComboBox(
+                        "dbg_auto_exposure",
+                        std::span<const std::string_view>(kAutoExposureItems),
+                        &autoExposure, { kContentW, 30.f }))
+                {
+                    renderer.SetAutoExposure(autoExposure == 1);
+                }
+
                 int backend = 0;
                 for (int i = 0; i < static_cast<int>(kBackendKinds.size()); ++i)
                 {
@@ -412,7 +427,7 @@ namespace FreyaExamples
                     mPendingVSync      = true;
                     mPendingVSyncValue = vsync;
                 }
-                contentH += 6 * 58.f + 2 * kRowH + kSliderRowH;
+                contentH += 7 * 58.f + 2 * kRowH + kSliderRowH;
             }
 
             // ---- Rendering ----------------------------------------------

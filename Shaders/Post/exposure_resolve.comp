@@ -1,0 +1,77 @@
+#version 450
+
+// Auto exposure, step 2: one invocation turns the histogram into the adapted
+// exposure. Mirrors AutoExposureResolve() in
+// src/Freya/Core/Passes/AutoExposureMath.hpp.
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1) in;
+
+layout(std430, binding = 0) readonly buffer Histogram {
+    uint bins[256];
+} histogram;
+
+// Adapted exposure EV, carried from frame to frame.
+layout(std430, binding = 1) buffer State {
+    float adaptedEv;
+} state;
+
+// Multiplier for this frame's composite (exp2 of the EV).
+layout(std430, binding = 2) writeonly buffer Result {
+    float factor;
+} result;
+
+layout(push_constant) uniform PushConstants {
+    float minLog2Lum;
+    float maxLog2Lum;
+    float lowPercentile;
+    float highPercentile;
+    float compensationEv;
+    float minEv;
+    float maxEv;
+    float speedUp;
+    float speedDown;
+    float deltaSeconds;
+} pc;
+
+const float KEY_LOG2 = -2.47393;  // log2(0.18)
+
+// Weighted sum of bin weights and bin centres inside [lo, hi] (in counts).
+void weightedSums(float lo, float hi, out float sumW, out float sumWL) {
+    sumW = 0.0;
+    sumWL = 0.0;
+    float cum = 0.0;
+    for (uint bin = 0u; bin < 256u; ++bin) {
+        float count = float(histogram.bins[bin]);
+        float begin = cum;
+        cum += count;
+        float overlap = max(0.0, min(cum, hi) - max(begin, lo));
+        float center = pc.minLog2Lum +
+            (float(bin) + 0.5) / 256.0 * (pc.maxLog2Lum - pc.minLog2Lum);
+        sumW += overlap;
+        sumWL += overlap * center;
+    }
+}
+
+void main() {
+    float total = 0.0;
+    for (uint bin = 0u; bin < 256u; ++bin)
+        total += float(histogram.bins[bin]);
+
+    float averageLog2 = pc.minLog2Lum;
+    if (total > 0.0) {
+        float sumW;
+        float sumWL;
+        weightedSums(pc.lowPercentile * total, pc.highPercentile * total, sumW, sumWL);
+        if (sumW <= 0.0)
+            weightedSums(0.0, total, sumW, sumWL);
+        averageLog2 = sumWL / sumW;
+    }
+
+    float target = clamp(KEY_LOG2 - averageLog2 + pc.compensationEv, pc.minEv, pc.maxEv);
+    float current = state.adaptedEv;
+    float speed = target > current ? pc.speedUp : pc.speedDown;
+    float next = current + (target - current) * (1.0 - exp(-max(pc.deltaSeconds, 0.0) * speed));
+
+    state.adaptedEv = next;
+    result.factor = exp2(next);
+}

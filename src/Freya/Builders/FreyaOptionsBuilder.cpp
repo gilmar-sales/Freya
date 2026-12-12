@@ -86,6 +86,35 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
+    FreyaOptionsBuilder& FreyaOptionsBuilder::SetAutoExposure(bool enable)
+    {
+        SetFlag(mFreyaOptions->renderFlags, RenderFlags::AutoExposure, enable);
+        return *this;
+    }
+
+    FreyaOptionsBuilder& FreyaOptionsBuilder::SetAutoExposureRange(float minEv,
+                                                                   float maxEv)
+    {
+        mFreyaOptions->autoExposureMinEv = minEv;
+        mFreyaOptions->autoExposureMaxEv = maxEv;
+        return *this;
+    }
+
+    FreyaOptionsBuilder& FreyaOptionsBuilder::SetAutoExposureSpeeds(
+        float speedUp, float speedDown)
+    {
+        mFreyaOptions->autoExposureSpeedUp   = speedUp;
+        mFreyaOptions->autoExposureSpeedDown = speedDown;
+        return *this;
+    }
+
+    FreyaOptionsBuilder& FreyaOptionsBuilder::SetAutoExposureCompensation(
+        float ev)
+    {
+        mFreyaOptions->autoExposureCompensationEv = ev;
+        return *this;
+    }
+
     FreyaOptionsBuilder& FreyaOptionsBuilder::SetAmbient(const glm::vec3& color,
                                                          float intensity)
     {

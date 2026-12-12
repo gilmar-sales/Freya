@@ -102,6 +102,29 @@ namespace FREYA_NAMESPACE
 
         FreyaOptionsBuilder& SetExposure(float exposure);
 
+        /**
+         * @brief Enables or disables RenderFlags::AutoExposure.
+         */
+        FreyaOptionsBuilder& SetAutoExposure(bool enable);
+
+        /**
+         * @brief Sets the histogram luminance range in log2 units (EV). The
+         * same range clamps the exposure adjustment.
+         */
+        FreyaOptionsBuilder& SetAutoExposureRange(float minEv, float maxEv);
+
+        /**
+         * @brief Sets the adaptation speeds (1/s) toward brighter / darker
+         * exposure targets.
+         */
+        FreyaOptionsBuilder& SetAutoExposureSpeeds(float speedUp,
+                                                   float speedDown);
+
+        /**
+         * @brief Sets the extra EV added to the metered exposure.
+         */
+        FreyaOptionsBuilder& SetAutoExposureCompensation(float ev);
+
         FreyaOptionsBuilder& SetAmbient(const glm::vec3& color,
                                         float            intensity);
 

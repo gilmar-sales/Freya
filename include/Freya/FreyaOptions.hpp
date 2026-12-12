@@ -173,7 +173,11 @@ namespace FREYA_NAMESPACE
         /// Per-pixel motion blur on the opaque scene, driven by the G-buffer
         /// velocity (tune with motionBlurShutter / motionBlurMaxPixels). Off by
         /// default.
-        MotionBlur = 128u
+        MotionBlur = 128u,
+        /// Automatic exposure: a luminance histogram of the scene adapts a
+        /// relative multiplier over time (see autoExposure* options). Off by
+        /// default; with it off the output is unchanged.
+        AutoExposure = 256u
     };
 
     /**
@@ -215,7 +219,20 @@ namespace FREYA_NAMESPACE
         std::uint32_t maxLights    = 1024;
         float         iblIntensity = 0.7f;
         float         exposure     = 0.7f;
-        std::string   environmentMapPath =
+
+        // --- Auto exposure (RenderFlags::AutoExposure) ---
+        /// Log2 luminance range of the histogram; also clamps the exposure
+        /// adjustment in EV.
+        float autoExposureMinEv = -8.0f;
+        float autoExposureMaxEv = 4.0f;
+        /// Adaptation speed (1/s) toward a brighter / darker target.
+        float autoExposureSpeedUp   = 2.0f;
+        float autoExposureSpeedDown = 1.0f;
+        /// Extra EV on top of the metered exposure. Adjustable at runtime
+        /// with LightService::SetAutoExposureCompensation.
+        float autoExposureCompensationEv = 0.0f;
+
+        std::string environmentMapPath =
             "./Resources/Environments/studio_small_09_4k.hdr";
         glm::vec3 ambientColor     = glm::vec3(1.0f);
         float     ambientIntensity = 0.03f;

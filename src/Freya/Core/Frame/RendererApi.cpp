@@ -136,6 +136,18 @@ namespace FREYA_NAMESPACE
         return HasFlag(mImpl->mFreyaOptions->renderFlags, RenderFlags::Fxaa);
     }
 
+    void Renderer::SetAutoExposure(const bool enabled)
+    {
+        SetFlag(mImpl->mFreyaOptions->renderFlags, RenderFlags::AutoExposure,
+                enabled);
+    }
+
+    bool Renderer::IsAutoExposureEnabled() const
+    {
+        return HasFlag(mImpl->mFreyaOptions->renderFlags,
+                       RenderFlags::AutoExposure);
+    }
+
     void Renderer::SetUpscaler(const UpscalerKind kind)
     {
         mImpl->SetUpscaler(kind);

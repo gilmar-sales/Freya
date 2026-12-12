@@ -183,10 +183,14 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] std::uint32_t GetMaxLights() const;
         [[nodiscard]] bool          HasLights() const;
 
-        void                      SetIblIntensity(float intensity);
-        float                     GetIblIntensity() const;
-        void                      SetExposure(float exposure);
-        float                     GetExposure() const;
+        void  SetIblIntensity(float intensity);
+        float GetIblIntensity() const;
+        void  SetExposure(float exposure);
+        float GetExposure() const;
+        /// Extra EV on top of the metered exposure while
+        /// RenderFlags::AutoExposure is on. Takes effect from the next frame.
+        void                      SetAutoExposureCompensation(float ev);
+        float                     GetAutoExposureCompensation() const;
         void                      SetRenderFlags(RenderFlags flags);
         [[nodiscard]] RenderFlags GetRenderFlags() const;
 

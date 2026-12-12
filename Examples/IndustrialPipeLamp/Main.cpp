@@ -1,9 +1,11 @@
 #include <Freya/Freya.hpp>
 
+#include <FreyaExamples/AutoExposure.hpp>
 #include <FreyaExamples/CullAabbDebugDraw.hpp>
 #include <FreyaExamples/DebugOverlay.hpp>
 #include <FreyaExamples/ExampleLogging.hpp>
 #include <FreyaExamples/FlyCam.hpp>
+#include <FreyaExamples/GpuTimingCapture.hpp>
 #include <FreyaExamples/GroundMesh.hpp>
 #include <FreyaExamples/ShaderHotReload.hpp>
 
@@ -48,6 +50,19 @@ class MainApp final : public fra::AbstractApplication
                         << "Light gizmos: " << (mShowLightGizmos ? "on" : "off")
                         << '\n';
                     updateTitle();
+                    return;
+                }
+                if (event.key == fra::KeyCode::F5 ||
+                    event.key == fra::KeyCode::F6)
+                {
+                    // Auto exposure bias (no effect unless AutoExposure is on).
+                    const float step =
+                        event.key == fra::KeyCode::F6 ? 0.5f : -0.5f;
+                    const float ev =
+                        mLightService->GetAutoExposureCompensation() + step;
+                    mLightService->SetAutoExposureCompensation(ev);
+                    std::cout
+                        << "Auto exposure compensation: " << ev << " EV\n";
                     return;
                 }
                 if (event.key == fra::KeyCode::F10)
@@ -277,6 +292,7 @@ class MainApp final : public fra::AbstractApplication
             << "Shadow test: 0=all  1=directional  2=warm point  "
                "3=cool point  4=all spots | F3 light gizmos | "
                "F10 secondary window\n"
+            << "F5/F6: auto exposure -/+ EV (FREYA_AUTO_EXPOSURE=1)\n"
             << "F1: Freya Debug overlay (timing / quality / deferred "
                "views / GPU Cull > Show cull AABBs)\n";
 
@@ -286,6 +302,13 @@ class MainApp final : public fra::AbstractApplication
 
     void Update() override
     {
+        // Inert unless FREYA_BENCH_FRAMES is set (see GpuTimingCapture).
+        if (mCapture.Tick(*mRenderer))
+        {
+            mWindow->Close();
+            return;
+        }
+
         mOverlay.MarkUpdateStart();
         mOverlay.BeginFrame();
 
@@ -654,18 +677,19 @@ class MainApp final : public fra::AbstractApplication
     fra::Scene          mScene;
     fra::Scene          mSecondaryScene;
 
-    fra::Ref<fra::MaterialPool> mMaterialPool;
-    fra::Ref<fra::TexturePool>  mTexturePool;
-    fra::Ref<fra::MeshPool>     mMeshPool;
-    fra::Ref<fra::LightService> mLightService;
-    fra::Ref<fra::FreyaOptions> mFreyaOptions;
-    fra::Ref<fra::Window>       mSecondaryWindow;
-    FreyaExamples::FlyCam       mMainCam;
-    FreyaExamples::FlyCam       mSecondaryCam;
-    FreyaExamples::DebugOverlay mOverlay;
-    glm::mat4                   mModelMatrix[kInstanceCount] {};
-    float                       mCurrentTime {};
-    std::vector<AnimatedLight>  mAnimatedLights;
+    fra::Ref<fra::MaterialPool>     mMaterialPool;
+    fra::Ref<fra::TexturePool>      mTexturePool;
+    fra::Ref<fra::MeshPool>         mMeshPool;
+    fra::Ref<fra::LightService>     mLightService;
+    fra::Ref<fra::FreyaOptions>     mFreyaOptions;
+    fra::Ref<fra::Window>           mSecondaryWindow;
+    FreyaExamples::FlyCam           mMainCam;
+    FreyaExamples::FlyCam           mSecondaryCam;
+    FreyaExamples::DebugOverlay     mOverlay;
+    FreyaExamples::GpuTimingCapture mCapture;
+    glm::mat4                       mModelMatrix[kInstanceCount] {};
+    float                           mCurrentTime {};
+    std::vector<AnimatedLight>      mAnimatedLights;
 
     fra::LightHandle              mDirectionalHandle {};
     fra::LightHandle              mWarmPointHandle {};
@@ -690,6 +714,7 @@ int main(int, const char**)
                 .SetShadowMinVisibility(0.0f)
                 .SetFullscreen(false);
             FreyaExamples::ConfigureShaderHotReload(freyaOptions);
+            FreyaExamples::ConfigureAutoExposure(freyaOptions);
         },
         [](skr::LoggingExtension& l) {
             FreyaExamples::ConfigureLogging(l, "IndustrialPipeLamp.log");

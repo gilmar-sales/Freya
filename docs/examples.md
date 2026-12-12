@@ -11,9 +11,17 @@ Deferred PBR reference: lamps, animated lights, shadow-caster modes
 (0–4), light gizmos (F3), and a secondary window (F10). Quality /
 deferred views live in the debug overlay (F1).
 
+Auto exposure starts off. Set `FREYA_AUTO_EXPOSURE=1` to start with it on
+(`FreyaExamples::ConfigureAutoExposure`, shared in
+`Examples/Common/include/FreyaExamples/AutoExposure.hpp`). At runtime, the
+"Auto exposure" combo in the Freya Settings overlay (F1) switches it, and
+**F5** / **F6** lower or raise the exposure bias by 0.5 EV.
+
 ```bash
 cd build/Examples/IndustrialPipeLamp
 ./IndustrialPipeLamp
+# auto exposure on (bash):
+FREYA_AUTO_EXPOSURE=1 ./IndustrialPipeLamp
 ```
 
 ## SsaoDebug

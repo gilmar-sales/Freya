@@ -1,5 +1,6 @@
 #include "Freya/Builders/CompositePassBuilder.hpp"
 
+#include "Freya/Builders/BufferBuilder.hpp"
 #include "Freya/Builders/ImageBuilder.hpp"
 #include "Freya/Builders/ShaderModuleBuilder.hpp"
 #include "Freya/Core/Vulkan/ShaderModule.hpp"
@@ -58,6 +59,12 @@ namespace FREYA_NAMESPACE
                 .setDescriptorCount(1)
                 .setStageFlags(vk::ShaderStageFlagBits::eFragment)
                 .setPImmutableSamplers(nullptr),
+            vk::DescriptorSetLayoutBinding()
+                .setBinding(2)
+                .setDescriptorType(vk::DescriptorType::eStorageBuffer)
+                .setDescriptorCount(1)
+                .setStageFlags(vk::ShaderStageFlagBits::eFragment)
+                .setPImmutableSamplers(nullptr),
         };
 
         auto layoutInfo =
@@ -66,14 +73,18 @@ namespace FREYA_NAMESPACE
         auto descriptorSetLayout =
             mDevice->Get().createDescriptorSetLayout(layoutInfo);
 
-        auto poolSize = vk::DescriptorPoolSize()
-                            .setType(vk::DescriptorType::eCombinedImageSampler)
-                            .setDescriptorCount(2 * mFreyaOptions->frameCount);
+        auto poolSizes = std::array {
+            vk::DescriptorPoolSize()
+                .setType(vk::DescriptorType::eCombinedImageSampler)
+                .setDescriptorCount(2 * mFreyaOptions->frameCount),
+            vk::DescriptorPoolSize()
+                .setType(vk::DescriptorType::eStorageBuffer)
+                .setDescriptorCount(mFreyaOptions->frameCount),
+        };
 
-        auto poolInfo = vk::DescriptorPoolCreateInfo()
-                            .setPoolSizeCount(1)
-                            .setPPoolSizes(&poolSize)
-                            .setMaxSets(mFreyaOptions->frameCount);
+        auto poolInfo =
+            vk::DescriptorPoolCreateInfo().setPoolSizes(poolSizes).setMaxSets(
+                mFreyaOptions->frameCount);
 
         auto descriptorPool = mDevice->Get().createDescriptorPool(poolInfo);
 
@@ -197,7 +208,7 @@ namespace FREYA_NAMESPACE
             framebuffers[i] = mDevice->Get().createFramebuffer(fbInfo);
         }
 
-        return skr::MakeArc<CompositePass>(
+        auto pass = skr::MakeArc<CompositePass>(
             mDevice,
             mFreyaOptions,
             mSurface,
@@ -208,6 +219,21 @@ namespace FREYA_NAMESPACE
             descriptorPool,
             descriptorSetLayout,
             descriptorSets);
+
+        // 1.0 fallback: the composite is neutral until auto exposure binds
+        // its own factor (see CompositeFrameStage::Rebuild).
+        float unity = 1.0f;
+        auto  neutral =
+            BufferBuilder(mDevice)
+                .SetUsage(BufferUsage::Storage)
+                .SetSize(sizeof(float))
+                .SetData(&unity)
+                .Build();
+        for (std::uint32_t frame = 0; frame < mFreyaOptions->frameCount;
+             ++frame)
+            pass->SetExposureBuffer(frame, neutral);
+
+        return pass;
     }
 
     vk::RenderPass CompositePassBuilder::createRenderPass() const

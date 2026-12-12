@@ -3,6 +3,7 @@
 
 #include "Freya/Internal/VulkanCompat.hpp"
 
+#include "Freya/Builders/AutoExposurePassBuilder.hpp"
 #include "Freya/Builders/BillboardPassBuilder.hpp"
 #include "Freya/Builders/BloomPassBuilder.hpp"
 #include "Freya/Builders/CompositePassBuilder.hpp"
@@ -11,10 +12,10 @@
 #include "Freya/Builders/ImageBuilder.hpp"
 #include "Freya/Builders/MotionBlurPassBuilder.hpp"
 #include "Freya/Builders/SharpenPassBuilder.hpp"
-#include "Freya/Builders/VelocityDilatePassBuilder.hpp"
 #include "Freya/Builders/SsaoPassBuilder.hpp"
 #include "Freya/Builders/TranslucentPassBuilder.hpp"
 #include "Freya/Builders/UiPassBuilder.hpp"
+#include "Freya/Builders/VelocityDilatePassBuilder.hpp"
 #include "Freya/Core/Frame/RenderFrameContext.hpp"
 #include "Freya/Core/Passes/BloomPass.hpp"
 #include "Freya/Core/Upscale/UpscalerFactory.hpp"
@@ -619,6 +620,70 @@ namespace FREYA_NAMESPACE
                                     ctx.options->sharpness);
     }
 
+    namespace
+    {
+        // Defined with the other composite helpers further down.
+        skr::Arc<Image> UpscaledScene(const RenderFrameContext& ctx,
+                                      std::uint32_t             frame);
+    } // namespace
+
+    void AutoExposureFrameStage::Rebuild(StageContext&         stageCtx,
+                                         skr::ServiceProvider& sp)
+    {
+        auto& ctx = AsRenderFrameContext(stageCtx);
+        if (!ctx.autoExposure)
+            return;
+        ctx.autoExposure->reset();
+
+        // Always built, so RenderFlags::AutoExposure can be switched at
+        // runtime (Renderer::SetAutoExposure). Off costs two buffer fills per
+        // frame and leaves the multiplier at 1.0.
+        *ctx.autoExposure = sp.GetService<AutoExposurePassBuilder>()->Build();
+    }
+
+    void AutoExposureFrameStage::Execute(StageContext& stageCtx)
+    {
+        auto& ctx = AsRenderFrameContext(stageCtx);
+        if (!ctx.autoExposure || !*ctx.autoExposure || !ctx.commandPool)
+            return;
+        if (!HasFlag(ctx.options->renderFlags, RenderFlags::AutoExposure))
+        {
+            (*ctx.autoExposure)->ResetOutput(ctx.commandPool, ctx.frameIndex);
+            return;
+        }
+        // Debug views are not tonemapped, so the multiplier would not show.
+        if (IsDeferredDebugActive(ctx.options->deferredDebugView))
+            return;
+
+        // Same scene the composite reads: upscaled when an upscaler runs,
+        // otherwise the (output-sized) lit scene.
+        skr::Arc<Image> scene = UpscaledScene(ctx, ctx.frameIndex);
+        if (!scene && ctx.translucent && *ctx.translucent)
+            scene =
+                (*ctx.translucent)->GetSceneWithTranslucency(ctx.frameIndex);
+        else if (!scene && ctx.deferred && *ctx.deferred)
+            scene = (*ctx.deferred)->GetSceneColorImage(ctx.frameIndex);
+        if (!scene || !ctx.compositeSampler || !*ctx.compositeSampler)
+            return;
+
+        AutoExposureParams params;
+        params.minLog2Lum = ctx.options->autoExposureMinEv;
+        params.maxLog2Lum = ctx.options->autoExposureMaxEv;
+        params.minEv      = ctx.options->autoExposureMinEv;
+        params.maxEv      = ctx.options->autoExposureMaxEv;
+        params.speedUp    = ctx.options->autoExposureSpeedUp;
+        params.speedDown  = ctx.options->autoExposureSpeedDown;
+        params.compensationEv =
+            ctx.lights && *ctx.lights
+                ? (*ctx.lights)->GetAutoExposureCompensation()
+                : ctx.options->autoExposureCompensationEv;
+
+        (*ctx.autoExposure)
+            ->Execute(ctx.commandPool, ctx.frameIndex, scene,
+                      *ctx.compositeSampler, ToVkExtent(ctx.outputExtent),
+                      params, ctx.frameTimeDeltaMs * 0.001f);
+    }
+
     void BloomFrameStage::Rebuild(StageContext&         stageCtx,
                                   skr::ServiceProvider& sp)
     {
@@ -735,6 +800,17 @@ namespace FREYA_NAMESPACE
         ctx.composite->reset();
         *ctx.composite =
             sp.GetService<CompositePassBuilder>()->Build(ctx.swapChain);
+
+        // The builder bound a 1.0 factor; point at the auto exposure result
+        // when that stage exists (it is rebuilt before the composite).
+        if (ctx.autoExposure && *ctx.autoExposure)
+        {
+            for (std::uint32_t frame = 0; frame < ctx.options->frameCount;
+                 frame++)
+                (*ctx.composite)
+                    ->SetExposureBuffer(
+                        frame, (*ctx.autoExposure)->GetExposureBuffer(frame));
+        }
 
         if (!ctx.compositeSampler || !*ctx.compositeSampler)
             return;
