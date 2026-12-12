@@ -1,5 +1,7 @@
 #include <Freya/Advanced.hpp>
 
+#include <FreyaExamples/AutoExposure.hpp>
+#include <FreyaExamples/Fog.hpp>
 #include <FreyaExamples/AnimClipUtil.hpp>
 #include <FreyaExamples/CullAabbDebugDraw.hpp>
 #include <FreyaExamples/DebugOverlay.hpp>
@@ -1001,6 +1003,8 @@ int main(int, const char**)
 {
     return fra::RunApp<MainApp>(
         [](fra::FreyaOptionsBuilder& o) {
+            FreyaExamples::ConfigureFog(o);
+            FreyaExamples::ConfigureAutoExposure(o);
             o.SetTitle("CellBulbasaur")
                 .SetWidth(1600)
                 .SetHeight(900)

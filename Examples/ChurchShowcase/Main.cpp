@@ -1,5 +1,7 @@
 #include <Freya/Freya.hpp>
 
+#include <FreyaExamples/AutoExposure.hpp>
+#include <FreyaExamples/Fog.hpp>
 #include <FreyaExamples/DebugOverlay.hpp>
 #include <FreyaExamples/ExampleLogging.hpp>
 #include <FreyaExamples/FlyCam.hpp>
@@ -523,6 +525,8 @@ int main(int, const char**)
 {
     return fra::RunApp<MainApp>(
         [](fra::FreyaOptionsBuilder& o) {
+            FreyaExamples::ConfigureFog(o);
+            FreyaExamples::ConfigureAutoExposure(o);
             o.SetTitle("Church Showcase"
                        " | shadows: sun + altar"
                        " | F3 gizmos | 1/2/3")

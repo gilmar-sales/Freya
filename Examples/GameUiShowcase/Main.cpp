@@ -1,5 +1,7 @@
 #include <Freya/Freya.hpp>
 
+#include <FreyaExamples/AutoExposure.hpp>
+#include <FreyaExamples/Fog.hpp>
 #include <FreyaExamples/CullAabbDebugDraw.hpp>
 #include <FreyaExamples/DebugOverlay.hpp>
 #include <FreyaExamples/ExampleLogging.hpp>
@@ -1657,6 +1659,8 @@ int main(int, const char**)
 {
     return fra::RunApp<MainApp>(
         [](fra::FreyaOptionsBuilder& freyaOptions) {
+            FreyaExamples::ConfigureFog(freyaOptions);
+            FreyaExamples::ConfigureAutoExposure(freyaOptions);
             freyaOptions
                 .SetTitle("GameUiShowcase — Freya UI [1-6 skills | "
                           "F1/F2/F3/F4 | RMB+WASD]")

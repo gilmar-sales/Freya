@@ -1,5 +1,7 @@
 #include <Freya/Freya.hpp>
 
+#include <FreyaExamples/AutoExposure.hpp>
+#include <FreyaExamples/Fog.hpp>
 #include <FreyaExamples/DebugOverlay.hpp>
 #include <FreyaExamples/ExampleLogging.hpp>
 #include <FreyaExamples/FlyCam.hpp>
@@ -598,6 +600,8 @@ int main(int, const char**)
 {
     return fra::RunApp<MainApp>(
         [](fra::FreyaOptionsBuilder& o) {
+            FreyaExamples::ConfigureFog(o);
+            FreyaExamples::ConfigureAutoExposure(o);
             o.SetTitle("BillboardShowcase")
                 .SetWidth(1600)
                 .SetHeight(900)

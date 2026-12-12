@@ -1,5 +1,7 @@
 #include <Freya/Freya.hpp>
 
+#include <FreyaExamples/AutoExposure.hpp>
+#include <FreyaExamples/Fog.hpp>
 #include <FreyaExamples/DebugOverlay.hpp>
 #include <FreyaExamples/ExampleLogging.hpp>
 #include <FreyaExamples/FlyCam.hpp>
@@ -289,6 +291,8 @@ int main(int, const char**)
 {
     return fra::RunApp<MainApp>(
         [](fra::FreyaOptionsBuilder& options) {
+            FreyaExamples::ConfigureFog(options);
+            FreyaExamples::ConfigureAutoExposure(options);
             options.SetTitle("Light Stress Showcase")
                 .SetWidth(1920)
                 .SetHeight(1080)

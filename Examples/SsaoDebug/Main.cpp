@@ -1,5 +1,7 @@
 #include <Freya/Freya.hpp>
 
+#include <FreyaExamples/AutoExposure.hpp>
+#include <FreyaExamples/Fog.hpp>
 #include <FreyaExamples/CullAabbDebugDraw.hpp>
 #include <FreyaExamples/DebugOverlay.hpp>
 #include <FreyaExamples/ExampleLogging.hpp>
@@ -186,6 +188,8 @@ int main(int, const char**)
 {
     return fra::RunApp<MainApp>(
         [](fra::FreyaOptionsBuilder& o) {
+            FreyaExamples::ConfigureFog(o);
+            FreyaExamples::ConfigureAutoExposure(o);
             o.SetTitle("SSAO Debug")
                 .SetWidth(1600)
                 .SetHeight(900)
