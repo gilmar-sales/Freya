@@ -378,6 +378,13 @@ namespace FREYA_NAMESPACE
                 DescribeTexture(VK_FORMAT_R8_UNORM, mRenderExtent,
                                 FFX_API_RESOURCE_USAGE_READ_ONLY),
                 FFX_API_RESOURCE_STATE_COMPUTE_READ);
+        if (inputs.transparencyComposition)
+            dispatch.transparencyAndComposition = ffxApiGetResourceVK(
+                static_cast<VkImage>(
+                    inputs.transparencyComposition->GetImage()),
+                DescribeTexture(VK_FORMAT_R8_UNORM, mRenderExtent,
+                                FFX_API_RESOURCE_USAGE_READ_ONLY),
+                FFX_API_RESOURCE_STATE_COMPUTE_READ);
         dispatch.output = ffxApiGetResourceVK(
             static_cast<VkImage>(output->GetImage()),
             DescribeTexture(VK_FORMAT_R16G16B16A16_SFLOAT, mOutputExtent,

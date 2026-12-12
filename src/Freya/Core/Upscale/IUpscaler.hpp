@@ -29,6 +29,9 @@ namespace FREYA_NAMESPACE
         /// the pixel has no valid motion vector and must not reuse history).
         /// Null when no mask was produced this frame.
         skr::Arc<Image> reactiveMask;
+        /// R8 translucent coverage for FSR's transparency and composition
+        /// mask (history protection). Null when no mask was produced.
+        skr::Arc<Image> transparencyComposition;
 
         Extent2D renderExtent {};
         Extent2D outputExtent {};

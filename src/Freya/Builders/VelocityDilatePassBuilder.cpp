@@ -54,6 +54,16 @@ namespace FREYA_NAMESPACE
                 .setStageFlags(vk::ShaderStageFlagBits::eCompute),
             vk::DescriptorSetLayoutBinding()
                 .setBinding(2)
+                .setDescriptorType(vk::DescriptorType::eSampledImage)
+                .setDescriptorCount(1)
+                .setStageFlags(vk::ShaderStageFlagBits::eCompute),
+            vk::DescriptorSetLayoutBinding()
+                .setBinding(3)
+                .setDescriptorType(vk::DescriptorType::eSampledImage)
+                .setDescriptorCount(1)
+                .setStageFlags(vk::ShaderStageFlagBits::eCompute),
+            vk::DescriptorSetLayoutBinding()
+                .setBinding(4)
                 .setDescriptorType(vk::DescriptorType::eStorageImage)
                 .setDescriptorCount(1)
                 .setStageFlags(vk::ShaderStageFlagBits::eCompute),
@@ -83,10 +93,10 @@ namespace FREYA_NAMESPACE
                                            .setLayout(pipelineLayout))
                 .value;
 
-        // Two sampled images and one storage image per frame.
+        // Four sampled images and one storage image per frame.
         const auto poolSizes = std::array {
             vk::DescriptorPoolSize(vk::DescriptorType::eSampledImage,
-                                   2 * frameCount),
+                                   4 * frameCount),
             vk::DescriptorPoolSize(vk::DescriptorType::eStorageImage,
                                    frameCount),
         };

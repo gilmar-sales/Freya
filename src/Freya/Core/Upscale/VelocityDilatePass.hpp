@@ -21,7 +21,9 @@ namespace FREYA_NAMESPACE
 
     /**
      * @brief Foremost-surface velocity for the upscaler: each render pixel
-     * takes the velocity of the nearest depth in its 3x3 neighbourhood.
+     * takes the velocity of the nearest depth in its 3x3 neighbourhood, and
+     * translucent pixels blend in the translucent layer's own velocity by
+     * its coverage.
      *
      * Reads the deferred depth and velocity of the frame (both already
      * shader-readable) and writes an RG16F image per frame in flight. The
@@ -55,6 +57,8 @@ namespace FREYA_NAMESPACE
                      std::uint32_t          frameIndex,
                      const skr::Arc<Image>& depth,
                      const skr::Arc<Image>& velocity,
+                     const skr::Arc<Image>& translucentVelocity,
+                     const skr::Arc<Image>& coverage,
                      bool                   reverseZ) const;
 
       private:

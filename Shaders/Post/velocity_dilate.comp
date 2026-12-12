@@ -10,7 +10,9 @@ layout (local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
 layout (set = 0, binding = 0) uniform texture2D uDepth;
 layout (set = 0, binding = 1) uniform texture2D uVelocity;
-layout (set = 0, binding = 2, rg16f) uniform writeonly image2D uOutput;
+layout (set = 0, binding = 2) uniform texture2D uTranslucentVelocity;
+layout (set = 0, binding = 3) uniform texture2D uCoverage; // translucent
+layout (set = 0, binding = 4, rg16f) uniform writeonly image2D uOutput;
 
 layout (push_constant) uniform Push {
     uint width;
@@ -38,5 +40,10 @@ void main() {
         }
     }
 
-    imageStore(uOutput, p, vec4(texelFetch(uVelocity, best, 0).xy, 0.0, 0.0));
+    // Translucent pixels show the translucent layer's own motion, weighted by
+    // its coverage; everywhere else the foremost opaque surface's motion.
+    vec2 opaque = texelFetch(uVelocity, best, 0).xy;
+    vec2 translucent = texelFetch(uTranslucentVelocity, p, 0).xy;
+    float coverage = clamp(texelFetch(uCoverage, p, 0).r, 0.0, 1.0);
+    imageStore(uOutput, p, vec4(mix(opaque, translucent, coverage), 0.0, 0.0));
 }

@@ -38,34 +38,46 @@ layout (location = 3) flat out uint outMaterialId;
 layout (location = 4) out float outViewZ;
 layout (location = 5) out vec3 outWorldNormal;
 layout (location = 10) flat out float outMaterialMipBias;
+// Clip xyw at the current and previous frame, scaled by the render size (the
+// same convention as gbuffer.vert); the fragment shader divides per pixel.
+layout (location = 6) out vec3 outCurrClip;
+layout (location = 7) out vec3 outPrevClip;
 
 const uint kNoSkin = 0xFFFFFFFFu;
 
-void skinPositionNormal(uint boneOffset, out vec3 pos, out vec3 nrm)
+void skinPositionNormal(uint boneOffset, out vec3 pos, out vec3 nrm,
+                        out vec3 prevPos)
 {
     if (boneOffset == kNoSkin) {
         pos = inPosition;
         nrm = inNormal;
+        prevPos = inPosition;
         return;
     }
 
     mat4 skin = mat4(0.0);
+    mat4 prevSkin = mat4(0.0);
     for (int i = 0; i < 4; ++i) {
         float w = inWeights[i];
         if (w <= 0.0)
             continue;
-        skin += bones[boneOffset + inJoints[i]] * w;
+        uint ji = boneOffset + inJoints[i];
+        skin += bones[ji] * w;
+        prevSkin += prevBones[ji] * w;
     }
     pos = (skin * vec4(inPosition, 1.0)).xyz;
+    prevPos = (prevSkin * vec4(inPosition, 1.0)).xyz;
     nrm = normalize(mat3(skin) * inNormal);
 }
 
 void main() {
     vec3 localPos;
     vec3 localN;
-    skinPositionNormal(inInstanceIds.w, localPos, localN);
+    vec3 prevLocalPos;
+    skinPositionNormal(inInstanceIds.w, localPos, localN, prevLocalPos);
 
     vec4 worldPos = inModel * vec4(localPos, 1.0);
+    vec4 prevWorldPos = inPrevModel * vec4(prevLocalPos, 1.0);
     gl_Position = pub.proj * pub.view * worldPos;
     outWorldPos = worldPos.xyz;
     outTexCoord = inTexCoord;
@@ -73,6 +85,16 @@ void main() {
     outMaterialId = inInstanceIds.x;
     outViewZ = abs((pub.view * worldPos).z);
     outMaterialMipBias = pub.renderParams.x;
+
+    // Same flavour rule as gbuffer.vert: renderParams.y = 1 keeps the
+    // upscaler jitter (FSR cancels it), 0 removes it (XeSS).
+    vec4 currClip = pub.renderParams.y > 0.5
+                        ? pub.proj * pub.view * worldPos
+                        : pub.unjitteredViewProjection * worldPos;
+    vec4 prevClip = pub.prevViewProjection * prevWorldPos;
+    vec2 renderSize = pub.renderParams.zw;
+    outCurrClip = vec3(currClip.xy * renderSize, currClip.w);
+    outPrevClip = vec3(prevClip.xy * renderSize, prevClip.w);
 
     mat3 normalMat = mat3(inModel);
     outWorldNormal = normalize(normalMat * localN);

@@ -554,8 +554,12 @@ namespace FREYA_NAMESPACE
         inputs.depth        = deferred->GetDepthImage(ctx.frameIndex);
         inputs.velocity     = deferred->GetVelocityImage(ctx.frameIndex);
         if (ctx.translucent && *ctx.translucent)
+        {
             inputs.reactiveMask =
                 (*ctx.translucent)->GetReactiveMask(ctx.frameIndex);
+            inputs.transparencyComposition =
+                (*ctx.translucent)->GetTransparencyComposition(ctx.frameIndex);
+        }
         inputs.renderExtent = ctx.renderExtent;
         inputs.outputExtent = ctx.outputExtent;
         if (ctx.jitterPixels)
@@ -588,15 +592,24 @@ namespace FREYA_NAMESPACE
                 vk::PipelineStageFlagBits::eColorAttachmentOutput,
                 vk::PipelineStageFlagBits::eComputeShader, {}, {}, {}, toRead);
         }
-        if (ctx.velocityDilate && *ctx.velocityDilate)
+        // The dilation also blends the translucent layer's own velocity by
+        // its coverage, so it needs the translucent pass.
+        if (ctx.velocityDilate && *ctx.velocityDilate && ctx.translucent &&
+            *ctx.translucent && inputs.transparencyComposition)
         {
             const bool reverseZ =
                 HasFlag(ctx.options->renderFlags, RenderFlags::ReverseZ);
-            (*ctx.velocityDilate)
-                ->Execute(commandBuffer, inputs.frameIndex, inputs.depth,
-                          inputs.velocity, reverseZ);
-            inputs.velocity =
-                (*ctx.velocityDilate)->GetOutputImage(inputs.frameIndex);
+            const auto translucentVelocity =
+                (*ctx.translucent)->GetTranslucentVelocity(inputs.frameIndex);
+            if (translucentVelocity)
+            {
+                (*ctx.velocityDilate)
+                    ->Execute(commandBuffer, inputs.frameIndex, inputs.depth,
+                              inputs.velocity, translucentVelocity,
+                              inputs.transparencyComposition, reverseZ);
+                inputs.velocity =
+                    (*ctx.velocityDilate)->GetOutputImage(inputs.frameIndex);
+            }
         }
         (*ctx.upscaler)->Execute(commandBuffer, inputs);
         if (ctx.sharpen && *ctx.sharpen)

@@ -50,6 +50,8 @@ namespace FREYA_NAMESPACE
                                      const std::uint32_t    frameIndex,
                                      const skr::Arc<Image>& depth,
                                      const skr::Arc<Image>& velocity,
+                                     const skr::Arc<Image>& translucentVelocity,
+                                     const skr::Arc<Image>& coverage,
                                      const bool             reverseZ) const
     {
         if (frameIndex >= mOutputs.size() || frameIndex >= mSets.size())
@@ -76,6 +78,21 @@ namespace FREYA_NAMESPACE
                 .setSrcAccessMask(vk::AccessFlagBits::eColorAttachmentWrite)
                 .setDstAccessMask(vk::AccessFlagBits::eShaderRead)
                 .setImage(velocity->GetImage())
+                .setSubresourceRange(range),
+            // Translucent velocity and coverage: written by the resolve.
+            vk::ImageMemoryBarrier()
+                .setOldLayout(vk::ImageLayout::eShaderReadOnlyOptimal)
+                .setNewLayout(vk::ImageLayout::eShaderReadOnlyOptimal)
+                .setSrcAccessMask(vk::AccessFlagBits::eColorAttachmentWrite)
+                .setDstAccessMask(vk::AccessFlagBits::eShaderRead)
+                .setImage(translucentVelocity->GetImage())
+                .setSubresourceRange(range),
+            vk::ImageMemoryBarrier()
+                .setOldLayout(vk::ImageLayout::eShaderReadOnlyOptimal)
+                .setNewLayout(vk::ImageLayout::eShaderReadOnlyOptimal)
+                .setSrcAccessMask(vk::AccessFlagBits::eColorAttachmentWrite)
+                .setDstAccessMask(vk::AccessFlagBits::eShaderRead)
+                .setImage(coverage->GetImage())
                 .setSubresourceRange(range),
         };
         commandBuffer.pipelineBarrier(
@@ -105,6 +122,14 @@ namespace FREYA_NAMESPACE
             vk::DescriptorImageInfo()
                 .setImageView(velocity->GetImageView())
                 .setImageLayout(vk::ImageLayout::eShaderReadOnlyOptimal);
+        const auto translucentInfo =
+            vk::DescriptorImageInfo()
+                .setImageView(translucentVelocity->GetImageView())
+                .setImageLayout(vk::ImageLayout::eShaderReadOnlyOptimal);
+        const auto coverageInfo =
+            vk::DescriptorImageInfo()
+                .setImageView(coverage->GetImageView())
+                .setImageLayout(vk::ImageLayout::eShaderReadOnlyOptimal);
         const auto outputInfo =
             vk::DescriptorImageInfo()
                 .setImageView(output->GetImageView())
@@ -123,6 +148,16 @@ namespace FREYA_NAMESPACE
             vk::WriteDescriptorSet()
                 .setDstSet(mSets[frameIndex])
                 .setDstBinding(2)
+                .setDescriptorType(vk::DescriptorType::eSampledImage)
+                .setImageInfo(translucentInfo),
+            vk::WriteDescriptorSet()
+                .setDstSet(mSets[frameIndex])
+                .setDstBinding(3)
+                .setDescriptorType(vk::DescriptorType::eSampledImage)
+                .setImageInfo(coverageInfo),
+            vk::WriteDescriptorSet()
+                .setDstSet(mSets[frameIndex])
+                .setDstBinding(4)
                 .setDescriptorType(vk::DescriptorType::eStorageImage)
                 .setImageInfo(outputInfo),
         };
