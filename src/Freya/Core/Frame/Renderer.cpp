@@ -406,6 +406,7 @@ namespace FREYA_NAMESPACE
         ctx.motionBlur                 = &mMotionBlurPass;
         ctx.upscaler                   = &mUpscaler;
         ctx.sharpen                    = &mSharpen;
+        ctx.velocityDilate             = &mVelocityDilate;
         ctx.jitterPixels               = &mJitterPixels;
         ctx.composite                  = &mCompositePass;
         ctx.debugDrawPass              = &mDebugDrawPass;

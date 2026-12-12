@@ -30,6 +30,7 @@
 #include "Freya/Core/UiModelPreview.hpp"
 #include "Freya/Core/Upscale/IUpscaler.hpp"
 #include "Freya/Core/Upscale/SharpenPass.hpp"
+#include "Freya/Core/Upscale/VelocityDilatePass.hpp"
 #include "Freya/Core/Vulkan/CommandPool.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/Instance.hpp"
@@ -323,6 +324,7 @@ namespace FREYA_NAMESPACE
         skr::Arc<MotionBlurPass>         mMotionBlurPass;
         skr::Arc<IUpscaler>              mUpscaler;
         skr::Arc<SharpenPass>            mSharpen;
+        skr::Arc<VelocityDilatePass>     mVelocityDilate;
         skr::Arc<DebugDrawPass>          mDebugDrawPass;
         skr::Arc<BillboardPass>          mBillboardPass;
         skr::Arc<UiPass>                 mUiPass;

@@ -18,6 +18,7 @@
 #include "Freya/Core/Ui/UiPass.hpp"
 #include "Freya/Core/Upscale/IUpscaler.hpp"
 #include "Freya/Core/Upscale/SharpenPass.hpp"
+#include "Freya/Core/Upscale/VelocityDilatePass.hpp"
 #include "Freya/Core/Vulkan/CommandPool.hpp"
 #include "Freya/Core/Vulkan/SwapChain.hpp"
 #include "Freya/Core/Vulkan/UniformBuffer.hpp"
@@ -70,6 +71,8 @@ namespace FREYA_NAMESPACE
         skr::Arc<IUpscaler>*              upscaler    = nullptr;
         /// Sharpens the upscaler output; null when no upscaler is active.
         skr::Arc<SharpenPass>* sharpen = nullptr;
+        /// Foremost-surface velocity for the upscaler; null without upscaler.
+        skr::Arc<VelocityDilatePass>* velocityDilate = nullptr;
         /// Real time since the previous frame, for the upscaler.
         float frameTimeDeltaMs = 16.7f;
         /// The camera jumped this frame: drop the upscaler's history.

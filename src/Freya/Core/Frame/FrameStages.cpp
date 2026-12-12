@@ -11,6 +11,7 @@
 #include "Freya/Builders/ImageBuilder.hpp"
 #include "Freya/Builders/MotionBlurPassBuilder.hpp"
 #include "Freya/Builders/SharpenPassBuilder.hpp"
+#include "Freya/Builders/VelocityDilatePassBuilder.hpp"
 #include "Freya/Builders/SsaoPassBuilder.hpp"
 #include "Freya/Builders/TranslucentPassBuilder.hpp"
 #include "Freya/Builders/UiPassBuilder.hpp"
@@ -490,6 +491,8 @@ namespace FREYA_NAMESPACE
         auto& ctx = AsRenderFrameContext(stageCtx);
         if (ctx.sharpen)
             ctx.sharpen->reset();
+        if (ctx.velocityDilate)
+            ctx.velocityDilate->reset();
         if (!ctx.upscaler)
             return;
         ctx.upscaler->reset();
@@ -504,6 +507,13 @@ namespace FREYA_NAMESPACE
         if (!*ctx.upscaler)
             return;
         (*ctx.upscaler)->Resize(ctx.renderExtent, ctx.outputExtent);
+
+        // Foremost-surface velocity: sized to the render extent, it feeds
+        // only the upscaler (the motion blur keeps the raw velocity).
+        if (ctx.velocityDilate)
+            *ctx.velocityDilate =
+                VelocityDilatePassBuilder(device, ctx.options->shaderRoot, sp)
+                    .Build(ctx.renderExtent, ctx.options->frameCount);
 
         // The sharpen pass reads the upscaler outputs, so it is built after
         // Resize. It runs for every backend, keeping FSR and XeSS identical.
@@ -577,6 +587,16 @@ namespace FREYA_NAMESPACE
             commandBuffer.pipelineBarrier(
                 vk::PipelineStageFlagBits::eColorAttachmentOutput,
                 vk::PipelineStageFlagBits::eComputeShader, {}, {}, {}, toRead);
+        }
+        if (ctx.velocityDilate && *ctx.velocityDilate)
+        {
+            const bool reverseZ =
+                HasFlag(ctx.options->renderFlags, RenderFlags::ReverseZ);
+            (*ctx.velocityDilate)
+                ->Execute(commandBuffer, inputs.frameIndex, inputs.depth,
+                          inputs.velocity, reverseZ);
+            inputs.velocity =
+                (*ctx.velocityDilate)->GetOutputImage(inputs.frameIndex);
         }
         (*ctx.upscaler)->Execute(commandBuffer, inputs);
         if (ctx.sharpen && *ctx.sharpen)
