@@ -24,7 +24,8 @@ namespace FREYA_NAMESPACE
         float            mIblIntensity               = 0.7f;
         float            mExposure                   = 0.7f;
         float            mAutoExposureCompensationEv = 0.0f;
-        RenderFlags      mRenderFlags                = RenderFlags::Shadows;
+        FogSettings      mFog {};
+        RenderFlags      mRenderFlags = RenderFlags::Shadows;
         /// Indexed by LightType (Point/Directional/Spot/Area).
         LightFlags mTypeFlags[4] = { LightFlags::Enabled, LightFlags::Enabled,
                                      LightFlags::Enabled, LightFlags::Enabled };

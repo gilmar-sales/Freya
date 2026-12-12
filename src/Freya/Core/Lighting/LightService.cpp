@@ -45,6 +45,7 @@ namespace FREYA_NAMESPACE
         mImpl->mExposure     = options->exposure;
         mImpl->mAutoExposureCompensationEv =
             options->autoExposureCompensationEv;
+        mImpl->mFog = options->fog;
 
         const auto bufferSize =
             sizeof(LightUniformBuffer) * options->frameCount;
@@ -395,6 +396,10 @@ namespace FREYA_NAMESPACE
         header.exposure           = i.mExposure;
         header.viewPosition       = glm::vec4(viewPosition, 1.0f);
         header.cameraForward      = glm::vec4(cameraForward, 0.0f);
+        header.fogParams  = glm::vec4(i.mFog.density, i.mFog.heightFalloff,
+                                      i.mFog.baseHeight, i.mFog.distanceStart);
+        header.fogColor   = glm::vec4(i.mFog.color, i.mFog.sunInScatter);
+        header.fogEnabled = HasFlag(i.mRenderFlags, RenderFlags::Fog) ? 1u : 0u;
         header.globalLightCount =
             PackLights(i.mLights, i.mAlive, i.mMaxLights, i.mRenderFlags,
                        i.mTypeFlags, i.mPacked);
@@ -459,6 +464,18 @@ namespace FREYA_NAMESPACE
     {
         SpinLockGuard lock(mImpl->mLock);
         return mImpl->mAutoExposureCompensationEv;
+    }
+
+    void LightService::SetFogSettings(const FogSettings& fog)
+    {
+        SpinLockGuard lock(mImpl->mLock);
+        mImpl->mFog = fog;
+    }
+
+    FogSettings LightService::GetFogSettings() const
+    {
+        SpinLockGuard lock(mImpl->mLock);
+        return mImpl->mFog;
     }
 
     void LightService::SetRenderFlags(const RenderFlags flags)

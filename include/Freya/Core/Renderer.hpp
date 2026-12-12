@@ -95,6 +95,12 @@ namespace FREYA_NAMESPACE
         void               SetAutoExposure(bool enabled);
         [[nodiscard]] bool IsAutoExposureEnabled() const;
 
+        /// Turns analytic height fog on or off at runtime (RenderFlags::Fog).
+        /// Takes effect the next frame. Tune the look with
+        /// LightService::SetFogSettings.
+        void               SetFog(bool enabled);
+        [[nodiscard]] bool IsFogEnabled() const;
+
         /// Switches the temporal upscaler. Rebuilds the scene resources.
         /// UpscalerKind::Fsr3 without the FSR runtime renders without
         /// upscaling.

@@ -125,6 +125,9 @@ namespace FREYA_NAMESPACE
          */
         FreyaOptionsBuilder& SetAutoExposureCompensation(float ev);
 
+        /// Fog parameters. Use SetEnableFog to turn the effect on.
+        FreyaOptionsBuilder& SetFogSettings(const FogSettings& fog);
+
         FreyaOptionsBuilder& SetAmbient(const glm::vec3& color,
                                         float            intensity);
 
@@ -241,6 +244,7 @@ namespace FREYA_NAMESPACE
 
         FreyaOptionsBuilder& SetEnableBloom(bool enable);
         FreyaOptionsBuilder& SetEnableMotionBlur(bool enable);
+        FreyaOptionsBuilder& SetEnableFog(bool enable);
 
         FreyaOptionsBuilder& SetEnableFxaa(bool enable);
 

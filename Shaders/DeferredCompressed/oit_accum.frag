@@ -47,11 +47,16 @@ layout (set = 2, binding = 0) uniform LightBuffer {
     uint globalLightCount;
     float iblIntensity;
     float exposure;
+    vec4  fogParams; // x density, y heightFalloff, z baseHeight, w distanceStart
+    vec4  fogColor;  // rgb in-scatter color, w sunInScatter
+    uint  fogEnabled;
 } lights;
 
 layout (std430, set = 2, binding = 1) readonly buffer LightDataBuffer {
     GpuLight items[];
 } lightData;
+
+#include "Include/fog.inc"
 
 // Opaque HDR + IBL for transmission / refraction.
 layout (set = 4, binding = 0) uniform sampler2D opaqueScene;
@@ -164,13 +169,19 @@ void main() {
         vec3 refracted = textureLod(opaqueScene, refrUV, 0.0).rgb * albedoLin;
 
         float T = transmission * (1.0 - fresnelCoverage);
-        C = mix(lit, refracted, T) + emissiveLin;
+        // The refracted background is already fogged in the opaque pass;
+        // only this surface's own radiance takes fog.
+        C = mix(ApplyFog(lit, inWorldPos, lights.viewPosition.xyz), refracted,
+                T) +
+            emissiveLin;
         // High coverage so WBOIT resolve does not re-composite opaque under
         // glass that already sampled the background.
         alpha = clamp(max(baseAlpha, mix(0.75, fresnelCoverage, 0.5)), 0.55,
                       1.0);
     } else {
-        C = lit * (1.0 - Fr) + lit * Fr * 2.5 + emissiveLin;
+        C = ApplyFog(lit * (1.0 - Fr) + lit * Fr * 2.5,
+                     inWorldPos, lights.viewPosition.xyz) +
+            emissiveLin;
         alpha = clamp(max(baseAlpha, fresnelCoverage * 0.85), 0.0, 1.0);
     }
 

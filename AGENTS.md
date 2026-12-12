@@ -90,7 +90,7 @@
 
 ## Tests
 
-- Test sources: 52 `*Spec.cpp` files under `tests/unit/` and `tests/integration/`.
+- Test sources: 53 `*Spec.cpp` files under `tests/unit/` and `tests/integration/`.
   The unit tests (`tests/README.md`) do **not** create a window, Vulkan device or
   GPU resources.
 - Unit tests:

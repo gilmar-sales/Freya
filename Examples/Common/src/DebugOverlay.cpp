@@ -38,6 +38,9 @@ namespace FreyaExamples
             "Off", "On"
         };
 
+        // Fog combo, same index order as kAutoExposureItems.
+        constexpr std::array<std::string_view, 2> kFogItems = { "Off", "On" };
+
         constexpr std::array<std::string_view, 13> kDebugViews = {
             "Lit",       "Albedo",       "Normal",      "Depth",
             "Roughness", "Metalness",    "Material AO", "Material ID",
@@ -398,6 +401,15 @@ namespace FreyaExamples
                     renderer.SetAutoExposure(autoExposure == 1);
                 }
 
+                int fog = renderer.IsFogEnabled() ? 1 : 0;
+                ui.Label("Fog", 14.f);
+                if (ui.ComboBox("dbg_fog",
+                                std::span<const std::string_view>(kFogItems),
+                                &fog, { kContentW, 30.f }))
+                {
+                    renderer.SetFog(fog == 1);
+                }
+
                 int backend = 0;
                 for (int i = 0; i < static_cast<int>(kBackendKinds.size()); ++i)
                 {
@@ -427,7 +439,7 @@ namespace FreyaExamples
                     mPendingVSync      = true;
                     mPendingVSyncValue = vsync;
                 }
-                contentH += 7 * 58.f + 2 * kRowH + kSliderRowH;
+                contentH += 8 * 58.f + 2 * kRowH + kSliderRowH;
             }
 
             // ---- Rendering ----------------------------------------------

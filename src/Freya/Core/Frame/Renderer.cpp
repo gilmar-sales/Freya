@@ -84,9 +84,7 @@ namespace FREYA_NAMESPACE
 
         if (mLightService)
             mLightService->SetRenderFlags(
-                HasFlag(freyaOptions->renderFlags, RenderFlags::Shadows)
-                    ? RenderFlags::Shadows
-                    : RenderFlags::None);
+                LightServiceRenderFlags(*freyaOptions));
 
         ClearProjections();
 
@@ -648,9 +646,7 @@ namespace FREYA_NAMESPACE
 
         if (mLightService)
             mLightService->SetRenderFlags(
-                HasFlag(mFreyaOptions->renderFlags, RenderFlags::Shadows)
-                    ? RenderFlags::Shadows
-                    : RenderFlags::None);
+                LightServiceRenderFlags(*mFreyaOptions));
 
         if (quality == ShadowQuality::Off)
             return;

@@ -10,6 +10,7 @@ deferred stack without forking the renderer.
 | Window / lighting / shadows | `FreyaOptions` / `FreyaOptionsBuilder` |
 | Post features | `SetEnableShadows` / `SetEnableSsao` / `SetEnableBloom` / `SetEnableFxaa` |
 | Auto exposure | `SetAutoExposure` / `SetAutoExposureRange` / `SetAutoExposureSpeeds`, runtime `LightService::SetAutoExposureCompensation` |
+| Analytic fog | `SetEnableFog` / `SetFogSettings`, runtime `Renderer::SetFog` / `LightService::SetFogSettings` |
 | SPIR-V root | `SetShaderRoot("./Resources/Shaders")` |
 | Frame graph | `RendererAdvanced::InsertFrameStage` / `ReplaceFrameStage` via `fra::Advanced(*mRenderer)` (`<Freya/Advanced.hpp>`) |
 | Custom post shaders | `PostProcessBuilder` + `BindMaterial` (G-buffer albedo.a IDs) |
@@ -69,6 +70,54 @@ Notes:
   has an "Auto exposure" combo). The pass is always built; while off it only
   resets the multiplier to 1.0 and the adapted state to 0 EV, so re-enabling
   starts neutral. The initial state comes from `FreyaOptionsBuilder`.
+
+## Analytic fog
+
+`RenderFlags::Fog` (off by default, `SetEnableFog` / `Renderer::SetFog`) adds
+exponential height fog. Density falls off with height:
+
+```
+density(y) = density * exp(-heightFalloff * (y - baseHeight))
+```
+
+The optical depth along each view ray has a closed form, so the cost is a few
+`exp` calls per pixel and no marching. Transmittance `T = exp(-depth)` blends
+the surface radiance toward the fog color `color + sun in-scatter * (1 - T)`.
+Fog starts at `distanceStart`. Directional lights add forward in-scatter
+(Henyey-Greenstein, `g = 0.6`) scaled by `sunInScatter`.
+
+```cpp
+freya.WithOptions([](fra::FreyaOptionsBuilder& o) {
+    o.SetEnableFog(true)
+     .SetFogSettings(fra::FogSettings{
+         .density       = 0.02f,
+         .heightFalloff = 0.1f,
+         .baseHeight    = 0.0f,
+         .distanceStart = 0.0f,
+         .sunInScatter  = 0.25f,
+         .color         = { 0.62f, 0.70f, 0.80f },
+     });
+});
+
+// Runtime tuning (takes effect next frame):
+auto fog = lights->GetFogSettings();
+fog.density *= 2.0f;
+lights->SetFogSettings(fog);
+```
+
+Notes:
+
+- Fog is applied to lit radiance before exposure, in the deferred lighting
+  pass and in the translucent (WBOIT) accumulation. Sky pixels are skipped, so
+  the horizon is not fogged.
+- Refracted background in glass is already fogged by the opaque pass; only the
+  glass surface's own lit term takes fog again, so it is not double-counted.
+- Billboards (VFX, UI) are not fogged: their vertex stage does not pass a
+  world position yet.
+- With the flag off the light header carries `fogEnabled = 0`, and the shaders
+  return the input unchanged.
+- Runtime toggle: `Renderer::SetFog(bool)` (the Freya Settings overlay has a
+  "Fog" combo). Examples enable it at start with `FREYA_FOG=1`.
 
 ## Quality presets
 
@@ -322,6 +371,8 @@ Not in this release (documented for planning):
 - Event unsubscribe API
 - Auto exposure: the bloom threshold runs on the unadapted scene; the adapted
   multiplier only scales bloom after extraction
+- Fog: billboard VFX / UI are not fogged (no world position in their vertex
+  stage); volumetric (froxel) fog and fog-aware reflections are not in yet
 
 WBOIT translucency supports physical glass: `transmission` / `ior` on
 `MaterialBuilder::SetTransmission` / `SetIor` drive screen-space refraction of opaque HDR plus IBL

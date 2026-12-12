@@ -44,6 +44,12 @@ namespace FREYA_NAMESPACE
         std::uint32_t globalLightCount = 0;
         float         iblIntensity     = 0.7f;
         float         exposure         = 0.7f;
+        /// x density, y heightFalloff, z baseHeight, w distanceStart.
+        alignas(16) glm::vec4 fogParams {};
+        /// rgb ambient in-scatter color, w sunInScatter.
+        alignas(16) glm::vec4 fogColor {};
+        /// 1 when RenderFlags::Fog is set; the fog terms are skipped otherwise.
+        std::uint32_t fogEnabled = 0;
     };
 
     /// One packed light, std430. Mirrors Shaders/Include/light_data.inc.
@@ -74,5 +80,13 @@ namespace FREYA_NAMESPACE
     static_assert(sizeof(LightUniformBuffer) % 256 == 0,
                   "LightUniformBuffer must be 256-byte aligned for UBO ring "
                   "offsets");
+    // std140 offsets of the GLSL LightBuffer block (lighting_deferred.inc,
+    // oit_accum.frag). Keep these in sync with the shaders.
+    static_assert(offsetof(LightUniformBuffer, fogParams) == 48,
+                  "LightUniformBuffer::fogParams offset");
+    static_assert(offsetof(LightUniformBuffer, fogColor) == 64,
+                  "LightUniformBuffer::fogColor offset");
+    static_assert(offsetof(LightUniformBuffer, fogEnabled) == 80,
+                  "LightUniformBuffer::fogEnabled offset");
 
 } // namespace FREYA_NAMESPACE

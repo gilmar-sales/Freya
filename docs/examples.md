@@ -17,11 +17,17 @@ Auto exposure starts off. Set `FREYA_AUTO_EXPOSURE=1` to start with it on
 "Auto exposure" combo in the Freya Settings overlay (F1) switches it, and
 **F5** / **F6** lower or raise the exposure bias by 0.5 EV.
 
+Fog starts off. Set `FREYA_FOG=1` to start with analytic height fog on
+(`FreyaExamples::ConfigureFog`, `Examples/Common/include/FreyaExamples/Fog.hpp`).
+The "Fog" combo in the Freya Settings overlay (F1) switches it at runtime.
+
 ```bash
 cd build/Examples/IndustrialPipeLamp
 ./IndustrialPipeLamp
 # auto exposure on (bash):
 FREYA_AUTO_EXPOSURE=1 ./IndustrialPipeLamp
+# fog on (bash):
+FREYA_FOG=1 ./IndustrialPipeLamp
 ```
 
 ## SsaoDebug

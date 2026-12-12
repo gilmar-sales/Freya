@@ -31,6 +31,9 @@ layout(set = 0, binding = 5) uniform LightBuffer
     uint  globalLightCount; // [0, global): directional + area, never culled
     float iblIntensity;
     float exposure;
+    vec4  fogParams; // x density, y heightFalloff, z baseHeight, w distanceStart
+    vec4  fogColor;  // rgb in-scatter color, w sunInScatter
+    uint  fogEnabled;
 }
 lights;
 
@@ -39,6 +42,8 @@ layout(std430, set = 0, binding = 19) readonly buffer LightDataBuffer
     GpuLight items[];
 }
 lightData;
+
+#include "Include/fog.inc"
 
 // Per-tile point/spot lists from light_cull.comp (see light_data.inc).
 layout(std430, set = 0, binding = 20) readonly buffer LightTileBuffer
@@ -379,23 +384,22 @@ void main()
                                     coatRoughness, clearcoat);
     }
 
+    // Radiance is fogged before exposure so the fog color is in scene units.
+    vec3 radiance = totalLighting;
 #ifdef FREYA_CEL_LIGHTING
-    if (!applyCel)
+    if (applyCel)
     {
-        outColor = vec4(max(totalLighting * lights.exposure, 0.0), 0.0);
-        return;
+        const float kBands      = 4.0;
+        const float kShadowLift = 0.22;
+        vec3        lumaW       = vec3(0.2126, 0.7152, 0.0722);
+        float       luma        = max(dot(totalLighting, lumaW), 0.0);
+        float       albedoLuma  = max(dot(albedo, lumaW), 1e-4);
+        float       light       = luma / albedoLuma;
+        float       soft        = light * (1.0 - kShadowLift) + kShadowLift;
+        float       cel         = floor(soft * kBands + 1e-4) / kBands;
+        radiance                = albedo * cel;
     }
-
-    const float kBands      = 4.0;
-    const float kShadowLift = 0.22;
-    vec3        lumaW       = vec3(0.2126, 0.7152, 0.0722);
-    float       luma        = max(dot(totalLighting, lumaW), 0.0);
-    float       albedoLuma  = max(dot(albedo, lumaW), 1e-4);
-    float       light       = luma / albedoLuma;
-    float       soft        = light * (1.0 - kShadowLift) + kShadowLift;
-    float       cel         = floor(soft * kBands + 1e-4) / kBands;
-    outColor                = vec4(albedo * cel * lights.exposure, 0.0);
-#else
-    outColor = vec4(max(totalLighting * lights.exposure, 0.0), 0.0);
 #endif
+    radiance = ApplyFog(max(radiance, vec3(0.0)), fragPos, lights.viewPosition.xyz);
+    outColor = vec4(max(radiance * lights.exposure, 0.0), 0.0);
 }

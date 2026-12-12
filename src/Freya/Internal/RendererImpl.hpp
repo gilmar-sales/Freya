@@ -54,6 +54,19 @@ namespace FREYA_NAMESPACE
     class Buffer;
     class UiModelPreview;
 
+    /// Flags the LightService reads each frame: its shadow gate and the fog
+    /// switch. Every call site goes through here, so changing shadow quality
+    /// cannot clear the fog bit (or the other way round).
+    inline RenderFlags LightServiceRenderFlags(const FreyaOptions& options)
+    {
+        RenderFlags flags = RenderFlags::None;
+        if (HasFlag(options.renderFlags, RenderFlags::Shadows))
+            flags |= RenderFlags::Shadows;
+        if (HasFlag(options.renderFlags, RenderFlags::Fog))
+            flags |= RenderFlags::Fog;
+        return flags;
+    }
+
     class Renderer::Impl
     {
       public:

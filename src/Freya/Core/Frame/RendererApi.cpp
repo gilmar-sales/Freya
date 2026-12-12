@@ -148,6 +148,19 @@ namespace FREYA_NAMESPACE
                        RenderFlags::AutoExposure);
     }
 
+    void Renderer::SetFog(const bool enabled)
+    {
+        SetFlag(mImpl->mFreyaOptions->renderFlags, RenderFlags::Fog, enabled);
+        if (mImpl->mLightService)
+            mImpl->mLightService->SetRenderFlags(
+                LightServiceRenderFlags(*mImpl->mFreyaOptions));
+    }
+
+    bool Renderer::IsFogEnabled() const
+    {
+        return HasFlag(mImpl->mFreyaOptions->renderFlags, RenderFlags::Fog);
+    }
+
     void Renderer::SetUpscaler(const UpscalerKind kind)
     {
         mImpl->SetUpscaler(kind);

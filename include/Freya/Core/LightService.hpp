@@ -191,6 +191,10 @@ namespace FREYA_NAMESPACE
         /// RenderFlags::AutoExposure is on. Takes effect from the next frame.
         void                      SetAutoExposureCompensation(float ev);
         float                     GetAutoExposureCompensation() const;
+        /// Fog parameters used while RenderFlags::Fog is on. Takes effect
+        /// from the next frame.
+        void                      SetFogSettings(const FogSettings& fog);
+        [[nodiscard]] FogSettings GetFogSettings() const;
         void                      SetRenderFlags(RenderFlags flags);
         [[nodiscard]] RenderFlags GetRenderFlags() const;
 

@@ -177,7 +177,11 @@ namespace FREYA_NAMESPACE
         /// Automatic exposure: a luminance histogram of the scene adapts a
         /// relative multiplier over time (see autoExposure* options). Off by
         /// default; with it off the output is unchanged.
-        AutoExposure = 256u
+        AutoExposure = 256u,
+        /// Analytic exponential height fog applied to lit and translucent
+        /// surfaces (not the sky). Tune with FogSettings. Off by default; with
+        /// it off the output is unchanged.
+        Fog = 512u
     };
 
     /**
@@ -203,6 +207,31 @@ namespace FREYA_NAMESPACE
      * @brief Scales a full render extent by an integer divisor (≥1).
      */
     Extent2D ScaledExtent(Extent2D full, std::uint32_t divisor);
+
+    /**
+     * @brief Analytic exponential height fog (RenderFlags::Fog).
+     *
+     * Extinction follows density(y) = density * exp(-heightFalloff *
+     * (y - baseHeight)) and is integrated in closed form along each view ray.
+     * Fog starts at distanceStart; the first directional lights add forward
+     * in-scatter weighted by sunInScatter.
+     */
+    struct FogSettings
+    {
+        /// Extinction per world unit at baseHeight.
+        float density = 0.02f;
+        /// How fast density falls off with height (per world unit). 0 gives
+        /// uniform fog.
+        float heightFalloff = 0.1f;
+        /// Height at which density equals `density`.
+        float baseHeight = 0.0f;
+        /// View distance before fog begins to accumulate.
+        float distanceStart = 0.0f;
+        /// Multiplier on directional-light forward scattering (0 disables it).
+        float sunInScatter = 0.25f;
+        /// Linear RGB of the ambient in-scatter.
+        glm::vec3 color = glm::vec3(0.62f, 0.70f, 0.80f);
+    };
 
     /**
      * @brief Global configuration options for Freya engine.
@@ -231,6 +260,10 @@ namespace FREYA_NAMESPACE
         /// Extra EV on top of the metered exposure. Adjustable at runtime
         /// with LightService::SetAutoExposureCompensation.
         float autoExposureCompensationEv = 0.0f;
+
+        /// Fog parameters (RenderFlags::Fog). Adjustable at runtime with
+        /// LightService::SetFogSettings.
+        FogSettings fog;
 
         std::string environmentMapPath =
             "./Resources/Environments/studio_small_09_4k.hdr";

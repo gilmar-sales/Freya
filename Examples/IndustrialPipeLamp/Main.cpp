@@ -5,6 +5,7 @@
 #include <FreyaExamples/DebugOverlay.hpp>
 #include <FreyaExamples/ExampleLogging.hpp>
 #include <FreyaExamples/FlyCam.hpp>
+#include <FreyaExamples/Fog.hpp>
 #include <FreyaExamples/GpuTimingCapture.hpp>
 #include <FreyaExamples/GroundMesh.hpp>
 #include <FreyaExamples/ShaderHotReload.hpp>
@@ -715,6 +716,7 @@ int main(int, const char**)
                 .SetFullscreen(false);
             FreyaExamples::ConfigureShaderHotReload(freyaOptions);
             FreyaExamples::ConfigureAutoExposure(freyaOptions);
+            FreyaExamples::ConfigureFog(freyaOptions);
         },
         [](skr::LoggingExtension& l) {
             FreyaExamples::ConfigureLogging(l, "IndustrialPipeLamp.log");

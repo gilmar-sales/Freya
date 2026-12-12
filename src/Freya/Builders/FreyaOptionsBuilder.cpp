@@ -362,6 +362,19 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
+    FreyaOptionsBuilder& FreyaOptionsBuilder::SetEnableFog(bool enable)
+    {
+        SetFlag(mFreyaOptions->renderFlags, RenderFlags::Fog, enable);
+        return *this;
+    }
+
+    FreyaOptionsBuilder& FreyaOptionsBuilder::SetFogSettings(
+        const FogSettings& fog)
+    {
+        mFreyaOptions->fog = fog;
+        return *this;
+    }
+
     FreyaOptionsBuilder& FreyaOptionsBuilder::SetEnableFxaa(bool enable)
     {
         SetFlag(mFreyaOptions->renderFlags, RenderFlags::Fxaa, enable);
