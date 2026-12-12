@@ -132,7 +132,7 @@ light and bone upload windows.
 
 Default order:
 
-`GpuAnim → Pick → DeferredGeometry → Ssao → VirtualShadow → Lighting → Translucent → BillboardVfx → Bloom → Composite → BillboardUi → ModelPreview → ScreenUi → DebugDraw`
+`GpuAnim → Pick → DeferredGeometry → Ssao → VirtualShadow → Lighting → Translucent → BillboardVfx → AutoExposure → Bloom → Composite → BillboardUi → ModelPreview → ScreenUi → DebugDraw`
 
 ```cpp
 #include <Freya/Advanced.hpp>

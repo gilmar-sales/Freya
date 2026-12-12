@@ -3,6 +3,11 @@
 layout(binding = 0) uniform sampler2D inScene;
 layout(binding = 1) uniform sampler2D inBloom;
 
+// Auto exposure multiplier of this frame (1.0 when auto exposure is off).
+layout(std430, binding = 2) readonly buffer ExposureBuffer {
+    float factor;
+} exposure;
+
 layout(push_constant) uniform PushConstants {
     float tonemapHdr;    // 1 = ACES+gamma, 0 = LDR passthrough
     float bloomStrength;
@@ -26,7 +31,8 @@ vec3 compositeColor(vec2 uv) {
     vec3 color = textureLod(inScene, uv, 0.0).rgb;
     color += textureLod(inBloom, uv, 0.0).rgb * pc.bloomStrength;
     if (pc.tonemapHdr > 0.5) {
-        color = pow(ACESFilm(color), vec3(1.0 / 2.2));
+        // Relative auto exposure: bloom shares it, so it stays in scale.
+        color = pow(ACESFilm(color * exposure.factor), vec3(1.0 / 2.2));
     }
     return color;
 }

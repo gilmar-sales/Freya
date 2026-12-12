@@ -89,6 +89,12 @@ namespace FREYA_NAMESPACE
         void               SetFxaaEnabled(bool enabled);
         [[nodiscard]] bool IsFxaaEnabled() const;
 
+        /// Turns automatic exposure on or off at runtime (RenderFlags::
+        /// AutoExposure). Takes effect the next frame; while off the composite
+        /// uses a 1.0 multiplier, so the image matches the disabled output.
+        void               SetAutoExposure(bool enabled);
+        [[nodiscard]] bool IsAutoExposureEnabled() const;
+
         /// Switches the temporal upscaler. Rebuilds the scene resources.
         /// UpscalerKind::Fsr3 without the FSR runtime renders without
         /// upscaling.

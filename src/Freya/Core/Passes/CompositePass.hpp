@@ -74,6 +74,15 @@ namespace FREYA_NAMESPACE
                                  const skr::Arc<Image>& bloomImage,
                                  vk::Sampler            sampler);
 
+        /**
+         * @brief Binds the auto exposure multiplier (one float) of a frame.
+         *
+         * The builder binds a 1.0 fallback for every frame, so the composite
+         * is valid without auto exposure. The buffer is kept alive here.
+         */
+        void SetExposureBuffer(std::uint32_t           frameIndex,
+                               const skr::Arc<Buffer>& exposure);
+
       private:
         struct BoundImages
         {
@@ -96,5 +105,6 @@ namespace FREYA_NAMESPACE
         vk::DescriptorSetLayout        mDescriptorSetLayout;
         std::vector<vk::DescriptorSet> mDescriptorSets;
         std::vector<BoundImages>       mBoundImages;
+        std::vector<skr::Arc<Buffer>>  mExposureBuffers;
     };
 } // namespace FREYA_NAMESPACE

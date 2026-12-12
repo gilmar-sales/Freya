@@ -43,6 +43,8 @@ namespace FREYA_NAMESPACE
         mImpl->mPool         = nullptr;
         mImpl->mIblIntensity = options->iblIntensity;
         mImpl->mExposure     = options->exposure;
+        mImpl->mAutoExposureCompensationEv =
+            options->autoExposureCompensationEv;
 
         const auto bufferSize =
             sizeof(LightUniformBuffer) * options->frameCount;
@@ -445,6 +447,18 @@ namespace FREYA_NAMESPACE
     {
         SpinLockGuard lock(mImpl->mLock);
         return mImpl->mExposure;
+    }
+
+    void LightService::SetAutoExposureCompensation(const float ev)
+    {
+        SpinLockGuard lock(mImpl->mLock);
+        mImpl->mAutoExposureCompensationEv = ev;
+    }
+
+    float LightService::GetAutoExposureCompensation() const
+    {
+        SpinLockGuard lock(mImpl->mLock);
+        return mImpl->mAutoExposureCompensationEv;
     }
 
     void LightService::SetRenderFlags(const RenderFlags flags)

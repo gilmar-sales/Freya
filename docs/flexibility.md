@@ -9,6 +9,7 @@ deferred stack without forking the renderer.
 |------|-----------|
 | Window / lighting / shadows | `FreyaOptions` / `FreyaOptionsBuilder` |
 | Post features | `SetEnableShadows` / `SetEnableSsao` / `SetEnableBloom` / `SetEnableFxaa` |
+| Auto exposure | `SetAutoExposure` / `SetAutoExposureRange` / `SetAutoExposureSpeeds`, runtime `LightService::SetAutoExposureCompensation` |
 | SPIR-V root | `SetShaderRoot("./Resources/Shaders")` |
 | Frame graph | `RendererAdvanced::InsertFrameStage` / `ReplaceFrameStage` via `fra::Advanced(*mRenderer)` (`<Freya/Advanced.hpp>`) |
 | Custom post shaders | `PostProcessBuilder` + `BindMaterial` (G-buffer albedo.a IDs) |
@@ -30,6 +31,44 @@ freya.WithOptions([](fra::FreyaOptionsBuilder& o) {
      .SetBloomQuality(fra::BloomQuality::Medium);
 });
 ```
+
+## Auto exposure
+
+`RenderFlags::AutoExposure` (off by default) adapts the image brightness to the
+scene. Each frame a compute histogram measures the luminance of the lit scene
+(256 bins over `autoExposureMinEv`..`autoExposureMaxEv`, log2 units). A second
+compute step averages the bins between the 50th and 95th percentile, so the
+darkest and brightest tails do not steer it, and computes the exposure that
+maps that average to middle grey (0.18). The exposure moves toward that target
+exponentially, with `autoExposureSpeedUp` when brightening and
+`autoExposureSpeedDown` when darkening.
+
+The result is a **relative** multiplier applied by the composite before
+tonemapping. The manual `exposure` still applies in lighting, so the feature
+stacks on top of it. The multiplier is not read back to the CPU.
+
+```cpp
+freya.WithOptions([](fra::FreyaOptionsBuilder& o) {
+    o.SetAutoExposure(true)
+     .SetAutoExposureRange(-8.0f, 4.0f)   // histogram range; also clamps the EV
+     .SetAutoExposureSpeeds(2.0f, 1.0f)  // up / down, per second
+     .SetAutoExposureCompensation(0.0f); // extra EV, see below
+});
+
+// At runtime, bias the metered exposure by +0.5 EV:
+lights->SetAutoExposureCompensation(lights->GetAutoExposureCompensation() + 0.5f);
+```
+
+Notes:
+
+- With the flag off the composite multiplies by 1.0, so the image is unchanged.
+- Debug views skip the stage and are not tonemapped, so they never show it.
+- Bloom is scaled by the same multiplier after extraction. Its threshold is
+  still applied to the unadapted scene (see the residual roadmap).
+- Runtime toggle: `Renderer::SetAutoExposure(bool)` (the Freya Settings overlay
+  has an "Auto exposure" combo). The pass is always built; while off it only
+  resets the multiplier to 1.0 and the adapted state to 0 EV, so re-enabling
+  starts neutral. The initial state comes from `FreyaOptionsBuilder`.
 
 ## Quality presets
 
@@ -118,7 +157,7 @@ window. Secondary windows use `GetWindowServices(*window)` /
 `Renderer::EndScene` runs an ordered list of `IFrameStage` adapters
 (16 stages):
 
-`GpuAnim → Pick → DeferredGeometry → Ssao → VirtualShadow → Lighting → Translucent → BillboardVfx → Bloom → Composite → BillboardUi → ModelPreview → ScreenUi → DebugDraw`
+`GpuAnim → Pick → DeferredGeometry → Ssao → VirtualShadow → Lighting → Translucent → BillboardVfx → AutoExposure → Bloom → Composite → BillboardUi → ModelPreview → ScreenUi → DebugDraw`
 
 ```cpp
 #include <Freya/Advanced.hpp>
@@ -281,6 +320,8 @@ Not in this release (documented for planning):
 - Culled light lists for translucency (WBOIT still range-tests every light)
 - HDR / wide color-space swapchain policy
 - Event unsubscribe API
+- Auto exposure: the bloom threshold runs on the unadapted scene; the adapted
+  multiplier only scales bloom after extraction
 
 WBOIT translucency supports physical glass: `transmission` / `ior` on
 `MaterialBuilder::SetTransmission` / `SetIor` drive screen-space refraction of opaque HDR plus IBL

@@ -102,6 +102,23 @@ namespace FREYA_NAMESPACE
         void Execute(StageContext& ctx) override;
     };
 
+    /**
+     * @brief Auto exposure: luminance histogram and adaptation of the scene
+     * colour. Runs after Upscale (output-resolution scene) and before Bloom.
+     * The multiplier it produces is applied by the composite. Does nothing
+     * unless RenderFlags::AutoExposure is set.
+     */
+    class AutoExposureFrameStage : public IFrameStage
+    {
+      public:
+        [[nodiscard]] const char* Name() const override
+        {
+            return "AutoExposure";
+        }
+        void Rebuild(StageContext& ctx, skr::ServiceProvider& sp) override;
+        void Execute(StageContext& ctx) override;
+    };
+
     class BloomFrameStage : public IFrameStage
     {
       public:

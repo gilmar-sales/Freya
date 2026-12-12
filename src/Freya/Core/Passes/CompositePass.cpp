@@ -20,7 +20,8 @@ namespace FREYA_NAMESPACE
         mCompositePipeline(compositePipeline), mFramebuffers(framebuffers),
         mDescriptorPool(descriptorPool),
         mDescriptorSetLayout(descriptorSetLayout),
-        mDescriptorSets(descriptorSets), mBoundImages(descriptorSets.size())
+        mDescriptorSets(descriptorSets), mBoundImages(descriptorSets.size()),
+        mExposureBuffers(descriptorSets.size())
     {
     }
 
@@ -181,5 +182,29 @@ namespace FREYA_NAMESPACE
 
         mDevice->Get().updateDescriptorSets(
             static_cast<uint32_t>(writes.size()), writes.data(), 0, nullptr);
+    }
+
+    void CompositePass::SetExposureBuffer(const std::uint32_t     frameIndex,
+                                          const skr::Arc<Buffer>& exposure)
+    {
+        if (frameIndex >= mExposureBuffers.size() || !exposure)
+            return;
+
+        mExposureBuffers[frameIndex] = exposure;
+
+        auto info = vk::DescriptorBufferInfo()
+                        .setBuffer(exposure->Get())
+                        .setOffset(0)
+                        .setRange(VK_WHOLE_SIZE);
+
+        auto write =
+            vk::WriteDescriptorSet()
+                .setDstSet(mDescriptorSets[frameIndex])
+                .setDstBinding(2)
+                .setDescriptorType(vk::DescriptorType::eStorageBuffer)
+                .setDescriptorCount(1)
+                .setBufferInfo(info);
+
+        mDevice->Get().updateDescriptorSets(write, nullptr);
     }
 } // namespace FREYA_NAMESPACE

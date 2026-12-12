@@ -40,6 +40,8 @@ namespace FREYA_NAMESPACE
                                                                  0.95f, 1.0f };
         inline constexpr std::array<float, 4> CompositeColor { 0.95f, 0.42f,
                                                                0.42f, 1.0f };
+        inline constexpr std::array<float, 4> AutoExposureColor { 0.95f, 0.78f,
+                                                                  0.30f, 1.0f };
         inline constexpr std::array<float, 4> BillboardColor { 0.95f, 0.65f,
                                                                0.20f, 1.0f };
         inline constexpr std::array<float, 4> DebugDrawColor { 0.20f, 0.95f,
@@ -94,6 +96,8 @@ namespace FREYA_NAMESPACE
                                                    BillboardColor };
 
         inline constexpr DebugRegion Composite { "Composite", CompositeColor };
+        inline constexpr DebugRegion AutoExposure { "Auto Exposure",
+                                                    AutoExposureColor };
         inline constexpr DebugRegion DebugDraw { "Debug Draw", DebugDrawColor };
         inline constexpr DebugRegion GpuAnim { "GPU Anim", GpuAnimColor };
         inline constexpr DebugRegion UI { "UI", CompositeColor };
