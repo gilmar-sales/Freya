@@ -99,12 +99,15 @@ namespace FREYA_NAMESPACE
             return;
         }
 
-        // The render extent must be the one XeSS picks for this quality, or
-        // the scene and the upscaler disagree on the input size.
+        // The scene must render at the size XeSS expects for this quality.
         xess_2d_t output { outputExtent.width, outputExtent.height };
         xess_2d_t optimalInput {};
-        if (api->inputResolution(mContext, &output, ToXessQuality(mQuality),
-                                 &optimalInput) != XESS_RESULT_SUCCESS ||
+        xess_2d_t minInput {};
+        xess_2d_t maxInput {};
+        if (api->optimalInputResolution(mContext, &output,
+                                        ToXessQuality(mQuality), &optimalInput,
+                                        &minInput, &maxInput) !=
+                XESS_RESULT_SUCCESS ||
             optimalInput.x != renderExtent.width ||
             optimalInput.y != renderExtent.height)
         {
@@ -134,15 +137,43 @@ namespace FREYA_NAMESPACE
         }
     }
 
+    Extent2D XessUpscaler::QueryRenderExtent(
+        const Extent2D outputExtent, const UpscalerQuality quality) const
+    {
+        const auto* api = XessRuntime::Entries();
+        if (!api || !mDevice || !mDevice->Get() || !mServiceProvider)
+            return outputExtent;
+
+        const auto instance = mServiceProvider->GetService<Instance>();
+        const auto vkDevice = static_cast<VkDevice>(mDevice->Get());
+        const auto physical =
+            static_cast<VkPhysicalDevice>(mDevice->GetPhysicalDevice()->Get());
+        const auto vkInstance = static_cast<VkInstance>(instance->Get());
+
+        xess_context_handle_t context = nullptr;
+        if (api->createContext(vkInstance, physical, vkDevice, &context) !=
+                XESS_RESULT_SUCCESS ||
+            !context)
+            return outputExtent;
+
+        xess_2d_t output { outputExtent.width, outputExtent.height };
+        xess_2d_t optimal {};
+        xess_2d_t minimal {};
+        xess_2d_t maximal {};
+        const auto result = api->optimalInputResolution(
+            context, &output, ToXessQuality(quality), &optimal, &minimal,
+            &maximal);
+        api->destroyContext(context);
+        if (result != XESS_RESULT_SUCCESS || optimal.x == 0 || optimal.y == 0)
+            return outputExtent;
+        return Extent2D { optimal.x, optimal.y };
+    }
+
     std::uint32_t XessUpscaler::JitterPhaseCount(
         const Extent2D renderExtent, const Extent2D outputExtent) const
     {
         if (renderExtent.width == 0 || renderExtent.height == 0)
             return 0;
-        // Halton sequence length, 4 * 8 * scale^2 (8 * scale^2 is the usual
-        // TAA count for a per-axis scale). XeSS requires at least the shorter
-        // one; the 4x length removed the shimmer on static surfaces at the
-        // 1.3x and 1.5x presets (tested on Sponza).
         const float scaleX =
             static_cast<float>(outputExtent.width) / renderExtent.width;
         const float scaleY =

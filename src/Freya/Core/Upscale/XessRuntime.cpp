@@ -42,8 +42,8 @@ namespace FREYA_NAMESPACE::XessRuntime
                 Resolve(module, "xessVKInit", entries.init) &&
                 Resolve(module, "xessVKExecute", entries.execute) &&
                 Resolve(module, "xessDestroyContext", entries.destroyContext) &&
-                Resolve(module, "xessGetInputResolution",
-                        entries.inputResolution);
+                Resolve(module, "xessGetOptimalInputResolution",
+                        entries.optimalInputResolution);
             if (!ok)
                 return {};
             return entries;

@@ -58,6 +58,9 @@ namespace FREYA_NAMESPACE
             return true;
         }
 
+        [[nodiscard]] Extent2D QueryRenderExtent(
+            Extent2D outputExtent, UpscalerQuality quality) const override;
+
         void Execute(vk::CommandBuffer         commandBuffer,
                      const UpscaleFrameInputs& inputs) override;
 

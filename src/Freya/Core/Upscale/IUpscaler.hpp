@@ -86,6 +86,14 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] virtual bool MotionIncludesJitter() const = 0;
 
         /**
+         * @brief Input (render) extent this backend needs for an output size
+         * and quality. The renderer sizes the scene from it, so the scene and
+         * the backend always agree.
+         */
+        [[nodiscard]] virtual Extent2D QueryRenderExtent(
+            Extent2D outputExtent, UpscalerQuality quality) const = 0;
+
+        /**
          * @brief Records the upscale of one frame into commandBuffer.
          */
         virtual void Execute(vk::CommandBuffer         commandBuffer,

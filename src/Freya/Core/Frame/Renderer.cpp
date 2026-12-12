@@ -277,22 +277,32 @@ namespace FREYA_NAMESPACE
 
     vk::Extent2D Renderer::Impl::getRenderExtent() const
     {
+        return mRenderExtent;
+    }
+
+    vk::Extent2D Renderer::Impl::computeRenderExtent() const
+    {
         const auto output = getOutputExtent();
-        if (!UpscalerAvailable(mFreyaOptions->upscaler))
+        const auto kind   = mFreyaOptions->upscaler;
+        if (!UpscalerAvailable(kind))
             return output;
 
-        const float scale = UpscalerRenderScale(mFreyaOptions->upscaler,
-                                                mFreyaOptions->upscalerQuality);
-        const auto  scaled = [scale](std::uint32_t size) {
-            return std::max<std::uint32_t>(
-                1u, static_cast<std::uint32_t>(
-                        std::lround(static_cast<float>(size) * scale)));
-        };
-        return { scaled(output.width), scaled(output.height) };
+        const auto upscaler = CreateUpscaler(
+            kind, mDevice, *mServiceProvider,
+            HasFlag(mFreyaOptions->renderFlags, RenderFlags::ReverseZ),
+            mFreyaOptions->frameCount, mFreyaOptions->upscalerQuality);
+        if (!upscaler)
+            return output;
+
+        const auto render = upscaler->QueryRenderExtent(
+            { output.width, output.height }, mFreyaOptions->upscalerQuality);
+        return { std::max<std::uint32_t>(render.width, 1u),
+                 std::max<std::uint32_t>(render.height, 1u) };
     }
 
     void Renderer::Impl::rebuildSceneResources()
     {
+        mRenderExtent = computeRenderExtent();
         auto extent   = getRenderExtent();
         extent.width  = std::max<std::uint32_t>(extent.width, 1);
         extent.height = std::max<std::uint32_t>(extent.height, 1);

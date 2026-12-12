@@ -247,6 +247,9 @@ namespace FREYA_NAMESPACE
         /// Size the scene renders at: getOutputExtent() divided by the
         /// upscaler's render scale when the upscaler is active.
         [[nodiscard]] vk::Extent2D getRenderExtent() const;
+        /// Asks the selected upscaler for its input size (output itself when
+        /// no upscaler is active). Called once per scene rebuild.
+        [[nodiscard]] vk::Extent2D computeRenderExtent() const;
 
         void rebuildSceneResources();
 
@@ -337,6 +340,7 @@ namespace FREYA_NAMESPACE
         float                            mCameraNear = 1.0f;
         skr::Arc<EventManager>           mEventManager;
         skr::Arc<FreyaOptions>           mFreyaOptions;
+        vk::Extent2D                     mRenderExtent {};
         ShadowQuality                    mShadowQuality = ShadowQuality::High;
         SsaoQuality                      mSsaoQuality   = SsaoQuality::Medium;
         BloomQuality                     mBloomQuality  = BloomQuality::Medium;

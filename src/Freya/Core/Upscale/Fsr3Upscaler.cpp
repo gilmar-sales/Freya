@@ -5,6 +5,7 @@
 #include "Freya/Core/Vulkan/PhysicalDevice.hpp"
 #include "Freya/Vendor/ffx_api/ffx_upscale.h"
 #include "Freya/Vendor/ffx_api/vk/ffx_api_vk.h"
+#include "Freya/Core/Upscale/UpscalerFactory.hpp"
 
 #include <cstdint>
 #include <string>
@@ -236,6 +237,66 @@ namespace FREYA_NAMESPACE
         }
     }
 
+    Extent2D Fsr3Upscaler::QueryRenderExtent(
+        const Extent2D outputExtent, const UpscalerQuality quality) const
+    {
+        // Presets the FFX mode query has no name for (XeSS-only levels) keep
+        // the factor from UpscalerRenderScale.
+        const auto byFactor = [&] {
+            const float scale =
+                UpscalerRenderScale(UpscalerKind::Fsr3, quality);
+            return Extent2D {
+                std::max<std::uint32_t>(
+                    1u, static_cast<std::uint32_t>(std::lround(
+                            static_cast<float>(outputExtent.width) * scale))),
+                std::max<std::uint32_t>(
+                    1u, static_cast<std::uint32_t>(std::lround(
+                            static_cast<float>(outputExtent.height) * scale)))
+            };
+        };
+
+        std::uint32_t mode = 0;
+        switch (quality)
+        {
+            case UpscalerQuality::NativeAA:
+                mode = 0;
+                break;
+            case UpscalerQuality::Quality:
+                mode = 1;
+                break;
+            case UpscalerQuality::Balanced:
+                mode = 2;
+                break;
+            case UpscalerQuality::Performance:
+                mode = 3;
+                break;
+            case UpscalerQuality::UltraPerformance:
+                mode = 4;
+                break;
+            default:
+                return byFactor();
+        }
+
+        const auto& runtime = Runtime();
+        if (!runtime.Valid())
+            return outputExtent;
+
+        std::uint32_t renderWidth  = 0;
+        std::uint32_t renderHeight = 0;
+        ffxQueryDescUpscaleGetRenderResolutionFromQualityMode query {};
+        query.header.type =
+            FFX_API_QUERY_DESC_TYPE_UPSCALE_GETRENDERRESOLUTIONFROMQUALITYMODE;
+        query.displayWidth    = outputExtent.width;
+        query.displayHeight   = outputExtent.height;
+        query.qualityMode     = mode;
+        query.pOutRenderWidth  = &renderWidth;
+        query.pOutRenderHeight = &renderHeight;
+        if (runtime.query(nullptr, &query.header) != FFX_API_RETURN_OK ||
+            renderWidth == 0 || renderHeight == 0)
+            return byFactor();
+        return Extent2D { renderWidth, renderHeight };
+    }
+
     std::uint32_t Fsr3Upscaler::JitterPhaseCount(
         const Extent2D renderExtent, const Extent2D outputExtent) const
     {
@@ -252,8 +313,6 @@ namespace FREYA_NAMESPACE
 
         if (runtime.query(nullptr, &query.header) != FFX_API_RETURN_OK)
             return 0;
-        // Four times the SDK's phase count. The longer sequence removed the
-        // shimmer on static surfaces (tested on Sponza, same as XeSS).
         return count > 0 ? static_cast<std::uint32_t>(count) * 4u : 0;
     }
 
