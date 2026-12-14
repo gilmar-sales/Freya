@@ -2,7 +2,6 @@
 #include <Freya/WindowOptions.hpp>
 
 #include "Freya/Asset/ShaderLibrary.hpp"
-#include "Freya/Core/Platform/WindowConfigContext.hpp"
 #include "Freya/EngineOptions.hpp"
 
 #include <gtest/gtest.h>
@@ -266,13 +265,10 @@ namespace
     {
         explicit LibraryFixture(const TempDir& dir, bool hotReload = true)
         {
-            auto window         = skr::MakeArc<fra::WindowOptions>();
-            window->shaderRoot  = (dir.Path() / "spv").string();
-
-            auto engine               = skr::MakeArc<fra::EngineOptions>();
-            engine->windowDefaults    = window;
-            engine->shaderSourceRoot  = (dir.Path() / "src").string();
-            engine->shaderHotReload   = hotReload;
+            auto engine              = skr::MakeArc<fra::EngineOptions>();
+            engine->shaderRoot       = (dir.Path() / "spv").string();
+            engine->shaderSourceRoot = (dir.Path() / "src").string();
+            engine->shaderHotReload  = hotReload;
 
             auto loggerOptions          = skr::MakeArc<skr::LoggerOptions>();
             loggerOptions->asyncEnabled = false;
@@ -280,7 +276,7 @@ namespace
             library = skr::MakeArc<fra::ShaderLibrary>(
                 skr::MakeArc<fra::ShaderCompiler>(), engine,
                 skr::MakeArc<skr::Logger<fra::ShaderLibrary>>(loggerOptions));
-            spvRoot = window->shaderRoot;
+            spvRoot = engine->shaderRoot;
         }
 
         /// PollChanges is throttled; wait out the interval first.

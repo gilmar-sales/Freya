@@ -36,16 +36,17 @@ namespace FREYA_NAMESPACE
         const skr::Arc<MeshPool>&                    meshPool,
         const skr::Arc<MaterialDescriptorResources>& materials,
         const skr::Arc<WindowOptions>&                freyaOptions,
+        const skr::Arc<EngineOptions>& engineOptions,
         const skr::Arc<skr::ServiceProvider>&        serviceProvider) :
         mDevice(device), mPhysicalDevice(physicalDevice),
         mCommandPool(commandPool), mMeshPool(meshPool), mMaterials(materials),
-        mWindowOptions(freyaOptions), mServiceProvider(serviceProvider)
+        mWindowOptions(freyaOptions), mEngineOptions(engineOptions), mServiceProvider(serviceProvider)
     {
     }
 
     skr::Arc<IndirectDrawSystem> IndirectDrawSystemBuilder::Build()
     {
-        const auto& root = mWindowOptions->shaderRoot;
+        const auto& root = mEngineOptions->shaderRoot;
         auto        shaderBuilder =
             mServiceProvider->GetService<ShaderModuleBuilder>();
 

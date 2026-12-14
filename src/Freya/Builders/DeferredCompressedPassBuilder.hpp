@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Freya/EngineOptions.hpp"
 #include "Freya/Asset/BoneMatrixResources.hpp"
 #include "Freya/Asset/MaterialDescriptorResources.hpp"
 #include "Freya/Asset/MaterialTechniqueRegistry.hpp"
@@ -29,6 +30,7 @@ namespace FREYA_NAMESPACE
             const skr::Arc<PhysicalDevice>&              physicalDevice,
             const skr::Arc<Surface>&                     surface,
             const skr::Arc<WindowOptions>&                freyaOptions,
+            const skr::Arc<EngineOptions>& engineOptions,
             const skr::Arc<skr::ServiceProvider>&        serviceProvider,
             const skr::Arc<LightService>&                lightService,
             const skr::Arc<IBLService>&                  iblService,
@@ -36,7 +38,7 @@ namespace FREYA_NAMESPACE
             const skr::Arc<MaterialDescriptorResources>& materialResources,
             const skr::Arc<BoneMatrixResources>&         boneResources) :
             mDevice(device), mPhysicalDevice(physicalDevice), mSurface(surface),
-            mWindowOptions(freyaOptions), mServiceProvider(serviceProvider),
+            mWindowOptions(freyaOptions), mEngineOptions(engineOptions), mServiceProvider(serviceProvider),
             mLightService(lightService), mIblService(iblService),
             mShadowPass(shadowPass), mMaterialResources(materialResources),
             mBoneResources(boneResources)
@@ -59,6 +61,7 @@ namespace FREYA_NAMESPACE
         skr::Arc<PhysicalDevice>              mPhysicalDevice;
         skr::Arc<Surface>                     mSurface;
         skr::Arc<WindowOptions>                mWindowOptions;
+        skr::Arc<EngineOptions> mEngineOptions;
         skr::Arc<skr::ServiceProvider>        mServiceProvider;
         skr::Arc<LightService>                mLightService;
         skr::Arc<IBLService>                  mIblService;

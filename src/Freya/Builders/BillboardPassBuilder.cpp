@@ -26,10 +26,11 @@ namespace FREYA_NAMESPACE
         const skr::Arc<PhysicalDevice>&              physicalDevice,
         const skr::Arc<Surface>&                     surface,
         const skr::Arc<WindowOptions>&                freyaOptions,
+        const skr::Arc<EngineOptions>& engineOptions,
         const skr::Arc<MaterialDescriptorResources>& materials,
         const skr::Arc<skr::ServiceProvider>&        serviceProvider) :
         mDevice(device), mPhysicalDevice(physicalDevice), mSurface(surface),
-        mWindowOptions(freyaOptions), mMaterials(materials),
+        mWindowOptions(freyaOptions), mEngineOptions(engineOptions), mMaterials(materials),
         mServiceProvider(serviceProvider)
     {
     }
@@ -407,7 +408,7 @@ namespace FREYA_NAMESPACE
         auto ldrPass          = createLdrRenderPass(depthFormat);
         auto offscreenLdrPass = createOffscreenLdrRenderPass(depthFormat);
 
-        const auto& root       = mWindowOptions->shaderRoot;
+        const auto& root       = mEngineOptions->shaderRoot;
         auto        loadShader = [&](const std::string& relative) {
             return mServiceProvider->GetService<ShaderModuleBuilder>()
                 ->SetFilePath(root + "/" + relative)

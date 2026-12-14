@@ -57,13 +57,13 @@ namespace
                         [&seed](fra::FreyaExtension freya) {
                             freya.WithOptions(
                                 [&seed](fra::EngineOptionsBuilder& o) {
+                                    o.SetShaderRoot(FREYA_SHADER_ROOT);
                                     FreyaGpuTests::ApplyTestUpscaler(o);
                                     o.SetTitle("PipelineCache")
                                         .SetWidth(64)
                                         .SetHeight(64)
                                         .SetVSync(false)
-                                        .SetFullscreen(false)
-                                        .SetShaderRoot(FREYA_SHADER_ROOT);
+                                        .SetFullscreen(false);
                                     if (!seed.empty())
                                         o.SetPipelineCacheData(seed);
                                 });

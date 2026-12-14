@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Freya/EngineOptions.hpp"
 #include "Freya/Builders/ImageBuilder.hpp"
 #include "Freya/Core/Passes/SsrPass.hpp"
 #include "Freya/Core/Vulkan/Image.hpp"
@@ -16,6 +17,7 @@ namespace FREYA_NAMESPACE
       public:
         SsrPassBuilder(const skr::Arc<Device>&               device,
                        const skr::Arc<WindowOptions>&         freyaOptions,
+                       const skr::Arc<EngineOptions>& engineOptions,
                        const skr::Arc<skr::ServiceProvider>& serviceProvider);
 
         /**
@@ -34,6 +36,7 @@ namespace FREYA_NAMESPACE
       private:
         skr::Arc<Device>               mDevice;
         skr::Arc<WindowOptions>         mWindowOptions;
+        skr::Arc<EngineOptions> mEngineOptions;
         skr::Arc<skr::ServiceProvider> mServiceProvider;
     };
 } // namespace FREYA_NAMESPACE

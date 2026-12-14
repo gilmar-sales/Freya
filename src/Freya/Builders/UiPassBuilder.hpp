@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Freya/EngineOptions.hpp"
 #include "Freya/Asset/MaterialDescriptorResources.hpp"
 #include "Freya/Core/Ui/UiPass.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
@@ -17,6 +18,7 @@ namespace FREYA_NAMESPACE
                       const skr::Arc<PhysicalDevice>& physicalDevice,
                       const skr::Arc<Surface>&        surface,
                       const skr::Arc<WindowOptions>&   freyaOptions,
+                      const skr::Arc<EngineOptions>& engineOptions,
                       const skr::Arc<MaterialDescriptorResources>& materials,
                       const skr::Arc<skr::ServiceProvider>& serviceProvider);
 
@@ -33,6 +35,7 @@ namespace FREYA_NAMESPACE
         skr::Arc<PhysicalDevice>              mPhysicalDevice;
         skr::Arc<Surface>                     mSurface;
         skr::Arc<WindowOptions>                mWindowOptions;
+        skr::Arc<EngineOptions> mEngineOptions;
         skr::Arc<MaterialDescriptorResources> mMaterials;
         skr::Arc<skr::ServiceProvider>        mServiceProvider;
     };

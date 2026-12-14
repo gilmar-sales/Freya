@@ -285,7 +285,9 @@ namespace FREYA_NAMESPACE
 
             deferred =
                 DeferredCompressedPassBuilder(
-                    device, physicalDevice, surface, options, serviceProvider,
+                    device, physicalDevice, surface, options,
+                    serviceProvider->GetService<EngineOptions>(),
+                    serviceProvider,
                     lights, ibl, shadow, materials, bones)
                     .Build(sc, vk::Extent2D { extent.x, extent.y });
 
@@ -294,7 +296,9 @@ namespace FREYA_NAMESPACE
 
             indirect = IndirectDrawSystemBuilder(
                            device, physicalDevice, commandPool, meshPool,
-                           materials, options, serviceProvider)
+                           materials, options,
+                           serviceProvider->GetService<EngineOptions>(),
+                           serviceProvider)
                            .Build();
             if (indirect)
                 indirect->ResizeHiZ(vk::Extent2D { extent.x, extent.y });

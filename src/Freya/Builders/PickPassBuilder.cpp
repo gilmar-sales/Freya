@@ -84,12 +84,12 @@ namespace FREYA_NAMESPACE
 
         auto vertShader =
             mServiceProvider->GetService<ShaderModuleBuilder>()
-                ->SetFilePath(mWindowOptions->shaderRoot + "/Pick/pick.vert.spv")
+                ->SetFilePath(mEngineOptions->shaderRoot + "/Pick/pick.vert.spv")
                 .Build();
 
         auto fragShader =
             mServiceProvider->GetService<ShaderModuleBuilder>()
-                ->SetFilePath(mWindowOptions->shaderRoot + "/Pick/pick.frag.spv")
+                ->SetFilePath(mEngineOptions->shaderRoot + "/Pick/pick.frag.spv")
                 .Build();
 
         auto stages = std::array {

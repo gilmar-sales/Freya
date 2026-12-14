@@ -129,13 +129,13 @@ TEST(SwapChainResize, RetiresPreviousChainWhileReferencesRemainAlive)
                 .WithExtension<fra::FreyaExtension>(
                     [](fra::FreyaExtension freya) {
                         freya.WithOptions(
-                            [](fra::WindowOptionsBuilder& options) {
+                            [](fra::EngineOptionsBuilder& options) {
+                                options.SetShaderRoot(FREYA_SHADER_ROOT);
                                 FreyaGpuTests::ApplyTestUpscaler(options);
                                 options.SetTitle("Freya resize regression")
                                     .SetWidth(64)
                                     .SetHeight(64)
-                                    .SetVSync(false)
-                                    .SetShaderRoot(FREYA_SHADER_ROOT);
+                                    .SetVSync(false);
                             });
                     })
                 .Build<ResizeApp>();

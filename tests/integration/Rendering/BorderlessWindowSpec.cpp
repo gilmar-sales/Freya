@@ -61,13 +61,13 @@ TEST(BorderlessWindow, OpensBorderlessAndTogglesAtRuntime)
                 .WithExtension<fra::FreyaExtension>(
                     [](fra::FreyaExtension freya) {
                         freya.WithOptions(
-                            [](fra::WindowOptionsBuilder& options) {
+                            [](fra::EngineOptionsBuilder& options) {
+                                options.SetShaderRoot(FREYA_SHADER_ROOT);
                                 options.SetTitle("Freya borderless")
                                     .SetWidth(128)
                                     .SetHeight(128)
                                     .SetVSync(false)
-                                    .SetBorderless(true)
-                                    .SetShaderRoot(FREYA_SHADER_ROOT);
+                                    .SetBorderless(true);
                             });
                     })
                 .Build<BorderlessApp>();

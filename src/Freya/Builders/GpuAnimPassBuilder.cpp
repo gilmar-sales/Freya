@@ -40,7 +40,7 @@ namespace FREYA_NAMESPACE
             "GPU anim cache: {} clip headers, {} samples ({} bytes)",
             layout.clipCapacity, layout.sampleCapacity, layout.sampleBytes);
 
-        const auto shaderPath = mWindowOptions->shaderRoot +
+        const auto shaderPath = mEngineOptions->shaderRoot +
                                 (quantize ? "/Anim/skin_bake_quant.comp.spv"
                                           : "/Anim/skin_bake.comp.spv");
         auto       shader = mServiceProvider->GetService<ShaderModuleBuilder>()

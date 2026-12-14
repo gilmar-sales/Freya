@@ -93,7 +93,7 @@ namespace FREYA_NAMESPACE
         const skr::Arc<skr::Logger<ShaderLibrary>>& logger) :
         mCompiler(compiler), mLogger(logger)
     {
-        mShaderRoot = NormalizePath(options->windowDefaults->shaderRoot);
+        mShaderRoot = NormalizePath(options->shaderRoot);
         if (!options->shaderSourceRoot.empty())
             mSourceRoot = NormalizePath(options->shaderSourceRoot);
         mHotReload = options->shaderHotReload;

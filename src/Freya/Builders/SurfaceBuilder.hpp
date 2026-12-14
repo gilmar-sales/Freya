@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Freya/EngineOptions.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/Instance.hpp"
 #include "Freya/Core/Vulkan/PhysicalDevice.hpp"

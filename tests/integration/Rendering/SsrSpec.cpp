@@ -370,7 +370,8 @@ namespace
                     .WithExtension<fra::FreyaExtension>(
                         [ssr, view](fra::FreyaExtension freya) {
                             freya.WithOptions(
-                                [ssr, view](fra::WindowOptionsBuilder& options) {
+                                [ssr, view](fra::EngineOptionsBuilder& options) {
+                                    options.SetShaderRoot(FREYA_SHADER_ROOT);
                                     options.SetTitle("Freya SSR")
                                         .SetWidth(kSize)
                                         .SetHeight(kSize)
@@ -378,7 +379,6 @@ namespace
                                         // The default is fullscreen: the
                                         // target must be exactly kSize.
                                         .SetFullscreen(false)
-                                        .SetShaderRoot(FREYA_SHADER_ROOT)
                                         // No IBL and no ambient: the mirror is
                                         // black unless SSR adds the emitter.
                                         .SetIblIntensity(0.0f)

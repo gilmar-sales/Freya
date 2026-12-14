@@ -650,7 +650,8 @@ namespace FREYA_NAMESPACE
         // only the upscaler (the motion blur keeps the raw velocity).
         if (ctx.velocityDilate)
             *ctx.velocityDilate =
-                VelocityDilatePassBuilder(device, ctx.options->shaderRoot, sp)
+                VelocityDilatePassBuilder(
+                    device, sp.GetService<EngineOptions>()->shaderRoot, sp)
                     .Build(ctx.renderExtent, ctx.options->frameCount);
 
         // The sharpen pass reads the upscaler outputs, so it is built after
@@ -662,7 +663,8 @@ namespace FREYA_NAMESPACE
         for (std::uint32_t frame = 0; frame < ctx.options->frameCount; ++frame)
             upscaled.push_back((*ctx.upscaler)->GetOutputImage(frame));
         *ctx.sharpen =
-            SharpenPassBuilder(device, ctx.options->shaderRoot, sp)
+            SharpenPassBuilder(device, sp.GetService<EngineOptions>()->shaderRoot,
+                               sp)
                 .Build(upscaled, ctx.outputExtent, ctx.options->frameCount);
     }
 

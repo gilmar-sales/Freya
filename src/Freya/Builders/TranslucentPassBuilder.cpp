@@ -22,13 +22,14 @@ namespace FREYA_NAMESPACE
         const skr::Arc<PhysicalDevice>&              physicalDevice,
         const skr::Arc<Surface>&                     surface,
         const skr::Arc<WindowOptions>&                freyaOptions,
+        const skr::Arc<EngineOptions>& engineOptions,
         const skr::Arc<MaterialDescriptorResources>& materialResources,
         const skr::Arc<BoneMatrixResources>&         boneResources,
         const skr::Arc<LightService>&                lightService,
         const skr::Arc<IBLService>&                  iblService,
         const skr::Arc<skr::ServiceProvider>&        serviceProvider) :
         mDevice(device), mPhysicalDevice(physicalDevice), mSurface(surface),
-        mWindowOptions(freyaOptions), mMaterialResources(materialResources),
+        mWindowOptions(freyaOptions), mEngineOptions(engineOptions), mMaterialResources(materialResources),
         mBoneResources(boneResources), mLightService(lightService),
         mIblService(iblService), mServiceProvider(serviceProvider)
     {
@@ -41,7 +42,7 @@ namespace FREYA_NAMESPACE
         if (extent.width == 0 || extent.height == 0)
             extent = swapChain->GetExtent();
 
-        const auto& root       = mWindowOptions->shaderRoot;
+        const auto& root       = mEngineOptions->shaderRoot;
         auto        loadShader = [&](const std::string& relative) {
             return mServiceProvider->GetService<ShaderModuleBuilder>()
                 ->SetFilePath(root + "/" + relative)

@@ -318,13 +318,6 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
-    WindowOptionsBuilder& WindowOptionsBuilder::SetShaderRoot(
-        const std::string& shaderRoot)
-    {
-        mWindowOptions->shaderRoot = shaderRoot;
-        return *this;
-    }
-
     WindowOptionsBuilder& WindowOptionsBuilder::SetEnableShadows(bool enable)
     {
         SetFlag(mWindowOptions->renderFlags, RenderFlags::Shadows, enable);

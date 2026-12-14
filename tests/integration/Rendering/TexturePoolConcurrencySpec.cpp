@@ -162,14 +162,14 @@ TEST(TexturePoolConcurrency, ConcurrentCreateAndDestroyKeepsTableConsistent)
                 skr::ApplicationBuilder()
                     .WithExtension<fra::FreyaExtension>(
                         [](fra::FreyaExtension freya) {
-                            freya.WithOptions([](fra::WindowOptionsBuilder& o) {
+                            freya.WithOptions([](fra::EngineOptionsBuilder& o) {
+                                o.SetShaderRoot(FREYA_SHADER_ROOT);
                                 FreyaGpuTests::ApplyTestUpscaler(o);
                                 o.SetTitle("TexturePoolConcurrency")
                                     .SetWidth(64)
                                     .SetHeight(64)
                                     .SetVSync(false)
-                                    .SetFullscreen(false)
-                                    .SetShaderRoot(FREYA_SHADER_ROOT);
+                                    .SetFullscreen(false);
                             });
                         })
                     .Build<TexturePoolConcurrencyApp>();
@@ -263,14 +263,14 @@ TEST(TexturePoolConcurrency, BindlessHeapExhaustionIsAnExplicitError)
             skr::ApplicationBuilder()
                 .WithExtension<fra::FreyaExtension>(
                     [](fra::FreyaExtension freya) {
-                        freya.WithOptions([](fra::WindowOptionsBuilder& o) {
+                        freya.WithOptions([](fra::EngineOptionsBuilder& o) {
+                            o.SetShaderRoot(FREYA_SHADER_ROOT);
                             FreyaGpuTests::ApplyTestUpscaler(o);
                             o.SetTitle("TexturePoolExhaustion")
                                 .SetWidth(64)
                                 .SetHeight(64)
                                 .SetVSync(false)
-                                .SetFullscreen(false)
-                                .SetShaderRoot(FREYA_SHADER_ROOT);
+                                .SetFullscreen(false);
                         });
                     })
                 .Build<TexturePoolExhaustionApp>();
@@ -369,14 +369,14 @@ TEST(AssetDebugNames, NamingIsSafeWithoutDebugUtils)
             skr::ApplicationBuilder()
                 .WithExtension<fra::FreyaExtension>(
                     [](fra::FreyaExtension freya) {
-                        freya.WithOptions([](fra::WindowOptionsBuilder& o) {
+                        freya.WithOptions([](fra::EngineOptionsBuilder& o) {
+                            o.SetShaderRoot(FREYA_SHADER_ROOT);
                             FreyaGpuTests::ApplyTestUpscaler(o);
                             o.SetTitle("AssetDebugNames")
                                 .SetWidth(64)
                                 .SetHeight(64)
                                 .SetVSync(false)
-                                .SetFullscreen(false)
-                                .SetShaderRoot(FREYA_SHADER_ROOT);
+                                .SetFullscreen(false);
                         });
                     })
                 .Build<AssetDebugNameApp>();

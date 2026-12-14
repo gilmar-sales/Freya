@@ -145,14 +145,14 @@ TEST(SkinnedImport, CommitKeepsPlacementAndMaterials)
             skr::ApplicationBuilder()
                 .WithExtension<fra::FreyaExtension>(
                     [](fra::FreyaExtension freya) {
-                        freya.WithOptions([](fra::WindowOptionsBuilder& o) {
+                        freya.WithOptions([](fra::EngineOptionsBuilder& o) {
+                            o.SetShaderRoot(FREYA_SHADER_ROOT);
                             FreyaGpuTests::ApplyTestUpscaler(o);
                             o.SetTitle("SkinnedImport")
                                 .SetWidth(64)
                                 .SetHeight(64)
                                 .SetVSync(false)
-                                .SetFullscreen(false)
-                                .SetShaderRoot(FREYA_SHADER_ROOT);
+                                .SetFullscreen(false);
                         });
                     })
                 .Build<SkinnedImportApp>();

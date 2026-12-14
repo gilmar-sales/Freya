@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Freya/EngineOptions.hpp"
 #include "Freya/Asset/BoneMatrixResources.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/WindowOptions.hpp"

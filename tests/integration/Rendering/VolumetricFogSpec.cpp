@@ -282,7 +282,8 @@ TEST(VolumetricFog, ConstantDensityMatchesExponentialTransmittance)
                 .WithExtension<fra::FreyaExtension>(
                     [](fra::FreyaExtension freya) {
                         freya.WithOptions(
-                            [](fra::WindowOptionsBuilder& options) {
+                            [](fra::EngineOptionsBuilder& options) {
+                                options.SetShaderRoot(FREYA_SHADER_ROOT);
                                 fra::VolumetricFogSettings settings;
                                 settings.density         = kDensity;
                                 settings.heightFalloff   = 0.0f;
@@ -297,7 +298,6 @@ TEST(VolumetricFog, ConstantDensityMatchesExponentialTransmittance)
                                     .SetWidth(256)
                                     .SetHeight(256)
                                     .SetVSync(false)
-                                    .SetShaderRoot(FREYA_SHADER_ROOT)
                                     .SetVolumetricFogSettings(settings)
                                     .SetEnableVolumetricFog(true);
                             });

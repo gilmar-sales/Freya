@@ -55,7 +55,6 @@
 #include "Freya/Core/Passes/PickPass.hpp"
 #include "Freya/Core/Passes/ShadowPass.hpp"
 #include "Freya/Core/Platform/SdlPlatform.hpp"
-#include "Freya/Core/Platform/WindowConfigContext.hpp"
 #include "Freya/Core/Upscale/XessRuntime.hpp"
 #include "Freya/Core/Vulkan/TransferCommandPool.hpp"
 
@@ -95,9 +94,7 @@ namespace FREYA_NAMESPACE
 
                     auto builder = serviceProvider.GetService<DeviceBuilder>();
                     builder->SetPipelineCache(std::move(cacheBlob));
-                    // Initial upscaler of the default window (the device
-                    // is process-wide; the upscaler itself is per window).
-                    builder->SetUpscaler(engine->windowDefaults->upscaler);
+                    builder->SetUpscaler(engine->MakeWindowOptions()->upscaler);
                     return builder->Build();
                 });
 
@@ -184,25 +181,16 @@ namespace FREYA_NAMESPACE
     void FreyaExtension::ConfigureServices(skr::ServiceCollection& services)
     {
         const auto engineOptions = mEngineOptionsBuilder.Build();
-        const auto baseOptions   = engineOptions->windowDefaults;
+        const auto baseOptions   = engineOptions->MakeWindowOptions();
 
         services.AddSingleton<EngineOptions>(
             [engineOptions](skr::ServiceProvider&) { return engineOptions; });
-
-        services.AddScoped<WindowConfigContext>();
-
+        services.AddTransient<WindowOptionsBuilder>();
         services.AddScoped<WindowOptions>(
             [](skr::ServiceProvider& serviceProvider) {
-                const auto ctx =
-                    serviceProvider.GetService<WindowConfigContext>();
-                if (!ctx->options)
-                {
-                    serviceProvider.GetService<skr::Logger<WindowOptions>>()
-                        ->LogFatal(
-                            "WindowConfigContext must be seeded with "
-                            "WindowOptions before resolving WindowOptions.");
-                }
-                return ctx->options;
+                const auto builder =
+                    serviceProvider.GetService<WindowOptionsBuilder>();
+                return builder->Build();
             });
 
         services.AddSingleton<IPlatform, SdlPlatform>();

@@ -231,7 +231,7 @@ namespace FREYA_NAMESPACE
         if (mImpl->extent.width == 0 || mImpl->extent.height == 0)
             return;
 
-        const auto& root       = mImpl->options->shaderRoot;
+        const auto& root       = sp.GetService<EngineOptions>()->shaderRoot;
         auto        loadShader = [&](const std::string& relative) {
             return sp.GetService<ShaderModuleBuilder>()
                 ->SetFilePath(root + "/" + relative)

@@ -11,8 +11,9 @@ namespace FREYA_NAMESPACE
     SsrPassBuilder::SsrPassBuilder(
         const skr::Arc<Device>&               device,
         const skr::Arc<WindowOptions>&         freyaOptions,
+        const skr::Arc<EngineOptions>& engineOptions,
         const skr::Arc<skr::ServiceProvider>& serviceProvider) :
-        mDevice(device), mWindowOptions(freyaOptions),
+        mDevice(device), mWindowOptions(freyaOptions), mEngineOptions(engineOptions),
         mServiceProvider(serviceProvider)
     {
     }
@@ -24,7 +25,7 @@ namespace FREYA_NAMESPACE
     {
         const auto  frameCount = mWindowOptions->frameCount;
         auto&       vkDevice   = mDevice->Get();
-        const auto& root       = mWindowOptions->shaderRoot;
+        const auto& root       = mEngineOptions->shaderRoot;
 
         auto loadShader = [&](const std::string& relative) {
             return mServiceProvider->GetService<ShaderModuleBuilder>()

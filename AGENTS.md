@@ -171,11 +171,12 @@
 - `WindowOptions` (per window, scoped): title, dimensions, `windowFlags`
   (VSync/Fullscreen), `frameCount`, `clearColor`, `drawDistance`, `maxLights`,
   `renderFlags` (Shadows, Ssao, Bloom, ReverseZ), `animFlags` (Lod,
-  QuantizeJoints), `shaderRoot`, `upscaler`.
-- `EngineOptions` (process-wide root singleton): `shaderSourceRoot`,
-  `shaderHotReload`, `pipelineCacheData` / `pipelineCachePath`,
-  `debugForceDeviceLostFrame`, and `windowDefaults` (the `WindowOptions` new
-  windows are cloned from). Configure it with `EngineOptionsBuilder` in
+  QuantizeJoints), `upscaler`.
+- `EngineOptions` (process-wide root singleton): `shaderRoot`,
+  `shaderSourceRoot`, `shaderHotReload`, `pipelineCacheData` /
+  `pipelineCachePath`, `debugForceDeviceLostFrame`, and
+  `windowDefaultConfigure` (applied to every new window's builder before
+  its own configure). Configure it with `EngineOptionsBuilder` in
   `RunApp` / `WithOptions`. Singletons must read `EngineOptions`, never
   `WindowOptions`.
 - Application code includes `<Freya/Freya.hpp>`.

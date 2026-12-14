@@ -28,6 +28,10 @@ namespace FREYA_NAMESPACE
       public:
         EngineOptionsBuilder();
 
+        /// Root of the compiled SPIR-V shaders, shared by every window (see
+        /// EngineOptions::shaderRoot).
+        EngineOptionsBuilder& SetShaderRoot(const std::string& shaderRoot);
+
         /// GLSL source tree compiled at runtime in place of the matching
         /// `.spv` under the shader root (see EngineOptions::shaderSourceRoot).
         EngineOptionsBuilder& SetShaderSourceRoot(

@@ -7,6 +7,13 @@ namespace FREYA_NAMESPACE
     {
     }
 
+    EngineOptionsBuilder& EngineOptionsBuilder::SetShaderRoot(
+        const std::string& shaderRoot)
+    {
+        mEngineOptions->shaderRoot = shaderRoot;
+        return *this;
+    }
+
     EngineOptionsBuilder& EngineOptionsBuilder::SetShaderSourceRoot(
         const std::string& shaderSourceRoot)
     {
@@ -43,7 +50,13 @@ namespace FREYA_NAMESPACE
 
     skr::Arc<EngineOptions> EngineOptionsBuilder::Build()
     {
-        mEngineOptions->windowDefaults = WindowOptionsBuilder::Build();
+        // Snapshot the window settings made so far: every new window starts
+        // from this copy, so windows never share one WindowOptions object.
+        const WindowOptions defaults = *WindowOptionsBuilder::Build();
+        mEngineOptions->windowDefaultConfigure =
+            [defaults](WindowOptionsBuilder& builder) {
+                *builder.Build() = defaults;
+            };
         return mEngineOptions;
     }
 } // namespace FREYA_NAMESPACE

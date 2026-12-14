@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Freya/EngineOptions.hpp"
 #include "Freya/Core/Passes/AutoExposurePass.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/WindowOptions.hpp"
@@ -12,6 +13,7 @@ namespace FREYA_NAMESPACE
         AutoExposurePassBuilder(
             const skr::Arc<Device>&               device,
             const skr::Arc<WindowOptions>&         freyaOptions,
+            const skr::Arc<EngineOptions>& engineOptions,
             const skr::Arc<skr::ServiceProvider>& serviceProvider);
 
         skr::Arc<AutoExposurePass> Build();
@@ -19,6 +21,7 @@ namespace FREYA_NAMESPACE
       private:
         skr::Arc<Device>               mDevice;
         skr::Arc<WindowOptions>         mWindowOptions;
+        skr::Arc<EngineOptions> mEngineOptions;
         skr::Arc<skr::ServiceProvider> mServiceProvider;
     };
 } // namespace FREYA_NAMESPACE

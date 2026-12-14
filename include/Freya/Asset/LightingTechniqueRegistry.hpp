@@ -10,7 +10,7 @@ namespace FREYA_NAMESPACE
      * @brief Global override for the deferred lighting fragment shader.
      *
      * Default is `DeferredCompressed/lighting.frag.spv`. Call SetFragment
-     * with a SPIR-V path relative to WindowOptions::shaderRoot, then
+     * with a SPIR-V path relative to EngineOptions::shaderRoot, then
      * Renderer::RebuildSwapChain. The override must match the stock
      * lighting descriptor layout (bindings 0–15), push constant
      * `debugMode`, fullscreen vertex (`lighting.vert`), and additive HDR

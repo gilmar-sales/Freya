@@ -155,12 +155,12 @@ namespace
                         [kind, title](fra::FreyaExtension freya) {
                             freya.WithOptions(
                                 [kind,
-                                 title](fra::WindowOptionsBuilder& options) {
+                                 title](fra::EngineOptionsBuilder& options) {
+                                     options.SetShaderRoot(FREYA_SHADER_ROOT);
                                     options.SetTitle(title)
                                         .SetWidth(256)
                                         .SetHeight(256)
                                         .SetVSync(false)
-                                        .SetShaderRoot(FREYA_SHADER_ROOT)
                                         .SetUpscaler(kind);
                                 });
                         })

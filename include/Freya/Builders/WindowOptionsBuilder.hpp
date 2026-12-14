@@ -231,8 +231,6 @@ namespace FREYA_NAMESPACE
          */
         WindowOptionsBuilder& SetHighPrecisionDepth(bool enabled = true);
 
-        WindowOptionsBuilder& SetShaderRoot(const std::string& shaderRoot);
-
         WindowOptionsBuilder& SetEnableShadows(bool enable);
 
         WindowOptionsBuilder& SetEnableSsao(bool enable);

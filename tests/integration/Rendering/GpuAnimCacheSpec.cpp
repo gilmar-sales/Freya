@@ -247,13 +247,13 @@ namespace
 
     void Configure(fra::FreyaExtension freya)
     {
-        freya.WithOptions([](fra::WindowOptionsBuilder& options) {
+        freya.WithOptions([](fra::EngineOptionsBuilder& options) {
+            options.SetShaderRoot(FREYA_SHADER_ROOT);
             const auto stride = gQuantize ? kQuantStride : kFloatStride;
             options.SetTitle("Freya gpu anim cache")
                 .SetWidth(64)
                 .SetHeight(64)
                 .SetVSync(false)
-                .SetShaderRoot(FREYA_SHADER_ROOT)
                 .SetQuantizeGpuAnimJoints(gQuantize)
                 .SetGpuAnimClipCapacity(kClipHeaders)
                 .SetGpuAnimBakeBytes(kPoolSamples * stride);

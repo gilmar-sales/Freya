@@ -5,10 +5,9 @@
 #include "Freya/Asset/ShaderLibrary.hpp"
 
 #include "Freya/Core/IPlatform.hpp"
-#include "Freya/Core/Platform/WindowConfigContext.hpp"
-#include "Freya/Internal/DeviceEpoch.hpp"
 #include "Freya/Internal/DeviceServices.hpp"
 #include "Freya/Internal/WindowSlot.hpp"
+#include "Freya/Internal/DeviceEpoch.hpp"
 
 namespace FREYA_NAMESPACE
 {
@@ -31,14 +30,29 @@ namespace FREYA_NAMESPACE
 
     namespace
     {
-        WindowSlot CreateWindowSlot(const skr::Arc<skr::ServiceProvider>& root,
-                                    const skr::Arc<WindowOptions>& options)
+        WindowOptionsBuilder MakeWindowBuilder(
+            const skr::Arc<skr::ServiceProvider>&             root,
+            const std::function<void(WindowOptionsBuilder&)>& configure)
         {
+            // Every window starts from the engine defaults; its own configure
+            // runs last.
+            WindowOptionsBuilder builder;
+            const auto           engine = root->GetService<EngineOptions>();
+            if (engine->windowDefaultConfigure)
+                engine->windowDefaultConfigure(builder);
+            if (configure)
+                configure(builder);
+            return builder;
+        }
+
+        WindowSlot CreateWindowSlot(
+            const skr::Arc<skr::ServiceProvider>&             root,
+            const std::function<void(WindowOptionsBuilder&)>& configure)
+        {
+            auto builder = MakeWindowBuilder(root, configure);
+
             auto scope = root->CreateServiceScope();
             auto sp    = scope->GetServiceProvider();
-
-            auto ctx     = sp->GetService<WindowConfigContext>();
-            ctx->options = options;
 
             auto window   = sp->GetService<Window>();
             auto renderer = sp->GetService<Renderer>();
@@ -57,13 +71,7 @@ namespace FREYA_NAMESPACE
         mPlatform      = mRootServiceProvider->GetService<IPlatform>();
         mShaderLibrary = mRootServiceProvider->GetService<ShaderLibrary>();
 
-        const auto defaults = mRootServiceProvider->GetService<EngineOptions>();
-
-        // Main window seeds the shared default Arc so PhysicalDevice /
-        // Surface clamps (frameCount) update the defaults for
-        // later CreateWindow clones.
-        auto mainSlot =
-            CreateWindowSlot(mRootServiceProvider, defaults->windowDefaults);
+        auto mainSlot = CreateWindowSlot(mRootServiceProvider, {});
         mMainScope = mainSlot.scope;
         mWindow    = mainSlot.window;
         mRenderer  = mainSlot.renderer;
@@ -125,14 +133,7 @@ namespace FREYA_NAMESPACE
     skr::Arc<Window> AbstractApplication::CreateWindow(
         const std::function<void(WindowOptionsBuilder&)>& configure)
     {
-        const auto defaults = mRootServiceProvider->GetService<EngineOptions>();
-
-        WindowOptionsBuilder builder;
-        *builder.Build() = *defaults->windowDefaults;
-        if (configure)
-            configure(builder);
-
-        auto slot   = CreateWindowSlot(mRootServiceProvider, builder.Build());
+        auto slot   = CreateWindowSlot(mRootServiceProvider, configure);
         auto window = slot.window;
         mMultiWindow->slots.push_back(std::move(slot));
         mMultiWindow->SyncWindows();

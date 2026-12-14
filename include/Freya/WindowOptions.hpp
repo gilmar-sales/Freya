@@ -358,11 +358,6 @@ namespace FREYA_NAMESPACE
         /// Depth buffer precision.
         DepthPrecision depthPrecision = DepthPrecision::Standard;
 
-        /// Directory of the compiled SPIR-V shaders. Passes read it per
-        /// window; the shader source root and hot reload are process-wide
-        /// (EngineOptions).
-        std::string shaderRoot = "./Resources/Shaders";
-
         /// Screen-space diameter (px) at which cull keeps LOD0. Lower =
         /// switch to coarser LODs sooner.
         float meshLodPixelRef = 128.0f;

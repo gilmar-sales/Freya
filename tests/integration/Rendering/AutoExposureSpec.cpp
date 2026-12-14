@@ -185,12 +185,12 @@ namespace
                     .WithExtension<fra::FreyaExtension>(
                         [startOn](fra::FreyaExtension freya) {
                             freya.WithOptions(
-                                [startOn](fra::WindowOptionsBuilder& options) {
+                                [startOn](fra::EngineOptionsBuilder& options) {
+                                    options.SetShaderRoot(FREYA_SHADER_ROOT);
                                     options.SetTitle("Freya auto exposure")
                                         .SetWidth(256)
                                         .SetHeight(256)
                                         .SetVSync(false)
-                                        .SetShaderRoot(FREYA_SHADER_ROOT)
                                         .SetAutoExposure(startOn)
                                         .SetAutoExposureRange(-8.0f, 4.0f)
                                         .SetAutoExposureSpeeds(4.0f, 2.0f)

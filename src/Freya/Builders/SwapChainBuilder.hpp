@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Freya/EngineOptions.hpp"
 #include "Freya/Core/Vulkan/SwapChain.hpp"
 
 #include "Freya/WindowOptions.hpp"

@@ -11,7 +11,7 @@ deferred stack without forking the renderer.
 | Post features | `SetEnableShadows` / `SetEnableSsao` / `SetEnableBloom` / `SetEnableFxaa` |
 | Auto exposure | `SetAutoExposure` / `SetAutoExposureRange` / `SetAutoExposureSpeeds`, runtime `LightService::SetAutoExposureCompensation` |
 | Analytic fog | `SetEnableFog` / `SetFogSettings`, runtime `Renderer::SetFog` / `LightService::SetFogSettings` |
-| SPIR-V root | `SetShaderRoot("./Resources/Shaders")` |
+| SPIR-V root | `EngineOptionsBuilder::SetShaderRoot("./Resources/Shaders")` |
 | Frame graph | `RendererAdvanced::InsertFrameStage` / `ReplaceFrameStage` via `fra::Advanced(*mRenderer)` (`<Freya/Advanced.hpp>`) |
 | Custom post shaders | `PostProcessBuilder` + `BindMaterial` (G-buffer albedo.a IDs) |
 | Custom G-buffer shaders | `MaterialTechniqueRegistry` + `MaterialBuilder::SetTechniqueId` |
@@ -23,10 +23,10 @@ deferred stack without forking the renderer.
 ## Feature flags
 
 ```cpp
-freya.WithOptions([](fra::WindowOptionsBuilder& o) {
+freya.WithOptions([](fra::EngineOptionsBuilder& o) {
+    o.SetShaderRoot("./Resources/Shaders");
     o.SetEnableSsao(true)
      .SetEnableBloom(false)
-     .SetShaderRoot("./Resources/Shaders")
      .SetShadowQuality(fra::ShadowQuality::High)
      .SetSsaoQuality(fra::SsaoQuality::Medium)
      .SetBloomQuality(fra::BloomQuality::Medium);

@@ -71,7 +71,7 @@ namespace FREYA_NAMESPACE
         auto renderPass         = createGeometryRenderPass();
         auto lightingRenderPass = createLightingRenderPass();
 
-        const auto& root       = mWindowOptions->shaderRoot;
+        const auto& root       = mEngineOptions->shaderRoot;
         auto        loadShader = [&](const std::string& relative) {
             return mServiceProvider->GetService<ShaderModuleBuilder>()
                 ->SetFilePath(root + "/" + relative)
@@ -976,7 +976,7 @@ namespace FREYA_NAMESPACE
 
         const auto shader =
             mServiceProvider->GetService<ShaderModuleBuilder>()
-                ->SetFilePath(mWindowOptions->shaderRoot +
+                ->SetFilePath(mEngineOptions->shaderRoot +
                               "/DeferredCompressed/light_cull.comp.spv")
                 .Build();
         const auto stage =

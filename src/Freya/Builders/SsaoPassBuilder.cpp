@@ -20,9 +20,10 @@ namespace FREYA_NAMESPACE
         const skr::Arc<PhysicalDevice>&       physicalDevice,
         const skr::Arc<Surface>&              surface,
         const skr::Arc<WindowOptions>&         freyaOptions,
+        const skr::Arc<EngineOptions>& engineOptions,
         const skr::Arc<skr::ServiceProvider>& serviceProvider) :
         mDevice(device), mPhysicalDevice(physicalDevice), mSurface(surface),
-        mWindowOptions(freyaOptions), mServiceProvider(serviceProvider)
+        mWindowOptions(freyaOptions), mEngineOptions(engineOptions), mServiceProvider(serviceProvider)
     {
     }
 
@@ -35,7 +36,7 @@ namespace FREYA_NAMESPACE
         const auto ssaoExtent =
             ScaledExtent(extent, mWindowOptions->ssaoResolutionDivisor);
 
-        const auto& root       = mWindowOptions->shaderRoot;
+        const auto& root       = mEngineOptions->shaderRoot;
         auto        loadShader = [&](const std::string& relative) {
             return mServiceProvider->GetService<ShaderModuleBuilder>()
                 ->SetFilePath(root + "/" + relative)

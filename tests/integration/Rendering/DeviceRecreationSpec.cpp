@@ -113,14 +113,14 @@ TEST(DeviceRecreation, ExplicitAndForcedLossRebuildTheDevice)
                 .WithExtension<fra::FreyaExtension>(
                     [](fra::FreyaExtension freya) {
                         freya.WithOptions([](fra::EngineOptionsBuilder& o) {
+                            o.SetShaderRoot(FREYA_SHADER_ROOT);
                             FreyaGpuTests::ApplyTestUpscaler(o);
                             o.SetDebugForceDeviceLostFrame(5)
                                 .SetTitle("DeviceRecreation")
                                 .SetWidth(64)
                                 .SetHeight(64)
                                 .SetVSync(false)
-                                .SetFullscreen(false)
-                                .SetShaderRoot(FREYA_SHADER_ROOT);
+                                .SetFullscreen(false);
                         });
                     })
                 .Build<RecreationApp>();

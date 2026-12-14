@@ -15,7 +15,7 @@ namespace FREYA_NAMESPACE
      * additional fragments (same vertex contract / attachments as
      * `DeferredCompressed/gbuffer.frag`) and assign
      * `MaterialBuilder::SetTechniqueId`. SPIR-V paths are relative to
-     * `WindowOptions::shaderRoot`. Register during `StartUp` before the first
+     * `EngineOptions::shaderRoot`. Register during `StartUp` before the first
      * deferred rebuild.
      */
     class MaterialTechniqueRegistry

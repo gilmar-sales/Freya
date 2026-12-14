@@ -1,3 +1,4 @@
+#include "Freya/EngineOptions.hpp"
 #include "Freya/Core/Passes/VirtualShadowMap.hpp"
 
 #include "Freya/Asset/InstanceTransform.hpp"
@@ -397,7 +398,7 @@ namespace FREYA_NAMESPACE
     void VirtualShadowMap::createPipelines(skr::ServiceProvider& sp)
     {
         auto&       dev  = mDevice->Get();
-        const auto& root = mOptions->shaderRoot;
+        const auto& root = sp.GetService<EngineOptions>()->shaderRoot;
         const auto  load = [&](const char* relative) {
             return sp.GetService<ShaderModuleBuilder>()
                 ->SetFilePath(root + "/" + relative)
