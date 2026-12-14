@@ -185,7 +185,12 @@ namespace FREYA_NAMESPACE
 
         services.AddSingleton<EngineOptions>(
             [engineOptions](skr::ServiceProvider&) { return engineOptions; });
-        services.AddTransient<WindowOptionsBuilder>();
+        services.AddTransient<WindowOptionsBuilder>([](skr::ServiceProvider& serviceProvider) {
+            auto builder = skr::MakeArc<WindowOptionsBuilder>();
+            const auto engineOptions = serviceProvider.GetService<EngineOptions>();
+            engineOptions->windowDefaultConfigure(*builder);
+            return builder;
+        });
         services.AddScoped<WindowOptions>(
             [](skr::ServiceProvider& serviceProvider) {
                 const auto builder =
