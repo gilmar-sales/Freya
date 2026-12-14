@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Freya/Core/Gpu/GpuAnimCacheLayout.hpp"
 #include "Freya/Core/Gpu/GpuAnimPass.hpp"
 
 #include "Freya/Asset/BoneMatrixResources.hpp"
@@ -43,7 +44,8 @@ namespace FREYA_NAMESPACE
              const skr::Arc<Buffer>&              readbackBuffer,
              const skr::Arc<Buffer>&              extractRingBuffer,
              std::uint32_t                        frameCount,
-             bool                                 quantizedJoints);
+             bool                                 quantizedJoints,
+             const GpuAnimCacheLayout&            cacheLayout);
 
         ~Impl();
 
@@ -55,8 +57,11 @@ namespace FREYA_NAMESPACE
         }
         [[nodiscard]] std::uint32_t MaxBakedJoints() const
         {
-            return mQuantizedJoints ? GpuAnimPass::kMaxBakedJointsQuant
-                                    : GpuAnimPass::kMaxBakedJointsFloat;
+            return mSampleCapacity;
+        }
+        [[nodiscard]] std::uint32_t ClipCapacity() const
+        {
+            return mClipCapacity;
         }
 
         void SetCopyPrevBones(const bool enabled) { mCopyPrevBones = enabled; }
@@ -113,10 +118,13 @@ namespace FREYA_NAMESPACE
         void PinSkeletonSlot(std::uint32_t slot, bool pinned);
         [[nodiscard]] std::uint32_t ResidentSkeletonCount() const;
 
+        GpuBakeUploadResult UploadBakesChecked(const GpuBakePack& pack);
         void UploadBakes(const GpuBakePack& pack);
         void ResetClipCache();
         bool UploadClipSlot(std::uint32_t slot, std::uint64_t key,
                             const BakedClip& clip);
+        [[nodiscard]] GpuClipResult TryEnsureClipResident(
+            std::uint64_t key, const BakedClip& clip);
         [[nodiscard]] std::uint32_t EnsureClipResident(std::uint64_t    key,
                                                        const BakedClip& clip);
         void PinClipSlot(std::uint32_t slot, bool pinned);
