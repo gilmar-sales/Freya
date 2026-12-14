@@ -31,15 +31,19 @@ namespace FREYA_NAMESPACE
 
         mLogger->LogTrace("\tFormat: {}", to_string(mFormat));
 
+        const std::uint32_t layers = mCubeFaces ? 6u : 1u;
+
         auto imageInfo =
             vk::ImageCreateInfo()
+                .setFlags(mCubeFaces ? vk::ImageCreateFlagBits::eCubeCompatible
+                                     : vk::ImageCreateFlags {})
                 .setExtent(
                     vk::Extent3D().setWidth(mWidth).setHeight(mHeight).setDepth(
                         1))
                 .setFormat(mFormat)
                 .setTiling(vk::ImageTiling::eOptimal)
                 .setMipLevels(mMipLevels)
-                .setArrayLayers(1)
+                .setArrayLayers(layers)
                 .setInitialLayout(vk::ImageLayout::eUndefined)
                 .setImageType(vk::ImageType::e2D)
                 .setSharingMode(vk::SharingMode::eExclusive)
@@ -123,8 +127,9 @@ namespace FREYA_NAMESPACE
                     ->SetCount(2)
                     .Build();
 
+            // Cube maps always take the packed path so every face is copied.
             const bool uploadCustomMips =
-                mUploadCustomMipChain && mMipLevels > 1;
+                (mUploadCustomMipChain && mMipLevels > 1) || mCubeFaces;
 
             std::uint64_t uploadBytes =
                 static_cast<std::uint64_t>(mWidth) * mHeight * mChannels;
@@ -135,8 +140,8 @@ namespace FREYA_NAMESPACE
                 {
                     const auto mipW = std::max(1u, mWidth >> mip);
                     const auto mipH = std::max(1u, mHeight >> mip);
-                    uploadBytes +=
-                        static_cast<std::uint64_t>(mipW) * mipH * mChannels;
+                    uploadBytes += static_cast<std::uint64_t>(mipW) * mipH *
+                                   mChannels * layers;
                 }
             }
 
@@ -169,7 +174,7 @@ namespace FREYA_NAMESPACE
                             .setBaseMipLevel(0)
                             .setLevelCount(mMipLevels)
                             .setBaseArrayLayer(0)
-                            .setLayerCount(1))
+                            .setLayerCount(layers))
                     .setSrcAccessMask({})
                     .setDstAccessMask(vk::AccessFlagBits::eTransferWrite);
 
@@ -180,35 +185,39 @@ namespace FREYA_NAMESPACE
 
             if (uploadCustomMips)
             {
-                // 2. Copy each packed mip from staging (no blit).
+                // 2. Copy each packed mip (and, for cube maps, each face of
+                // it) from staging (no blit).
                 std::uint64_t bufferOffset = 0;
                 for (std::uint32_t mip = 0; mip < mMipLevels; ++mip)
                 {
                     const auto mipW = std::max(1u, mWidth >> mip);
                     const auto mipH = std::max(1u, mHeight >> mip);
-                    const auto region =
-                        vk::BufferImageCopy()
-                            .setBufferOffset(bufferOffset)
-                            .setBufferRowLength(0)
-                            .setBufferImageHeight(0)
-                            .setImageSubresource(
-                                vk::ImageSubresourceLayers()
-                                    .setAspectMask(
-                                        vk::ImageAspectFlagBits::eColor)
-                                    .setMipLevel(mip)
-                                    .setBaseArrayLayer(0)
-                                    .setLayerCount(1))
-                            .setImageOffset({ 0, 0, 0 })
-                            .setImageExtent({ mipW, mipH, 1 });
+                    for (std::uint32_t layer = 0; layer < layers; ++layer)
+                    {
+                        const auto region =
+                            vk::BufferImageCopy()
+                                .setBufferOffset(bufferOffset)
+                                .setBufferRowLength(0)
+                                .setBufferImageHeight(0)
+                                .setImageSubresource(
+                                    vk::ImageSubresourceLayers()
+                                        .setAspectMask(
+                                            vk::ImageAspectFlagBits::eColor)
+                                        .setMipLevel(mip)
+                                        .setBaseArrayLayer(layer)
+                                        .setLayerCount(1))
+                                .setImageOffset({ 0, 0, 0 })
+                                .setImageExtent({ mipW, mipH, 1 });
 
-                    commandBuffer.copyBufferToImage(
-                        mStagingBuffer->Get(),
-                        image,
-                        vk::ImageLayout::eTransferDstOptimal,
-                        region);
+                        commandBuffer.copyBufferToImage(
+                            mStagingBuffer->Get(),
+                            image,
+                            vk::ImageLayout::eTransferDstOptimal,
+                            region);
 
-                    bufferOffset +=
-                        static_cast<std::uint64_t>(mipW) * mipH * mChannels;
+                        bufferOffset +=
+                            static_cast<std::uint64_t>(mipW) * mipH * mChannels;
+                    }
                 }
 
                 auto finalBarrier =
@@ -224,7 +233,7 @@ namespace FREYA_NAMESPACE
                                 .setBaseMipLevel(0)
                                 .setLevelCount(mMipLevels)
                                 .setBaseArrayLayer(0)
-                                .setLayerCount(1))
+                                .setLayerCount(layers))
                         .setSrcAccessMask(vk::AccessFlagBits::eTransferWrite)
                         .setDstAccessMask(vk::AccessFlagBits::eShaderRead);
 
@@ -446,7 +455,8 @@ namespace FREYA_NAMESPACE
         const auto imageViewInfo =
             vk::ImageViewCreateInfo()
                 .setImage(image)
-                .setViewType(vk::ImageViewType::e2D)
+                .setViewType(mCubeFaces ? vk::ImageViewType::eCube
+                                        : vk::ImageViewType::e2D)
                 .setFormat(mFormat)
                 .setComponents(vk::ComponentMapping()
                                    .setR(vk::ComponentSwizzle::eIdentity)
@@ -458,7 +468,7 @@ namespace FREYA_NAMESPACE
                                          .setBaseMipLevel(0)
                                          .setLevelCount(mMipLevels)
                                          .setBaseArrayLayer(0)
-                                         .setLayerCount(1));
+                                         .setLayerCount(layers));
 
         auto imageView = mDevice->Get().createImageView(imageViewInfo);
 

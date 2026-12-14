@@ -410,20 +410,23 @@ the light service is present (also uploads `iblIntensity` for IBL).
 ## IBLService (internal, src-only)
 
 Not part of the public headers — resolved as a scoped service inside the
-engine. Provides split-sum image-based lighting: an equirectangular environment map
-with GGX importance-sampled specular mips (roughness → LOD), a convolved
-irradiance map, a BRDF integration LUT, and parametric LTC LUTs used by
-rectangular area lights. Built at startup from
+engine. Provides split-sum image-based lighting: a specular **cube map** with
+GGX importance-sampled mips (roughness → LOD, six 128 px faces at mip 0), a
+convolved irradiance map, a BRDF integration LUT, and parametric LTC LUTs used
+by rectangular area lights. Built at startup from
 `WindowOptions::environmentMapPath` (Radiance `.hdr` via `stbi_loadf`; maps
-wider than 1024px are downsampled for irradiance; specular prefilter bakes
-at ≤512px wide). Default path is
+wider than 1024px are downsampled for irradiance; the specular prefilter reads
+a source capped at 512px wide). The specular cube is sampled with the
+reflection direction (`texture(samplerCube, R)`); the equirect mapping is only
+kept for the irradiance map. CPU bakes are cached per HDR (cache version 2).
+Default path is
 `./Resources/Environments/studio_small_09_4k.hdr` (copied from the repo-root
 `Resources/` into example binary dirs). Set the path to empty to force the
 procedural sky; if the file is missing, the procedural sky is used as well.
 
 | Resource | Role |
 |----------|------|
-| Environment | Specular IBL via `textureLod` (GGX prefiltered mips) |
+| Environment | Specular IBL: `textureLod` on a `samplerCube` (GGX prefiltered mips) |
 | Irradiance | Diffuse IBL (CPU hemisphere convolution) |
 | BRDF LUT | Specular split-sum scale/bias |
 | LTC matrix/ampl | Linearly Transformed Cosines for area lights |

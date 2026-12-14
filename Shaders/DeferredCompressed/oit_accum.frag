@@ -61,7 +61,7 @@ layout (std430, set = 2, binding = 1) readonly buffer LightDataBuffer {
 // Opaque HDR + IBL for transmission / refraction.
 layout (set = 4, binding = 0) uniform sampler2D opaqueScene;
 layout (set = 4, binding = 1) uniform sampler2D irradianceMap;
-layout (set = 4, binding = 2) uniform sampler2D prefilterMap;
+layout (set = 4, binding = 2) uniform samplerCube prefilterMap;
 layout (set = 4, binding = 3) uniform sampler2D brdfLUT;
 
 const float kEmissiveIntensity = 1.25;

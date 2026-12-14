@@ -3,7 +3,9 @@
 
 #include "pbr_brdf.inc"
 
-// Requires sampler2D prefilterMap, brdfLUT, and UBO `lights.iblIntensity`.
+// Requires samplerCube prefilterMap (GGX-prefiltered environment, one mip per
+// roughness step, sampled with the reflection direction), brdfLUT, and UBO
+// `lights.iblIntensity`.
 // Diffuse irradiance: define FREYA_IBL_SH and declare `vec4 irradianceSh[9]`
 // (order-2 SH of the irradiance map, see src/Freya/Internal/IrradianceSh.hpp)
 // to skip the equirect fetch; otherwise sampler2D irradianceMap is read.
@@ -47,9 +49,7 @@ vec3 calculateIBL(vec3 N, vec3 V, vec3 albedo, float roughness, float metalness,
     vec3 diffuse = irradiance * albedo;
 
     float maxLod = float(textureQueryLevels(prefilterMap) - 1);
-    vec3 prefilteredColor =
-        textureLod(prefilterMap, SampleSphericalMap(R), roughness * maxLod)
-            .rgb;
+    vec3 prefilteredColor = textureLod(prefilterMap, R, roughness * maxLod).rgb;
     vec2 brdf = texture(brdfLUT, vec2(NdotV, roughness)).rg;
     vec3 specular = prefilteredColor * (F * brdf.x + brdf.y) * coatSpecAtten;
 
@@ -66,9 +66,7 @@ vec3 calculateClearcoatIBL(vec3 N, vec3 V, float coatRoughness,
     vec3 F = fresnelSchlickRoughness(NdotV, F0c, coatRoughness);
     float maxLod = float(textureQueryLevels(prefilterMap) - 1);
     vec3 prefilteredColor =
-        textureLod(prefilterMap, SampleSphericalMap(R),
-                   coatRoughness * maxLod)
-            .rgb;
+        textureLod(prefilterMap, R, coatRoughness * maxLod).rgb;
     vec2 brdf = texture(brdfLUT, vec2(NdotV, coatRoughness)).rg;
     return prefilteredColor * (F * brdf.x + brdf.y) * clearcoat *
            lights.iblIntensity;

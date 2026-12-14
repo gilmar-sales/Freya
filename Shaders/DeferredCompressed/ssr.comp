@@ -52,7 +52,7 @@ layout(set = 0, binding = 5) uniform LightBuffer
 }
 lights;
 
-layout(set = 0, binding = 7) uniform sampler2D prefilterMap;
+layout(set = 0, binding = 7) uniform samplerCube prefilterMap;
 layout(set = 0, binding = 8) uniform sampler2D brdfLUT;
 layout(set = 0, binding = 15) uniform sampler2D inSsao;
 
@@ -78,15 +78,6 @@ push;
 #include "Include/gbuffer.inc"
 #include "Include/pbr_brdf.inc"
 #include "Include/ssr.inc"
-
-// Equirect UV of a direction. Same mapping as SampleSphericalMap in
-// pbr_ibl.inc, which this pass does not include (it needs the SH buffer).
-vec2 SsrSphericalUv(vec3 v)
-{
-    vec2 uv = vec2(atan(v.z, v.x), asin(clamp(v.y, -1.0, 1.0)));
-    uv *= vec2(0.15915494309, 0.31830988618);
-    return uv + 0.5;
-}
 
 // Refinement steps between the last miss and the first hit.
 const uint kSsrRefineSteps = 6u;
@@ -245,9 +236,7 @@ void main()
             // exposed units: this is what the reflection replaces.
             float maxLod = float(textureQueryLevels(prefilterMap) - 1);
             vec3  prefiltered =
-                textureLod(prefilterMap, SsrSphericalUv(R),
-                           roughness * maxLod)
-                    .rgb;
+                textureLod(prefilterMap, R, roughness * maxLod).rgb;
             vec3 iblSpecular = prefiltered * specCoef * coatAtten *
                                lights.iblIntensity * ao * lights.exposure;
 

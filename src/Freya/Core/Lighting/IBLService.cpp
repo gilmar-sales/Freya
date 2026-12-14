@@ -2,6 +2,7 @@
 
 #include "Freya/Builders/BufferBuilder.hpp"
 #include "Freya/Builders/ImageBuilder.hpp"
+#include "Freya/Internal/CubeFaceMath.hpp"
 #include "Freya/Internal/IrradianceSh.hpp"
 #include "Freya/Vendor/stb_image.h"
 
@@ -116,13 +117,17 @@ namespace FREYA_NAMESPACE
 
         // Disk cache for CPU IBL bakes. Bump kIblCacheVersion when sample
         // counts, resolutions, or packing change.
-        constexpr std::uint32_t kIblCacheVersion   = 1;
+        // v2: specular prefilter is a cube map (six faces per mip).
+        constexpr std::uint32_t kIblCacheVersion   = 2;
         constexpr int           kSrcDownsampleMaxW = 1024;
         constexpr int           kEnvPrefilterMaxW  = 512;
-        constexpr int           kIrrW              = 64;
-        constexpr int           kIrrH              = 32;
-        constexpr int           kLutSize           = 256;
-        constexpr const char*   kIblCacheDir =
+        // Face size of the specular cube at mip 0. 128 keeps the mirror-like
+        // lobe at about the texel density of the former 512-wide equirect.
+        constexpr int         kCubeFaceSize = 128;
+        constexpr int         kIrrW         = 64;
+        constexpr int         kIrrH         = 32;
+        constexpr int         kLutSize      = 256;
+        constexpr const char* kIblCacheDir =
             "./Resources/Environments/.ibl_cache";
         constexpr char kFloatMapMagic[4]  = { 'F', 'M', 'A', 'P' };
         constexpr char kEnvBundleMagic[4] = { 'F', 'I', 'B', 'E' };
@@ -149,18 +154,6 @@ namespace FREYA_NAMESPACE
             std::uint32_t irrHeight;
             std::uint32_t irrFloatCount;
         };
-
-        std::size_t MipChainFloatCount(int width, int height, int mipCount)
-        {
-            std::size_t total = 0;
-            for (int mip = 0; mip < mipCount; ++mip)
-            {
-                const int mipW = std::max(1, width >> mip);
-                const int mipH = std::max(1, height >> mip);
-                total += static_cast<std::size_t>(mipW) * mipH * 4;
-            }
-            return total;
-        }
 
         std::string SanitizeCacheToken(std::string token)
         {
@@ -337,10 +330,13 @@ namespace FREYA_NAMESPACE
                 return false;
             }
 
-            const auto envExpected = MipChainFloatCount(
-                static_cast<int>(header.envWidth),
-                static_cast<int>(header.envHeight),
-                static_cast<int>(header.mipCount));
+            if (header.envWidth != header.envHeight)
+            {
+                return false;
+            }
+            const auto envExpected =
+                CubeMipChainFloatCount(static_cast<int>(header.envWidth),
+                                       static_cast<int>(header.mipCount));
             const auto irrExpected =
                 static_cast<std::size_t>(kIrrW) * kIrrH * 4;
             if (header.envFloatCount != envExpected ||
@@ -371,7 +367,11 @@ namespace FREYA_NAMESPACE
                            int envH, int mipCount,
                            const std::vector<float>& irrData)
         {
-            const auto envExpected = MipChainFloatCount(envW, envH, mipCount);
+            if (envW != envH)
+            {
+                return false;
+            }
+            const auto envExpected = CubeMipChainFloatCount(envW, mipCount);
             const auto irrExpected =
                 static_cast<std::size_t>(kIrrW) * kIrrH * 4;
             if (envData.size() != envExpected || irrData.size() != irrExpected)
@@ -407,7 +407,7 @@ namespace FREYA_NAMESPACE
     IBLService::IBLService(
         const skr::Arc<Device>&                  device,
         const skr::Arc<skr::ServiceProvider>&    serviceProvider,
-        const skr::Arc<WindowOptions>&            options,
+        const skr::Arc<WindowOptions>&           options,
         const skr::Arc<skr::Logger<IBLService>>& logger) :
         mDevice(device), mServiceProvider(serviceProvider), mLogger(logger),
         mIntensity(options->iblIntensity)
@@ -746,94 +746,82 @@ namespace FREYA_NAMESPACE
         }
     }
 
-    void IBLService::prefilterSpecular(const std::vector<float>& src, int srcW,
-                                       int srcH, std::vector<float>& packed,
-                                       int& outWidth, int& outHeight,
-                                       int& mipCount) const
+    void IBLService::prefilterSpecularCube(
+        const std::vector<float>& src, int srcW, int srcH,
+        std::vector<float>& packed, int& faceSize, int& mipCount) const
     {
-        // Cap bake resolution so CPU GGX stays interactive at startup.
+        // Cap the source resolution so CPU GGX stays interactive at startup.
         std::vector<float> env    = src;
         int                width  = srcW;
         int                height = srcH;
         downsampleEquirect(env, width, height, kEnvPrefilterMaxW);
 
-        outWidth  = width;
-        outHeight = height;
-
-        mipCount =
-            static_cast<int>(std::floor(std::log2(std::max(width, height)))) +
-            1;
+        faceSize = kCubeFaceSize;
+        mipCount = static_cast<int>(std::floor(std::log2(faceSize))) + 1;
         mipCount = std::max(mipCount, 1);
-
-        std::size_t totalFloats = 0;
-        for (int mip = 0; mip < mipCount; ++mip)
-        {
-            const int mipW = std::max(1, width >> mip);
-            const int mipH = std::max(1, height >> mip);
-            totalFloats += static_cast<std::size_t>(mipW) * mipH * 4;
-        }
-        packed.assign(totalFloats, 0.0f);
+        packed.assign(CubeMipChainFloatCount(faceSize, mipCount), 0.0f);
 
         constexpr std::uint32_t kSampleCount = 64;
 
         std::size_t writeOffset = 0;
         for (int mip = 0; mip < mipCount; ++mip)
         {
-            const int mipW = std::max(1, width >> mip);
-            const int mipH = std::max(1, height >> mip);
-
-            if (mip == 0)
-            {
-                // Sharp specular: copy source texels (already ≤512w).
-                const std::size_t count =
-                    static_cast<std::size_t>(mipW) * mipH * 4;
-                std::copy_n(env.data(), count, packed.begin() + writeOffset);
-                writeOffset += count;
-                continue;
-            }
-
+            const int   side = std::max(1, faceSize >> mip);
             const float roughness =
                 static_cast<float>(mip) / static_cast<float>(mipCount - 1);
 
-            for (int y = 0; y < mipH; ++y)
+            for (std::uint32_t face = 0; face < kCubeFaceCount; ++face)
             {
-                for (int x = 0; x < mipW; ++x)
+                for (int y = 0; y < side; ++y)
                 {
-                    const float u = (x + 0.5f) / static_cast<float>(mipW);
-                    const float v = (y + 0.5f) / static_cast<float>(mipH);
-                    // Split-sum: R = N = V for the prefilter lobe.
-                    const glm::vec3 N = DirectionFromEquirect(u, v);
-                    const glm::vec3 V = N;
-
-                    glm::vec3 color(0.0f);
-                    float     weightSum = 0.0f;
-
-                    for (std::uint32_t i = 0; i < kSampleCount; ++i)
+                    for (int x = 0; x < side; ++x)
                     {
-                        const glm::vec2 Xi = Hammersley(i, kSampleCount);
-                        const glm::vec3 H =
-                            ImportanceSampleGGX(Xi, N, roughness);
-                        const glm::vec3 L =
-                            glm::normalize(2.0f * glm::dot(V, H) * H - V);
-                        const float NdotL = std::max(glm::dot(N, L), 0.0f);
-                        if (NdotL <= 0.0f)
+                        const float u = (x + 0.5f) / static_cast<float>(side);
+                        const float v = (y + 0.5f) / static_cast<float>(side);
+                        // Split-sum: R = N = V for the prefilter lobe.
+                        const glm::vec3 N = CubeFaceDirection(face, u, v);
+                        const glm::vec3 V = N;
+
+                        glm::vec3 color(0.0f);
+                        if (mip == 0)
                         {
-                            continue;
+                            // Sharp specular: direct lookup of the source.
+                            color = SampleEquirect(env, width, height, N);
+                        }
+                        else
+                        {
+                            float weightSum = 0.0f;
+                            for (std::uint32_t i = 0; i < kSampleCount; ++i)
+                            {
+                                const glm::vec2 Xi =
+                                    Hammersley(i, kSampleCount);
+                                const glm::vec3 H =
+                                    ImportanceSampleGGX(Xi, N, roughness);
+                                const glm::vec3 L = glm::normalize(
+                                    2.0f * glm::dot(V, H) * H - V);
+                                const float NdotL =
+                                    std::max(glm::dot(N, L), 0.0f);
+                                if (NdotL <= 0.0f)
+                                {
+                                    continue;
+                                }
+
+                                color += SampleEquirect(env, width, height, L) *
+                                         NdotL;
+                                weightSum += NdotL;
+                            }
+
+                            if (weightSum > 1e-4f)
+                            {
+                                color /= weightSum;
+                            }
                         }
 
-                        color += SampleEquirect(env, width, height, L) * NdotL;
-                        weightSum += NdotL;
+                        packed[writeOffset++] = color.r;
+                        packed[writeOffset++] = color.g;
+                        packed[writeOffset++] = color.b;
+                        packed[writeOffset++] = 1.0f;
                     }
-
-                    if (weightSum > 1e-4f)
-                    {
-                        color /= weightSum;
-                    }
-
-                    packed[writeOffset++] = color.r;
-                    packed[writeOffset++] = color.g;
-                    packed[writeOffset++] = color.b;
-                    packed[writeOffset++] = 1.0f;
                 }
             }
         }
@@ -861,19 +849,18 @@ namespace FREYA_NAMESPACE
         return builder.Build();
     }
 
-    skr::Arc<Image> IBLService::uploadFloatRgbMipChain(
-        const std::vector<float>& packed, int width, int height,
-        int mipCount) const
+    skr::Arc<Image> IBLService::uploadFloatCubeMipChain(
+        const std::vector<float>& packed, int faceSize, int mipCount) const
     {
         auto* data = const_cast<float*>(packed.data());
         return mServiceProvider->GetService<ImageBuilder>()
             ->SetUsage(ImageUsage::Texture)
             .SetFormat(vk::Format::eR32G32B32A32Sfloat)
-            .SetWidth(static_cast<std::uint32_t>(width))
-            .SetHeight(static_cast<std::uint32_t>(height))
+            .SetWidth(static_cast<std::uint32_t>(faceSize))
+            .SetHeight(static_cast<std::uint32_t>(faceSize))
             .SetChannels(16)
             .SetMipLevels(static_cast<std::uint32_t>(std::max(mipCount, 1)))
-            .SetUploadCustomMipChain(true)
+            .SetCubeFaces(true)
             .SetData(data)
             .Build();
     }
@@ -947,9 +934,11 @@ namespace FREYA_NAMESPACE
 
             mLogger->LogTrace("\tEnv cache miss; baking from equirect {}x{}",
                               width, height);
-            mLogger->LogTrace("\tPrefiltering specular environment");
-            prefilterSpecular(src, width, height, prefiltered, envW, envH,
-                              mipCount);
+            mLogger->LogTrace("\tPrefiltering specular cube faces {}",
+                              kCubeFaceSize);
+            prefilterSpecularCube(src, width, height, prefiltered, envW,
+                                  mipCount);
+            envH = envW;
             mLogger->LogTrace("\tConvolving irradiance {}x{}", kIrrW, kIrrH);
             convolveIrradiance(src, width, height, irradiance, kIrrW, kIrrH);
 
@@ -966,10 +955,9 @@ namespace FREYA_NAMESPACE
             }
         }
 
-        mLogger->LogTrace("\tUploading environment {}x{} mips={}", envW, envH,
+        mLogger->LogTrace("\tUploading specular cube {} mips={}", envW,
                           mipCount);
-        mEnvironment =
-            uploadFloatRgbMipChain(prefiltered, envW, envH, mipCount);
+        mEnvironment = uploadFloatCubeMipChain(prefiltered, envW, mipCount);
         mLogger->LogTrace("\tUploading irradiance");
         mIrradiance = uploadFloatRgb(irradiance, kIrrW, kIrrH, false);
 

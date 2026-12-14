@@ -1,11 +1,11 @@
 #pragma once
 
-#include "Freya/EngineOptions.hpp"
 #include "Freya/Builders/CommandPoolBuilder.hpp"
 #include "Freya/Core/Vulkan/Buffer.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/Image.hpp"
 #include "Freya/Core/Vulkan/Surface.hpp"
+#include "Freya/EngineOptions.hpp"
 
 namespace FREYA_NAMESPACE
 {
@@ -57,14 +57,14 @@ namespace FREYA_NAMESPACE
             const skr::Arc<Surface>&                   surface,
             const skr::Arc<Device>&                    device,
             const skr::Arc<skr::Logger<ImageBuilder>>& logger,
-            const skr::Arc<WindowOptions>&              freyaOptions,
+            const skr::Arc<WindowOptions>&             freyaOptions,
             const skr::Arc<skr::ServiceProvider>&      serviceProvider) :
             mLogger(logger), mSurface(surface), mDevice(device),
             mServiceProvider(serviceProvider), mWindowOptions(freyaOptions),
             mUsage(ImageUsage::Texture), mFormat(vk::Format::eUndefined),
             mSamples(vk::SampleCountFlagBits::e1), mWidth(1024), mHeight(1024),
             mChannels(0), mMipLevels(1), mMipLevelsOverride(false),
-            mUploadCustomMipChain(false), mData(nullptr)
+            mUploadCustomMipChain(false), mCubeFaces(false), mData(nullptr)
         {
         }
 
@@ -170,6 +170,18 @@ namespace FREYA_NAMESPACE
         }
 
         /**
+         * @brief Creates a cube-map image (6 layers, cube-compatible, cube
+         * view) for Texture usage. Always uploads a packed mip chain: for
+         * each mip, the six faces (+X, -X, +Y, -Y, +Z, -Z) in order, each
+         * face W_m×H_m×channels bytes. Requires square faces.
+         */
+        ImageBuilder& SetCubeFaces(const bool enable = true)
+        {
+            mCubeFaces = enable;
+            return *this;
+        }
+
+        /**
          * @brief Sets pre-allocated staging buffer.
          * @param stagingBuffer Staging buffer reference
          * @return Reference to this for chaining
@@ -211,7 +223,7 @@ namespace FREYA_NAMESPACE
         skr::Arc<Surface>                   mSurface; ///< Surface reference
         skr::Arc<Device>                    mDevice;  ///< Device reference
         skr::Arc<skr::ServiceProvider>
-                               mServiceProvider; ///< Service provider reference
+            mServiceProvider; ///< Service provider reference
         skr::Arc<WindowOptions> mWindowOptions;
 
         skr::Arc<Buffer>
@@ -226,6 +238,7 @@ namespace FREYA_NAMESPACE
         std::uint32_t           mMipLevels; ///< Number of mip levels
         bool  mMipLevelsOverride;    ///< True when SetMipLevels was called
         bool  mUploadCustomMipChain; ///< Packed mips from SetData; skip blit
+        bool  mCubeFaces;            ///< Six-layer cube image (SetCubeFaces)
         void* mData;                 ///< Raw image data
     };
 

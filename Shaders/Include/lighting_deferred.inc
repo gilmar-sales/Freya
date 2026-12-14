@@ -73,7 +73,7 @@ layout(std430, set = 0, binding = 20) readonly buffer LightTileBuffer
 lightTiles;
 
 layout(set = 0, binding = 6) uniform sampler2D irradianceMap;
-layout(set = 0, binding = 7) uniform sampler2D prefilterMap;
+layout(set = 0, binding = 7) uniform samplerCube prefilterMap;
 layout(set = 0, binding = 8) uniform sampler2D brdfLUT;
 layout(set = 0, binding = 9) uniform sampler2D ltcMatrixMap;
 layout(set = 0, binding = 10) uniform sampler2D ltcAmplMap;

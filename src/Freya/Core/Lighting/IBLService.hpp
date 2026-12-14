@@ -12,9 +12,11 @@ namespace FREYA_NAMESPACE
     /**
      * @brief Image-based lighting + LTC LUT resources.
      *
-     * Owns equirectangular HDR environment / irradiance maps, a BRDF
-     * integration LUT, and LTC matrices for rectangular area lights.
-     * Specular env mips are GGX importance-sampled (split-sum prefilter).
+     * Owns the HDR environment as a specular cube map, an equirectangular
+     * irradiance map (SH9 is what the shaders evaluate), a BRDF integration
+     * LUT, and LTC matrices for rectangular area lights. Specular cube mips
+     * are GGX importance-sampled per face (split-sum prefilter); sample them
+     * with the reflection direction, `texture(samplerCube, R)`.
      * Built at construction from WindowOptions (procedural sky or Radiance
      * .hdr path). CPU bake results (prefiltered env, irradiance, BRDF LUT)
      * are cached under ./Resources/Environments/.ibl_cache/ with versioned
@@ -25,7 +27,7 @@ namespace FREYA_NAMESPACE
       public:
         IBLService(const skr::Arc<Device>&                  device,
                    const skr::Arc<skr::ServiceProvider>&    serviceProvider,
-                   const skr::Arc<WindowOptions>&            options,
+                   const skr::Arc<WindowOptions>&           options,
                    const skr::Arc<skr::Logger<IBLService>>& logger);
 
         ~IBLService();
@@ -33,6 +35,8 @@ namespace FREYA_NAMESPACE
         IBLService(const IBLService&)            = delete;
         IBLService& operator=(const IBLService&) = delete;
 
+        /// Specular prefiltered environment: cube map, one mip per roughness
+        /// step (mip 0 is the sharp environment).
         skr::Arc<Image> GetEnvironmentMap() const { return mEnvironment; }
         skr::Arc<Image> GetIrradianceMap() const { return mIrradiance; }
         skr::Arc<Image> GetBrdfLut() const { return mBrdfLut; }
@@ -74,19 +78,17 @@ namespace FREYA_NAMESPACE
         void convolveIrradiance(const std::vector<float>& src, int srcW,
                                 int srcH, std::vector<float>& dst, int dstW,
                                 int dstH) const;
-        void prefilterSpecular(const std::vector<float>& src, int srcW,
-                               int srcH, std::vector<float>& packed,
-                               int& outWidth, int& outHeight,
-                               int& mipCount) const;
+        void prefilterSpecularCube(const std::vector<float>& src, int srcW,
+                                   int srcH, std::vector<float>& packed,
+                                   int& faceSize, int& mipCount) const;
         void generateBrdfLut(std::vector<float>& out, int size) const;
         void generateLtcLuts(std::vector<float>& ltc1, std::vector<float>& ltc2,
                              int size) const;
         skr::Arc<Image> uploadFloatRgb(const std::vector<float>& rgba,
                                        int width, int height,
                                        bool generateMips) const;
-        skr::Arc<Image> uploadFloatRgbMipChain(const std::vector<float>& packed,
-                                               int width, int height,
-                                               int mipCount) const;
+        skr::Arc<Image> uploadFloatCubeMipChain(
+            const std::vector<float>& packed, int faceSize, int mipCount) const;
 
         skr::Arc<Device>                  mDevice;
         skr::Arc<skr::ServiceProvider>    mServiceProvider;
