@@ -49,6 +49,11 @@ namespace FREYA_NAMESPACE
         void                      SetFullscreen(bool enabled);
         void                      SetWindowFlags(WindowFlags flags);
 
+        /// True when the window has no title bar or frame.
+        [[nodiscard]] bool IsBorderless() const;
+        /// Shows or hides the title bar and frame at runtime.
+        void SetBorderless(bool borderless);
+
         [[nodiscard]] bool IsMouseGrab() const;
         void               SetMouseGrab(bool grab) const;
 

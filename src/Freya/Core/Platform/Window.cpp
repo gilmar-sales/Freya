@@ -150,13 +150,30 @@ namespace FREYA_NAMESPACE
         SDL_SetWindowFullscreen(mImpl->window, fullscreen);
     }
 
+    bool Window::IsBorderless() const
+    {
+        return HasFlag(mImpl->freyaOptions->windowFlags,
+                       WindowFlags::Borderless);
+    }
+
+    void Window::SetBorderless(const bool borderless)
+    {
+        SetFlag(mImpl->freyaOptions->windowFlags, WindowFlags::Borderless,
+                borderless);
+        if (!mImpl->window)
+            return;
+        SDL_SetWindowBordered(mImpl->window, !borderless);
+    }
+
     void Window::SetWindowFlags(WindowFlags flags)
     {
         const bool fullscreen = HasFlag(flags, WindowFlags::Fullscreen);
+        const bool borderless = HasFlag(flags, WindowFlags::Borderless);
         mImpl->freyaOptions->windowFlags = flags;
         if (!mImpl->window)
             return;
         SDL_SetWindowFullscreen(mImpl->window, fullscreen);
+        SDL_SetWindowBordered(mImpl->window, !borderless);
     }
 
     bool Window::IsMouseGrab() const

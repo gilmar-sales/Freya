@@ -70,6 +70,13 @@ namespace FREYA_NAMESPACE
         FreyaOptionsBuilder& SetFullscreen(bool enabled);
 
         /**
+         * @brief Opens the window without a title bar or frame.
+         * @param enabled true for a borderless window
+         * @return Reference to this for chaining
+         */
+        FreyaOptionsBuilder& SetBorderless(bool enabled);
+
+        /**
          * @brief Sets frame count (swapchain image count).
          * @param frameCount Number of frames
          * @return Reference to this for chaining

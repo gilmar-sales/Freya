@@ -46,6 +46,13 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
+    FreyaOptionsBuilder& FreyaOptionsBuilder::SetBorderless(bool borderless)
+    {
+        SetFlag(mFreyaOptions->windowFlags, WindowFlags::Borderless,
+                borderless);
+        return *this;
+    }
+
     FreyaOptionsBuilder& FreyaOptionsBuilder::SetFrameCount(
         std::uint32_t frameCount)
     {

@@ -58,6 +58,12 @@ namespace FREYA_NAMESPACE
         options.height = desc.height;
         SetFlag(options.windowFlags, WindowFlags::Fullscreen,
                 HasFlag(desc.windowFlags, WindowFlags::Fullscreen));
+        SetFlag(options.windowFlags, WindowFlags::Borderless,
+                HasFlag(desc.windowFlags, WindowFlags::Borderless));
+        if (HasFlag(desc.windowFlags, WindowFlags::Borderless))
+        {
+            windowFlags |= SDL_WINDOW_BORDERLESS;
+        }
 
         const bool headless = HeadlessRequested();
         if (headless)

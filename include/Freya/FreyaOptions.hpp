@@ -156,7 +156,10 @@ namespace FREYA_NAMESPACE
     {
         None       = 0,
         VSync      = 1u,
-        Fullscreen = 2u
+        Fullscreen = 2u,
+        /// No title bar or frame (splash screens). Toggle at runtime with
+        /// Window::SetBorderless.
+        Borderless = 4u
     };
 
     /**
