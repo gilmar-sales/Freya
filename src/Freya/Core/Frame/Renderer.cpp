@@ -1119,10 +1119,9 @@ namespace FREYA_NAMESPACE
         constexpr float kCameraCutDistance     = 5.0f;
         constexpr float kCameraCutAngleDegrees = 30.0f;
         const auto      cameraToWorld          = glm::inverse(camera.view);
-        const auto cameraPosition = glm::vec3(cameraToWorld[3]);
+        const auto      cameraPosition         = glm::vec3(cameraToWorld[3]);
         // View space looks down -Z: the world forward is the negated Z axis.
-        const auto cameraForward =
-            glm::normalize(-glm::vec3(cameraToWorld[2]));
+        const auto cameraForward = glm::normalize(-glm::vec3(cameraToWorld[2]));
         if (mHasLastCameraPosition &&
             (glm::distance(cameraPosition, mLastCameraPosition) >
                  kCameraCutDistance ||
@@ -1474,6 +1473,27 @@ namespace FREYA_NAMESPACE
         return mGpuAnimPass->JointsPerClipSlot();
     }
 
+    std::uint32_t Renderer::Impl::GetGpuAnimClipCapacity() const
+    {
+        if (!mGpuAnimPass)
+            return 0;
+        return mGpuAnimPass->ClipCapacity();
+    }
+
+    std::uint32_t Renderer::Impl::GetGpuAnimBakeSampleCapacity() const
+    {
+        if (!mGpuAnimPass)
+            return 0;
+        return mGpuAnimPass->MaxBakedJoints();
+    }
+
+    void Renderer::Impl::RetireGpuAnimFrameSlot(
+        const std::uint32_t frameIndex) const
+    {
+        if (mGpuAnimPass)
+            mGpuAnimPass->RetireFrameSlot(frameIndex);
+    }
+
     std::uint32_t Renderer::Impl::FindGpuAnimSkeletonSlot(
         const std::uint64_t key) const
     {
@@ -1709,6 +1729,8 @@ namespace FREYA_NAMESPACE
         // This slot's previous frame has retired: free objects released
         // while it (or anything earlier) could still use them.
         mDevice->CollectRetired();
+        // The same fence proves this slot's clip leases are no longer read.
+        RetireGpuAnimFrameSlot(mSwapChain->GetCurrentFrameIndex());
         mDebugDraw.Clear();
         mBillboardDraw.Clear();
         mUiDraw.Clear();
@@ -1831,9 +1853,9 @@ namespace FREYA_NAMESPACE
         ctx.frameTimeDeltaMs     = mFrameTimeDeltaMs;
         ctx.resetUpscalerHistory = mResetUpscalerHistory;
         mResetUpscalerHistory    = false;
-        ctx.velocityJitterDelta  = velocityIncludesJitter()
-                                       ? mPrevJitterPixels - mJitterPixels
-                                       : glm::vec2 { 0.0f, 0.0f };
+        ctx.velocityJitterDelta =
+            velocityIncludesJitter() ? mPrevJitterPixels - mJitterPixels
+                                     : glm::vec2 { 0.0f, 0.0f };
         const auto commandBuffer = mCommandPool->GetCommandBuffer();
         const auto frameIndex    = mSwapChain->GetCurrentFrameIndex();
         const auto frameCount    = mSwapChain->GetFrameCount();

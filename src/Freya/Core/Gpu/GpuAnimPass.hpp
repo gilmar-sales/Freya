@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Freya/Asset/GpuAnimation.hpp"
+#include "Freya/Core/Gpu/ClipResidencyTable.hpp"
 #include "Freya/Debug/GpuAnimDebug.hpp"
 
 #include <Skirnir/Skirnir.hpp>
@@ -16,15 +17,56 @@ namespace FREYA_NAMESPACE
     class CommandPool;
     class GpuAnimPassBuilder;
 
+    /// Why a clip could not become resident (Hit / Placed are success).
+    using GpuClipOutcome = ClipResidencyTable::Outcome;
+
+    struct GpuClipResult
+    {
+        GpuClipOutcome outcome = GpuClipOutcome::InvalidKey;
+        std::uint32_t  slot    = 0xffffffffu; ///< clip header index
+
+        [[nodiscard]] bool IsOk() const
+        {
+            return outcome == GpuClipOutcome::Hit ||
+                   outcome == GpuClipOutcome::Placed;
+        }
+    };
+
+    enum class GpuBakeUploadStatus : std::uint8_t
+    {
+        Ok,             ///< every clip uploaded; cache replaced atomically
+        Staging,        ///< rejected: instance staging is open
+        FormatMismatch, ///< pack quantization differs from the pass
+        TooManyClips,   ///< more headers than the cache capacity
+        InvalidClip,    ///< zero frames/joints or inconsistent sizes
+        SourceRange,    ///< a clip reads past the end of the pack's joints
+        SampleBudget,   ///< total samples exceed the sample pool
+    };
+
+    struct GpuBakeUploadResult
+    {
+        GpuBakeUploadStatus status     = GpuBakeUploadStatus::Ok;
+        std::uint32_t       clips      = 0; ///< clips placed (0 on failure)
+        std::uint64_t       samples    = 0; ///< total samples placed
+        std::uint32_t       failedClip = 0; ///< index of the offending clip
+
+        [[nodiscard]] bool IsOk() const
+        {
+            return status == GpuBakeUploadStatus::Ok;
+        }
+    };
+
     class GpuAnimPass
     {
       public:
         class Impl;
 
-        static constexpr std::uint32_t kMaxJoints           = 128;
-        static constexpr std::uint32_t kMaxSkeletons        = 8;
-        static constexpr std::uint32_t kMaxInstances        = 2048;
-        static constexpr std::uint32_t kMaxClips            = 32;
+        static constexpr std::uint32_t kMaxJoints    = 128;
+        static constexpr std::uint32_t kMaxSkeletons = 8;
+        static constexpr std::uint32_t kMaxInstances = 2048;
+        /// Defaults for FreyaOptions::gpuAnimClipCapacity / gpuAnimBakeBytes.
+        static constexpr std::uint32_t kDefaultClipCapacity = 32;
+        /// Default 3 MiB pool: 65536 float (48 B) or 196608 quant (16 B).
         static constexpr std::uint32_t kMaxBakedJointsFloat = 65536;
         static constexpr std::uint32_t kMaxBakedJointsQuant = 196608;
         static constexpr std::uint32_t kMaxMaskFloats =
@@ -40,10 +82,12 @@ namespace FREYA_NAMESPACE
         GpuAnimPass(const GpuAnimPass&)            = delete;
         GpuAnimPass& operator=(const GpuAnimPass&) = delete;
 
-        void                        SetEnabled(bool enabled);
-        [[nodiscard]] bool          IsEnabled() const;
-        [[nodiscard]] bool          UsesQuantizedJoints() const;
+        void               SetEnabled(bool enabled);
+        [[nodiscard]] bool IsEnabled() const;
+        [[nodiscard]] bool UsesQuantizedJoints() const;
+        /// Largest clip (frameCount * jointCount) that fits the sample pool.
         [[nodiscard]] std::uint32_t MaxBakedJoints() const;
+        [[nodiscard]] std::uint32_t ClipCapacity() const;
 
         void SetCopyPrevBones(bool enabled);
 
@@ -87,15 +131,20 @@ namespace FREYA_NAMESPACE
         void PinSkeletonSlot(std::uint32_t slot, bool pinned);
         [[nodiscard]] std::uint32_t ResidentSkeletonCount() const;
 
-        void UploadBakes(const GpuBakePack& pack);
-        void ResetClipCache();
+        /// Batch load; atomic. Returns the status; UploadBakes logs failures.
+        GpuBakeUploadResult UploadBakesChecked(const GpuBakePack& pack);
+        void                UploadBakes(const GpuBakePack& pack);
+        void                ResetClipCache();
         bool UploadClipSlot(std::uint32_t slot, std::uint64_t key,
                             const BakedClip& clip);
         /**
-         * @brief Thread-safe make-resident (SpinLock). Touches LRU on hit.
-         * Miss fills a free slot; LRU evict of unpinned only when staging
-         * is closed. With staging open, full cache → 0xffffffffu.
+         * @brief Thread-safe make-resident (SpinLock held only for table
+         * updates; sample packing happens outside the lock). Hit touches LRU.
+         * Eviction of unpinned, unleased clips only while staging is closed.
          */
+        [[nodiscard]] GpuClipResult TryEnsureClipResident(
+            std::uint64_t key, const BakedClip& clip);
+        /// Same as TryEnsureClipResident; 0xffffffffu on any failure.
         [[nodiscard]] std::uint32_t EnsureClipResident(std::uint64_t    key,
                                                        const BakedClip& clip);
         void PinClipSlot(std::uint32_t slot, bool pinned);
@@ -106,18 +155,25 @@ namespace FREYA_NAMESPACE
          * @return Slot index, or 0xffffffffu on miss.
          */
         [[nodiscard]] std::uint32_t FindClipSlot(std::uint64_t key) const;
+        /// Legacy average (sample pool / header count). Not a per-clip limit.
         [[nodiscard]] std::uint32_t JointsPerClipSlot() const;
         [[nodiscard]] std::uint32_t ResidentClipCount() const;
 
         void CaptureDebugSnapshot(GpuAnimDebugSnapshot& out) const;
 
+        /**
+         * @brief Releases frame leases taken by Dispatch for this flight slot.
+         * Call only after the slot's fence has signalled (BeginFrame).
+         */
+        void RetireFrameSlot(std::uint32_t frameIndex) const;
+
         void UploadBoneMask(std::span<const float> weights);
         void UploadRestJoints(std::span<const GpuFloatJoint> joints);
         void UploadRestJoints(std::span<const GpuQuantJoint> joints);
-        void UploadRestJoints(std::uint32_t                  skeletonSlot,
-                              std::span<const GpuFloatJoint> joints);
-        void UploadRestJoints(std::uint32_t                  skeletonSlot,
-                              std::span<const GpuQuantJoint> joints);
+        void UploadRestJoints(
+            std::uint32_t skeletonSlot, std::span<const GpuFloatJoint> joints);
+        void UploadRestJoints(
+            std::uint32_t skeletonSlot, std::span<const GpuQuantJoint> joints);
 
         /**
          * @brief Cumulative GPU anim instance upload (thread-safe Upload).

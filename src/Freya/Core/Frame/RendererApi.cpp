@@ -163,8 +163,8 @@ namespace FREYA_NAMESPACE
 
     void Renderer::SetVolumetricFog(const bool enabled)
     {
-        SetFlag(mImpl->mFreyaOptions->renderFlags,
-                RenderFlags::VolumetricFog, enabled);
+        SetFlag(mImpl->mFreyaOptions->renderFlags, RenderFlags::VolumetricFog,
+                enabled);
         if (mImpl->mLightService)
             mImpl->mLightService->SetRenderFlags(
                 LightServiceRenderFlags(*mImpl->mFreyaOptions));
@@ -272,8 +272,8 @@ namespace FREYA_NAMESPACE
         mImpl->UploadBoneMatrices(bones);
     }
 
-    void Renderer::UploadBoneMatrices(const std::uint32_t boneOffset,
-                                      const std::span<const glm::mat4> bones)
+    void Renderer::UploadBoneMatrices(
+        const std::uint32_t boneOffset, const std::span<const glm::mat4> bones)
     {
         mImpl->UploadBoneMatrices(boneOffset, bones);
     }
@@ -583,6 +583,17 @@ namespace FREYA_NAMESPACE
     {
         return static_cast<Renderer::Impl*>(mImpl)
             ->GetGpuAnimJointsPerClipSlot();
+    }
+
+    std::uint32_t GpuAnimationSystem::GetClipCapacity() const
+    {
+        return static_cast<Renderer::Impl*>(mImpl)->GetGpuAnimClipCapacity();
+    }
+
+    std::uint32_t GpuAnimationSystem::GetBakeSampleCapacity() const
+    {
+        return static_cast<Renderer::Impl*>(mImpl)
+            ->GetGpuAnimBakeSampleCapacity();
     }
 
     std::uint32_t GpuAnimationSystem::FindSkeletonSlot(

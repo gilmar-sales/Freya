@@ -15,7 +15,6 @@
 #include "Freya/Core/IFrameStage.hpp"
 #include "Freya/Core/LightService.hpp"
 #include "Freya/Core/Passes/AutoExposurePass.hpp"
-#include "Freya/Core/Passes/VolumetricPass.hpp"
 #include "Freya/Core/Passes/BloomPass.hpp"
 #include "Freya/Core/Passes/CompositePass.hpp"
 #include "Freya/Core/Passes/DebugDrawPass.hpp"
@@ -25,6 +24,7 @@
 #include "Freya/Core/Passes/ShadowPass.hpp"
 #include "Freya/Core/Passes/SsaoPass.hpp"
 #include "Freya/Core/Passes/TranslucentPass.hpp"
+#include "Freya/Core/Passes/VolumetricPass.hpp"
 #include "Freya/Core/RendererUi.hpp"
 #include "Freya/Core/Ui/UiPass.hpp"
 #include "Freya/Core/UiContext.hpp"
@@ -144,13 +144,13 @@ namespace FREYA_NAMESPACE
         void CommitSceneFrame();
 
         void UploadBoneMatrices(std::span<const glm::mat4> bones);
-        void UploadBoneMatrices(
-            std::uint32_t boneOffset, std::span<const glm::mat4> bones);
+        void UploadBoneMatrices(std::uint32_t              boneOffset,
+                                std::span<const glm::mat4> bones);
         void BeginBoneMatrixUploads();
         void ReserveBoneMatrixUploads(std::uint32_t uploadCount,
                                       std::uint32_t totalMatrices);
-        void UploadBoneMatrixUploads(
-            std::uint32_t boneOffset, std::span<const glm::mat4> bones);
+        void UploadBoneMatrixUploads(std::uint32_t              boneOffset,
+                                     std::span<const glm::mat4> bones);
         void EndBoneMatrixUploads();
 
         void ExecuteDrawCommands(
@@ -229,6 +229,9 @@ namespace FREYA_NAMESPACE
             std::uint64_t key, const BakedClip& clip);
         [[nodiscard]] std::uint32_t GetGpuAnimResidentClipCount() const;
         [[nodiscard]] std::uint32_t GetGpuAnimJointsPerClipSlot() const;
+        [[nodiscard]] std::uint32_t GetGpuAnimClipCapacity() const;
+        [[nodiscard]] std::uint32_t GetGpuAnimBakeSampleCapacity() const;
+        void RetireGpuAnimFrameSlot(std::uint32_t frameIndex) const;
 
         [[nodiscard]] std::uint32_t FindGpuAnimSkeletonSlot(
             std::uint64_t key) const;
@@ -246,10 +249,10 @@ namespace FREYA_NAMESPACE
         void UploadGpuAnimBoneMask(std::span<const float> weights);
         void UploadGpuAnimRestJoints(std::span<const GpuFloatJoint> joints);
         void UploadGpuAnimRestJoints(std::span<const GpuQuantJoint> joints);
-        void UploadGpuAnimRestJoints(
-            std::uint32_t skeletonSlot, std::span<const GpuFloatJoint> joints);
-        void UploadGpuAnimRestJoints(
-            std::uint32_t skeletonSlot, std::span<const GpuQuantJoint> joints);
+        void UploadGpuAnimRestJoints(std::uint32_t skeletonSlot,
+                                     std::span<const GpuFloatJoint> joints);
+        void UploadGpuAnimRestJoints(std::uint32_t skeletonSlot,
+                                     std::span<const GpuQuantJoint> joints);
         void SetGpuAnimRigIndices(std::uint32_t lookJoint, std::uint32_t ikRoot,
                                   std::uint32_t ikMid, std::uint32_t ikTip,
                                   std::uint32_t rootJoint,
@@ -398,12 +401,12 @@ namespace FREYA_NAMESPACE
         float                                 mFrameTimeDeltaMs  = 16.7f;
 
         /// Camera position of the last projection, to detect camera cuts.
-        glm::vec3   mLastCameraPosition { 0.0f };
-        bool        mHasLastCameraPosition = false;
-        glm::vec3   mLastCameraForward { 0.0f, 0.0f, -1.0f };
+        glm::vec3 mLastCameraPosition { 0.0f };
+        bool      mHasLastCameraPosition = false;
+        glm::vec3 mLastCameraForward { 0.0f, 0.0f, -1.0f };
         /// Jitter of the projection committed as the previous one.
-        glm::vec2 mPrevJitterPixels { 0.0f, 0.0f };
-        bool        mResetUpscalerHistory  = false;
+        glm::vec2   mPrevJitterPixels { 0.0f, 0.0f };
+        bool        mResetUpscalerHistory = false;
         vk::Sampler mCompositeSampler;
 
         skr::Arc<Image> mBloomFallbackImage;

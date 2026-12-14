@@ -119,8 +119,8 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] std::uint32_t ResidentSkeletonCount() const;
 
         GpuBakeUploadResult UploadBakesChecked(const GpuBakePack& pack);
-        void UploadBakes(const GpuBakePack& pack);
-        void ResetClipCache();
+        void                UploadBakes(const GpuBakePack& pack);
+        void                ResetClipCache();
         bool UploadClipSlot(std::uint32_t slot, std::uint64_t key,
                             const BakedClip& clip);
         [[nodiscard]] GpuClipResult TryEnsureClipResident(
@@ -134,14 +134,23 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] std::uint32_t JointsPerClipSlot() const;
         [[nodiscard]] std::uint32_t ResidentClipCount() const;
         void CaptureDebugSnapshot(GpuAnimDebugSnapshot& out) const;
+        void RetireFrameSlot(std::uint32_t frameIndex) const;
 
-        [[nodiscard]] std::uint32_t FindClipSlotUnlocked(
-            std::uint64_t key) const;
-        void TouchClipSlotUnlocked(std::uint32_t slot);
-        void EvictClipSlotUnlocked(std::uint32_t slot);
+        struct PackedClip
+        {
+            std::vector<GpuFloatJoint> floats;
+            std::vector<GpuQuantJoint> quants;
+        };
+        [[nodiscard]] PackedClip    PackForPool(const BakedClip& clip) const;
+        [[nodiscard]] std::uint64_t PackedBytes(const PackedClip& p) const;
+        void WriteSamplesUnlocked(const PackedClip& packed,
+                                  std::uint32_t     sampleBase);
+        void WriteHeaderUnlocked(std::uint32_t header, const GpuClipHeader& h);
+        void ClearHeaderUnlocked(std::uint32_t header);
         void ResetClipCacheUnlocked();
-        bool UploadClipSlotUnlocked(std::uint32_t slot, std::uint64_t key,
-                                    const BakedClip& clip);
+        void ReleasePendingLeasesUnlocked() const;
+        void ReleaseSlotLeasesUnlocked(std::uint32_t slot) const;
+        void CountRejectUnlocked(GpuClipOutcome outcome) const;
 
         [[nodiscard]] std::uint32_t FindSkeletonSlotUnlocked(
             std::uint64_t key) const;
@@ -158,10 +167,10 @@ namespace FREYA_NAMESPACE
         void UploadBoneMask(std::span<const float> weights);
         void UploadRestJoints(std::span<const GpuFloatJoint> joints);
         void UploadRestJoints(std::span<const GpuQuantJoint> joints);
-        void UploadRestJoints(
-            std::uint32_t skeletonSlot, std::span<const GpuFloatJoint> joints);
-        void UploadRestJoints(
-            std::uint32_t skeletonSlot, std::span<const GpuQuantJoint> joints);
+        void UploadRestJoints(std::uint32_t                  skeletonSlot,
+                              std::span<const GpuFloatJoint> joints);
+        void UploadRestJoints(std::uint32_t                  skeletonSlot,
+                              std::span<const GpuQuantJoint> joints);
         void BeginInstanceUploads();
         void ReserveInstanceUploads(std::uint32_t count);
         void UploadInstanceUploads(std::span<const GpuAnimInstance> instances);
@@ -259,16 +268,6 @@ namespace FREYA_NAMESPACE
         std::span<const GpuAnimInstance> mInstanceStaging;
         bool                             mInstanceStagingOpen = false;
 
-        struct ClipSlotMeta
-        {
-            std::uint64_t key       = 0;
-            bool          resident  = false;
-            bool          pinned    = false;
-            std::uint64_t lastTouch = 0;
-            std::uint32_t frames    = 0;
-            std::uint32_t joints    = 0;
-        };
-
         struct SkeletonSlotMeta
         {
             std::uint64_t key       = 0;
@@ -279,9 +278,18 @@ namespace FREYA_NAMESPACE
             std::uint32_t rootJoint = 0xffffffffu;
         };
 
-        std::array<ClipSlotMeta, GpuAnimPass::kMaxClips> mClipSlots {};
-        std::uint64_t                                    mClipTouchClock = 1;
-        mutable SpinLock                                 mClipCacheLock;
+        // Clip cache: table, counters and leases are guarded by mClipCacheLock.
+        // Header index == clip index used by instances. Index mClipCapacity is
+        // the zeroed null header for inactive or unresolved channels.
+        std::uint32_t                                   mClipCapacity   = 0;
+        std::uint32_t                                   mSampleCapacity = 0;
+        std::uint32_t                                   mSampleStride   = 0;
+        mutable ClipResidencyTable                      mClips;
+        mutable GpuAnimCacheCounters                    mCounters;
+        mutable std::vector<std::vector<std::uint32_t>> mSlotLeases;
+        mutable std::vector<std::uint32_t>              mPendingLeases;
+        mutable SpinLock                                mClipCacheLock;
+        std::vector<GpuAnimInstance>                    mSanitizedInstances;
 
         std::array<SkeletonSlotMeta, GpuAnimPass::kMaxSkeletons>
                          mSkeletonSlots {};

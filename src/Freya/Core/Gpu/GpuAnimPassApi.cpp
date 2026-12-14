@@ -132,6 +132,27 @@ namespace FREYA_NAMESPACE
         return mImpl->ResidentSkeletonCount();
     }
 
+    std::uint32_t GpuAnimPass::ClipCapacity() const
+    {
+        return mImpl->ClipCapacity();
+    }
+
+    GpuBakeUploadResult GpuAnimPass::UploadBakesChecked(const GpuBakePack& pack)
+    {
+        return mImpl->UploadBakesChecked(pack);
+    }
+
+    GpuClipResult GpuAnimPass::TryEnsureClipResident(const std::uint64_t key,
+                                                     const BakedClip&    clip)
+    {
+        return mImpl->TryEnsureClipResident(key, clip);
+    }
+
+    void GpuAnimPass::RetireFrameSlot(const std::uint32_t frameIndex) const
+    {
+        mImpl->RetireFrameSlot(frameIndex);
+    }
+
     void GpuAnimPass::UploadBakes(const GpuBakePack& pack)
     {
         mImpl->UploadBakes(pack);

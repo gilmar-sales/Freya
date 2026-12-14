@@ -1,12 +1,12 @@
 #include <Freya/Advanced.hpp>
 
-#include <FreyaExamples/AutoExposure.hpp>
-#include <FreyaExamples/Fog.hpp>
 #include <FreyaExamples/AnimClipUtil.hpp>
+#include <FreyaExamples/AutoExposure.hpp>
 #include <FreyaExamples/CullAabbDebugDraw.hpp>
 #include <FreyaExamples/DebugOverlay.hpp>
 #include <FreyaExamples/ExampleLogging.hpp>
 #include <FreyaExamples/FlyCam.hpp>
+#include <FreyaExamples/Fog.hpp>
 #include <FreyaExamples/GroundMesh.hpp>
 #include <FreyaExamples/QualityCycle.hpp>
 
@@ -858,7 +858,8 @@ class MainApp final : public fra::AbstractApplication
                       << " quant=" << onOff(gs.quantizedJoints)
                       << " inst=" << gs.instanceCount
                       << " clips=" << gs.residentClips << "/" << gs.maxClips
-                      << " slab=" << gs.jointsPerClipSlot << '\n';
+                      << " pool=" << gs.sampleUsed << "/" << gs.sampleCapacity
+                      << " evictions=" << gs.cache.evictions << '\n';
             const auto skel = fra::CaptureSkeletonDebug(mSkinned.skeleton);
             std::cout << "  skeleton joints=" << skel.JointCount()
                       << " eventRing=" << mEventRing.Size() << "/"
@@ -1011,6 +1012,20 @@ class MainApp final : public fra::AbstractApplication
         bool lookSkipClamp = false;
     };
 
+    // Effective clip header slots (FreyaOptions::gpuAnimClipCapacity).
+    std::uint32_t gpuClipCapacity()
+    {
+        return fra::Advanced(*mRenderer).GpuAnimation().GetClipCapacity();
+    }
+
+    // Cumulative LRU evictions from the GPU anim cache counters.
+    std::uint64_t gpuAnimEvictions()
+    {
+        fra::GpuAnimDebugSnapshot snap;
+        fra::Advanced(*mRenderer).GpuAnimation().CaptureDebugSnapshot(snap);
+        return snap.cache.evictions;
+    }
+
     void uploadGpuAnimAssets()
     {
         fra::Advanced(*mRenderer)
@@ -1059,8 +1074,8 @@ class MainApp final : public fra::AbstractApplication
                     : "float 48B")
             << ") pinned=3 resident="
             << fra::Advanced(*mRenderer).GpuAnimation().GetResidentClipCount()
-            << " slabJoints="
-            << fra::Advanced(*mRenderer).GpuAnimation().GetJointsPerClipSlot()
+            << " clipSlots=" << gpuClipCapacity() << " sampleCapacity="
+            << fra::Advanced(*mRenderer).GpuAnimation().GetBakeSampleCapacity()
             << '\n';
     }
 
@@ -1092,7 +1107,7 @@ class MainApp final : public fra::AbstractApplication
         }
         // Pad with unique keys (same pose data) so cycling T past free slots
         // exercises LRU eviction of unpinned residents.
-        const auto padTarget = fra::kGpuAnimMaxClips + 4u;
+        const auto padTarget = gpuClipCapacity() + 4u;
         while (mStreamCatalog.size() < padTarget)
         {
             StreamClipEntry e;
@@ -1123,26 +1138,26 @@ class MainApp final : public fra::AbstractApplication
 
         const auto before =
             fra::Advanced(*mRenderer).GpuAnimation().FindClipSlot(e.key);
-        const auto resBefore =
-            fra::Advanced(*mRenderer).GpuAnimation().GetResidentClipCount();
-        const auto slot = fra::Advanced(*mRenderer)
-                              .GpuAnimation()
-                              .EnsureClipResident(e.key, e.bake);
+        const auto evictionsBefore = gpuAnimEvictions();
+        const auto slot            = fra::Advanced(*mRenderer)
+                                         .GpuAnimation()
+                                         .EnsureClipResident(e.key, e.bake);
         if (slot == 0xffffffffu)
         {
             std::cout << "Stream FAIL " << e.label
-                      << " (cache full of pinned?)\n";
+                      << " (cache full: pinned, leased by frames, or staging)"
+                         "\n";
             return;
         }
         mStreamedUpperSlot = slot;
         const bool hit     = before == slot;
-        const bool evicted = !hit && resBefore >= fra::kGpuAnimMaxClips;
+        const bool evicted = gpuAnimEvictions() > evictionsBefore;
         std::cout
             << "Stream " << e.label << " -> slot=" << slot
             << (hit ? " (hit)" : " (miss/upload)")
             << (evicted ? " [LRU evict]" : "") << " resident="
             << fra::Advanced(*mRenderer).GpuAnimation().GetResidentClipCount()
-            << "/" << fra::kGpuAnimMaxClips << '\n';
+            << "/" << gpuClipCapacity() << '\n';
     }
 
     void selfTestStreamRing()
@@ -1152,11 +1167,10 @@ class MainApp final : public fra::AbstractApplication
         {
             const auto before =
                 fra::Advanced(*mRenderer).GpuAnimation().FindClipSlot(e.key);
-            const auto resBefore =
-                fra::Advanced(*mRenderer).GpuAnimation().GetResidentClipCount();
-            const auto slot = fra::Advanced(*mRenderer)
-                                  .GpuAnimation()
-                                  .EnsureClipResident(e.key, e.bake);
+            const auto evictionsBefore = gpuAnimEvictions();
+            const auto slot            = fra::Advanced(*mRenderer)
+                                             .GpuAnimation()
+                                             .EnsureClipResident(e.key, e.bake);
             if (slot == 0xffffffffu)
             {
                 ++fails;
@@ -1165,18 +1179,16 @@ class MainApp final : public fra::AbstractApplication
             if (before == slot)
                 ++hits;
             else
-            {
                 ++uploads;
-                if (resBefore >= fra::kGpuAnimMaxClips)
-                    ++evicts;
-            }
+            evicts += static_cast<std::uint32_t>(
+                gpuAnimEvictions() - evictionsBefore);
             mStreamedUpperSlot = slot;
         }
         std::cout
             << "Stream self-test uploads=" << uploads << " hits=" << hits
             << " evicts=" << evicts << " fails=" << fails << " resident="
             << fra::Advanced(*mRenderer).GpuAnimation().GetResidentClipCount()
-            << "/" << fra::kGpuAnimMaxClips << '\n';
+            << "/" << gpuClipCapacity() << '\n';
     }
 
     void bindGpuAnimRig()

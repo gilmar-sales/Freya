@@ -160,6 +160,19 @@ namespace FREYA_NAMESPACE
 
         FreyaOptionsBuilder& SetQuantizeGpuAnimJoints(bool enabled);
 
+        /**
+         * @brief Number of GPU clip header slots (1..4096, default 32).
+         * Invalid values are rejected when the renderer builds its GPU anim
+         * pass.
+         */
+        FreyaOptionsBuilder& SetGpuAnimClipCapacity(std::uint32_t clips);
+
+        /**
+         * @brief Bytes of the shared GPU joint sample pool (default 3 MiB).
+         * Rounded down to whole samples for the active joint format.
+         */
+        FreyaOptionsBuilder& SetGpuAnimBakeBytes(std::uint64_t bytes);
+
         FreyaOptionsBuilder& SetRenderFlags(RenderFlags flags);
 
         FreyaOptionsBuilder& SetSsaoResolutionDivisor(std::uint32_t divisor);

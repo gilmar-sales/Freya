@@ -99,7 +99,17 @@ namespace FREYA_NAMESPACE
 
         [[nodiscard]] std::uint32_t GetResidentClipCount() const;
 
-        [[nodiscard]] std::uint32_t GetJointsPerClipSlot() const;
+        /// Effective clip header slots (FreyaOptions::gpuAnimClipCapacity).
+        [[nodiscard]] std::uint32_t GetClipCapacity() const;
+
+        /// Joint samples in the shared pool; the largest clip fits this many
+        /// (frameCount * jointCount). Set by FreyaOptions::gpuAnimBakeBytes.
+        [[nodiscard]] std::uint32_t GetBakeSampleCapacity() const;
+
+        /// @deprecated Legacy average (pool / header count), not a per-clip
+        /// limit. Use GetClipCapacity and GetBakeSampleCapacity.
+        [[nodiscard, deprecated("use GetClipCapacity / GetBakeSampleCapacity")]]
+        std::uint32_t GetJointsPerClipSlot() const;
 
         /**
          * @brief Thread-safe skeleton-slot lookup (internal SpinLock).
@@ -150,11 +160,11 @@ namespace FREYA_NAMESPACE
         void UploadRestJoints(std::span<const GpuQuantJoint> joints);
 
         /** @brief Rest joints for a specific skeleton atlas slot. */
-        void UploadRestJoints(
-            std::uint32_t skeletonSlot, std::span<const GpuFloatJoint> joints);
+        void UploadRestJoints(std::uint32_t                  skeletonSlot,
+                              std::span<const GpuFloatJoint> joints);
 
-        void UploadRestJoints(
-            std::uint32_t skeletonSlot, std::span<const GpuQuantJoint> joints);
+        void UploadRestJoints(std::uint32_t                  skeletonSlot,
+                              std::span<const GpuQuantJoint> joints);
 
         void SetRigIndices(
 

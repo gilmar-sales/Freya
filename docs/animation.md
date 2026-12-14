@@ -219,25 +219,40 @@ blends loco/layers, optional look/IK, FK, then writes skin matrices into
 
 ### Limits
 
-Public caps live in `include/Freya/Core/Limits.hpp` — size streaming and
-validation against these names. The internal compute pass
-(`src/Freya/Core/Gpu/GpuAnimPass.hpp`, not public API) mirrors them as
-`GpuAnimPass::kMax*`; its clip pool is sized 32, but the public contract
-is `kGpuAnimMaxClips` = 24 slots.
+Public caps live in `include/Freya/Core/Limits.hpp`. The clip cache is no
+longer a fixed size: it is configured when the renderer builds its GPU anim
+pass, and the effective values are reported by
+`GpuAnimationSystem::GetClipCapacity()` and `GetBakeSampleCapacity()`.
+
+| Option (`FreyaOptions` / builder) | Default | Meaning |
+|-----------------------------------|--------:|---------|
+| `gpuAnimClipCapacity` / `SetGpuAnimClipCapacity` | 32 | Clip header slots (1..4096) |
+| `gpuAnimBakeBytes` / `SetGpuAnimBakeBytes` | 3 MiB | Shared joint sample pool, in bytes |
+
+The pool holds `gpuAnimBakeBytes / stride` samples, rounded down, where the
+stride is 48 B (float) or 16 B (quantized). The default gives 65536 float or
+196608 quantized samples, and a clip needs `frameCount * jointCount` of them.
+Invalid values (zero slots, more than 4096 slots, a pool with no whole
+sample, or a buffer larger than `maxStorageBufferRange`) are rejected with a
+`std::invalid_argument` before any GPU allocation.
+
+For example, 256 clips of 60 frames with 64 joints (983,040 samples) fit in
+`SetGpuAnimClipCapacity(256)` and `SetGpuAnimBakeBytes(16 MiB)` with
+quantized joints.
 
 | Public constant | Value |
 |-----------------|------:|
 | `kGpuAnimMaxJoints` | 128 |
 | `kGpuAnimMaxInstances` | 2048 |
-| `kGpuAnimMaxClips` | 24 |
+| `kGpuAnimMaxClips` | 24 (**deprecated**: legacy, not a limit) |
 
 Internal-only (`GpuAnimPass::`, no public constant):
 
 | Internal constant | Value |
 |-------------------|------:|
 | `kMaxSkeletons` | 8 (atlas slabs; mid-tier multi-rig) |
-| `kMaxBakedJointsFloat` | 65536 (48 B/joint) |
-| `kMaxBakedJointsQuant` | 196608 (16 B; same VRAM as float pool) |
+| `kMaxBakedJointsFloat` | 65536 (default pool, 48 B/joint) |
+| `kMaxBakedJointsQuant` | 196608 (default pool, 16 B; same VRAM as float pool) |
 | `kMaxMaskFloats` | 1024 (`kMaxJoints * kMaxSkeletons`) |
 | `kMaxExtractJoints` | 64 |
 
@@ -312,11 +327,12 @@ gpu.EndGpuAnimInstanceUploads();
 open; Ensure (clip/skeleton) may fill free slots.
 
 Instances use aligned storage regions per flight slot; only the slot whose
-fence has completed is overwritten. Replacing/resetting resident atlas data
-waits for the device to become idle. This conservative retirement can stall
-streaming; preloading and pinning avoids those waits on the hot path.
-Run destructive atlas mutations on the coordinator between submitted frames,
-never after recording a dispatch into an unsubmitted command buffer.
+fence has completed is overwritten. Resetting the clip cache
+(`ResetClipCache`) and atlas skeleton replacement still wait for the device
+to become idle. Clip **substitution and eviction do not**: see *Frame
+leases* below. Run destructive atlas mutations on the coordinator between
+submitted frames, never after recording a dispatch into an unsubmitted
+command buffer.
 
 **Mixed CPU + GPU (same frame):** upload CPU skins first, then
 `UploadInstances` / `EndGpuAnimInstanceUploads` for GPU actors, with
@@ -357,14 +373,52 @@ clip Ensure (free-slot only while staging open; LRU unpinned when closed).
 patches slot 0’s `rootJoint` when resident.
 ### Clip streaming
 
-Cache of 24 slots (`kGpuAnimMaxClips`). `EnsureClipResident` is thread-safe. With staging
-**closed**, it may evict **unpinned** LRU entries. With staging **open**,
-it only fills free slots (no concurrent evict). `PinClipSlot` /
-`ResetClipCache` are public (`GpuAnimationSystem`); `TouchClipSlot` /
-`EvictClipSlot` / bulk `UploadBakes` are internal `GpuAnimPass`-only.
+Cache of `GetClipCapacity()` header slots sharing one sample pool of
+`GetBakeSampleCapacity()` samples (see *Limits*). A clip occupies one header
+for as long as it is resident. Its header index is stable; its samples may
+move when it is reloaded, and instances only ever see the header index.
+
+- `EnsureClipResident` is thread-safe. The spinlock covers table updates
+  only: samples are packed before the lock is taken, the key is checked
+  again, and the header is published after its samples are written.
+- With staging **closed** a miss may evict **unpinned** residents, least
+  recently used first, and only those not leased by a frame. Victims are
+  planned on a copy and released only when a header and a contiguous run are
+  both available, so a refused request leaves every resident as it was.
+- With staging **open** it only fills free headers and free runs.
+- `UploadClipSlot` writes into a chosen header and never evicts another clip.
+  Replacing a resident keeps its samples on failure.
+- `UploadBakes` is atomic: every clip is validated (source range, pool
+  budget, header count, quantization format) before the cache is touched.
+  A rejected batch keeps the previous cache. Clip *i* lands in header *i*,
+  pinned.
+- Duplicate keys are refused for direct placement (`DuplicateKey`). A miss
+  for a key already resident is a hit.
+- `PinClipSlot` / `ResetClipCache` are public (`GpuAnimationSystem`);
+  `TouchClipSlot` / `EvictClipSlot` / `UploadBakes` are internal
+  `GpuAnimPass`-only. `EvictClipSlot` refuses leased clips instead of
+  waiting for the device.
+
+**Frame leases.** A clip referenced by a staged instance is leased, and the
+lease is kept by the flight slot that dispatches it until that slot's fence
+signals (`RetireFrameSlot`, called from `BeginFrame`). A leased clip cannot be
+evicted, removed or overwritten, so a frame never reads samples that were
+replaced under it. A clip index that is not a resident header, whether on
+an active or an inactive channel, is rewritten to a zeroed **null header** at
+index `GetClipCapacity()`, which samples as identity. Only active resident
+channels are leased. Inactive channels that point at a resident header keep
+their index, since the shader ignores their samples when the weight is zero.
+
+Failures are explicit. `EnsureClipResident` returns `0xffffffffu` on any
+failure, and the counters in `GpuAnimDebugSnapshot::cache` say why:
+`rejectedBusy` (leased by frames), `rejectedPinned`, `rejectedFragmented`,
+`rejectedNoHeader`, `rejectedTooLarge`, `rejectedEvictionClosed` (staging is
+open), `rejectedNoSpace` and `rejectedInvalid`. The retry is the caller's
+decision: with two or three frames in flight, a cache that is only slightly
+too small usually succeeds one or two frames later.
 
 Prefer pre-pin at load and `FindClipSlot` in workers. Worker
-`EnsureClipResident` is valid for miss/stream fill into free slots;
+`EnsureClipResident` is valid for miss/stream fill into free space;
 SkinnedFox key `T` remains a main-thread streaming demo (LRU between
 frames).
 

@@ -248,7 +248,7 @@ namespace FREYA_NAMESPACE
     struct VolumetricFogSettings
     {
         /// Extinction per world unit at baseHeight.
-        float density = 0.03f;
+        float density       = 0.03f;
         float heightFalloff = 0.1f;
         float baseHeight    = 0.0f;
         /// Far slice boundary: the medium beyond it is not integrated.
@@ -258,7 +258,7 @@ namespace FREYA_NAMESPACE
         /// Multiplier on directional-light in-scattering.
         float sunStrength = 1.0f;
         /// Multiplier on the ambient in-scattering (uses `ambientColor`).
-        float      ambientStrength = 0.15f;
+        float     ambientStrength = 0.15f;
         glm::vec3 ambientColor    = glm::vec3(0.62f, 0.70f, 0.80f);
     };
 
@@ -396,6 +396,14 @@ namespace FREYA_NAMESPACE
         float animLodEnterDist[3] = { 17.f, 32.f, 48.f };
         /// Clip bake rate used by apps that call BakeClip with this knob.
         float animBakeHz = 30.f;
+
+        /// GPU anim clip header slots (instances reference them by index).
+        /// Validated by the GPU anim pass builder; 1..4096. Default 32.
+        std::uint32_t gpuAnimClipCapacity = 32;
+        /// Bytes of GPU joint sample pool shared by all resident clips. The
+        /// sample count follows the active stride (48 B float, 16 B quant).
+        /// Default 3 MiB: 65536 float or 196608 quantized samples.
+        std::uint64_t gpuAnimBakeBytes = 3ull * 1024ull * 1024ull;
     };
 
     void ApplyShadowQuality(FreyaOptions& options, ShadowQuality quality);

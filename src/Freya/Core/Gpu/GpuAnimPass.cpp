@@ -4,6 +4,7 @@
 #include <array>
 #include <cassert>
 #include <cstring>
+#include <iostream>
 #include <string>
 
 namespace FREYA_NAMESPACE
@@ -29,7 +30,8 @@ namespace FREYA_NAMESPACE
         const skr::Arc<Buffer>&              readbackBuffer,
         const skr::Arc<Buffer>&              extractRingBuffer,
         const std::uint32_t                  frameCount,
-        const bool                           quantizedJoints) :
+        const bool                           quantizedJoints,
+        const GpuAnimCacheLayout&            cacheLayout) :
         mDevice(device), mBoneResources(boneResources),
         mPipelineLayout(pipelineLayout), mPipeline(pipeline),
         mAnimSetLayout(animSetLayout), mAnimPool(animPool), mAnimSet(animSet),
@@ -47,7 +49,12 @@ namespace FREYA_NAMESPACE
         mLocalScratchBuffer(localScratchBuffer),
         mGlobalScratchBuffer(globalScratchBuffer),
         mReadbackBuffer(readbackBuffer), mExtractRingBuffer(extractRingBuffer),
-        mQuantizedJoints(quantizedJoints), mFrameCount(std::max(1u, frameCount))
+        mQuantizedJoints(quantizedJoints),
+        mFrameCount(std::max(1u, frameCount)),
+        mClipCapacity(cacheLayout.clipCapacity),
+        mSampleCapacity(cacheLayout.sampleCapacity),
+        mSampleStride(cacheLayout.sampleStride),
+        mClips(cacheLayout.clipCapacity, cacheLayout.sampleCapacity)
     {
         mExtractMeta.resize(mFrameCount);
         mExtractCounts.resize(mFrameCount, 0);
@@ -57,6 +64,7 @@ namespace FREYA_NAMESPACE
         mTimingHasCarry.resize(mFrameCount, 0);
         mTimingInstanceCount.resize(mFrameCount, 0);
         mTimingSourceFrame.resize(mFrameCount, 0);
+        mSlotLeases.resize(mFrameCount);
         createTimestampPool();
     }
 
@@ -449,29 +457,41 @@ namespace FREYA_NAMESPACE
         out.timestampQueriesEnabled = HasTimestampQueries();
         out.instanceCount           = mInstanceCount;
         out.skeletonJoints          = mJointCount;
-        out.maxClips                = GpuAnimPass::kMaxClips;
+        out.maxClips                = mClipCapacity;
         out.maxSkeletons            = GpuAnimPass::kMaxSkeletons;
-        out.maxBakedJoints          = MaxBakedJoints();
+        out.maxBakedJoints          = mSampleCapacity;
         out.jointsPerClipSlot       = JointsPerClipSlot();
-        std::uint32_t resident      = 0;
-        for (const auto& s : mClipSlots)
-            if (s.resident)
-                ++resident;
-        out.residentClips          = resident;
-        std::uint32_t skelResident = 0;
+        out.residentClips           = mClips.ResidentCount();
+        std::uint32_t skelResident  = 0;
         for (const auto& s : mSkeletonSlots)
             if (s.resident)
                 ++skelResident;
         out.residentSkeletons = skelResident;
         out.extractRequests =
             static_cast<std::uint32_t>(mExtractRequests.size());
-        out.slots.resize(GpuAnimPass::kMaxClips);
-        for (std::uint32_t i = 0; i < GpuAnimPass::kMaxClips; ++i)
+
+        out.sampleCapacity = mSampleCapacity;
+        out.sampleUsed     = static_cast<std::uint32_t>(mClips.UsedSamples());
+        out.sampleFree     = static_cast<std::uint32_t>(mClips.FreeSamples());
+        out.largestFreeRun = mClips.LargestFreeRun();
+        out.freeRuns       = mClips.FreeRunCount();
+
+        out.slots.resize(mClipCapacity);
+        std::uint32_t leased = 0;
+        for (std::uint32_t i = 0; i < mClipCapacity; ++i)
         {
-            const auto& s = mClipSlots[i];
-            out.slots[i]  = { i,           s.key,    s.resident, s.pinned,
-                              s.lastTouch, s.frames, s.joints };
+            const auto& e = mClips.Get(i);
+            out.slots[i]  = {
+                i,           e.key,        e.resident,   e.pinned,
+                e.lastTouch, e.frameCount, e.jointCount, e.sampleBase,
+                e.leases
+            };
+            if (e.resident && e.leases > 0)
+                ++leased;
         }
+        out.leasedClips = leased;
+        out.cache       = mCounters;
+
         out.skeletons.resize(GpuAnimPass::kMaxSkeletons);
         for (std::uint32_t i = 0; i < GpuAnimPass::kMaxSkeletons; ++i)
         {
@@ -483,27 +503,80 @@ namespace FREYA_NAMESPACE
 
     std::uint32_t GpuAnimPass::Impl::JointsPerClipSlot() const
     {
-        return MaxBakedJoints() / GpuAnimPass::kMaxClips;
+        return mClipCapacity == 0 ? 0u : mSampleCapacity / mClipCapacity;
     }
 
     std::uint32_t GpuAnimPass::Impl::ResidentClipCount() const
     {
         const SpinLockGuard guard(mClipCacheLock);
-        std::uint32_t       n = 0;
-        for (const auto& s : mClipSlots)
-            if (s.resident)
-                ++n;
-        return n;
+        return mClips.ResidentCount();
+    }
+
+    void GpuAnimPass::Impl::ReleasePendingLeasesUnlocked() const
+    {
+        for (const auto h : mPendingLeases)
+            mClips.Unlease(h);
+        mPendingLeases.clear();
+    }
+
+    void GpuAnimPass::Impl::ReleaseSlotLeasesUnlocked(
+        const std::uint32_t slot) const
+    {
+        if (slot >= mSlotLeases.size())
+            return;
+        for (const auto h : mSlotLeases[slot])
+            mClips.Unlease(h);
+        mSlotLeases[slot].clear();
+    }
+
+    void GpuAnimPass::Impl::CountRejectUnlocked(
+        const GpuClipOutcome outcome) const
+    {
+        switch (outcome)
+        {
+            case GpuClipOutcome::ExceedsBudget:
+                ++mCounters.rejectedTooLarge;
+                break;
+            case GpuClipOutcome::NoHeaderSlot:
+                ++mCounters.rejectedNoHeader;
+                break;
+            case GpuClipOutcome::Busy:
+                ++mCounters.rejectedBusy;
+                break;
+            case GpuClipOutcome::Pinned:
+                ++mCounters.rejectedPinned;
+                break;
+            case GpuClipOutcome::Fragmented:
+                ++mCounters.rejectedFragmented;
+                break;
+            case GpuClipOutcome::NoSpace:
+                ++mCounters.rejectedNoSpace;
+                break;
+            case GpuClipOutcome::EvictionClosed:
+                ++mCounters.rejectedEvictionClosed;
+                break;
+            case GpuClipOutcome::Hit:
+            case GpuClipOutcome::Placed:
+                break;
+            default:
+                ++mCounters.rejectedInvalid;
+                break;
+        }
     }
 
     void GpuAnimPass::Impl::ResetClipCacheUnlocked()
     {
+        // Explicit global barrier: the one remaining full-device wait on the
+        // clip path. Substitution and eviction rely on frame leases instead.
         mDevice->WaitIdle();
-        mClipSlots.fill({});
-        mClipTouchClock = 1;
+        ReleasePendingLeasesUnlocked();
+        for (auto& leases : mSlotLeases)
+            leases.clear();
+        mClips.Clear();
         if (!mClipHeaderBuffer)
             return;
-        std::vector<GpuClipHeader> empty(GpuAnimPass::kMaxClips);
+        // Capacity headers plus the null header, all zeroed.
+        std::vector<GpuClipHeader> empty(mClipCapacity + 1u);
         mClipHeaderBuffer->Copy(
             empty.data(),
             static_cast<std::uint32_t>(empty.size() * sizeof(GpuClipHeader)));
@@ -519,59 +592,186 @@ namespace FREYA_NAMESPACE
         ResetClipCacheUnlocked();
     }
 
-    void GpuAnimPass::Impl::TouchClipSlotUnlocked(const std::uint32_t slot)
-    {
-        if (slot >= GpuAnimPass::kMaxClips || !mClipSlots[slot].resident)
-            return;
-        mClipSlots[slot].lastTouch = ++mClipTouchClock;
-    }
-
     void GpuAnimPass::Impl::TouchClipSlot(const std::uint32_t slot)
     {
         const SpinLockGuard guard(mClipCacheLock);
-        TouchClipSlotUnlocked(slot);
+        mClips.Touch(slot);
     }
 
     void GpuAnimPass::Impl::PinClipSlot(const std::uint32_t slot,
                                         const bool          pinned)
     {
         const SpinLockGuard guard(mClipCacheLock);
-        if (slot >= GpuAnimPass::kMaxClips || !mClipSlots[slot].resident)
-            return;
-        mClipSlots[slot].pinned = pinned;
-    }
-
-    std::uint32_t GpuAnimPass::Impl::FindClipSlotUnlocked(
-        const std::uint64_t key) const
-    {
-        if (key == 0)
-            return 0xffffffffu;
-        for (std::uint32_t i = 0; i < GpuAnimPass::kMaxClips; ++i)
-        {
-            if (mClipSlots[i].resident && mClipSlots[i].key == key)
-                return i;
-        }
-        return 0xffffffffu;
+        mClips.SetPinned(slot, pinned);
     }
 
     std::uint32_t GpuAnimPass::Impl::FindClipSlot(const std::uint64_t key) const
     {
         const SpinLockGuard guard(mClipCacheLock);
-        return FindClipSlotUnlocked(key);
+        return mClips.Find(key);
     }
 
-    void GpuAnimPass::Impl::EvictClipSlotUnlocked(const std::uint32_t slot)
+    void GpuAnimPass::Impl::ClearHeaderUnlocked(const std::uint32_t header)
     {
-        if (slot >= GpuAnimPass::kMaxClips)
-            return;
-        mDevice->WaitIdle();
-        mClipSlots[slot] = {};
-        if (!mClipHeaderBuffer)
+        if (!mClipHeaderBuffer || header >= mClipCapacity)
             return;
         const GpuClipHeader empty {};
         mClipHeaderBuffer->Copy(
             &empty, sizeof(GpuClipHeader),
-            static_cast<std::uint64_t>(slot) * sizeof(GpuClipHeader));
+            static_cast<std::uint64_t>(header) * sizeof(GpuClipHeader));
+    }
+
+    void GpuAnimPass::Impl::WriteHeaderUnlocked(const std::uint32_t  header,
+                                                const GpuClipHeader& h)
+    {
+        if (!mClipHeaderBuffer || header > mClipCapacity)
+            return;
+        mClipHeaderBuffer->Copy(
+            &h, sizeof(GpuClipHeader),
+            static_cast<std::uint64_t>(header) * sizeof(GpuClipHeader));
+    }
+
+    GpuAnimPass::Impl::PackedClip GpuAnimPass::Impl::PackForPool(
+        const BakedClip& clip) const
+    {
+        PackedClip packed;
+        if (mQuantizedJoints)
+            packed.quants = PackClipJointsQuant(clip);
+        else
+            packed.floats = PackClipJointsFloat(clip);
+        return packed;
+    }
+
+    std::uint64_t GpuAnimPass::Impl::PackedBytes(const PackedClip& p) const
+    {
+        const auto count = mQuantizedJoints ? p.quants.size() : p.floats.size();
+        return static_cast<std::uint64_t>(count) * mSampleStride;
+    }
+
+    void GpuAnimPass::Impl::WriteSamplesUnlocked(const PackedClip&   packed,
+                                                 const std::uint32_t sampleBase)
+    {
+        if (!mJointsBuffer)
+            return;
+        const auto offset =
+            static_cast<std::uint64_t>(sampleBase) * mSampleStride;
+        if (mQuantizedJoints)
+            mJointsBuffer->Copy(packed.quants.data(), PackedBytes(packed),
+                                offset);
+        else
+            mJointsBuffer->Copy(packed.floats.data(), PackedBytes(packed),
+                                offset);
+    }
+
+    GpuClipResult GpuAnimPass::Impl::TryEnsureClipResident(
+        const std::uint64_t key, const BakedClip& clip)
+    {
+        ClipResidencyTable::Request request {};
+        request.key               = key;
+        request.frameCount        = clip.frameCount;
+        request.jointCount        = clip.jointCount;
+        request.sourceSampleCount = clip.joints.size();
+
+        {
+            const SpinLockGuard guard(mClipCacheLock);
+            if (const auto hit = mClips.Find(key); hit != 0xffffffffu)
+            {
+                mClips.Touch(hit);
+                ++mCounters.hits;
+                return { GpuClipOutcome::Hit, hit };
+            }
+            std::uint32_t count = 0;
+            const auto    v     = ClipResidencyTable::ValidateShape(
+                request, mSampleCapacity, count);
+            if (v != GpuClipOutcome::Placed)
+            {
+                CountRejectUnlocked(v);
+                return { v, 0xffffffffu };
+            }
+        }
+
+        // Packing is the expensive part: keep it outside the spinlock.
+        const auto packed = PackForPool(clip);
+
+        const SpinLockGuard guard(mClipCacheLock);
+        // Another worker may have loaded the same key while we packed.
+        if (const auto hit = mClips.Find(key); hit != 0xffffffffu)
+        {
+            mClips.Touch(hit);
+            ++mCounters.hits;
+            return { GpuClipOutcome::Hit, hit };
+        }
+
+        std::vector<std::uint32_t> evicted;
+        // Concurrent packing never evicts: another worker may hold an index.
+        const auto placement =
+            mClips.Ensure(request, !mInstanceStagingOpen, &evicted);
+        if (!placement.IsOk())
+        {
+            CountRejectUnlocked(placement.outcome);
+            return { placement.outcome, 0xffffffffu };
+        }
+
+        for (const auto h : evicted)
+        {
+            ClearHeaderUnlocked(h);
+            ++mCounters.evictions;
+        }
+        // Samples are written before the header publishes their base.
+        WriteSamplesUnlocked(packed, placement.sampleBase);
+        WriteHeaderUnlocked(placement.header,
+                            MakeGpuClipHeader(clip, placement.sampleBase));
+        ++mCounters.misses;
+        mCounters.uploadedBytes += PackedBytes(packed) + sizeof(GpuClipHeader);
+        return { GpuClipOutcome::Placed, placement.header };
+    }
+
+    std::uint32_t GpuAnimPass::Impl::EnsureClipResident(const std::uint64_t key,
+                                                        const BakedClip& clip)
+    {
+        const auto r = TryEnsureClipResident(key, clip);
+        return r.IsOk() ? r.slot : 0xffffffffu;
+    }
+
+    bool GpuAnimPass::Impl::UploadClipSlot(const std::uint32_t slot,
+                                           const std::uint64_t key,
+                                           const BakedClip&    clip)
+    {
+        // Direct slot writes stay main-only; workers use EnsureClipResident.
+        assert(!mInstanceStagingOpen &&
+               "UploadClipSlot during instance staging");
+        if (mInstanceStagingOpen || slot >= mClipCapacity)
+            return false;
+
+        ClipResidencyTable::Request request {};
+        request.key               = key;
+        request.frameCount        = clip.frameCount;
+        request.jointCount        = clip.jointCount;
+        request.sourceSampleCount = clip.joints.size();
+        std::uint32_t count       = 0;
+        if (const auto v = ClipResidencyTable::ValidateShape(
+                request, mSampleCapacity, count);
+            v != GpuClipOutcome::Placed)
+        {
+            const SpinLockGuard guard(mClipCacheLock);
+            CountRejectUnlocked(v);
+            return false;
+        }
+
+        const auto packed = PackForPool(clip);
+
+        const SpinLockGuard guard(mClipCacheLock);
+        const auto          placement = mClips.Place(slot, request);
+        if (!placement.IsOk())
+        {
+            CountRejectUnlocked(placement.outcome);
+            return false;
+        }
+        WriteSamplesUnlocked(packed, placement.sampleBase);
+        WriteHeaderUnlocked(slot,
+                            MakeGpuClipHeader(clip, placement.sampleBase));
+        mCounters.uploadedBytes += PackedBytes(packed) + sizeof(GpuClipHeader);
+        return true;
     }
 
     void GpuAnimPass::Impl::EvictClipSlot(const std::uint32_t slot)
@@ -581,198 +781,121 @@ namespace FREYA_NAMESPACE
                "EvictClipSlot during instance staging");
         if (mInstanceStagingOpen)
             return;
-        EvictClipSlotUnlocked(slot);
+        // Leased clips are refused: no full-device wait.
+        if (mClips.Remove(slot))
+            ClearHeaderUnlocked(slot);
     }
 
-    bool GpuAnimPass::Impl::UploadClipSlotUnlocked(const std::uint32_t slot,
-                                                   const std::uint64_t key,
-                                                   const BakedClip&    clip)
+    GpuBakeUploadResult GpuAnimPass::Impl::UploadBakesChecked(
+        const GpuBakePack& pack)
     {
-        if (slot >= GpuAnimPass::kMaxClips || key == 0 ||
-            clip.frameCount == 0 || clip.jointCount == 0 ||
-            !mClipHeaderBuffer || !mJointsBuffer)
-            return false;
-
-        const auto slab = JointsPerClipSlot();
-        const auto need = clip.frameCount * clip.jointCount;
-        if (need > slab || need != clip.joints.size())
-            return false;
-        if (mClipSlots[slot].resident)
-            mDevice->WaitIdle();
-
-        const auto jointsBase = slot * slab;
-        const auto header     = MakeGpuClipHeader(clip, jointsBase);
-        mClipHeaderBuffer->Copy(
-            &header, sizeof(GpuClipHeader),
-            static_cast<std::uint64_t>(slot) * sizeof(GpuClipHeader));
-
-        const auto jointStride =
-            mQuantizedJoints ? sizeof(GpuQuantJoint) : sizeof(GpuFloatJoint);
-        const auto byteOff =
-            static_cast<std::uint64_t>(jointsBase) * jointStride;
-
-        if (mQuantizedJoints)
-        {
-            const auto packed = PackClipJointsQuant(clip);
-            mJointsBuffer->Copy(
-                packed.data(),
-                static_cast<std::uint64_t>(packed.size()) * jointStride,
-                byteOff);
-        }
-        else
-        {
-            const auto packed = PackClipJointsFloat(clip);
-            mJointsBuffer->Copy(
-                packed.data(),
-                static_cast<std::uint64_t>(packed.size()) * jointStride,
-                byteOff);
-        }
-
-        auto&      meta    = mClipSlots[slot];
-        const bool keepPin = meta.resident && meta.key == key && meta.pinned;
-        meta.key           = key;
-        meta.resident      = true;
-        meta.pinned        = keepPin;
-        meta.frames        = clip.frameCount;
-        meta.joints        = clip.jointCount;
-        meta.lastTouch     = ++mClipTouchClock;
-        return true;
-    }
-
-    bool GpuAnimPass::Impl::UploadClipSlot(const std::uint32_t slot,
-                                           const std::uint64_t key,
-                                           const BakedClip&    clip)
-    {
-        const SpinLockGuard guard(mClipCacheLock);
-        // Direct slot writes stay main-only during packing; workers use
-        // EnsureClipResident (free-slot fills under the same lock).
-        assert(!mInstanceStagingOpen &&
-               "UploadClipSlot during instance staging");
+        GpuBakeUploadResult result {};
+        // Caller holds mClipCacheLock (or is about to take it) as noted.
+        const auto reject =
+            [&](GpuBakeUploadStatus status, const std::uint32_t clip) {
+                result            = {};
+                result.status     = status;
+                result.failedClip = clip;
+                return result;
+            };
+        // For rejections before the commit, which runs without the lock.
+        const auto rejectCounted =
+            [&](GpuBakeUploadStatus status, const std::uint32_t clip) {
+                const SpinLockGuard guard(mClipCacheLock);
+                ++mCounters.batchRejected;
+                return reject(status, clip);
+            };
         if (mInstanceStagingOpen)
-            return false;
-        return UploadClipSlotUnlocked(slot, key, clip);
-    }
+            return rejectCounted(GpuBakeUploadStatus::Staging, 0);
+        if (pack.quantized != mQuantizedJoints)
+            return rejectCounted(GpuBakeUploadStatus::FormatMismatch, 0);
+        if (pack.headers.size() > mClipCapacity)
+            return rejectCounted(GpuBakeUploadStatus::TooManyClips, 0);
 
-    std::uint32_t GpuAnimPass::Impl::EnsureClipResident(const std::uint64_t key,
-                                                        const BakedClip& clip)
-    {
+        const auto poolCount = static_cast<std::uint64_t>(
+            mQuantizedJoints ? pack.quantJoints.size()
+                             : pack.floatJoints.size());
+
+        // Validate every clip before the cache is touched.
+        std::uint64_t total = 0;
+        for (std::uint32_t i = 0; i < pack.headers.size(); ++i)
+        {
+            const auto&                 h = pack.headers[i];
+            ClipResidencyTable::Request request {};
+            request.key               = GpuClipKey(std::to_string(i));
+            request.frameCount        = h.frameCount;
+            request.jointCount        = h.jointCount;
+            request.sourceSampleCount =
+                static_cast<std::uint64_t>(h.frameCount) * h.jointCount;
+            std::uint32_t count       = 0;
+            switch (ClipResidencyTable::ValidateShape(
+                request, mSampleCapacity, count))
+            {
+                case GpuClipOutcome::Placed:
+                    break;
+                case GpuClipOutcome::ExceedsBudget:
+                    return rejectCounted(GpuBakeUploadStatus::SampleBudget, i);
+                default:
+                    return rejectCounted(GpuBakeUploadStatus::InvalidClip, i);
+            }
+            if (static_cast<std::uint64_t>(h.jointsBase) + count > poolCount)
+                return rejectCounted(GpuBakeUploadStatus::SourceRange, i);
+            total += count;
+            if (total > mSampleCapacity)
+                return rejectCounted(GpuBakeUploadStatus::SampleBudget, i);
+        }
+
+        // Commit: replace the cache. Clip i lives in header i, pinned.
         const SpinLockGuard guard(mClipCacheLock);
-
-        const auto existing = FindClipSlotUnlocked(key);
-        if (existing != 0xffffffffu)
+        ResetClipCacheUnlocked();
+        for (std::uint32_t i = 0; i < pack.headers.size(); ++i)
         {
-            TouchClipSlotUnlocked(existing);
-            return existing;
-        }
-
-        std::uint32_t freeSlot = 0xffffffffu;
-        for (std::uint32_t i = 0; i < GpuAnimPass::kMaxClips; ++i)
-        {
-            if (!mClipSlots[i].resident)
+            const auto&                 h = pack.headers[i];
+            ClipResidencyTable::Request request {};
+            request.key               = GpuClipKey(std::to_string(i));
+            request.frameCount        = h.frameCount;
+            request.jointCount        = h.jointCount;
+            request.sourceSampleCount =
+                static_cast<std::uint64_t>(h.frameCount) * h.jointCount;
+            const auto placement      = mClips.Place(i, request);
+            if (!placement.IsOk())
             {
-                freeSlot = i;
-                break;
+                ++mCounters.batchRejected;
+                return reject(GpuBakeUploadStatus::SampleBudget, i);
             }
+
+            const auto count = placement.sampleCount;
+            const auto bytes =
+                static_cast<std::uint64_t>(count) * mSampleStride;
+            const auto dst = static_cast<std::uint64_t>(placement.sampleBase) *
+                             mSampleStride;
+            if (mQuantizedJoints)
+                mJointsBuffer->Copy(pack.quantJoints.data() + h.jointsBase,
+                                    bytes, dst);
+            else
+                mJointsBuffer->Copy(pack.floatJoints.data() + h.jointsBase,
+                                    bytes, dst);
+
+            GpuClipHeader header = h;
+            header.jointsBase    = placement.sampleBase;
+            WriteHeaderUnlocked(i, header);
+            mClips.SetPinned(i, true);
+            mCounters.uploadedBytes += bytes + sizeof(GpuClipHeader);
+            result.samples += count;
+            ++result.clips;
         }
-
-        if (freeSlot == 0xffffffffu)
-        {
-            // Concurrent packing: never LRU-evict — another worker may already
-            // hold a slot index. Main (staging closed) may evict unpinned.
-            if (mInstanceStagingOpen)
-                return 0xffffffffu;
-
-            std::uint64_t oldest = ~0ull;
-            for (std::uint32_t i = 0; i < GpuAnimPass::kMaxClips; ++i)
-            {
-                const auto& s = mClipSlots[i];
-                if (!s.resident || s.pinned)
-                    continue;
-                if (s.lastTouch < oldest)
-                {
-                    oldest   = s.lastTouch;
-                    freeSlot = i;
-                }
-            }
-            if (freeSlot == 0xffffffffu)
-                return 0xffffffffu;
-            EvictClipSlotUnlocked(freeSlot);
-        }
-
-        if (!UploadClipSlotUnlocked(freeSlot, key, clip))
-            return 0xffffffffu;
-        return freeSlot;
+        result.status = GpuBakeUploadStatus::Ok;
+        return result;
     }
 
     void GpuAnimPass::Impl::UploadBakes(const GpuBakePack& pack)
     {
         assert(!mInstanceStagingOpen && "UploadBakes during instance staging");
-        if (mInstanceStagingOpen)
-            return;
-        if (pack.quantized != mQuantizedJoints)
-            return;
-
-        const SpinLockGuard guard(mClipCacheLock);
-        ResetClipCacheUnlocked();
-
-        // Rebuild contiguous pack into per-slot slabs (slots 0..n pinned).
-        // Prefer EnsureClipResident with source BakedClips when streaming;
-        // this path keeps a one-shot bulk load for simple demos.
-        const auto clipCount =
-            std::min(static_cast<std::uint32_t>(pack.headers.size()),
-                     GpuAnimPass::kMaxClips);
-        if (clipCount == 0)
-            return;
-
-        const auto slab = JointsPerClipSlot();
-        for (std::uint32_t i = 0; i < clipCount; ++i)
-        {
-            const auto& srcH = pack.headers[i];
-            if (srcH.frameCount == 0 || srcH.jointCount == 0)
-                continue;
-            const auto need = srcH.frameCount * srcH.jointCount;
-            if (need > slab)
-                continue;
-
-            GpuClipHeader h = srcH;
-            h.jointsBase    = i * slab;
-            mClipHeaderBuffer->Copy(
-                &h, sizeof(GpuClipHeader),
-                static_cast<std::uint64_t>(i) * sizeof(GpuClipHeader));
-
-            const auto jointStride = mQuantizedJoints ? sizeof(GpuQuantJoint)
-                                                      : sizeof(GpuFloatJoint);
-            const auto dstOff =
-                static_cast<std::uint64_t>(h.jointsBase) * jointStride;
-            const auto srcBase = srcH.jointsBase;
-
-            if (mQuantizedJoints)
-            {
-                if (srcBase + need > pack.quantJoints.size())
-                    continue;
-                mJointsBuffer->Copy(
-                    pack.quantJoints.data() + srcBase,
-                    static_cast<std::uint64_t>(need) * jointStride,
-                    dstOff);
-            }
-            else
-            {
-                if (srcBase + need > pack.floatJoints.size())
-                    continue;
-                mJointsBuffer->Copy(
-                    pack.floatJoints.data() + srcBase,
-                    static_cast<std::uint64_t>(need) * jointStride,
-                    dstOff);
-            }
-
-            auto& meta     = mClipSlots[i];
-            meta.key       = GpuClipKey(std::to_string(i));
-            meta.resident  = true;
-            meta.pinned    = true;
-            meta.frames    = srcH.frameCount;
-            meta.joints    = srcH.jointCount;
-            meta.lastTouch = ++mClipTouchClock;
-        }
+        const auto r = UploadBakesChecked(pack);
+        if (!r.IsOk())
+            std::cerr << "GpuAnimPass: UploadBakes rejected (status "
+                      << static_cast<int>(r.status) << ", clip " << r.failedClip
+                      << "); previous cache kept\n";
     }
 
     void GpuAnimPass::Impl::UploadBoneMask(const std::span<const float> weights)
@@ -851,6 +974,55 @@ namespace FREYA_NAMESPACE
         mInstanceUploads.Upload(instances);
     }
 
+    namespace
+    {
+        /// Clip-index channels read by the bake shader, with the weight gates
+        /// the shader applies (see skin_bake_body.inc).
+        constexpr std::size_t kClipChannels = 5;
+
+        struct ClipChannel
+        {
+            std::uint32_t index  = 0xffffffffu;
+            bool          active = false;
+        };
+
+        std::array<ClipChannel, kClipChannels> ClipChannelsOf(
+            const GpuAnimInstance& inst)
+        {
+            const auto flags = static_cast<std::uint32_t>(inst.flags);
+            return { ClipChannel { inst.clipA, true },
+                     ClipChannel { inst.clipB, inst.wB > 0.f },
+                     ClipChannel { inst.clipC, inst.wC > 0.f },
+                     ClipChannel { inst.clipMask, (flags & 2u) != 0u &&
+                                                      inst.weightMask > 0.f },
+                     ClipChannel { inst.clipAdd, (flags & 4u) != 0u &&
+                                                     inst.weightAdd > 0.f } };
+        }
+
+        void SetClipChannelIndex(GpuAnimInstance& inst, const std::size_t c,
+                                 const std::uint32_t value)
+        {
+            switch (c)
+            {
+                case 0:
+                    inst.clipA = value;
+                    break;
+                case 1:
+                    inst.clipB = value;
+                    break;
+                case 2:
+                    inst.clipC = value;
+                    break;
+                case 3:
+                    inst.clipMask = value;
+                    break;
+                default:
+                    inst.clipAdd = value;
+                    break;
+            }
+        }
+    } // namespace
+
     void GpuAnimPass::Impl::EndInstanceUploads()
     {
         mInstanceStagingOpen = false;
@@ -858,6 +1030,56 @@ namespace FREYA_NAMESPACE
         mInstanceStaging = mInstanceUploads.End();
         mInstanceCount   = static_cast<std::uint32_t>(mInstanceStaging.size());
         mInstanceCount   = std::min(mInstanceCount, GpuAnimPass::kMaxInstances);
+
+        // Clip indices are checked against the table. A channel that is not a
+        // resident header reads the null header (identity pose). Resident
+        // clips referenced by active channels are leased until the frame
+        // slot that dispatches them retires.
+        const SpinLockGuard guard(mClipCacheLock);
+        ReleasePendingLeasesUnlocked();
+
+        const auto nullHeader = mClipCapacity;
+        const auto isResident = [&](const std::uint32_t h) {
+            return h < mClipCapacity && mClips.Get(h).resident;
+        };
+
+        bool rewrite = false;
+        for (std::uint32_t i = 0; i < mInstanceCount && !rewrite; ++i)
+        {
+            for (const auto& ch : ClipChannelsOf(mInstanceStaging[i]))
+                rewrite = rewrite ||
+                          (ch.index != nullHeader && !isResident(ch.index));
+        }
+
+        if (rewrite)
+        {
+            mSanitizedInstances.assign(
+                mInstanceStaging.begin(),
+                mInstanceStaging.begin() + mInstanceCount);
+            for (auto& inst : mSanitizedInstances)
+            {
+                const auto channels = ClipChannelsOf(inst);
+                for (std::size_t c = 0; c < kClipChannels; ++c)
+                    if (!isResident(channels[c].index))
+                        SetClipChannelIndex(inst, c, nullHeader);
+            }
+            mInstanceStaging = std::span<const GpuAnimInstance>(
+                mSanitizedInstances.data(), mSanitizedInstances.size());
+        }
+
+        for (std::uint32_t i = 0; i < mInstanceCount; ++i)
+        {
+            for (const auto& ch : ClipChannelsOf(mInstanceStaging[i]))
+                if (ch.active && isResident(ch.index))
+                    mPendingLeases.push_back(ch.index);
+        }
+        std::sort(mPendingLeases.begin(), mPendingLeases.end());
+        mPendingLeases.erase(
+            std::unique(mPendingLeases.begin(), mPendingLeases.end()),
+            mPendingLeases.end());
+        for (const auto h : mPendingLeases)
+            mClips.Lease(h);
+
         if (mInstanceCount == 0)
             return;
 
@@ -895,6 +1117,16 @@ namespace FREYA_NAMESPACE
         auto       commandBuffer = commandPool->GetCommandBuffer();
         const auto slot          = extractSlot(frameIndex);
         const auto qBase         = timestampQueryBase(frameIndex);
+
+        // The clips this dispatch reads stay resident until RetireFrameSlot
+        // runs for this flight slot, after its fence has signalled.
+        {
+            const SpinLockGuard guard(mClipCacheLock);
+            ReleaseSlotLeasesUnlocked(slot);
+            mSlotLeases[slot] = mPendingLeases;
+            for (const auto h : mSlotLeases[slot])
+                mClips.Lease(h);
+        }
 
         if (mTimestampPool)
         {
@@ -934,6 +1166,13 @@ namespace FREYA_NAMESPACE
         writeTimestamp(commandBuffer, qBase + 3,
                        vk::PipelineStageFlagBits::eComputeShader);
         recordJointExtract(commandBuffer, frameIndex);
+    }
+
+    void GpuAnimPass::Impl::RetireFrameSlot(
+        const std::uint32_t frameIndex) const
+    {
+        const SpinLockGuard guard(mClipCacheLock);
+        ReleaseSlotLeasesUnlocked(extractSlot(frameIndex));
     }
 
     void GpuAnimPass::Impl::DispatchImmediate(

@@ -190,6 +190,20 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
+    FreyaOptionsBuilder& FreyaOptionsBuilder::SetGpuAnimClipCapacity(
+        const std::uint32_t clips)
+    {
+        mFreyaOptions->gpuAnimClipCapacity = clips;
+        return *this;
+    }
+
+    FreyaOptionsBuilder& FreyaOptionsBuilder::SetGpuAnimBakeBytes(
+        const std::uint64_t bytes)
+    {
+        mFreyaOptions->gpuAnimBakeBytes = bytes;
+        return *this;
+    }
+
     FreyaOptionsBuilder& FreyaOptionsBuilder::SetRenderFlags(RenderFlags flags)
     {
         mFreyaOptions->renderFlags = flags;
@@ -378,8 +392,7 @@ namespace FREYA_NAMESPACE
     FreyaOptionsBuilder& FreyaOptionsBuilder::SetEnableVolumetricFog(
         bool enable)
     {
-        SetFlag(mFreyaOptions->renderFlags, RenderFlags::VolumetricFog,
-                enable);
+        SetFlag(mFreyaOptions->renderFlags, RenderFlags::VolumetricFog, enable);
         return *this;
     }
 

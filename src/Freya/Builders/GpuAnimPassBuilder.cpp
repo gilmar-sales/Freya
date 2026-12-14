@@ -4,12 +4,14 @@
 
 #include "Freya/Builders/BufferBuilder.hpp"
 #include "Freya/Builders/ShaderModuleBuilder.hpp"
+#include "Freya/Core/Gpu/GpuAnimCacheLayout.hpp"
 #include "Freya/Core/Vulkan/ShaderModule.hpp"
 
 #include <algorithm>
 #include <array>
 #include <iostream>
 #include <memory>
+#include <stdexcept>
 
 namespace FREYA_NAMESPACE
 {
@@ -17,6 +19,27 @@ namespace FREYA_NAMESPACE
     {
         const bool quantize =
             HasFlag(mFreyaOptions->animFlags, AnimFlags::QuantizeJoints);
+
+        // Validate the cache layout before any GPU allocation.
+        const auto jointStride =
+            quantize ? sizeof(GpuQuantJoint) : sizeof(GpuFloatJoint);
+        const auto maxStorageRange = static_cast<std::uint64_t>(
+            mDevice->GetPhysicalDevice()
+                ->Get()
+                .getProperties()
+                .limits.maxStorageBufferRange);
+        auto layoutOrError = ResolveGpuAnimCacheLayout(
+            mFreyaOptions->gpuAnimClipCapacity, mFreyaOptions->gpuAnimBakeBytes,
+            static_cast<std::uint32_t>(jointStride),
+            static_cast<std::uint32_t>(sizeof(GpuClipHeader)), maxStorageRange);
+        if (!layoutOrError)
+            throw std::invalid_argument(
+                "GpuAnimPass: " + layoutOrError.error());
+        const GpuAnimCacheLayout layout = *layoutOrError;
+        mLogger->LogTrace(
+            "GPU anim cache: {} clip headers, {} samples ({} bytes)",
+            layout.clipCapacity, layout.sampleCapacity, layout.sampleBytes);
+
         const auto shaderPath = mFreyaOptions->shaderRoot +
                                 (quantize ? "/Anim/skin_bake_quant.comp.spv"
                                           : "/Anim/skin_bake.comp.spv");
@@ -24,22 +47,16 @@ namespace FREYA_NAMESPACE
                                 ->SetFilePath(shaderPath)
                                 .Build();
 
-        const auto jointStride =
-            quantize ? sizeof(GpuQuantJoint) : sizeof(GpuFloatJoint);
-        const auto maxBakeJoints = quantize ? GpuAnimPass::kMaxBakedJointsQuant
-                                            : GpuAnimPass::kMaxBakedJointsFloat;
-
         const auto parentsBytes = static_cast<std::uint32_t>(
             GpuAnimPass::kMaxAtlasJoints * sizeof(std::int32_t));
         const auto invBindBytes = static_cast<std::uint32_t>(
             GpuAnimPass::kMaxAtlasJoints * sizeof(glm::mat4));
         const auto skelHdrBytes = static_cast<std::uint32_t>(
             GpuAnimPass::kMaxSkeletons * sizeof(GpuSkeletonHeader));
-        const auto clipHdrBytes = static_cast<std::uint32_t>(
-            GpuAnimPass::kMaxClips * sizeof(GpuClipHeader));
-        const auto jointsBytes =
-            static_cast<std::uint32_t>(maxBakeJoints * jointStride);
-        const auto instBytes = static_cast<std::uint32_t>(
+        const auto clipHdrBytes =
+            static_cast<std::uint32_t>(layout.headerBytes);
+        const auto jointsBytes = static_cast<std::uint32_t>(layout.sampleBytes);
+        const auto instBytes   = static_cast<std::uint32_t>(
             GpuAnimPass::kMaxInstances * sizeof(GpuAnimInstance));
         const auto maskBytes = static_cast<std::uint32_t>(
             GpuAnimPass::kMaxMaskFloats * sizeof(float));
@@ -264,8 +281,8 @@ namespace FREYA_NAMESPACE
             mDevice, mBoneResources, pipelineLayout, pipeline, animSetLayout,
             animPool, animSet, parentsBuf, invBindBuf, skelHdrBuf, clipHdrBuf,
             jointsBuf, instanceBuf, maskBuf, restBuf, localScratchBuf,
-            globalScratchBuf, readbackBuf, extractRingBuf, frameCount,
-            quantize));
+            globalScratchBuf, readbackBuf, extractRingBuf, frameCount, quantize,
+            layout));
     }
 
 } // namespace FREYA_NAMESPACE

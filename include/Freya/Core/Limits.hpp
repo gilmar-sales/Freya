@@ -17,7 +17,11 @@ namespace FREYA_NAMESPACE
 
     constexpr std::uint32_t kGpuAnimMaxJoints    = 128;
     constexpr std::uint32_t kGpuAnimMaxInstances = 2048;
-    constexpr std::uint32_t kGpuAnimMaxClips     = 24;
+    /// @deprecated Legacy clip cap kept for source compatibility. The cache is
+    /// sized by FreyaOptions::gpuAnimClipCapacity (default 32) and reported by
+    /// GpuAnimationSystem::GetClipCapacity.
+    [[deprecated("use FreyaOptions::gpuAnimClipCapacity")]]
+    constexpr std::uint32_t kGpuAnimMaxClips = 24;
 
     /// Sentinel bone palette offset: instance is not skinned.
     constexpr std::uint32_t kNoSkin = 0xFFFFFFFFu;
