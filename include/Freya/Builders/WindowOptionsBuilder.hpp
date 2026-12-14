@@ -263,8 +263,8 @@ namespace FREYA_NAMESPACE
         skr::Arc<WindowOptions> Build();
 
       private:
-        skr::Arc<WindowOptions>
-            mWindowOptions; ///< WindowOptions instance being built
+        friend class EngineOptionsBuilder;
+        skr::Arc<WindowOptions>mWindowOptions; ///< WindowOptions instance being built
     };
 
 } // namespace FREYA_NAMESPACE

@@ -50,12 +50,9 @@ namespace FREYA_NAMESPACE
 
     skr::Arc<EngineOptions> EngineOptionsBuilder::Build()
     {
-        // Snapshot the window settings made so far: every new window starts
-        // from this copy, so windows never share one WindowOptions object.
-        const WindowOptions defaults = *WindowOptionsBuilder::Build();
         mEngineOptions->windowDefaultConfigure =
-            [defaults](WindowOptionsBuilder& builder) {
-                *builder.Build() = defaults;
+            [options = this->mWindowOptions](WindowOptionsBuilder& builder) {
+                *(builder.mWindowOptions) = *(options);
             };
         return mEngineOptions;
     }

@@ -40,9 +40,9 @@ class MainApp final : public fra::AbstractApplication
     explicit MainApp(const fra::Ref<fra::ServiceProvider>& sp) :
         AbstractApplication(sp)
     {
-        auto ws       = GetMainServiceProvider();
-        mMeshPool     = sp->GetService<fra::MeshPool>();
-        mLightService = ws->GetService<fra::LightService>();
+        auto ws        = GetMainServiceProvider();
+        mMeshPool      = sp->GetService<fra::MeshPool>();
+        mLightService  = ws->GetService<fra::LightService>();
         mWindowOptions = ws->GetService<fra::WindowOptions>();
     }
 
@@ -119,8 +119,8 @@ class MainApp final : public fra::AbstractApplication
         mLightService->AddLight(sun);
     }
 
-    fra::Ref<fra::MeshPool>     mMeshPool;
-    fra::Ref<fra::LightService> mLightService;
+    fra::Ref<fra::MeshPool>      mMeshPool;
+    fra::Ref<fra::LightService>  mLightService;
     fra::Ref<fra::WindowOptions> mWindowOptions;
 
     fra::Scene                      mScene;
@@ -142,10 +142,10 @@ int main(int, const char**)
     }
 
     return fra::RunApp<MainApp>(
-        [](fra::WindowOptionsBuilder& o) {
-            FreyaExamples::ConfigureFog(o);
-            FreyaExamples::ConfigureAutoExposure(o);
-            o.SetTitle("Sponza Showcase | sun shadows | RMB+WASD")
+        [](fra::EngineOptionsBuilder& builder) {
+            FreyaExamples::ConfigureFog(builder);
+            FreyaExamples::ConfigureAutoExposure(builder);
+            builder.SetTitle("Sponza Showcase | sun shadows | RMB+WASD")
                 .SetWidth(1920)
                 .SetHeight(1080)
                 .SetVSync(false)
