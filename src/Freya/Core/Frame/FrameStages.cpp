@@ -853,15 +853,76 @@ namespace FREYA_NAMESPACE
         }
     }
 
+    namespace
+    {
+        // Debug views skip bloom, but the composite still samples this frame's
+        // bloom-up target (with strength zero). The target was never written,
+        // so it holds garbage that may be NaN: clear it to black and leave it
+        // readable.
+        void ClearBloomUpForDebug(RenderFrameContext& ctx)
+        {
+            auto target = (*ctx.bloom)->GetBloomUpImage(ctx.frameIndex);
+            if (!target)
+                return;
+
+            const auto commandBuffer = ctx.commandPool->GetCommandBuffer();
+            const auto image         = target->GetImage();
+            const auto range =
+                vk::ImageSubresourceRange()
+                    .setAspectMask(vk::ImageAspectFlagBits::eColor)
+                    .setBaseMipLevel(0)
+                    .setLevelCount(vk::RemainingMipLevels)
+                    .setBaseArrayLayer(0)
+                    .setLayerCount(1);
+
+            const auto barrier =
+                [&](vk::ImageLayout from, vk::ImageLayout to,
+                    vk::PipelineStageFlags srcStage, vk::AccessFlags srcAccess,
+                    vk::PipelineStageFlags dstStage,
+                    vk::AccessFlags        dstAccess) {
+                    commandBuffer.pipelineBarrier(
+                        srcStage, dstStage, {}, {}, {},
+                        vk::ImageMemoryBarrier()
+                            .setImage(image)
+                            .setSubresourceRange(range)
+                            .setOldLayout(from)
+                            .setNewLayout(to)
+                            .setSrcAccessMask(srcAccess)
+                            .setDstAccessMask(dstAccess));
+                };
+
+            barrier(vk::ImageLayout::eUndefined,
+                    vk::ImageLayout::eTransferDstOptimal,
+                    vk::PipelineStageFlagBits::eTopOfPipe, {},
+                    vk::PipelineStageFlagBits::eTransfer,
+                    vk::AccessFlagBits::eTransferWrite);
+            commandBuffer.clearColorImage(
+                image, vk::ImageLayout::eTransferDstOptimal,
+                vk::ClearColorValue(
+                    std::array<float, 4> { 0.f, 0.f, 0.f, 0.f }),
+                range);
+            barrier(vk::ImageLayout::eTransferDstOptimal,
+                    vk::ImageLayout::eShaderReadOnlyOptimal,
+                    vk::PipelineStageFlagBits::eTransfer,
+                    vk::AccessFlagBits::eTransferWrite,
+                    vk::PipelineStageFlagBits::eFragmentShader,
+                    vk::AccessFlagBits::eShaderRead);
+        }
+    } // namespace
+
     void BloomFrameStage::Execute(StageContext& stageCtx)
     {
         auto& ctx = AsRenderFrameContext(stageCtx);
         // Bloom off: the composite samples a 1x1 black texture, so there is
-        // no full-res target to clear here. Debug views skip it too; the
-        // composite zeroes its strength for them.
-        if (!ctx.bloom || !*ctx.bloom ||
-            IsDeferredDebugActive(ctx.options->deferredDebugView))
+        // no full-res target to clear here.
+        if (!ctx.bloom || !*ctx.bloom)
             return;
+        if (IsDeferredDebugActive(ctx.options->deferredDebugView))
+        {
+            if (ctx.commandPool)
+                ClearBloomUpForDebug(ctx);
+            return;
+        }
 
         if ((!ctx.translucent || !*ctx.translucent) && ctx.deferred &&
             *ctx.deferred)
