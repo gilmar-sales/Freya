@@ -65,7 +65,7 @@ namespace
     class VolumetricProbeStage final : public fra::IFrameStage
     {
       public:
-        VolumetricProbeStage(VolumetricProbeState&         state,
+        VolumetricProbeStage(VolumetricProbeState&        state,
                              const skr::Arc<fra::Device>& device) :
             mState(state)
         {
@@ -108,13 +108,13 @@ namespace
             // Copy the column at the centre of the grid. The volume is in
             // GENERAL, so it can be read by the transfer right away.
             const auto commandBuffer = frame.commandPool->GetCommandBuffer();
-            const auto color         = vk::ImageSubresourceRange()
-                                   .setAspectMask(
-                                       vk::ImageAspectFlagBits::eColor)
-                                   .setBaseMipLevel(0)
-                                   .setLevelCount(1)
-                                   .setBaseArrayLayer(0)
-                                   .setLayerCount(1);
+            const auto color =
+                vk::ImageSubresourceRange()
+                    .setAspectMask(vk::ImageAspectFlagBits::eColor)
+                    .setBaseMipLevel(0)
+                    .setLevelCount(1)
+                    .setBaseArrayLayer(0)
+                    .setLayerCount(1);
 
             auto toTransfer =
                 vk::ImageMemoryBarrier()
@@ -131,7 +131,11 @@ namespace
                 vk::PipelineStageFlagBits::eTransfer, {}, 0, nullptr, 0,
                 nullptr, 1, &toTransfer);
 
-            const auto column = volumetric.GetGridSize().x / 2;
+            // The centre of the grid: rays near the edge are inclined, and
+            // the analytic model assumes the view-aligned depth.
+            const auto grid   = volumetric.GetGridSize();
+            const auto column = grid.x / 2;
+            const auto row    = grid.y / 2;
             const auto region =
                 vk::BufferImageCopy()
                     .setBufferOffset(0)
@@ -144,9 +148,9 @@ namespace
                             .setBaseArrayLayer(0)
                             .setLayerCount(1))
                     .setImageOffset(
-                        vk::Offset3D(static_cast<std::int32_t>(column), 0, 0))
-                    .setImageExtent(vk::Extent3D(
-                        1, 1, fra::kVolumetricSlices));
+                        vk::Offset3D(static_cast<std::int32_t>(column),
+                                     static_cast<std::int32_t>(row), 0))
+                    .setImageExtent(vk::Extent3D(1, 1, fra::kVolumetricSlices));
             commandBuffer.copyImageToBuffer(
                 image->GetImage(), vk::ImageLayout::eGeneral, buffer->Get(),
                 region);
@@ -160,10 +164,9 @@ namespace
                     .setSize(VK_WHOLE_SIZE)
                     .setSrcAccessMask(vk::AccessFlagBits::eTransferWrite)
                     .setDstAccessMask(vk::AccessFlagBits::eHostRead);
-            commandBuffer.pipelineBarrier(
-                vk::PipelineStageFlagBits::eTransfer,
-                vk::PipelineStageFlagBits::eHost, {}, 0, nullptr, 1, &toHost,
-                0, nullptr);
+            commandBuffer.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer,
+                                          vk::PipelineStageFlagBits::eHost, {},
+                                          0, nullptr, 1, &toHost, 0, nullptr);
 
             mWritten[frame.frameIndex] = true;
         }
@@ -194,12 +197,12 @@ namespace
                 const float transmittance =
                     std::exp(-kDensity * (depth - nearZ));
 
-                const std::uint16_t* texel = texels + 4 * k;
-                const float inscatter      = HalfToFloat(texel[0]);
-                const float alpha          = HalfToFloat(texel[3]);
+                const std::uint16_t* texel     = texels + 4 * k;
+                const float          inscatter = HalfToFloat(texel[0]);
+                const float          alpha     = HalfToFloat(texel[3]);
                 error = std::max(error, std::abs(alpha - transmittance));
-                error = std::max(
-                    error, std::abs(inscatter - (1.0f - transmittance)));
+                error = std::max(error,
+                                 std::abs(inscatter - (1.0f - transmittance)));
             }
             ++mState.columnsChecked;
             mState.maxError = std::max(mState.maxError, error);
@@ -222,10 +225,12 @@ namespace
 
         void StartUp() override
         {
-            const auto device = GetMainServiceProvider()->GetService<fra::Device>();
+            const auto device =
+                GetMainServiceProvider()->GetService<fra::Device>();
             if (!fra::RendererAdvanced(*mRenderer)
                      .InsertFrameStage(
-                         "Volumetric",
+                         // After the volume compute, before lighting reads it.
+                         "Lighting",
                          skr::MakeArc<VolumetricProbeStage>(
                              *gVolumetricState, device)))
                 gVolumetricState->error = "Failed to insert probe stage";
@@ -244,6 +249,11 @@ namespace
                 return;
             }
 
+            // Every application sets the camera each frame. That also writes
+            // the frame's light header, which the volume compute reads.
+            mRenderer->UpdateCamera(
+                glm::vec3(0.0f, 0.0f, 5.0f), glm::vec3(0.0f),
+                glm::vec3(0.0f, 1.0f, 0.0f));
             mRenderer->BeginFrame();
             mScene.Upload(*mRenderer);
             mRenderer->EndFrame();
@@ -271,26 +281,26 @@ TEST(VolumetricFog, ConstantDensityMatchesExponentialTransmittance)
             skr::ApplicationBuilder()
                 .WithExtension<fra::FreyaExtension>(
                     [](fra::FreyaExtension freya) {
-                        freya.WithOptions([](fra::FreyaOptionsBuilder&
-                                                 options) {
-                            fra::VolumetricFogSettings settings;
-                            settings.density         = kDensity;
-                            settings.heightFalloff   = 0.0f;
-                            settings.baseHeight      = 0.0f;
-                            settings.maxDistance     = kMaxDistance;
-                            settings.anisotropy      = 0.0f;
-                            settings.sunStrength     = 0.0f;
-                            settings.ambientStrength = 1.0f;
-                            settings.ambientColor    = glm::vec3(1.0f);
+                        freya.WithOptions(
+                            [](fra::FreyaOptionsBuilder& options) {
+                                fra::VolumetricFogSettings settings;
+                                settings.density         = kDensity;
+                                settings.heightFalloff   = 0.0f;
+                                settings.baseHeight      = 0.0f;
+                                settings.maxDistance     = kMaxDistance;
+                                settings.anisotropy      = 0.0f;
+                                settings.sunStrength     = 0.0f;
+                                settings.ambientStrength = 1.0f;
+                                settings.ambientColor    = glm::vec3(1.0f);
 
-                            options.SetTitle("Freya volumetric fog")
-                                .SetWidth(256)
-                                .SetHeight(256)
-                                .SetVSync(false)
-                                .SetShaderRoot(FREYA_SHADER_ROOT)
-                                .SetVolumetricFogSettings(settings)
-                                .SetEnableVolumetricFog(true);
-                        });
+                                options.SetTitle("Freya volumetric fog")
+                                    .SetWidth(256)
+                                    .SetHeight(256)
+                                    .SetVSync(false)
+                                    .SetShaderRoot(FREYA_SHADER_ROOT)
+                                    .SetVolumetricFogSettings(settings)
+                                    .SetEnableVolumetricFog(true);
+                            });
                     })
                 .Build<VolumetricApp>();
         app->Run();
