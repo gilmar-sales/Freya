@@ -1743,11 +1743,20 @@ namespace FREYA_NAMESPACE
             mFreyaOptions->height = newH;
             mResizeEvent.reset();
 
-            if (newW != 0 && newH != 0)
+            // The event size was read when the event was pumped. It can be
+            // stale by now, e.g. the window was resized again before this
+            // frame began. The surface extent is the authoritative size, so
+            // rebuild only when the swapchain disagrees with it.
+            const auto surfaceExtent = mSurface->QueryExtent();
+            if (surfaceExtent.width != 0 && surfaceExtent.height != 0)
             {
+                mFreyaOptions->width  = surfaceExtent.width;
+                mFreyaOptions->height = surfaceExtent.height;
+
                 const auto cur =
                     mSwapChain ? mSwapChain->GetExtent() : vk::Extent2D {};
-                if (cur.width != newW || cur.height != newH)
+                if (cur.width != surfaceExtent.width ||
+                    cur.height != surfaceExtent.height)
                     RebuildSwapChain();
             }
         }

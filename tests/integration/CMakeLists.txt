@@ -29,6 +29,7 @@ add_executable(FreyaGpuTests
         Rendering/AutoExposureSpec.cpp
         Rendering/VolumetricFogSpec.cpp
         Rendering/GpuAnimCacheSpec.cpp
+        Support/HeadlessTests.cpp
         ${PROJECT_SOURCE_DIR}/Examples/Common/src/CullFrameDumpIo.cpp)
 
 target_compile_features(FreyaGpuTests PRIVATE cxx_std_26)

@@ -5,8 +5,23 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
 
+#include <cstdlib>
+#include <string_view>
+
 namespace FREYA_NAMESPACE
 {
+    namespace
+    {
+        // FREYA_HEADLESS=1 creates windows hidden: the Vulkan surface and
+        // swapchain still exist, but nothing is shown on screen. Unset or "0"
+        // keeps the normal visible window.
+        bool HeadlessRequested()
+        {
+            const char* value = std::getenv("FREYA_HEADLESS");
+            return value && *value && std::string_view(value) != "0";
+        }
+    } // namespace
+
     SdlPlatform::SdlPlatform(const skr::Arc<skr::Logger<SdlPlatform>>& logger) :
         mLogger(logger)
     {
@@ -43,6 +58,12 @@ namespace FREYA_NAMESPACE
         options.height = desc.height;
         SetFlag(options.windowFlags, WindowFlags::Fullscreen,
                 HasFlag(desc.windowFlags, WindowFlags::Fullscreen));
+
+        const bool headless = HeadlessRequested();
+        if (headless)
+        {
+            windowFlags |= SDL_WINDOW_HIDDEN;
+        }
 
         if (HasFlag(desc.windowFlags, WindowFlags::Fullscreen))
         {
@@ -86,9 +107,10 @@ namespace FREYA_NAMESPACE
         options.width  = static_cast<std::uint32_t>(width);
         options.height = static_cast<std::uint32_t>(height);
 
-        mLogger->LogTrace("Created native window {}x{} vsync={}", options.width,
-                          options.height,
-                          HasFlag(options.windowFlags, WindowFlags::VSync));
+        mLogger->LogTrace(
+            "Created native window {}x{} vsync={} hidden={}", options.width,
+            options.height, HasFlag(options.windowFlags, WindowFlags::VSync),
+            headless);
 
         return window;
     }
