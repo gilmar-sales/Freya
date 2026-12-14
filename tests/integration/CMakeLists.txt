@@ -28,6 +28,7 @@ add_executable(FreyaGpuTests
         Rendering/UpscalerSpec.cpp
         Rendering/AutoExposureSpec.cpp
         Rendering/VolumetricFogSpec.cpp
+        Rendering/SsrSpec.cpp
         Rendering/GpuAnimCacheSpec.cpp
         Rendering/BorderlessWindowSpec.cpp
         Support/HeadlessTests.cpp

@@ -271,6 +271,10 @@ namespace FREYA_NAMESPACE
             const VolumetricFogSettings& settings);
         FreyaOptionsBuilder& SetEnableVolumetricFog(bool enable);
 
+        /// Screen-space reflections. Use SetEnableSsr to turn them on.
+        FreyaOptionsBuilder& SetSsrSettings(const SsrSettings& settings);
+        FreyaOptionsBuilder& SetEnableSsr(bool enable);
+
         FreyaOptionsBuilder& SetEnableFxaa(bool enable);
 
         /// Lower = pick coarser mesh LODs sooner (screen diameter in px).

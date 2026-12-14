@@ -28,9 +28,8 @@ namespace FreyaExamples
 
         // Upscaler render scale presets, in fra::UpscalerQuality order.
         constexpr std::array<std::string_view, 7> kUpscaleQualityItems = {
-            "Native AA",     "Ultra Quality Plus", "Ultra Quality",
-            "Quality",       "Balanced",           "Performance",
-            "Ultra Performance"
+            "Native AA", "Ultra Quality Plus", "Ultra Quality",    "Quality",
+            "Balanced",  "Performance",        "Ultra Performance"
         };
 
         // Auto exposure combo, in index order (0 = off, 1 = on).
@@ -412,12 +411,20 @@ namespace FreyaExamples
 
                 int volumetric = renderer.IsVolumetricFogEnabled() ? 1 : 0;
                 ui.Label("Volumetric fog", 14.f);
-                if (ui.ComboBox(
-                        "dbg_volumetric_fog",
-                        std::span<const std::string_view>(kFogItems),
-                        &volumetric, { kContentW, 30.f }))
+                if (ui.ComboBox("dbg_volumetric_fog",
+                                std::span<const std::string_view>(kFogItems),
+                                &volumetric, { kContentW, 30.f }))
                 {
                     renderer.SetVolumetricFog(volumetric == 1);
+                }
+
+                int ssr = renderer.IsSsrEnabled() ? 1 : 0;
+                ui.Label("Screen-space reflections", 14.f);
+                if (ui.ComboBox("dbg_ssr",
+                                std::span<const std::string_view>(kFogItems),
+                                &ssr, { kContentW, 30.f }))
+                {
+                    renderer.SetSsr(ssr == 1);
                 }
 
                 int backend = 0;

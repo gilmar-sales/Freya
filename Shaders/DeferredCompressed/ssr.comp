@@ -1,0 +1,273 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+
+// Screen-space reflections (roadmap phase 3).
+//
+// One ray per pixel is marched in world space and projected onto the depth
+// buffer. Instead of adding the reflection on top of the lit scene, this pass
+// writes the change it implies to the specular IBL term that the lighting pass
+// already added:
+//
+//   delta = conf * (hitRadiance * specCoef * ao - iblSpecular)
+//
+// Everything is in exposed (RT3) units, so ssr_apply.frag can add delta to the
+// scene with additive blending. Pixels whose ray misses write zero and keep
+// the IBL reflection. Reads the lit scene (RT3) and never writes it, so no
+// feedback loop.
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+// ---- Set 0: the deferred lighting set (G-buffer, camera, IBL, SSAO) -------
+
+layout(set = 0, binding = 0) uniform sampler2D inDepth;
+layout(set = 0, binding = 1) uniform sampler2D inAlbedo;
+layout(set = 0, binding = 2) uniform sampler2D inNormal;
+layout(set = 0, binding = 3) uniform sampler2D inPbr;
+
+// Same layout as lighting_deferred.inc: keep the blocks in step.
+layout(set = 0, binding = 4) uniform CameraBuffer
+{
+    mat4 view;
+    mat4 projection;
+    vec4 ambientLight;
+    vec4 _pad0;
+    vec4 _pad1;
+    vec4 _pad2;
+    mat4 invViewProjection;
+}
+camera;
+
+layout(set = 0, binding = 5) uniform LightBuffer
+{
+    vec4  viewPosition;
+    vec4  cameraForward;
+    uint  lightCount;
+    uint  globalLightCount;
+    float iblIntensity;
+    float exposure;
+    vec4  fogParams;
+    vec4  fogColor;
+    uint  fogEnabled;
+    vec4  volumeParams;
+}
+lights;
+
+layout(set = 0, binding = 7) uniform sampler2D prefilterMap;
+layout(set = 0, binding = 8) uniform sampler2D brdfLUT;
+layout(set = 0, binding = 15) uniform sampler2D inSsao;
+
+// ---- Set 1: this pass's output and the lit scene -------------------------
+
+layout(set = 1, binding = 0, rgba16f) writeonly uniform image2D ssrOut;
+layout(set = 1, binding = 1) uniform sampler2D sceneColor;
+
+// Matches SsrPushConstants (src/Freya/Core/Lighting/SsrMath.hpp), 32 bytes.
+layout(push_constant) uniform SsrPush
+{
+    float maxRoughness;
+    float maxDistance;
+    float thickness;
+    float intensity;
+    uint  maxSteps;
+    uint  reverseZ;
+    uint  outWidth;
+    uint  outHeight;
+}
+push;
+
+#include "Include/gbuffer.inc"
+#include "Include/pbr_brdf.inc"
+#include "Include/ssr.inc"
+
+// Equirect UV of a direction. Same mapping as SampleSphericalMap in
+// pbr_ibl.inc, which this pass does not include (it needs the SH buffer).
+vec2 SsrSphericalUv(vec3 v)
+{
+    vec2 uv = vec2(atan(v.z, v.x), asin(clamp(v.y, -1.0, 1.0)));
+    uv *= vec2(0.15915494309, 0.31830988618);
+    return uv + 0.5;
+}
+
+// Refinement steps between the last miss and the first hit.
+const uint kSsrRefineSteps = 6u;
+
+vec3 ReconstructWorld(vec2 uv, float depth)
+{
+    vec4 clip  = vec4(uv * 2.0 - 1.0, depth, 1.0);
+    vec4 world = camera.invViewProjection * clip;
+    return world.xyz / world.w;
+}
+
+bool IsSkyDepth(float depth)
+{
+    return push.reverseZ != 0u ? (depth <= 1e-6) : (depth >= 0.999999);
+}
+
+// World point -> UV. False when the point is behind the camera or off screen.
+bool ProjectToUv(vec3 world, out vec2 uv)
+{
+    vec4 clip = camera.projection * camera.view * vec4(world, 1.0);
+    if (clip.w <= 1e-4)
+        return false;
+    uv = (clip.xy / clip.w) * 0.5 + 0.5;
+    return all(greaterThanEqual(uv, vec2(0.0))) &&
+           all(lessThanEqual(uv, vec2(1.0)));
+}
+
+// Distance from the eye to the point at this UV on the depth buffer. Returns
+// false for sky pixels, which a ray passes through.
+bool SurfaceDistanceAt(vec2 uv, vec3 eye, out float surfDist)
+{
+    float depth = texture(inDepth, uv).r;
+    if (IsSkyDepth(depth))
+        return false;
+    surfDist = length(ReconstructWorld(uv, depth) - eye);
+    return true;
+}
+
+// Marches the ray. Returns the UV of the hit, or a negative x when missed.
+// hitT receives the ray parameter of the hit.
+//
+// A candidate that fails the checks (too thick, or a surface facing the same
+// way as the ray, such as the reflecting floor itself right after the origin)
+// is not a hit: the march goes on, so an emitter further along is still found.
+vec2 MarchRay(vec3 origin, vec3 dir, vec3 eye, out float hitT)
+{
+    hitT = 0.0;
+    const float stepLen = push.maxDistance / float(push.maxSteps);
+    float       prevT   = 0.0;
+
+    for (uint i = 0u; i < push.maxSteps; ++i)
+    {
+        float t = float(i + 1u) * stepLen;
+        vec3  q = origin + dir * t;
+        vec2  quv;
+        if (!ProjectToUv(q, quv))
+            break; // left the screen or the frustum
+
+        float surfDist;
+        if (SurfaceDistanceAt(quv, eye, surfDist) &&
+            length(q - eye) > surfDist)
+        {
+            // The ray passed behind a surface between prevT and t: bisect.
+            float lo = prevT;
+            float hi = t;
+            for (uint k = 0u; k < kSsrRefineSteps; ++k)
+            {
+                float mid = 0.5 * (lo + hi);
+                vec2  muv;
+                float midSurf;
+                vec3  mq = origin + dir * mid;
+                if (!ProjectToUv(mq, muv) ||
+                    !SurfaceDistanceAt(muv, eye, midSurf))
+                {
+                    lo = mid;
+                    continue;
+                }
+                if (length(mq - eye) > midSurf)
+                    hi = mid;
+                else
+                    lo = mid;
+            }
+
+            vec3 hq = origin + dir * hi;
+            vec2 huv;
+            if (ProjectToUv(hq, huv) && SurfaceDistanceAt(huv, eye, surfDist))
+            {
+                // Within the thickness behind the surface, and the surface
+                // must face the ray.
+                float gap = length(hq - eye) - surfDist;
+                vec3  hitN = GBufferUnpackNormal(texture(inNormal, huv));
+                if (gap <= push.thickness && dot(hitN, dir) < 0.0)
+                {
+                    hitT = hi;
+                    return huv;
+                }
+            }
+        }
+        prevT = t;
+    }
+    return vec2(-1.0);
+}
+
+void main()
+{
+    ivec2 p    = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = ivec2(push.outWidth, push.outHeight);
+    if (p.x >= size.x || p.y >= size.y)
+        return;
+
+    vec2 uv = (vec2(p) + 0.5) / vec2(size);
+    vec4 result = vec4(0.0);
+
+    float depth = texture(inDepth, uv).r;
+    if (!IsSkyDepth(depth))
+    {
+        vec4 normalSample = texture(inNormal, uv);
+        uint flags        = GBufferUnpackFlags(normalSample);
+        uint variant      = GBufferUnpackVariant(normalSample);
+        // Unlit and cel pixels take no IBL reflection to replace.
+        if (flags != kGBufferFlagUnlit && variant != kGBufferVariantCel)
+        {
+            vec2 pbrSample = texture(inPbr, uv).rg;
+            vec3 albedo    = texture(inAlbedo, uv).rgb;
+            float roughness =
+                max(GBufferUnpackRoughness(normalSample), kMinRoughness);
+            float metalness = GBufferUnpackMetalness(pbrSample);
+            float clearcoat = (variant == kGBufferVariantCoat)
+                                  ? GBufferUnpackClearcoat(pbrSample)
+                                  : 0.0;
+            float ssao = texture(inSsao, uv).r;
+            // Same AO rule as lighting_deferred.inc.
+            float ao = (clearcoat > 1e-3)
+                           ? ssao
+                           : min(GBufferUnpackAo(pbrSample), ssao);
+
+            vec3 N   = GBufferUnpackNormal(normalSample);
+            vec3 eye = lights.viewPosition.xyz;
+            vec3 P   = ReconstructWorld(uv, depth);
+            vec3 V   = normalize(eye - P);
+            vec3 R   = reflect(-V, N);
+
+            float NdotV = max(dot(N, V), 0.0);
+            vec3  F0    = mix(kDielectricF0, albedo, metalness);
+            vec3  F     = fresnelSchlickRoughness(NdotV, F0, roughness);
+            vec2  brdf  = texture(brdfLUT, vec2(NdotV, roughness)).rg;
+            vec3  specCoef = F * brdf.x + brdf.y;
+
+            vec3  Fc = fresnelSchlick(NdotV, kDielectricF0);
+            float coatAtten =
+                (clearcoat < 1e-3)
+                    ? 1.0
+                    : (1.0 - clearcoat * max(Fc.r, max(Fc.g, Fc.b)));
+
+            // The IBL specular exactly as lighting_deferred.inc adds it, in
+            // exposed units: this is what the reflection replaces.
+            float maxLod = float(textureQueryLevels(prefilterMap) - 1);
+            vec3  prefiltered =
+                textureLod(prefilterMap, SsrSphericalUv(R),
+                           roughness * maxLod)
+                    .rgb;
+            vec3 iblSpecular = prefiltered * specCoef * coatAtten *
+                               lights.iblIntensity * ao * lights.exposure;
+
+            float hitT;
+            vec2  hitUv = MarchRay(P, R, eye, hitT);
+            if (hitUv.x >= 0.0)
+            {
+                // Same product as SsrConfidence in SsrMath.hpp.
+                float conf = SsrEdgeFade(hitUv) *
+                             SsrRoughnessFade(roughness, push.maxRoughness) *
+                             SsrDistanceFade(hitT, push.maxDistance) *
+                             push.intensity;
+                conf = clamp(conf, 0.0, 1.0);
+
+                vec3 hitRadiance = textureLod(sceneColor, hitUv, 0.0).rgb;
+                vec3 hitSpec = hitRadiance * specCoef * coatAtten * ao;
+                result = vec4(conf * (hitSpec - iblSpecular), conf);
+            }
+        }
+    }
+
+    imageStore(ssrOut, p, result);
+}

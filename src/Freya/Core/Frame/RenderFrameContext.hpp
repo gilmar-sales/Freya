@@ -14,6 +14,7 @@
 #include "Freya/Core/Passes/PickPass.hpp"
 #include "Freya/Core/Passes/ShadowPass.hpp"
 #include "Freya/Core/Passes/SsaoPass.hpp"
+#include "Freya/Core/Passes/SsrPass.hpp"
 #include "Freya/Core/Passes/TranslucentPass.hpp"
 #include "Freya/Core/Passes/VolumetricPass.hpp"
 #include "Freya/Core/StageContext.hpp"
@@ -70,10 +71,12 @@ namespace FREYA_NAMESPACE
         skr::Arc<AutoExposurePass>*       autoExposure = nullptr;
         /// Froxel volumetric fog; always built, runs only while enabled.
         skr::Arc<VolumetricPass>* volumetric = nullptr;
-        skr::Arc<BloomPass>*              bloom        = nullptr;
-        skr::Arc<CompositePass>*          composite    = nullptr;
-        skr::Arc<MotionBlurPass>*         motionBlur   = nullptr;
-        skr::Arc<IUpscaler>*              upscaler     = nullptr;
+        /// Screen-space reflections; always built, runs only while enabled.
+        skr::Arc<SsrPass>*        ssr        = nullptr;
+        skr::Arc<BloomPass>*      bloom      = nullptr;
+        skr::Arc<CompositePass>*  composite  = nullptr;
+        skr::Arc<MotionBlurPass>* motionBlur = nullptr;
+        skr::Arc<IUpscaler>*      upscaler   = nullptr;
         /// Sharpens the upscaler output; null when no upscaler is active.
         skr::Arc<SharpenPass>* sharpen = nullptr;
         /// Foremost-surface velocity for the upscaler; null without upscaler.

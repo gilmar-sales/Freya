@@ -9,6 +9,7 @@
 #include <FreyaExamples/GpuTimingCapture.hpp>
 #include <FreyaExamples/GroundMesh.hpp>
 #include <FreyaExamples/ShaderHotReload.hpp>
+#include <FreyaExamples/Ssr.hpp>
 
 #include <cmath>
 #include <cstdint>
@@ -717,6 +718,7 @@ int main(int, const char**)
             FreyaExamples::ConfigureShaderHotReload(freyaOptions);
             FreyaExamples::ConfigureAutoExposure(freyaOptions);
             FreyaExamples::ConfigureFog(freyaOptions);
+            FreyaExamples::ConfigureSsr(freyaOptions);
         },
         [](skr::LoggingExtension& l) {
             FreyaExamples::ConfigureLogging(l, "IndustrialPipeLamp.log");

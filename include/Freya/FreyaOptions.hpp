@@ -188,7 +188,11 @@ namespace FREYA_NAMESPACE
         /// Froxel volumetric fog: a 3D grid of in-scattering and transmittance
         /// that adds light shafts from the sun (shadowed by the virtual shadow
         /// maps). Tune with VolumetricFogSettings. Off by default.
-        VolumetricFog = 1024u
+        VolumetricFog = 1024u,
+        /// Screen-space reflections replacing the IBL specular where a ray
+        /// hits visible geometry (tune with SsrSettings). Off by default; with
+        /// it off the output is unchanged.
+        Ssr = 2048u
     };
 
     /**
@@ -266,6 +270,29 @@ namespace FREYA_NAMESPACE
     };
 
     /**
+     * @brief Screen-space reflections (RenderFlags::Ssr).
+     *
+     * Rays are marched on the depth buffer. A hit replaces the IBL specular of
+     * the pixel, which stays where the ray misses. Rougher surfaces fade out
+     * towards maxRoughness, where the IBL alone is used.
+     */
+    struct SsrSettings
+    {
+        /// Surfaces rougher than this keep the IBL reflection only.
+        float maxRoughness = 0.4f;
+        /// World-space length of the ray. Hits beyond it are not found.
+        float maxDistance = 40.0f;
+        /// Depth samples along the ray. More steps find thinner geometry.
+        std::uint32_t maxSteps = 48;
+        /// How far behind a surface, in world units, a hit still counts.
+        float thickness = 0.5f;
+        /// Multiplier on the reflection strength (1 = physical).
+        float intensity = 1.0f;
+        /// Trace at half the render resolution and bilinearly upsample.
+        bool halfRes = true;
+    };
+
+    /**
      * @brief Global configuration options for Freya engine.
      */
     struct FreyaOptions
@@ -299,6 +326,9 @@ namespace FREYA_NAMESPACE
 
         /// Froxel volumetric fog parameters (RenderFlags::VolumetricFog).
         VolumetricFogSettings volumetricFog;
+
+        /// Screen-space reflection parameters (RenderFlags::Ssr).
+        SsrSettings ssr;
 
         std::string environmentMapPath =
             "./Resources/Environments/studio_small_09_4k.hdr";

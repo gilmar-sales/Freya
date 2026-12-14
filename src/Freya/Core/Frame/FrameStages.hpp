@@ -124,10 +124,18 @@ namespace FREYA_NAMESPACE
     class VolumetricFrameStage : public IFrameStage
     {
       public:
-        [[nodiscard]] const char* Name() const override
-        {
-            return "Volumetric";
-        }
+        [[nodiscard]] const char* Name() const override { return "Volumetric"; }
+        void Rebuild(StageContext& ctx, skr::ServiceProvider& sp) override;
+        void Execute(StageContext& ctx) override;
+    };
+
+    /// Screen-space reflections. Runs right after the lighting pass, which
+    /// leaves the lit scene that the trace reads, and before motion blur and
+    /// the translucent pass.
+    class SsrFrameStage : public IFrameStage
+    {
+      public:
+        [[nodiscard]] const char* Name() const override { return "Ssr"; }
         void Rebuild(StageContext& ctx, skr::ServiceProvider& sp) override;
         void Execute(StageContext& ctx) override;
     };

@@ -13,6 +13,7 @@
 #include "Freya/Builders/MotionBlurPassBuilder.hpp"
 #include "Freya/Builders/SharpenPassBuilder.hpp"
 #include "Freya/Builders/SsaoPassBuilder.hpp"
+#include "Freya/Builders/SsrPassBuilder.hpp"
 #include "Freya/Builders/TranslucentPassBuilder.hpp"
 #include "Freya/Builders/UiPassBuilder.hpp"
 #include "Freya/Builders/VelocityDilatePassBuilder.hpp"
@@ -322,9 +323,9 @@ namespace FREYA_NAMESPACE
             !*ctx.deferred || !ctx.commandPool || !ctx.lights || !*ctx.lights)
             return;
 
-        auto&      pass    = *ctx.volumetric;
-        const bool enabled = HasFlag(ctx.options->renderFlags,
-                                     RenderFlags::VolumetricFog);
+        auto&      pass = *ctx.volumetric;
+        const bool enabled =
+            HasFlag(ctx.options->renderFlags, RenderFlags::VolumetricFog);
 
         // The compute binds the lighting set outside the lighting pass, so
         // every write to it happens first: SSAO / mask inputs, then the volume
@@ -343,7 +344,7 @@ namespace FREYA_NAMESPACE
                                  pass->GetOutputView(ctx.frameIndex),
                                  pass->GetSampler());
 
-        const auto settings = (*ctx.lights)->GetVolumetricFogSettings();
+        const auto       settings = (*ctx.lights)->GetVolumetricFogSettings();
         VolumetricParams params;
         params.enabled         = enabled;
         params.farZ            = settings.maxDistance;
@@ -380,6 +381,59 @@ namespace FREYA_NAMESPACE
         (*ctx.deferred)
             ->DrawLighting(ctx.commandPool, ctx.frameIndex, lightingDebug);
         (*ctx.deferred)->EndLighting(ctx.commandPool);
+    }
+
+    void SsrFrameStage::Rebuild(StageContext&         stageCtx,
+                                skr::ServiceProvider& sp)
+    {
+        auto& ctx = AsRenderFrameContext(stageCtx);
+        if (!ctx.ssr || !ctx.deferred || !*ctx.deferred)
+            return;
+        ctx.ssr->reset();
+
+        // Always built, so RenderFlags::Ssr can be switched at runtime
+        // (Renderer::SetSsr). Off costs one trace image per frame slot.
+        std::vector<skr::Arc<Image>> sceneImages;
+        sceneImages.reserve(ctx.options->frameCount);
+        for (std::uint32_t i = 0; i < ctx.options->frameCount; ++i)
+            sceneImages.push_back((*ctx.deferred)->GetSceneColorImage(i));
+
+        *ctx.ssr = sp.GetService<SsrPassBuilder>()->Build(
+            (*ctx.deferred)->GetLightingSetLayout(), sceneImages,
+            ctx.VkExtent());
+    }
+
+    void SsrFrameStage::Execute(StageContext& stageCtx)
+    {
+        auto& ctx = AsRenderFrameContext(stageCtx);
+        if (!ctx.ssr || !*ctx.ssr || !ctx.deferred || !*ctx.deferred ||
+            !ctx.commandPool)
+            return;
+        if (!HasFlag(ctx.options->renderFlags, RenderFlags::Ssr))
+            return;
+
+        // The trace reads the same lighting set as the lighting pass, so its
+        // SSAO and mask inputs are bound before the trace records.
+        skr::Arc<Image> ssaoImage;
+        skr::Arc<Image> shadowMaskImage;
+        if (ResolveLightingInputs(ctx, ssaoImage, shadowMaskImage))
+            (*ctx.deferred)
+                ->PrepareLightingSet(ssaoImage, shadowMaskImage,
+                                     ctx.frameIndex);
+
+        const auto&      settings = ctx.options->ssr;
+        SsrPushConstants params;
+        params.maxRoughness = std::clamp(settings.maxRoughness, 0.0f, 1.0f);
+        params.maxDistance  = std::max(settings.maxDistance, 0.01f);
+        params.thickness    = std::max(settings.thickness, 0.0f);
+        params.intensity    = std::max(settings.intensity, 0.0f);
+        params.maxSteps     = std::max(settings.maxSteps, 1u);
+        params.reverseZ =
+            HasFlag(ctx.options->renderFlags, RenderFlags::ReverseZ) ? 1u : 0u;
+
+        (*ctx.ssr)->Execute(ctx.commandPool, ctx.frameIndex,
+                            (*ctx.deferred)->GetLightingSet(ctx.frameIndex),
+                            params);
     }
 
     void MotionBlurFrameStage::Rebuild(StageContext&         stageCtx,
@@ -605,9 +659,9 @@ namespace FREYA_NAMESPACE
         upscaled.reserve(ctx.options->frameCount);
         for (std::uint32_t frame = 0; frame < ctx.options->frameCount; ++frame)
             upscaled.push_back((*ctx.upscaler)->GetOutputImage(frame));
-        *ctx.sharpen = SharpenPassBuilder(device, ctx.options->shaderRoot, sp)
-                           .Build(upscaled, ctx.outputExtent,
-                                  ctx.options->frameCount);
+        *ctx.sharpen =
+            SharpenPassBuilder(device, ctx.options->shaderRoot, sp)
+                .Build(upscaled, ctx.outputExtent, ctx.options->frameCount);
     }
 
     void UpscaleFrameStage::Execute(StageContext& stageCtx)
@@ -632,9 +686,9 @@ namespace FREYA_NAMESPACE
             return;
 
         UpscaleFrameInputs inputs;
-        inputs.sceneColor   = sceneColor;
-        inputs.depth        = deferred->GetDepthImage(ctx.frameIndex);
-        inputs.velocity     = deferred->GetVelocityImage(ctx.frameIndex);
+        inputs.sceneColor = sceneColor;
+        inputs.depth      = deferred->GetDepthImage(ctx.frameIndex);
+        inputs.velocity   = deferred->GetVelocityImage(ctx.frameIndex);
         if (ctx.translucent && *ctx.translucent)
         {
             inputs.reactiveMask =
@@ -695,8 +749,9 @@ namespace FREYA_NAMESPACE
         }
         (*ctx.upscaler)->Execute(commandBuffer, inputs);
         if (ctx.sharpen && *ctx.sharpen)
-            (*ctx.sharpen)->Execute(commandBuffer, inputs.frameIndex,
-                                    ctx.options->sharpness);
+            (*ctx.sharpen)
+                ->Execute(commandBuffer, inputs.frameIndex,
+                          ctx.options->sharpness);
     }
 
     namespace

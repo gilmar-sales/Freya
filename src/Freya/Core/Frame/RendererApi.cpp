@@ -176,6 +176,16 @@ namespace FREYA_NAMESPACE
                        RenderFlags::VolumetricFog);
     }
 
+    void Renderer::SetSsr(const bool enabled)
+    {
+        SetFlag(mImpl->mFreyaOptions->renderFlags, RenderFlags::Ssr, enabled);
+    }
+
+    bool Renderer::IsSsrEnabled() const
+    {
+        return HasFlag(mImpl->mFreyaOptions->renderFlags, RenderFlags::Ssr);
+    }
+
     void Renderer::SetUpscaler(const UpscalerKind kind)
     {
         mImpl->SetUpscaler(kind);

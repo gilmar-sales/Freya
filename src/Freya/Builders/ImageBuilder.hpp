@@ -24,8 +24,10 @@ namespace FREYA_NAMESPACE
         GBufferVelocity,   ///< Screen-space motion vectors (RG16F)
         HiZDepth,          ///< Hi-Z depth pyramid (R32F storage + sampled)
         Ssao,              ///< SSAO buffer (R8 storage + sampled)
-        UpscaleOutput,     ///< Temporal upscaler output (RGBA16F storage + sampled)
-        UpscaleMotion      ///< Dilated motion vectors for the upscaler (RG16F storage + sampled)
+        Ssr,               ///< SSR delta (RGBA16F storage + sampled)
+        UpscaleOutput, ///< Temporal upscaler output (RGBA16F storage + sampled)
+        UpscaleMotion  ///< Dilated motion vectors for the upscaler (RG16F
+                       ///< storage + sampled)
     };
 
     /**

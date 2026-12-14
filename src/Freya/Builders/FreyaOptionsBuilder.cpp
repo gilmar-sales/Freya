@@ -410,6 +410,19 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
+    FreyaOptionsBuilder& FreyaOptionsBuilder::SetSsrSettings(
+        const SsrSettings& settings)
+    {
+        mFreyaOptions->ssr = settings;
+        return *this;
+    }
+
+    FreyaOptionsBuilder& FreyaOptionsBuilder::SetEnableSsr(bool enable)
+    {
+        SetFlag(mFreyaOptions->renderFlags, RenderFlags::Ssr, enable);
+        return *this;
+    }
+
     FreyaOptionsBuilder& FreyaOptionsBuilder::SetEnableFxaa(bool enable)
     {
         SetFlag(mFreyaOptions->renderFlags, RenderFlags::Fxaa, enable);

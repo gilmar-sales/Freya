@@ -107,6 +107,12 @@ namespace FREYA_NAMESPACE
         void               SetVolumetricFog(bool enabled);
         [[nodiscard]] bool IsVolumetricFogEnabled() const;
 
+        /// Turns screen-space reflections on or off at runtime (RenderFlags::
+        /// Ssr). Takes effect the next frame. Tune with FreyaOptions::ssr
+        /// before the renderer is created.
+        void               SetSsr(bool enabled);
+        [[nodiscard]] bool IsSsrEnabled() const;
+
         /// Switches the temporal upscaler. Rebuilds the scene resources.
         /// UpscalerKind::Fsr3 without the FSR runtime renders without
         /// upscaling.

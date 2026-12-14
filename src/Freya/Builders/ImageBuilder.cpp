@@ -92,6 +92,7 @@ namespace FREYA_NAMESPACE
                                    vk::ImageUsageFlagBits::eTransferDst);
                 break;
             case ImageUsage::Ssao:
+            case ImageUsage::Ssr:
             case ImageUsage::UpscaleOutput:
             case ImageUsage::UpscaleMotion:
                 imageInfo.setUsage(vk::ImageUsageFlagBits::eStorage |
@@ -430,6 +431,7 @@ namespace FREYA_NAMESPACE
             case ImageUsage::GBufferVelocity:
             case ImageUsage::HiZDepth:
             case ImageUsage::Ssao:
+            case ImageUsage::Ssr:
             case ImageUsage::UpscaleOutput:
             case ImageUsage::UpscaleMotion:
                 aspect = vk::ImageAspectFlagBits::eColor;
@@ -509,6 +511,10 @@ namespace FREYA_NAMESPACE
                 break;
             case ImageUsage::Ssao:
                 mFormat = vk::Format::eR8Unorm;
+                break;
+            case ImageUsage::Ssr:
+                // Storage-writable HDR delta; B10G11R11 has no storage.
+                mFormat = vk::Format::eR16G16B16A16Sfloat;
                 break;
             case ImageUsage::UpscaleOutput:
                 // Storage-writable: B10G11R11 has no guaranteed storage.
