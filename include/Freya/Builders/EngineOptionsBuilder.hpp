@@ -23,7 +23,7 @@ namespace FREYA_NAMESPACE
      * CreateWindow takes a plain WindowOptionsBuilder, so engine settings
      * cannot be changed per window.
      */
-    class EngineOptionsBuilder : public WindowOptionsBuilder, skr::enable_arc_from_this<EngineOptionsBuilder>
+    class EngineOptionsBuilder : public WindowOptionsBuilder
     {
       public:
         EngineOptionsBuilder();

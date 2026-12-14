@@ -51,8 +51,8 @@ namespace FREYA_NAMESPACE
     skr::Arc<EngineOptions> EngineOptionsBuilder::Build()
     {
         mEngineOptions->windowDefaultConfigure =
-            [options = this->mWindowOptions](WindowOptionsBuilder& builder) {
-                *(builder.mWindowOptions) = *(options);
+            [options = GetWindowOptions()](WindowOptionsBuilder& builder) {
+                *builder.Build() = *options;
             };
         return mEngineOptions;
     }

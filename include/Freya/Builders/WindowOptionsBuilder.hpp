@@ -125,7 +125,7 @@ namespace FREYA_NAMESPACE
          * exposure targets.
          */
         WindowOptionsBuilder& SetAutoExposureSpeeds(float speedUp,
-                                                   float speedDown);
+                                                    float speedDown);
 
         /**
          * @brief Sets the extra EV added to the metered exposure.
@@ -136,7 +136,7 @@ namespace FREYA_NAMESPACE
         WindowOptionsBuilder& SetFogSettings(const FogSettings& fog);
 
         WindowOptionsBuilder& SetAmbient(const glm::vec3& color,
-                                        float            intensity);
+                                         float            intensity);
 
         WindowOptionsBuilder& SetEnvironmentMapPath(const std::string& path);
 
@@ -262,9 +262,15 @@ namespace FREYA_NAMESPACE
          */
         skr::Arc<WindowOptions> Build();
 
+      protected:
+        const skr::Arc<WindowOptions>& GetWindowOptions() const
+        {
+            return mWindowOptions;
+        }
+
       private:
-        friend class EngineOptionsBuilder;
-        skr::Arc<WindowOptions>mWindowOptions; ///< WindowOptions instance being built
+        skr::Arc<WindowOptions>
+            mWindowOptions; ///< WindowOptions instance being built
     };
 
 } // namespace FREYA_NAMESPACE

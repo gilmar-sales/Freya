@@ -80,7 +80,8 @@ namespace FREYA_NAMESPACE
                     // scoped WindowOptions of whichever window resolved it.
                     const auto engine =
                         serviceProvider.GetService<EngineOptions>();
-                    std::vector<std::byte> cacheBlob = engine->pipelineCacheData;
+                    std::vector<std::byte> cacheBlob =
+                        engine->pipelineCacheData;
                     if (cacheBlob.empty() && !engine->pipelineCachePath.empty())
                     {
                         std::ifstream           file(engine->pipelineCachePath,
@@ -185,12 +186,14 @@ namespace FREYA_NAMESPACE
 
         services.AddSingleton<EngineOptions>(
             [engineOptions](skr::ServiceProvider&) { return engineOptions; });
-        services.AddTransient<WindowOptionsBuilder>([](skr::ServiceProvider& serviceProvider) {
-            auto builder = skr::MakeArc<WindowOptionsBuilder>();
-            const auto engineOptions = serviceProvider.GetService<EngineOptions>();
-            engineOptions->windowDefaultConfigure(*builder);
-            return builder;
-        });
+        services.AddTransient<WindowOptionsBuilder>(
+            [](skr::ServiceProvider& serviceProvider) {
+                auto       builder = skr::MakeArc<WindowOptionsBuilder>();
+                const auto engine = serviceProvider.GetService<EngineOptions>();
+                if (engine->windowDefaultConfigure)
+                    engine->windowDefaultConfigure(*builder);
+                return builder;
+            });
         services.AddScoped<WindowOptions>(
             [](skr::ServiceProvider& serviceProvider) {
                 const auto builder =
@@ -239,7 +242,6 @@ namespace FREYA_NAMESPACE
         services.AddTransient<PickPassBuilder>();
         services.AddTransient<IndirectDrawSystemBuilder>();
 
-        // Instance reads the process-wide template — never scoped WindowOptions.
         services.AddSingleton<Instance>(
             [baseOptions](skr::ServiceProvider& serviceProvider) {
                 auto instanceBuilder =
