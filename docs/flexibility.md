@@ -375,7 +375,7 @@ Not in this release (documented for planning):
   stage); volumetric (froxel) fog is not in yet, and screen-space reflections
   ([SSR](ssr.md)) are not fogged
 - SSR: linear screen-space march, not hierarchical Hi-Z; no temporal denoise
-  or glossy cone blur; no debug view for the raw reflection (`SsrRaw`)
+  or glossy cone blur
 - SSR performance is not measured: no timestamp query helper exists yet
 
 WBOIT translucency supports physical glass: `transmission` / `ior` on

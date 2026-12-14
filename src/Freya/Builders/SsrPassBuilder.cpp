@@ -307,6 +307,35 @@ namespace FREYA_NAMESPACE
                         .setRenderPass(applyRenderPass)
                         .setSubpass(0))
                 .value;
+        // Raw view: the same shader with blending off, so the reflection term
+        // replaces the scene (DeferredCompressed debug view SsrRaw).
+        auto replace =
+            vk::PipelineColorBlendAttachmentState()
+                .setBlendEnable(false)
+                .setColorWriteMask(vk::ColorComponentFlagBits::eR |
+                                   vk::ColorComponentFlagBits::eG |
+                                   vk::ColorComponentFlagBits::eB |
+                                   vk::ColorComponentFlagBits::eA);
+        auto replaceState =
+            vk::PipelineColorBlendStateCreateInfo().setAttachments(replace);
+        auto applyRawPipeline =
+            vkDevice
+                .createGraphicsPipeline(
+                    mDevice->GetPipelineCache(),
+                    vk::GraphicsPipelineCreateInfo()
+                        .setStages(applyStages)
+                        .setPVertexInputState(&emptyVertexInput)
+                        .setPInputAssemblyState(&inputAssembly)
+                        .setPViewportState(&viewportState)
+                        .setPRasterizationState(&rasterizer)
+                        .setPMultisampleState(&multisample)
+                        .setPDepthStencilState(&noDepth)
+                        .setPColorBlendState(&replaceState)
+                        .setPDynamicState(&dynamicState)
+                        .setLayout(applyLayout)
+                        .setRenderPass(applyRenderPass)
+                        .setSubpass(0))
+                .value;
         vkDevice.destroyShaderModule(applyVert->Get());
         vkDevice.destroyShaderModule(applyFrag->Get());
 
@@ -327,6 +356,7 @@ namespace FREYA_NAMESPACE
         resources.traceCompute      = tracePipeline;
         resources.traceLayout       = traceLayout;
         resources.applyPipeline     = applyPipeline;
+        resources.applyRawPipeline  = applyRawPipeline;
         resources.applyLayout       = applyLayout;
         resources.applyRenderPass   = applyRenderPass;
         resources.traceSetLayout    = traceSetLayout;

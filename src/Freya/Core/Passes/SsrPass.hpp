@@ -19,6 +19,8 @@ namespace FREYA_NAMESPACE
         vk::Pipeline       traceCompute {};
         vk::PipelineLayout traceLayout {};
         vk::Pipeline       applyPipeline {};
+        /// Same shader with blending off: replaces the scene (SsrRaw view).
+        vk::Pipeline       applyRawPipeline {};
         vk::PipelineLayout applyLayout {};
         vk::RenderPass     applyRenderPass {};
 
@@ -67,11 +69,12 @@ namespace FREYA_NAMESPACE
          *        G-buffer, camera, IBL and SSAO. Must be prepared already.
          * @param params Settings. outWidth and outHeight are set here from the
          *        trace extent.
+         * @param rawView Replace the scene with the reflection term instead of
+         *        adding it (DeferredDebugView::SsrRaw).
          */
         void Execute(const skr::Arc<CommandPool>& commandPool,
-                     std::uint32_t                frameIndex,
-                     vk::DescriptorSet            lightingSet,
-                     SsrPushConstants             params);
+                     std::uint32_t frameIndex, vk::DescriptorSet lightingSet,
+                     SsrPushConstants params, bool rawView = false);
 
         [[nodiscard]] vk::Extent2D GetTraceExtent() const
         {

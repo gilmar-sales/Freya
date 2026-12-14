@@ -13,12 +13,14 @@ namespace FREYA_NAMESPACE
     bool DebugViewNeedsShadowData(DeferredDebugView view)
     {
         return view == DeferredDebugView::None ||
+               view == DeferredDebugView::SsrRaw ||
                view == DeferredDebugView::Shadows;
     }
 
     bool DebugViewNeedsSsao(DeferredDebugView view)
     {
         return view == DeferredDebugView::None ||
+               view == DeferredDebugView::SsrRaw ||
                view == DeferredDebugView::SsaoBlurred ||
                view == DeferredDebugView::SsaoRaw;
     }

@@ -409,7 +409,9 @@ namespace FREYA_NAMESPACE
         if (!ctx.ssr || !*ctx.ssr || !ctx.deferred || !*ctx.deferred ||
             !ctx.commandPool)
             return;
-        if (!HasFlag(ctx.options->renderFlags, RenderFlags::Ssr))
+        const bool rawView =
+            ctx.options->deferredDebugView == DeferredDebugView::SsrRaw;
+        if (!rawView && !HasFlag(ctx.options->renderFlags, RenderFlags::Ssr))
             return;
 
         // The trace reads the same lighting set as the lighting pass, so its
@@ -433,7 +435,7 @@ namespace FREYA_NAMESPACE
 
         (*ctx.ssr)->Execute(ctx.commandPool, ctx.frameIndex,
                             (*ctx.deferred)->GetLightingSet(ctx.frameIndex),
-                            params);
+                            params, rawView);
     }
 
     void MotionBlurFrameStage::Rebuild(StageContext&         stageCtx,

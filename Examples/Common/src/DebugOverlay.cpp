@@ -40,11 +40,11 @@ namespace FreyaExamples
         // Fog combo, same index order as kAutoExposureItems.
         constexpr std::array<std::string_view, 2> kFogItems = { "Off", "On" };
 
-        constexpr std::array<std::string_view, 13> kDebugViews = {
+        constexpr std::array<std::string_view, 14> kDebugViews = {
             "Lit",       "Albedo",       "Normal",      "Depth",
             "Roughness", "Metalness",    "Material AO", "Material ID",
             "Velocity",  "SSAO Blurred", "SSAO Raw",    "Shadows",
-            "Emissive"
+            "Emissive",  "SSR Raw"
         };
 
         // Window content metrics (logical px; the overlay UI runs at the

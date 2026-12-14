@@ -442,7 +442,9 @@ namespace FREYA_NAMESPACE
         const std::uint32_t      frameIndex) const
     {
         const auto debugView = mFreyaOptions->deferredDebugView;
-        if (debugView == DeferredDebugView::None)
+        // SsrRaw keeps the emissive term: the SSR trace reads the lit scene.
+        if (debugView == DeferredDebugView::None ||
+            debugView == DeferredDebugView::SsrRaw)
             return;
 
         const auto& slot  = Slot(frameIndex);

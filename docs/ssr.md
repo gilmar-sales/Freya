@@ -53,6 +53,15 @@ and `intensity`, clamped to `[0, 1]`. The same fades are implemented on the
 CPU in `src/Freya/Core/Lighting/SsrMath.hpp` and covered by
 `tests/unit/Rendering/SsrMathSpec.cpp`.
 
+## Debug view
+
+`DeferredDebugView::SsrRaw` (overlay: "SSR Raw") shows the reflection term
+alone. The lit scene is still rendered and traced, then the apply pass replaces
+it with the SSR output, so everything except reflections is black. The pass
+runs for this view even with `RenderFlags::Ssr` off. Negative parts of the
+change to the IBL specular clamp to black, so the view shows what SSR adds on
+top of IBL.
+
 ## Limits
 
 - The march is linear in screen space. The roadmap's hierarchical Hi-Z trace

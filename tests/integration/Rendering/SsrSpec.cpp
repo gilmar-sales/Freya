@@ -357,7 +357,9 @@ namespace
     };
 
     /// Runs the scene once with SSR on or off and returns what the probe saw.
-    SsrProbeState RunScene(const bool ssr)
+    SsrProbeState RunScene(
+        const bool                   ssr,
+        const fra::DeferredDebugView view = fra::DeferredDebugView::None)
     {
         SsrProbeState state;
         gSsrState = &state;
@@ -366,9 +368,9 @@ namespace
             const auto app =
                 skr::ApplicationBuilder()
                     .WithExtension<fra::FreyaExtension>(
-                        [ssr](fra::FreyaExtension freya) {
+                        [ssr, view](fra::FreyaExtension freya) {
                             freya.WithOptions(
-                                [ssr](fra::FreyaOptionsBuilder& options) {
+                                [ssr, view](fra::FreyaOptionsBuilder& options) {
                                     options.SetTitle("Freya SSR")
                                         .SetWidth(kSize)
                                         .SetHeight(kSize)
@@ -381,7 +383,8 @@ namespace
                                         // black unless SSR adds the emitter.
                                         .SetIblIntensity(0.0f)
                                         .SetAmbient(glm::vec3(0.0f), 0.0f)
-                                        .SetEnableSsr(ssr);
+                                        .SetEnableSsr(ssr)
+                                        .SetDeferredDebugView(view);
                                 });
                         })
                     .Build<SsrApp>();
@@ -413,4 +416,18 @@ TEST(Ssr, MirrorFloorReflectsEmitterOnlyWhenEnabled)
     EXPECT_LT(off.floorMax, 0.05f) << "floor is lit without SSR";
     EXPECT_GT(on.floorMax, 2.0f) << "emitter is not reflected";
     EXPECT_GT(on.floorBright, 20u);
+}
+
+// The SsrRaw view keeps the reflection and removes everything else: the floor
+// shows the emitter, while the emitter itself and the sky stay black. The
+// SSR pass runs for this view even with RenderFlags::Ssr off.
+TEST(Ssr, RawViewShowsOnlyTheReflection)
+{
+    const auto raw = RunScene(false, fra::DeferredDebugView::SsrRaw);
+
+    ASSERT_TRUE(raw.error.empty()) << raw.error;
+    ASSERT_TRUE(raw.captured);
+
+    EXPECT_GT(raw.floorMax, 2.0f) << "reflection missing in the raw view";
+    EXPECT_LT(raw.topMax, 0.05f) << "scene leaks into the raw view";
 }

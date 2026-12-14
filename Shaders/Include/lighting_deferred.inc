@@ -228,7 +228,9 @@ void main()
     bool  sky      = reverseZ ? (depth <= 1e-6) : (depth >= 0.999999);
 
     // DeferredDebugView — LDR output, composite skips ACES.
-    if (push.debugMode != 0u)
+    // SsrRaw (13) takes the lit path: the SSR pass reads the lit scene and then
+    // replaces it with the reflection term.
+    if (push.debugMode != 0u && push.debugMode != 13u)
     {
         if (sky && push.debugMode != 3u)
         {

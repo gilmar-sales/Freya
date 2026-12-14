@@ -59,6 +59,7 @@ namespace FREYA_NAMESPACE
         vkDevice.destroyPipeline(mResources.traceCompute);
         vkDevice.destroyPipelineLayout(mResources.traceLayout);
         vkDevice.destroyPipeline(mResources.applyPipeline);
+        vkDevice.destroyPipeline(mResources.applyRawPipeline);
         vkDevice.destroyPipelineLayout(mResources.applyLayout);
         vkDevice.destroyRenderPass(mResources.applyRenderPass);
     }
@@ -66,7 +67,7 @@ namespace FREYA_NAMESPACE
     void SsrPass::Execute(const skr::Arc<CommandPool>& commandPool,
                           const std::uint32_t          frameIndex,
                           const vk::DescriptorSet      lightingSet,
-                          SsrPushConstants             params)
+                          SsrPushConstants params, const bool rawView)
     {
         if (frameIndex >= mResources.traceSets.size() || !commandPool)
             return;
@@ -137,8 +138,9 @@ namespace FREYA_NAMESPACE
                 .setFramebuffer(mResources.applyFramebuffers[frameIndex])
                 .setRenderArea(renderArea),
             vk::SubpassContents::eInline);
-        commandBuffer.bindPipeline(vk::PipelineBindPoint::eGraphics,
-                                   mResources.applyPipeline);
+        commandBuffer.bindPipeline(
+            vk::PipelineBindPoint::eGraphics,
+            rawView ? mResources.applyRawPipeline : mResources.applyPipeline);
         commandBuffer.setViewport(
             0,
             vk::Viewport(0.0f, 0.0f, static_cast<float>(mRenderExtent.width),

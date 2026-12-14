@@ -63,6 +63,11 @@ namespace FREYA_NAMESPACE
         Shadows     = 11,
         /// Authored emissive radiance (before the kEmissiveIntensity gain).
         Emissive = 12,
+        /// Screen-space reflection term alone: the scene is replaced by the
+        /// SSR output, so everything but reflections is black. Shows the
+        /// change SSR makes to the IBL specular, so negative parts are clamped
+        /// to black. Forces the SSR pass on for this frame.
+        SsrRaw = 13,
     };
 
     [[nodiscard]] bool IsDeferredDebugActive(DeferredDebugView view);
