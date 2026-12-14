@@ -21,6 +21,11 @@ Fog starts off. Set `FREYA_FOG=1` to start with analytic height fog on
 (`FreyaExamples::ConfigureFog`, `Examples/Common/include/FreyaExamples/Fog.hpp`).
 The "Fog" combo in the Freya Settings overlay (F1) switches it at runtime.
 
+Screen-space reflections start off. Set `FREYA_SSR=1` to start with them on
+(`FreyaExamples::ConfigureSsr`, `Examples/Common/include/FreyaExamples/Ssr.hpp`).
+The "Screen-space reflections" combo in the overlay switches them at runtime.
+See [Screen-space reflections](ssr.md).
+
 ```bash
 cd build/Examples/IndustrialPipeLamp
 ./IndustrialPipeLamp
@@ -28,6 +33,8 @@ cd build/Examples/IndustrialPipeLamp
 FREYA_AUTO_EXPOSURE=1 ./IndustrialPipeLamp
 # fog on (bash):
 FREYA_FOG=1 ./IndustrialPipeLamp
+# screen-space reflections on (bash):
+FREYA_SSR=1 ./IndustrialPipeLamp
 ```
 
 ## SsaoDebug

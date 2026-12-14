@@ -10,6 +10,7 @@ nav = [
   { "Home" = "index.md" },
   { "Core" = "core.md" },
   { "Flexibility" = "flexibility.md" },
+  { "Screen-space reflections" = "ssr.md" },
   { "API boundary" = "api-boundary.md" },
   { "Builders" = "builders.md" },
   { "Assets" = "assets.md" },

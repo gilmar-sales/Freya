@@ -2,7 +2,8 @@
 #define SSR_INC
 
 // Screen-space reflection fades. Mirrored on the CPU by
-// src/Freya/Core/Lighting/SsrMath.hpp, which the unit tests cover: change both.
+// src/Freya/Core/Lighting/SsrMath.hpp (the fade functions and SsrConfidence,
+// which multiplies them as ssr.comp does), covered by SsrMathSpec: change both.
 
 // Width of the screen-edge fade, in UV units.
 const float kSsrEdgeFadeWidth = 0.08;

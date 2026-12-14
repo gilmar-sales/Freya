@@ -372,7 +372,11 @@ Not in this release (documented for planning):
 - Auto exposure: the bloom threshold runs on the unadapted scene; the adapted
   multiplier only scales bloom after extraction
 - Fog: billboard VFX / UI are not fogged (no world position in their vertex
-  stage); volumetric (froxel) fog and fog-aware reflections are not in yet
+  stage); volumetric (froxel) fog is not in yet, and screen-space reflections
+  ([SSR](ssr.md)) are not fogged
+- SSR: linear screen-space march, not hierarchical Hi-Z; no temporal denoise
+  or glossy cone blur; no debug view for the raw reflection (`SsrRaw`)
+- SSR performance is not measured: no timestamp query helper exists yet
 
 WBOIT translucency supports physical glass: `transmission` / `ior` on
 `MaterialBuilder::SetTransmission` / `SetIor` drive screen-space refraction of opaque HDR plus IBL
