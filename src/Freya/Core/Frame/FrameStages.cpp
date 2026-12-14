@@ -16,6 +16,7 @@
 #include "Freya/Builders/TranslucentPassBuilder.hpp"
 #include "Freya/Builders/UiPassBuilder.hpp"
 #include "Freya/Builders/VelocityDilatePassBuilder.hpp"
+#include "Freya/Builders/VolumetricPassBuilder.hpp"
 #include "Freya/Core/Frame/RenderFrameContext.hpp"
 #include "Freya/Core/Passes/BloomPass.hpp"
 #include "Freya/Core/Upscale/UpscalerFactory.hpp"
@@ -259,6 +260,105 @@ namespace FREYA_NAMESPACE
             ctx.frameIndex);
     }
 
+    namespace
+    {
+        /**
+         * @brief Resolves the lighting pass's inputs that live in the lighting
+         * set: the SSAO term and the (legacy) shadow-mask slot.
+         *
+         * Shared by the lighting stage and the volumetric stage, which must
+         * write these bindings before it binds the set itself.
+         */
+        bool ResolveLightingInputs(RenderFrameContext& ctx,
+                                   skr::Arc<Image>&    ssaoImage,
+                                   skr::Arc<Image>&    shadowMaskImage)
+        {
+            const auto debugView = ctx.options->deferredDebugView;
+
+            if (ctx.ssaoPass && *ctx.ssaoPass)
+            {
+                ssaoImage = debugView == DeferredDebugView::SsaoRaw
+                                ? (*ctx.ssaoPass)->GetRawImage()
+                                : (*ctx.ssaoPass)->GetOutputImage();
+            }
+            else if (ctx.ssaoFallbackImage && *ctx.ssaoFallbackImage)
+            {
+                ssaoImage = *ctx.ssaoFallbackImage;
+            }
+
+            if (!ssaoImage)
+                return false;
+
+            // Binding 17 (legacy directional mask) is unused by the shader but
+            // still declared: bind the white 1x1.
+            if ((!ctx.ssaoFallbackImage || !*ctx.ssaoFallbackImage) &&
+                ctx.createSsaoFallback && ctx.ssaoFallbackImage)
+                *ctx.ssaoFallbackImage = ctx.createSsaoFallback();
+            shadowMaskImage =
+                ctx.ssaoFallbackImage ? *ctx.ssaoFallbackImage : nullptr;
+
+            return shadowMaskImage != nullptr;
+        }
+    } // namespace
+
+    void VolumetricFrameStage::Rebuild(StageContext&         stageCtx,
+                                       skr::ServiceProvider& sp)
+    {
+        auto& ctx = AsRenderFrameContext(stageCtx);
+        if (!ctx.volumetric || !ctx.deferred || !*ctx.deferred)
+            return;
+        ctx.volumetric->reset();
+
+        // Always built, so RenderFlags::VolumetricFog can be switched at
+        // runtime (Renderer::SetVolumetricFog). Off keeps 1 x 1 x 1 volumes.
+        *ctx.volumetric = sp.GetService<VolumetricPassBuilder>()->Build(
+            (*ctx.deferred)->GetLightingSetLayout());
+    }
+
+    void VolumetricFrameStage::Execute(StageContext& stageCtx)
+    {
+        auto& ctx = AsRenderFrameContext(stageCtx);
+        if (!ctx.volumetric || !*ctx.volumetric || !ctx.deferred ||
+            !*ctx.deferred || !ctx.commandPool || !ctx.lights || !*ctx.lights)
+            return;
+
+        auto&      pass    = *ctx.volumetric;
+        const bool enabled = HasFlag(ctx.options->renderFlags,
+                                     RenderFlags::VolumetricFog);
+
+        // The compute binds the lighting set outside the lighting pass, so
+        // every write to it happens first: SSAO / mask inputs, then the volume
+        // view. Writes after a bind would invalidate the command buffer.
+        skr::Arc<Image> ssaoImage;
+        skr::Arc<Image> shadowMaskImage;
+        if (ResolveLightingInputs(ctx, ssaoImage, shadowMaskImage))
+            (*ctx.deferred)
+                ->PrepareLightingSet(ssaoImage, shadowMaskImage,
+                                     ctx.frameIndex);
+
+        // Resize is a no-op unless the extent or the enabled state changed.
+        pass->Resize(ctx.VkExtent(), enabled);
+        (*ctx.deferred)
+            ->SetVolumetricImage(ctx.frameIndex,
+                                 pass->GetOutputView(ctx.frameIndex),
+                                 pass->GetSampler());
+
+        const auto settings = (*ctx.lights)->GetVolumetricFogSettings();
+        VolumetricParams params;
+        params.enabled         = enabled;
+        params.farZ            = settings.maxDistance;
+        params.density         = settings.density;
+        params.heightFalloff   = settings.heightFalloff;
+        params.baseHeight      = settings.baseHeight;
+        params.anisotropy      = settings.anisotropy;
+        params.sunStrength     = settings.sunStrength;
+        params.ambientStrength = settings.ambientStrength;
+        params.ambientColor    = settings.ambientColor;
+
+        pass->Execute(ctx.commandPool, ctx.frameIndex,
+                      (*ctx.deferred)->GetLightingSet(ctx.frameIndex), params);
+    }
+
     void LightingFrameStage::Execute(StageContext& stageCtx)
     {
         auto& ctx = AsRenderFrameContext(stageCtx);
@@ -269,29 +369,8 @@ namespace FREYA_NAMESPACE
         const auto lightingDebug = static_cast<std::uint32_t>(debugView);
 
         skr::Arc<Image> ssaoImage;
-        if (ctx.ssaoPass && *ctx.ssaoPass)
-        {
-            ssaoImage = debugView == DeferredDebugView::SsaoRaw
-                            ? (*ctx.ssaoPass)->GetRawImage()
-                            : (*ctx.ssaoPass)->GetOutputImage();
-        }
-        else if (ctx.ssaoFallbackImage && *ctx.ssaoFallbackImage)
-        {
-            ssaoImage = *ctx.ssaoFallbackImage;
-        }
-
-        if (!ssaoImage)
-            return;
-
-        // Binding 17 (legacy directional mask) is unused by the shader but
-        // still declared: bind the white 1x1.
-        if ((!ctx.ssaoFallbackImage || !*ctx.ssaoFallbackImage) &&
-            ctx.createSsaoFallback && ctx.ssaoFallbackImage)
-            *ctx.ssaoFallbackImage = ctx.createSsaoFallback();
-        skr::Arc<Image> shadowMaskImage =
-            ctx.ssaoFallbackImage ? *ctx.ssaoFallbackImage : nullptr;
-
-        if (!shadowMaskImage)
+        skr::Arc<Image> shadowMaskImage;
+        if (!ResolveLightingInputs(ctx, ssaoImage, shadowMaskImage))
             return;
 
         (*ctx.deferred)

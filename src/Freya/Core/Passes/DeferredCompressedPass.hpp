@@ -214,6 +214,41 @@ namespace FREYA_NAMESPACE
             return mDescriptorSets[frameIndex];
         }
 
+        /// Set 0 of the lighting pass (lights, VSM, G-buffer). The froxel
+        /// compute passes bind it too, so it is visible to the compute stage.
+        [[nodiscard]] vk::DescriptorSetLayout GetLightingSetLayout() const
+        {
+            return mLightingSetLayout;
+        }
+        [[nodiscard]] vk::DescriptorSet GetLightingSet(
+            std::uint32_t frameIndex) const
+        {
+            return mLightingSets[frameIndex];
+        }
+
+        /**
+         * @brief Writes the lighting set's inputs that can change between
+         * frames (SSAO and shadow-mask views, debug emissive copy).
+         *
+         * Cached: nothing is written while the views are unchanged. Call it
+         * before any command buffer binds the lighting set outside the
+         * lighting pass (the froxel volumetric compute does). Descriptor
+         * writes to a set that a recording command buffer has bound
+         * invalidate that command buffer.
+         */
+        void PrepareLightingSet(const skr::Arc<Image>& ssaoImage,
+                                const skr::Arc<Image>& shadowMaskImage,
+                                std::uint32_t          frameIndex) const;
+
+        /**
+         * @brief Binds the froxel volume (binding 28) for one frame in flight.
+         *
+         * Written only when the view changes (resize), like the SSAO binding:
+         * the set is not rewritten every frame.
+         */
+        void SetVolumetricImage(std::uint32_t frameIndex, vk::ImageView view,
+                                vk::Sampler sampler);
+
         skr::Arc<Buffer> GetUniformBuffer() { return mUniformBuffer; }
 
         std::size_t GetFramebufferCount() const { return mFramebuffers.size(); }
@@ -288,6 +323,8 @@ namespace FREYA_NAMESPACE
         mutable bool                       mLightingActive           = false;
         mutable bool                       mGeometryDescriptorsBound = false;
         mutable std::uint32_t              mCurrentSubpass = DefDepthPrePass;
+        mutable std::vector<vk::ImageView> mBoundVolumetricViews;
+        mutable std::vector<vk::Sampler>   mBoundVolumetricSamplers;
         mutable std::vector<vk::ImageView> mBoundSsaoViews;
         mutable std::vector<vk::ImageView> mBoundShadowMaskViews;
 

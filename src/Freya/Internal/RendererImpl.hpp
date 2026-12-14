@@ -15,6 +15,7 @@
 #include "Freya/Core/IFrameStage.hpp"
 #include "Freya/Core/LightService.hpp"
 #include "Freya/Core/Passes/AutoExposurePass.hpp"
+#include "Freya/Core/Passes/VolumetricPass.hpp"
 #include "Freya/Core/Passes/BloomPass.hpp"
 #include "Freya/Core/Passes/CompositePass.hpp"
 #include "Freya/Core/Passes/DebugDrawPass.hpp"
@@ -64,6 +65,8 @@ namespace FREYA_NAMESPACE
             flags |= RenderFlags::Shadows;
         if (HasFlag(options.renderFlags, RenderFlags::Fog))
             flags |= RenderFlags::Fog;
+        if (HasFlag(options.renderFlags, RenderFlags::VolumetricFog))
+            flags |= RenderFlags::VolumetricFog;
         return flags;
     }
 
@@ -333,6 +336,7 @@ namespace FREYA_NAMESPACE
         skr::Arc<DeferredCompressedPass> mDeferredPass;
         skr::Arc<TranslucentPass>        mTranslucentPass;
         skr::Arc<AutoExposurePass>       mAutoExposurePass;
+        skr::Arc<VolumetricPass>         mVolumetricPass;
         skr::Arc<BloomPass>              mBloomPass;
         skr::Arc<SsaoPass>               mSsaoPass;
         skr::Arc<CompositePass>          mCompositePass;

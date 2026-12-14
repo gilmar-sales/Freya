@@ -195,6 +195,10 @@ namespace FREYA_NAMESPACE
         /// from the next frame.
         void                      SetFogSettings(const FogSettings& fog);
         [[nodiscard]] FogSettings GetFogSettings() const;
+        /// Froxel volumetric fog parameters used while
+        /// RenderFlags::VolumetricFog is on. Takes effect from the next frame.
+        void SetVolumetricFogSettings(const VolumetricFogSettings& settings);
+        [[nodiscard]] VolumetricFogSettings GetVolumetricFogSettings() const;
         void                      SetRenderFlags(RenderFlags flags);
         [[nodiscard]] RenderFlags GetRenderFlags() const;
 

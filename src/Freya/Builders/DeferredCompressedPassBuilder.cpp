@@ -347,7 +347,13 @@ namespace FREYA_NAMESPACE
             ssboBinding(25),
             ssboBinding(26),
             cisBinding(27), // emissive copy (debug view only)
+            cisBinding(28), // froxel volumetric fog (vol_integrate.comp)
         };
+        // The froxel inject and integrate compute passes read this set too
+        // (set 0), so every binding must be visible to the compute stage.
+        for (auto& binding : lightingBindings)
+            binding.setStageFlags(binding.stageFlags |
+                                  vk::ShaderStageFlagBits::eCompute);
 
         auto lightingSetLayout = mDevice->Get().createDescriptorSetLayout(
             vk::DescriptorSetLayoutCreateInfo().setBindings(lightingBindings));
@@ -355,7 +361,7 @@ namespace FREYA_NAMESPACE
         std::array lightingPoolSizes = {
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eCombinedImageSampler)
-                .setDescriptorCount(14 * mFreyaOptions->frameCount),
+                .setDescriptorCount(15 * mFreyaOptions->frameCount),
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eUniformBuffer)
                 .setDescriptorCount(4 * mFreyaOptions->frameCount),

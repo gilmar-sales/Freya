@@ -34,6 +34,7 @@ layout(set = 0, binding = 5) uniform LightBuffer
     vec4  fogParams; // x density, y heightFalloff, z baseHeight, w distanceStart
     vec4  fogColor;  // rgb in-scatter color, w sunInScatter
     uint  fogEnabled;
+    vec4  volumeParams; // x enabled, y near, z far, w slices (froxel volume)
 }
 lights;
 
@@ -44,6 +45,25 @@ layout(std430, set = 0, binding = 19) readonly buffer LightDataBuffer
 lightData;
 
 #include "Include/fog.inc"
+#include "Include/volumetric.inc"
+
+// Froxel volumetric fog (vol_integrate.comp): rgb accumulated in-scatter,
+// a transmittance from the camera to each slice boundary.
+layout(set = 0, binding = 28) uniform sampler3D volumetricFroxels;
+
+// Applies the froxel medium to linear, pre-exposure radiance at a surface.
+// Sky pixels never reach here.
+vec3 ApplyVolumetric(vec3 radiance, vec2 uv, vec3 worldPos)
+{
+    if (lights.volumeParams.x < 0.5)
+        return radiance;
+    float depth = dot(worldPos - lights.viewPosition.xyz,
+                      lights.cameraForward.xyz);
+    float w = VolumeTexcoord(depth, lights.volumeParams.y,
+                             lights.volumeParams.z, lights.volumeParams.w);
+    vec4 medium = texture(volumetricFroxels, vec3(uv, w));
+    return radiance * medium.a + medium.rgb;
+}
 
 // Per-tile point/spot lists from light_cull.comp (see light_data.inc).
 layout(std430, set = 0, binding = 20) readonly buffer LightTileBuffer
@@ -401,5 +421,6 @@ void main()
     }
 #endif
     radiance = ApplyFog(max(radiance, vec3(0.0)), fragPos, lights.viewPosition.xyz);
+    radiance = ApplyVolumetric(radiance, inUV, fragPos);
     outColor = vec4(max(radiance * lights.exposure, 0.0), 0.0);
 }

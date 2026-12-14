@@ -50,6 +50,9 @@ namespace FREYA_NAMESPACE
         alignas(16) glm::vec4 fogColor {};
         /// 1 when RenderFlags::Fog is set; the fog terms are skipped otherwise.
         std::uint32_t fogEnabled = 0;
+        /// Froxel volume: x 1 when RenderFlags::VolumetricFog is set, y near,
+        /// z far (the last slice boundary), w slice count.
+        alignas(16) glm::vec4 volumeParams {};
     };
 
     /// One packed light, std430. Mirrors Shaders/Include/light_data.inc.
@@ -88,5 +91,7 @@ namespace FREYA_NAMESPACE
                   "LightUniformBuffer::fogColor offset");
     static_assert(offsetof(LightUniformBuffer, fogEnabled) == 80,
                   "LightUniformBuffer::fogEnabled offset");
+    static_assert(offsetof(LightUniformBuffer, volumeParams) == 96,
+                  "LightUniformBuffer::volumeParams offset");
 
 } // namespace FREYA_NAMESPACE

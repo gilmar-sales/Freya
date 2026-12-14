@@ -306,14 +306,42 @@ namespace FREYA_NAMESPACE
         commandBuffer.draw(3, 1, 0, 0);
     }
 
-    void DeferredCompressedPass::BeginLighting(
-        const skr::Arc<CommandPool>& commandPool,
-        const skr::Arc<Image>&       ssaoImage,
-        const skr::Arc<Image>&       shadowMaskImage,
-        const std::uint32_t          frameIndex) const
+    void DeferredCompressedPass::SetVolumetricImage(
+        const std::uint32_t frameIndex, const vk::ImageView view,
+        const vk::Sampler sampler)
     {
-        auto commandBuffer = commandPool->GetCommandBuffer();
+        if (frameIndex >= mLightingSets.size())
+            return;
 
+        if (mBoundVolumetricViews.size() < mLightingSets.size())
+        {
+            mBoundVolumetricViews.resize(mLightingSets.size());
+            mBoundVolumetricSamplers.resize(mLightingSets.size());
+        }
+        if (mBoundVolumetricViews[frameIndex] == view &&
+            mBoundVolumetricSamplers[frameIndex] == sampler)
+            return;
+
+        const auto info = vk::DescriptorImageInfo {}
+                              .setSampler(sampler)
+                              .setImageView(view)
+                              .setImageLayout(vk::ImageLayout::eGeneral);
+        const auto write = vk::WriteDescriptorSet {}
+                               .setDstSet(mLightingSets[frameIndex])
+                               .setDstBinding(28)
+                               .setDescriptorType(
+                                   vk::DescriptorType::eCombinedImageSampler)
+                               .setImageInfo(info);
+        mDevice->Get().updateDescriptorSets(write, nullptr);
+        mBoundVolumetricViews[frameIndex]    = view;
+        mBoundVolumetricSamplers[frameIndex] = sampler;
+    }
+
+    void DeferredCompressedPass::PrepareLightingSet(
+        const skr::Arc<Image>& ssaoImage,
+        const skr::Arc<Image>& shadowMaskImage,
+        const std::uint32_t    frameIndex) const
+    {
         syncEmissiveCopies();
 
         const auto ssaoView = ssaoImage->GetImageView();
@@ -368,6 +396,17 @@ namespace FREYA_NAMESPACE
                 mBoundShadowMaskViews[frameIndex] = maskView;
             }
         }
+    }
+
+    void DeferredCompressedPass::BeginLighting(
+        const skr::Arc<CommandPool>& commandPool,
+        const skr::Arc<Image>&       ssaoImage,
+        const skr::Arc<Image>&       shadowMaskImage,
+        const std::uint32_t          frameIndex) const
+    {
+        auto commandBuffer = commandPool->GetCommandBuffer();
+
+        PrepareLightingSet(ssaoImage, shadowMaskImage, frameIndex);
 
         mDevice->BeginDebugLabel(commandBuffer, DebugLabel::DeferredLighting);
 

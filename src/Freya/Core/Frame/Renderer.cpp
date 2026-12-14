@@ -218,6 +218,7 @@ namespace FREYA_NAMESPACE
         mBillboardPass.reset();
         mUiPass.reset();
         mAutoExposurePass.reset();
+        mVolumetricPass.reset();
         mBloomPass.reset();
         mMotionBlurPass.reset();
         mCompositePass.reset();
@@ -334,6 +335,7 @@ namespace FREYA_NAMESPACE
             skr::MakeArc<DeferredGeometryFrameStage>(),
             skr::MakeArc<SsaoFrameStage>(),
             skr::MakeArc<VirtualShadowFrameStage>(),
+            skr::MakeArc<VolumetricFrameStage>(),
             skr::MakeArc<LightingFrameStage>(),
             skr::MakeArc<MotionBlurFrameStage>(),
             skr::MakeArc<TranslucentFrameStage>(),
@@ -403,6 +405,7 @@ namespace FREYA_NAMESPACE
         ctx.ssaoPass                   = &mSsaoPass;
         ctx.translucent                = &mTranslucentPass;
         ctx.autoExposure               = &mAutoExposurePass;
+        ctx.volumetric                 = &mVolumetricPass;
         ctx.bloom                      = &mBloomPass;
         ctx.motionBlur                 = &mMotionBlurPass;
         ctx.upscaler                   = &mUpscaler;

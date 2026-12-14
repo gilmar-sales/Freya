@@ -161,6 +161,21 @@ namespace FREYA_NAMESPACE
         return HasFlag(mImpl->mFreyaOptions->renderFlags, RenderFlags::Fog);
     }
 
+    void Renderer::SetVolumetricFog(const bool enabled)
+    {
+        SetFlag(mImpl->mFreyaOptions->renderFlags,
+                RenderFlags::VolumetricFog, enabled);
+        if (mImpl->mLightService)
+            mImpl->mLightService->SetRenderFlags(
+                LightServiceRenderFlags(*mImpl->mFreyaOptions));
+    }
+
+    bool Renderer::IsVolumetricFogEnabled() const
+    {
+        return HasFlag(mImpl->mFreyaOptions->renderFlags,
+                       RenderFlags::VolumetricFog);
+    }
+
     void Renderer::SetUpscaler(const UpscalerKind kind)
     {
         mImpl->SetUpscaler(kind);

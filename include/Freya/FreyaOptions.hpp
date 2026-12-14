@@ -181,7 +181,11 @@ namespace FREYA_NAMESPACE
         /// Analytic exponential height fog applied to lit and translucent
         /// surfaces (not the sky). Tune with FogSettings. Off by default; with
         /// it off the output is unchanged.
-        Fog = 512u
+        Fog = 512u,
+        /// Froxel volumetric fog: a 3D grid of in-scattering and transmittance
+        /// that adds light shafts from the sun (shadowed by the virtual shadow
+        /// maps). Tune with VolumetricFogSettings. Off by default.
+        VolumetricFog = 1024u
     };
 
     /**
@@ -234,6 +238,31 @@ namespace FREYA_NAMESPACE
     };
 
     /**
+     * @brief Froxel volumetric fog (RenderFlags::VolumetricFog).
+     *
+     * The medium has extinction density(y) = density * exp(-heightFalloff *
+     * (y - baseHeight)). Each froxel scatters the sun (through the shadow
+     * maps) and ambient light. Slices span [near, maxDistance] along view
+     * depth, exponentially spaced.
+     */
+    struct VolumetricFogSettings
+    {
+        /// Extinction per world unit at baseHeight.
+        float density = 0.03f;
+        float heightFalloff = 0.1f;
+        float baseHeight    = 0.0f;
+        /// Far slice boundary: the medium beyond it is not integrated.
+        float maxDistance = 120.0f;
+        /// Henyey-Greenstein g for the sun's forward scattering.
+        float anisotropy = 0.6f;
+        /// Multiplier on directional-light in-scattering.
+        float sunStrength = 1.0f;
+        /// Multiplier on the ambient in-scattering (uses `ambientColor`).
+        float      ambientStrength = 0.15f;
+        glm::vec3 ambientColor    = glm::vec3(0.62f, 0.70f, 0.80f);
+    };
+
+    /**
      * @brief Global configuration options for Freya engine.
      */
     struct FreyaOptions
@@ -264,6 +293,9 @@ namespace FREYA_NAMESPACE
         /// Fog parameters (RenderFlags::Fog). Adjustable at runtime with
         /// LightService::SetFogSettings.
         FogSettings fog;
+
+        /// Froxel volumetric fog parameters (RenderFlags::VolumetricFog).
+        VolumetricFogSettings volumetricFog;
 
         std::string environmentMapPath =
             "./Resources/Environments/studio_small_09_4k.hdr";

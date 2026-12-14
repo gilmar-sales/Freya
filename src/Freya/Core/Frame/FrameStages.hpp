@@ -119,6 +119,19 @@ namespace FREYA_NAMESPACE
         void Execute(StageContext& ctx) override;
     };
 
+    /// Froxel volumetric fog. Runs after the virtual shadow maps (it samples
+    /// them) and before the lighting pass, which reads the volume.
+    class VolumetricFrameStage : public IFrameStage
+    {
+      public:
+        [[nodiscard]] const char* Name() const override
+        {
+            return "Volumetric";
+        }
+        void Rebuild(StageContext& ctx, skr::ServiceProvider& sp) override;
+        void Execute(StageContext& ctx) override;
+    };
+
     class BloomFrameStage : public IFrameStage
     {
       public:

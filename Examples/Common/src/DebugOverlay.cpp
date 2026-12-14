@@ -410,6 +410,16 @@ namespace FreyaExamples
                     renderer.SetFog(fog == 1);
                 }
 
+                int volumetric = renderer.IsVolumetricFogEnabled() ? 1 : 0;
+                ui.Label("Volumetric fog", 14.f);
+                if (ui.ComboBox(
+                        "dbg_volumetric_fog",
+                        std::span<const std::string_view>(kFogItems),
+                        &volumetric, { kContentW, 30.f }))
+                {
+                    renderer.SetVolumetricFog(volumetric == 1);
+                }
+
                 int backend = 0;
                 for (int i = 0; i < static_cast<int>(kBackendKinds.size()); ++i)
                 {
@@ -439,7 +449,7 @@ namespace FreyaExamples
                     mPendingVSync      = true;
                     mPendingVSyncValue = vsync;
                 }
-                contentH += 8 * 58.f + 2 * kRowH + kSliderRowH;
+                contentH += 9 * 58.f + 2 * kRowH + kSliderRowH;
             }
 
             // ---- Rendering ----------------------------------------------

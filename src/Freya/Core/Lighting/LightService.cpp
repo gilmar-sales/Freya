@@ -1,4 +1,5 @@
 #include "Freya/Core/Limits.hpp"
+#include "Freya/Core/Lighting/VolumetricMath.hpp"
 #include "Freya/Core/Vulkan/UniformBuffer.hpp"
 #include "Freya/FreyaOptions.hpp"
 #include "Freya/Internal/LightServiceGpu.hpp"
@@ -45,7 +46,8 @@ namespace FREYA_NAMESPACE
         mImpl->mExposure     = options->exposure;
         mImpl->mAutoExposureCompensationEv =
             options->autoExposureCompensationEv;
-        mImpl->mFog = options->fog;
+        mImpl->mFog        = options->fog;
+        mImpl->mVolumetric = options->volumetricFog;
 
         const auto bufferSize =
             sizeof(LightUniformBuffer) * options->frameCount;
@@ -400,6 +402,11 @@ namespace FREYA_NAMESPACE
                                       i.mFog.baseHeight, i.mFog.distanceStart);
         header.fogColor   = glm::vec4(i.mFog.color, i.mFog.sunInScatter);
         header.fogEnabled = HasFlag(i.mRenderFlags, RenderFlags::Fog) ? 1u : 0u;
+        header.volumeParams = glm::vec4(
+            HasFlag(i.mRenderFlags, RenderFlags::VolumetricFog) ? 1.0f : 0.0f,
+            kVolumetricNear,
+            VolumetricFarDepth(i.mVolumetric.maxDistance),
+            static_cast<float>(kVolumetricSlices));
         header.globalLightCount =
             PackLights(i.mLights, i.mAlive, i.mMaxLights, i.mRenderFlags,
                        i.mTypeFlags, i.mPacked);
@@ -476,6 +483,19 @@ namespace FREYA_NAMESPACE
     {
         SpinLockGuard lock(mImpl->mLock);
         return mImpl->mFog;
+    }
+
+    void LightService::SetVolumetricFogSettings(
+        const VolumetricFogSettings& settings)
+    {
+        SpinLockGuard lock(mImpl->mLock);
+        mImpl->mVolumetric = settings;
+    }
+
+    VolumetricFogSettings LightService::GetVolumetricFogSettings() const
+    {
+        SpinLockGuard lock(mImpl->mLock);
+        return mImpl->mVolumetric;
     }
 
     void LightService::SetRenderFlags(const RenderFlags flags)

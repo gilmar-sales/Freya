@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "Freya/Builders/AutoExposurePassBuilder.hpp"
+#include "Freya/Builders/VolumetricPassBuilder.hpp"
 #include "Freya/Builders/BillboardPassBuilder.hpp"
 #include "Freya/Builders/BloomPassBuilder.hpp"
 #include "Freya/Builders/BoneMatrixResourcesBuilder.hpp"
@@ -228,6 +229,7 @@ namespace FREYA_NAMESPACE
         services.AddTransient<BoneMatrixResourcesBuilder>();
         services.AddTransient<DeferredCompressedPassBuilder>();
         services.AddTransient<AutoExposurePassBuilder>();
+        services.AddTransient<VolumetricPassBuilder>();
         services.AddTransient<BloomPassBuilder>();
         services.AddTransient<SsaoPassBuilder>();
         services.AddTransient<CompositePassBuilder>();

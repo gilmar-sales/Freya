@@ -15,6 +15,7 @@
 #include "Freya/Core/Passes/ShadowPass.hpp"
 #include "Freya/Core/Passes/SsaoPass.hpp"
 #include "Freya/Core/Passes/TranslucentPass.hpp"
+#include "Freya/Core/Passes/VolumetricPass.hpp"
 #include "Freya/Core/StageContext.hpp"
 #include "Freya/Core/Ui/UiPass.hpp"
 #include "Freya/Core/Upscale/IUpscaler.hpp"
@@ -67,6 +68,8 @@ namespace FREYA_NAMESPACE
         skr::Arc<SsaoPass>*               ssaoPass     = nullptr;
         skr::Arc<TranslucentPass>*        translucent  = nullptr;
         skr::Arc<AutoExposurePass>*       autoExposure = nullptr;
+        /// Froxel volumetric fog; always built, runs only while enabled.
+        skr::Arc<VolumetricPass>* volumetric = nullptr;
         skr::Arc<BloomPass>*              bloom        = nullptr;
         skr::Arc<CompositePass>*          composite    = nullptr;
         skr::Arc<MotionBlurPass>*         motionBlur   = nullptr;

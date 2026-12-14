@@ -27,6 +27,7 @@ add_executable(FreyaGpuTests
         Rendering/TextureStreamingSpec.cpp
         Rendering/UpscalerSpec.cpp
         Rendering/AutoExposureSpec.cpp
+        Rendering/VolumetricFogSpec.cpp
         ${PROJECT_SOURCE_DIR}/Examples/Common/src/CullFrameDumpIo.cpp)
 
 target_compile_features(FreyaGpuTests PRIVATE cxx_std_26)

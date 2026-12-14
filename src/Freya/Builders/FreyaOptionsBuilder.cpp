@@ -375,6 +375,21 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
+    FreyaOptionsBuilder& FreyaOptionsBuilder::SetEnableVolumetricFog(
+        bool enable)
+    {
+        SetFlag(mFreyaOptions->renderFlags, RenderFlags::VolumetricFog,
+                enable);
+        return *this;
+    }
+
+    FreyaOptionsBuilder& FreyaOptionsBuilder::SetVolumetricFogSettings(
+        const VolumetricFogSettings& settings)
+    {
+        mFreyaOptions->volumetricFog = settings;
+        return *this;
+    }
+
     FreyaOptionsBuilder& FreyaOptionsBuilder::SetEnableFxaa(bool enable)
     {
         SetFlag(mFreyaOptions->renderFlags, RenderFlags::Fxaa, enable);

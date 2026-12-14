@@ -25,6 +25,7 @@ namespace FREYA_NAMESPACE
         float            mExposure                   = 0.7f;
         float            mAutoExposureCompensationEv = 0.0f;
         FogSettings      mFog {};
+        VolumetricFogSettings mVolumetric {};
         RenderFlags      mRenderFlags = RenderFlags::Shadows;
         /// Indexed by LightType (Point/Directional/Spot/Area).
         LightFlags mTypeFlags[4] = { LightFlags::Enabled, LightFlags::Enabled,

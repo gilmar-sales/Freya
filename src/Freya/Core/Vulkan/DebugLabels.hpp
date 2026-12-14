@@ -48,6 +48,8 @@ namespace FREYA_NAMESPACE
                                                                0.55f, 1.0f };
         inline constexpr std::array<float, 4> GpuAnimColor { 0.55f, 0.35f,
                                                              0.95f, 1.0f };
+        inline constexpr std::array<float, 4> VolumetricColor { 0.55f, 0.90f,
+                                                                0.85f, 1.0f };
 
         // --- Top-level / pass roots ----------------------------------------
         inline constexpr DebugRegion Frame { "Frame", FrameColor };
@@ -100,6 +102,8 @@ namespace FREYA_NAMESPACE
                                                     AutoExposureColor };
         inline constexpr DebugRegion DebugDraw { "Debug Draw", DebugDrawColor };
         inline constexpr DebugRegion GpuAnim { "GPU Anim", GpuAnimColor };
+        inline constexpr DebugRegion Volumetric { "Volumetric Fog",
+                                                  VolumetricColor };
         inline constexpr DebugRegion UI { "UI", CompositeColor };
 
         /**
@@ -139,6 +143,8 @@ namespace FREYA_NAMESPACE
                 return { "Debug Draw", DebugDrawColor };
             if (view == "GpuAnim")
                 return { "GPU Anim", GpuAnimColor };
+            if (view == "Volumetric")
+                return { "Volumetric Fog", VolumetricColor };
 
             return { name, FrameColor };
         }

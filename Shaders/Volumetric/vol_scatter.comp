@@ -1,0 +1,181 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+
+// Froxel volumetric scattering, one pass. A workgroup is one froxel column
+// (a pixel-sized ray through the 12 px tile); its 64 invocations are the 64
+// depth slices of that column.
+//
+// 1. Inject: each invocation evaluates the medium of its slice at the slice
+//    centre: extinction sigma and in-scatter sigma * L, where L is ambient
+//    plus the sun's forward lobe, shadowed by the virtual shadow maps.
+// 2. Integrate: the per-slice segments compose as an associative pair
+//    (c, t): c = in-scatter of the slice weighted by its extinction, t = its
+//    transmittance. An inclusive Kogge-Stone scan over the 64 slices gives the
+//    accumulated in-scatter and transmittance from the camera to each slice
+//    boundary. Mirrors VolumetricSegmentWeight / VolumetricSegmentTransmittance.
+//
+// Set 0 is the deferred lighting set (same layout and bindings); only the
+// camera, light and VSM bindings are read. Set 1 holds this frame's output.
+
+#include "Include/light_data.inc"
+
+// One invocation per depth slice; the workgroup is one froxel column.
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 64) in;
+
+layout(set = 0, binding = 4) uniform CameraBuffer
+{
+    mat4 view;
+    mat4 projection;
+    vec4 ambientLight;
+    vec4 _pad0;
+    vec4 _pad1;
+    vec4 _pad2;
+    mat4 invViewProjection;
+}
+camera;
+
+layout(set = 0, binding = 5) uniform LightBuffer
+{
+    vec4  viewPosition;
+    vec4  cameraForward;
+    uint  lightCount;
+    uint  globalLightCount;
+    float iblIntensity;
+    float exposure;
+    vec4  fogParams;
+    vec4  fogColor;
+    uint  fogEnabled;
+    vec4  volumeParams;
+}
+lights;
+
+layout(std430, set = 0, binding = 19) readonly buffer LightDataBuffer
+{
+    GpuLight items[];
+}
+lightData;
+
+// Virtual shadow maps: same declarations and header as lighting_deferred.inc.
+#define VSM_SAMPLING
+#include "Include/vsm.inc"
+
+layout(std140, set = 0, binding = 21) uniform VsmBuffer
+{
+    VSM_UNIFORM_BODY
+}
+vsm;
+
+layout(std430, set = 0, binding = 22) readonly buffer VsmPageTable
+{
+    uint vsmPages[];
+};
+
+layout(set = 0, binding = 23, r32ui) readonly uniform uimage2D vsmPool;
+layout(set = 0, binding = 24) uniform usampler2D vsmPoolTex;
+
+layout(std430, set = 0, binding = 25) readonly buffer VsmLevels
+{
+    VsmLevel vsmLevels[];
+};
+
+layout(std430, set = 0, binding = 26) readonly buffer VsmLightViews
+{
+    uint vsmLightViews[];
+};
+
+#include "Include/vsm_lookup.inc"
+#include "Include/shadows.inc"
+#include "Include/fog.inc"
+#include "Include/volumetric.inc"
+
+layout(set = 1, binding = 0, rgba16f) writeonly uniform image3D volumeOut;
+
+layout(push_constant) uniform VolumePush
+{
+    // x columns, y rows, z slices, w near depth.
+    vec4 grid;
+    // x far depth, y anisotropy, z sun strength, w ambient strength.
+    vec4 range;
+    // x density, y height falloff, z base height.
+    vec4 medium;
+    // rgb ambient colour.
+    vec4 ambient;
+}
+push;
+
+shared vec3  sCarry[64];
+shared float sTrans[64];
+
+void main()
+{
+    ivec2 column = ivec2(gl_WorkGroupID.xy);
+    int   slice  = int(gl_LocalInvocationID.z);
+    ivec2 grid   = ivec2(push.grid.xy);
+    float nearZ  = push.grid.w;
+    float farZ   = push.range.x;
+    float count  = push.grid.z;
+
+    // Uniform across the workgroup: the whole column returns together.
+    if (column.x >= grid.x || column.y >= grid.y)
+        return;
+
+    vec3 eye = lights.viewPosition.xyz;
+    vec3 fwd = lights.cameraForward.xyz;
+
+    vec2  uv     = (vec2(column) + 0.5) / vec2(grid);
+    vec3  dir    = VolumeRayDir(uv, camera.invViewProjection, fwd);
+    float cosine = dot(dir, fwd);
+
+    // Inject at the slice centre.
+    float depth = VolumeDepthAtSlice(float(slice) + 0.5, nearZ, farZ, count);
+    vec3  p     = eye + dir * (depth / cosine);
+    float sigma = push.medium.x * exp(-push.medium.y * (p.y - push.medium.z));
+
+    vec3 radiance = push.ambient.rgb * push.range.w;
+    for (uint i = 0u; i < lights.globalLightCount; ++i)
+    {
+        GpuLight light = lightData.items[i];
+        if (abs(light.positionType.w - 1.0) > 0.5)
+            continue; // directional only
+        vec3  toLight = normalize(-light.directionInner.xyz);
+        float shadow  = GetShadowFactor(int(i), 1.0, p, toLight, toLight, true);
+        float phase   = FogHenyeyGreenstein(dot(dir, toLight), push.range.y);
+        radiance += light.colorRadius.rgb * light.outerIntensity.y *
+                    push.range.z * phase * shadow;
+    }
+    vec3 scatter = sigma * radiance;
+
+    // Segment of this slice along the ray.
+    float dz = VolumeDepthAtSlice(float(slice + 1), nearZ, farZ, count) -
+               VolumeDepthAtSlice(float(slice), nearZ, farZ, count);
+    float dt       = dz / cosine;
+    float sliceT   = exp(-max(sigma, 0.0) * dt);
+    float weight   = sigma < 1e-6 ? dt : (1.0 - sliceT) / sigma;
+
+    // Element = (in-scatter of the slice, its transmittance). Composing
+    // E1 then E2 gives (c1 * t2 + c2, t1 * t2).
+    sCarry[slice] = scatter * weight;
+    sTrans[slice] = sliceT;
+    barrier();
+
+    // Kogge-Stone inclusive scan over the 64 slices.
+    for (int offset = 1; offset < 64; offset *= 2)
+    {
+        vec3  carry = sCarry[slice];
+        float trans = sTrans[slice];
+        if (slice >= offset)
+        {
+            vec3  earlierC = sCarry[slice - offset];
+            float earlierT = sTrans[slice - offset];
+            carry = earlierC * trans + carry;
+            trans = earlierT * trans;
+        }
+        barrier();
+        sCarry[slice] = carry;
+        sTrans[slice] = trans;
+        barrier();
+    }
+
+    imageStore(volumeOut, ivec3(column, slice),
+               vec4(sCarry[slice], sTrans[slice]));
+}

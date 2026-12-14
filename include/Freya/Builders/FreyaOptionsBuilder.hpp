@@ -246,6 +246,11 @@ namespace FREYA_NAMESPACE
         FreyaOptionsBuilder& SetEnableMotionBlur(bool enable);
         FreyaOptionsBuilder& SetEnableFog(bool enable);
 
+        /// Froxel volumetric fog. Use SetEnableVolumetricFog to turn it on.
+        FreyaOptionsBuilder& SetVolumetricFogSettings(
+            const VolumetricFogSettings& settings);
+        FreyaOptionsBuilder& SetEnableVolumetricFog(bool enable);
+
         FreyaOptionsBuilder& SetEnableFxaa(bool enable);
 
         /// Lower = pick coarser mesh LODs sooner (screen diameter in px).

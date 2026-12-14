@@ -101,6 +101,12 @@ namespace FREYA_NAMESPACE
         void               SetFog(bool enabled);
         [[nodiscard]] bool IsFogEnabled() const;
 
+        /// Turns froxel volumetric fog on or off at runtime
+        /// (RenderFlags::VolumetricFog). Takes effect the next frame. Tune with
+        /// LightService::SetVolumetricFogSettings.
+        void               SetVolumetricFog(bool enabled);
+        [[nodiscard]] bool IsVolumetricFogEnabled() const;
+
         /// Switches the temporal upscaler. Rebuilds the scene resources.
         /// UpscalerKind::Fsr3 without the FSR runtime renders without
         /// upscaling.
