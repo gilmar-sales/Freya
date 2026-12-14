@@ -2,7 +2,9 @@
 #include <Freya/Freya.hpp>
 
 #include "Freya/Core/Frame/RenderFrameContext.hpp"
-#include "Freya/Core/Upscale/Fsr3Upscaler.hpp"
+#if defined(_WIN32)
+    #include "Freya/Core/Upscale/Fsr3Upscaler.hpp"
+#endif
 #include "Freya/Core/Upscale/UpscalerFactory.hpp"
 
 #include <SDL3/SDL.h>
@@ -55,6 +57,7 @@ namespace
                 ++mState.wrongKind;
 
             // Backend-specific health checks, where the backend has them.
+#if defined(_WIN32)
             if (auto* fsr = dynamic_cast<fra::Fsr3Upscaler*>(&upscaler))
             {
                 if (!fsr->IsAvailable())
@@ -65,6 +68,7 @@ namespace
                 if (fsr->LastDispatchResult() != 0)
                     ++mState.dispatchFailures;
             }
+#endif
 
             // A backend whose context failed to create has no output images.
             auto output = upscaler.GetOutputImage(frame.frameIndex);
@@ -156,7 +160,7 @@ namespace
                             freya.WithOptions(
                                 [kind,
                                  title](fra::EngineOptionsBuilder& options) {
-                                     options.SetShaderRoot(FREYA_SHADER_ROOT);
+                                    options.SetShaderRoot(FREYA_SHADER_ROOT);
                                     options.SetTitle(title)
                                         .SetWidth(256)
                                         .SetHeight(256)
@@ -178,6 +182,7 @@ namespace
 // Covers the FSR start-up path end to end: the runtime DLL loads, the SDK
 // context is created on every size, every frame gets an output image of the
 // expected format, and the backend survives three resizes.
+#if defined(_WIN32)
 TEST(Upscaler, Fsr3InitializesContextAndOutputs)
 {
     // Experimental: ffxCreateContext crashes inside amd_fidelityfx_vk.dll on
@@ -220,3 +225,4 @@ TEST(Upscaler, XessInitializesContextAndOutputs)
     EXPECT_EQ(state.wrongOutputFormat, 0u);
     EXPECT_EQ(state.resizes, 3u);
 }
+#endif // _WIN32

@@ -1,25 +1,30 @@
 #include "Freya/Core/Upscale/Fsr3Upscaler.hpp"
 
-#include "Freya/Builders/ImageBuilder.hpp"
-#include "Freya/Core/Upscale/UpscalerFactory.hpp"
-#include "Freya/Core/Vulkan/Device.hpp"
-#include "Freya/Core/Vulkan/PhysicalDevice.hpp"
-#include "Freya/Vendor/ffx_api/ffx_upscale.h"
-#include "Freya/Vendor/ffx_api/vk/ffx_api_vk.h"
+// FSR is Windows-only: the runtime is amd_fidelityfx_vk.dll and the ffx-api
+// headers declare __declspec(dllexport). On other platforms the whole
+// backend is compiled out and the factory reports it as unavailable.
+#if defined(_WIN32)
 
-#include <cstdint>
-#include <string>
-#include <string_view>
+    #include "Freya/Builders/ImageBuilder.hpp"
+    #include "Freya/Core/Upscale/UpscalerFactory.hpp"
+    #include "Freya/Core/Vulkan/Device.hpp"
+    #include "Freya/Core/Vulkan/PhysicalDevice.hpp"
+    #include "Freya/Vendor/ffx_api/ffx_upscale.h"
+    #include "Freya/Vendor/ffx_api/vk/ffx_api_vk.h"
 
-#ifdef _WIN32
-    #ifndef WIN32_LEAN_AND_MEAN
-        #define WIN32_LEAN_AND_MEAN
+    #include <cstdint>
+    #include <string>
+    #include <string_view>
+
+    #ifdef _WIN32
+        #ifndef WIN32_LEAN_AND_MEAN
+            #define WIN32_LEAN_AND_MEAN
+        #endif
+        #ifndef NOMINMAX
+            #define NOMINMAX
+        #endif
+        #include <windows.h>
     #endif
-    #ifndef NOMINMAX
-        #define NOMINMAX
-    #endif
-    #include <windows.h>
-#endif
 
 namespace FREYA_NAMESPACE
 {
@@ -40,7 +45,7 @@ namespace FREYA_NAMESPACE
             }
         };
 
-#ifdef _WIN32
+    #ifdef _WIN32
         FsrRuntime LoadFsrRuntime()
         {
             FsrRuntime runtime;
@@ -58,12 +63,12 @@ namespace FREYA_NAMESPACE
                 GetProcAddress(module, "ffxDispatch"));
             return runtime;
         }
-#else
+    #else
         FsrRuntime LoadFsrRuntime()
         {
             return {};
         }
-#endif
+    #endif
 
         const FsrRuntime& Runtime()
         {
@@ -468,3 +473,5 @@ namespace FREYA_NAMESPACE
     }
 
 } // namespace FREYA_NAMESPACE
+
+#endif // _WIN32

@@ -22,6 +22,7 @@ namespace FREYA_NAMESPACE
             case UpscalerKind::None:
                 return {};
             case UpscalerKind::Fsr3:
+#if defined(_WIN32)
                 if (!Fsr3Upscaler::IsRuntimeAvailable())
                     return {};
                 return skr::MakeArc<Fsr3Upscaler>(
@@ -29,6 +30,9 @@ namespace FREYA_NAMESPACE
                     serviceProvider,
                     reverseZ,
                     frameCount);
+#else
+                return {};
+#endif
             case UpscalerKind::Xess:
 #if FREYA_HAS_XESS
                 if (!XessRuntime::Available())
@@ -53,7 +57,11 @@ namespace FREYA_NAMESPACE
             case UpscalerKind::None:
                 return false;
             case UpscalerKind::Fsr3:
+#if defined(_WIN32)
                 return Fsr3Upscaler::IsRuntimeAvailable();
+#else
+                return false;
+#endif
             case UpscalerKind::Xess:
 #if FREYA_HAS_XESS
                 return XessRuntime::Available();
