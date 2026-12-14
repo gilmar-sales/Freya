@@ -5,7 +5,7 @@
  * @brief Application entry helpers that hide Skirnir builder boilerplate.
  */
 
-#include "Freya/Builders/FreyaOptionsBuilder.hpp"
+#include "Freya/Builders/EngineOptionsBuilder.hpp"
 #include "Freya/Core/FreyaExtension.hpp"
 
 #include <Skirnir/Skirnir.hpp>
@@ -25,13 +25,14 @@ namespace FREYA_NAMESPACE
      * @brief Configure and run a Freya AbstractApplication subclass.
      *
      * @tparam AppT Subclass of AbstractApplication
-     * @param configureOptions FreyaOptionsBuilder configuration (required)
+     * @param configureOptions EngineOptionsBuilder configuration (required);
+     *        the window defaults are set through its base class.
      * @param configureLogging Optional LoggingExtension setup; when empty,
      *        a console sink is registered.
      */
     template <typename AppT>
     int RunApp(
-        const std::function<void(FreyaOptionsBuilder&)>& configureOptions,
+        const std::function<void(EngineOptionsBuilder&)>& configureOptions,
         const std::function<void(skr::LoggingExtension&)>&
             configureLogging = {})
     {

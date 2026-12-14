@@ -14,7 +14,7 @@ namespace FREYA_NAMESPACE
 {
     /**
      * @brief Shadow quality level, set via
-     * FreyaOptionsBuilder::SetShadowQuality.
+     * WindowOptionsBuilder::SetShadowQuality.
      *
      * Off disables shadows. The other levels are recorded and reported but
      * currently render the same virtual shadow map.
@@ -128,7 +128,7 @@ namespace FREYA_NAMESPACE
      * Controls distance bands and per-tier pose update rates in Hz
      * (wall-clock), independent of display FPS. Playback never freezes:
      * skipped frames keep the last skin palette. Applied via
-     * FreyaOptionsBuilder::SetAnimationQuality.
+     * WindowOptionsBuilder::SetAnimationQuality.
      */
     enum class AnimationQuality
     {
@@ -211,7 +211,7 @@ namespace FREYA_NAMESPACE
     };
 
     /**
-     * @brief Pixel extent used by FreyaOptions helpers (Vulkan-free).
+     * @brief Pixel extent used by WindowOptions helpers (Vulkan-free).
      */
     struct Extent2D
     {
@@ -300,7 +300,7 @@ namespace FREYA_NAMESPACE
     /**
      * @brief Global configuration options for Freya engine.
      */
-    struct FreyaOptions
+    struct WindowOptions
     {
         std::string   title      = "Freya Window";
         std::uint32_t width      = 800;
@@ -358,31 +358,10 @@ namespace FREYA_NAMESPACE
         /// Depth buffer precision.
         DepthPrecision depthPrecision = DepthPrecision::Standard;
 
+        /// Directory of the compiled SPIR-V shaders. Passes read it per
+        /// window; the shader source root and hot reload are process-wide
+        /// (EngineOptions).
         std::string shaderRoot = "./Resources/Shaders";
-        /// GLSL source tree mirroring shaderRoot (e.g. the repo's
-        /// `Shaders/`). When set, a request for `<shaderRoot>/X/y.frag.spv`
-        /// compiles `<shaderSourceRoot>/X/y.frag` at runtime if that file
-        /// exists. Empty = load SPIR-V as built. Process-wide: read from
-        /// the options the application starts with.
-        std::string shaderSourceRoot;
-        /// Watch every loaded shader (GLSL sources, their includes and
-        /// `.spv` files) and rebuild the renderers' pipelines when one
-        /// changes and recompiles cleanly. Process-wide like
-        /// shaderSourceRoot.
-        bool shaderHotReload = false;
-
-        /// Pipeline cache blob from SavePipelineCache() of an earlier run.
-        /// Used when non-empty. A blob built for another GPU or driver is
-        /// discarded and the cache starts empty (logged as a warning).
-        std::vector<std::byte> pipelineCacheData;
-
-        /// Binary file read at device creation when pipelineCacheData is
-        /// empty. A missing or unreadable file starts an empty cache.
-        std::string pipelineCachePath;
-
-        /// Debug: the frame loop reports VK_ERROR_DEVICE_LOST after this many
-        /// frames, to exercise device recreation on a healthy device. 0 = off.
-        std::uint32_t debugForceDeviceLostFrame = 0;
 
         /// Screen-space diameter (px) at which cull keeps LOD0. Lower =
         /// switch to coarser LODs sooner.
@@ -444,17 +423,17 @@ namespace FREYA_NAMESPACE
         std::uint64_t gpuAnimBakeBytes = 3ull * 1024ull * 1024ull;
     };
 
-    void ApplyShadowQuality(FreyaOptions& options, ShadowQuality quality);
+    void ApplyShadowQuality(WindowOptions& options, ShadowQuality quality);
 
-    void ApplySsaoQuality(FreyaOptions& options, SsaoQuality quality);
+    void ApplySsaoQuality(WindowOptions& options, SsaoQuality quality);
 
-    void ApplyBloomQuality(FreyaOptions& options, BloomQuality quality);
+    void ApplyBloomQuality(WindowOptions& options, BloomQuality quality);
 
-    void ApplyAnimationQuality(FreyaOptions& options, AnimationQuality quality);
+    void ApplyAnimationQuality(WindowOptions& options, AnimationQuality quality);
 
-    [[nodiscard]] float AnimLodHz(const FreyaOptions& o, std::uint8_t tier);
+    [[nodiscard]] float AnimLodHz(const WindowOptions& o, std::uint8_t tier);
 
-    [[nodiscard]] float AnimLodMinHz(const FreyaOptions& o);
+    [[nodiscard]] float AnimLodMinHz(const WindowOptions& o);
 
     /**
      * @brief Advance a per-actor LOD accumulator; true when a pose update
@@ -465,6 +444,6 @@ namespace FREYA_NAMESPACE
     /**
      * @brief Hysteresis tier update (0 Near … 3 Far) from camera distance.
      */
-    void UpdateAnimLodTier(const FreyaOptions& o, std::uint8_t& tier,
+    void UpdateAnimLodTier(const WindowOptions& o, std::uint8_t& tier,
                            float dist);
 } // namespace FREYA_NAMESPACE

@@ -1,8 +1,9 @@
 #include <Freya/Asset/ShaderCompiler.hpp>
-#include <Freya/FreyaOptions.hpp>
+#include <Freya/WindowOptions.hpp>
 
 #include "Freya/Asset/ShaderLibrary.hpp"
 #include "Freya/Core/Platform/WindowConfigContext.hpp"
+#include "Freya/EngineOptions.hpp"
 
 #include <gtest/gtest.h>
 
@@ -265,20 +266,21 @@ namespace
     {
         explicit LibraryFixture(const TempDir& dir, bool hotReload = true)
         {
-            auto options              = skr::MakeArc<fra::FreyaOptions>();
-            options->shaderRoot       = (dir.Path() / "spv").string();
-            options->shaderSourceRoot = (dir.Path() / "src").string();
-            options->shaderHotReload  = hotReload;
+            auto window         = skr::MakeArc<fra::WindowOptions>();
+            window->shaderRoot  = (dir.Path() / "spv").string();
+
+            auto engine               = skr::MakeArc<fra::EngineOptions>();
+            engine->windowDefaults    = window;
+            engine->shaderSourceRoot  = (dir.Path() / "src").string();
+            engine->shaderHotReload   = hotReload;
 
             auto loggerOptions          = skr::MakeArc<skr::LoggerOptions>();
             loggerOptions->asyncEnabled = false;
 
             library = skr::MakeArc<fra::ShaderLibrary>(
-                skr::MakeArc<fra::ShaderCompiler>(),
-                skr::MakeArc<fra::FreyaOptionsTemplate>(
-                    fra::FreyaOptionsTemplate { .options = options }),
+                skr::MakeArc<fra::ShaderCompiler>(), engine,
                 skr::MakeArc<skr::Logger<fra::ShaderLibrary>>(loggerOptions));
-            spvRoot = options->shaderRoot;
+            spvRoot = window->shaderRoot;
         }
 
         /// PollChanges is throttled; wait out the interval first.

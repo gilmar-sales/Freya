@@ -10,7 +10,7 @@ namespace FREYA_NAMESPACE
 {
     DebugDrawPass::DebugDrawPass(
         const skr::Arc<Device>&       device,
-        const skr::Arc<FreyaOptions>& freyaOptions,
+        const skr::Arc<WindowOptions>& freyaOptions,
         const vk::RenderPass          swapchainRenderPass,
         const vk::RenderPass          offscreenRenderPass,
         const vk::PipelineLayout      pipelineLayout,
@@ -21,7 +21,7 @@ namespace FREYA_NAMESPACE
         std::vector<skr::Arc<Buffer>>
                             vertexBuffers,
         const std::uint32_t maxVertices) :
-        mDevice(device), mFreyaOptions(freyaOptions),
+        mDevice(device), mWindowOptions(freyaOptions),
         mSwapchainRenderPass(swapchainRenderPass),
         mOffscreenRenderPass(offscreenRenderPass),
         mPipelineLayout(pipelineLayout), mSwapchainPipeline(swapchainPipeline),

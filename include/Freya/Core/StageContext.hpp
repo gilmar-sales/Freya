@@ -2,7 +2,7 @@
 
 #include "Freya/Asset/GpuScene.hpp"
 #include "Freya/Config.hpp"
-#include "Freya/FreyaOptions.hpp"
+#include "Freya/WindowOptions.hpp"
 
 #include <Skirnir/Skirnir.hpp>
 
@@ -62,7 +62,7 @@ namespace FREYA_NAMESPACE
      */
     struct StageContext
     {
-        skr::Arc<FreyaOptions> options;
+        skr::Arc<WindowOptions> options;
         /// Resolution the scene is rendered at. Below outputExtent when an
         /// upscaler is active.
         Extent2D renderExtent {};

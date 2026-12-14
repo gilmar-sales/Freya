@@ -167,7 +167,7 @@ Debug: `CaptureDebugSnapshot` / `ApplyDebugSnapshot`
 | `BakedClip` | Frame-major `joints[frame * jointCount + j]` |
 | `BakeClip(skel, clip, bakeHz = 30)` | `bakeHz` clamped ≥ 1 |
 | `SampleBaked(skel, baked, t, loop)` | Lerp/slerp |
-| `FreyaOptions::animBakeHz` | Default 30; builder `SetAnimBakeHz` |
+| `WindowOptions::animBakeHz` | Default 30; builder `SetAnimBakeHz` |
 
 GPU upload helpers: `PackBakedClips`, `PackClipJointsFloat` /
 `PackClipJointsQuant`, `MakeGpuClipHeader`, `GpuClipKey` (FNV-1a 64).
@@ -224,7 +224,7 @@ longer a fixed size: it is configured when the renderer builds its GPU anim
 pass, and the effective values are reported by
 `GpuAnimationSystem::GetClipCapacity()` and `GetBakeSampleCapacity()`.
 
-| Option (`FreyaOptions` / builder) | Default | Meaning |
+| Option (`WindowOptions` / builder) | Default | Meaning |
 |-----------------------------------|--------:|---------|
 | `gpuAnimClipCapacity` / `SetGpuAnimClipCapacity` | 32 | Clip header slots (1..4096) |
 | `gpuAnimBakeBytes` / `SetGpuAnimBakeBytes` | 3 MiB | Shared joint sample pool, in bytes |
@@ -540,7 +540,7 @@ into `Advance`.
 | `animBakeHz` | Dense bake rate |
 | `animFlags` (`AnimFlags::QuantizeJoints`) | 16 B joint storage |
 
-`FreyaOptionsBuilder::SetAnimationQuality(AnimationQuality)` applies
+`WindowOptionsBuilder::SetAnimationQuality(AnimationQuality)` applies
 presets (`ApplyAnimationQuality`):
 
 | Quality | LOD | Hz (N→F) | Exit dists | Enter dists | bakeHz |
@@ -696,7 +696,7 @@ by hand).
 | `include/Freya/Core/GpuAnimationSystem.hpp` | Public GPU anim facade |
 | `src/Freya/Asset/BoneMatrixResources.hpp` | Palette SSBO (internal) |
 | `src/Freya/Core/Gpu/GpuAnimPass.hpp` | Compute bake pass (internal) |
-| `include/Freya/FreyaOptions.hpp` | LOD / bake / quantize |
+| `include/Freya/WindowOptions.hpp` | LOD / bake / quantize |
 | `include/Freya/Debug/AnimDebug.hpp` | Skeleton / pose / event ring |
 | `include/Freya/Debug/AnimGraphDebug.hpp` | Graph UI snapshot |
 | `include/Freya/Debug/GpuAnimDebug.hpp` | Pass cache snapshot |

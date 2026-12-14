@@ -480,7 +480,7 @@ namespace FREYA_NAMESPACE
                 break;
             case ImageUsage::Depth:
                 mFormat = mDevice->GetPhysicalDevice()->GetDepthFormat(
-                    mFreyaOptions->depthPrecision);
+                    mWindowOptions->depthPrecision);
                 break;
             case ImageUsage::Texture:
                 if (mChannels == 1)

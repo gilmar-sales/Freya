@@ -19,10 +19,10 @@ namespace FREYA_NAMESPACE
         const skr::Arc<Device>&               device,
         const skr::Arc<PhysicalDevice>&       physicalDevice,
         const skr::Arc<Surface>&              surface,
-        const skr::Arc<FreyaOptions>&         freyaOptions,
+        const skr::Arc<WindowOptions>&         freyaOptions,
         const skr::Arc<skr::ServiceProvider>& serviceProvider) :
         mDevice(device), mPhysicalDevice(physicalDevice), mSurface(surface),
-        mFreyaOptions(freyaOptions), mServiceProvider(serviceProvider)
+        mWindowOptions(freyaOptions), mServiceProvider(serviceProvider)
     {
     }
 
@@ -33,9 +33,9 @@ namespace FREYA_NAMESPACE
             extent = mSurface->QueryExtent();
 
         const auto ssaoExtent =
-            ScaledExtent(extent, mFreyaOptions->ssaoResolutionDivisor);
+            ScaledExtent(extent, mWindowOptions->ssaoResolutionDivisor);
 
-        const auto& root       = mFreyaOptions->shaderRoot;
+        const auto& root       = mWindowOptions->shaderRoot;
         auto        loadShader = [&](const std::string& relative) {
             return mServiceProvider->GetService<ShaderModuleBuilder>()
                 ->SetFilePath(root + "/" + relative)
@@ -240,7 +240,7 @@ namespace FREYA_NAMESPACE
         mDevice->Get().destroyShaderModule(blurShader->Get());
 
         return skr::MakeArc<SsaoPass>(
-            mDevice, mFreyaOptions, ssaoPipelineLayout, ssaoPipeline,
+            mDevice, mWindowOptions, ssaoPipelineLayout, ssaoPipeline,
             blurPipelineLayout, blurPipeline, ssaoSetLayout, blurSetLayout,
             descriptorPool, ssaoSet, blurSetH, blurSetV, cameraBuffer,
             nearestSampler, noiseSampler, linearSampler, ssaoRawImage,

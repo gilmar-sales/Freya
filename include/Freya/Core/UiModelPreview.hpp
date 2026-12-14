@@ -58,7 +58,7 @@ namespace FREYA_NAMESPACE
      * UiDraw::Image. CaptureSnapshot copies LDR pixels into a static
      * TexturePool-owned handle (HUD portrait, etc.).
      *
-     * Post-process follows FreyaOptions: RenderFlags::Ssao /
+     * Post-process follows WindowOptions: RenderFlags::Ssao /
      * RenderFlags::Bloom
      * (same stack as the main window path).
      *

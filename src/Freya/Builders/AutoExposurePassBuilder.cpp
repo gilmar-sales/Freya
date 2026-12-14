@@ -10,19 +10,19 @@ namespace FREYA_NAMESPACE
 {
     AutoExposurePassBuilder::AutoExposurePassBuilder(
         const skr::Arc<Device>&               device,
-        const skr::Arc<FreyaOptions>&         freyaOptions,
+        const skr::Arc<WindowOptions>&         freyaOptions,
         const skr::Arc<skr::ServiceProvider>& serviceProvider) :
-        mDevice(device), mFreyaOptions(freyaOptions),
+        mDevice(device), mWindowOptions(freyaOptions),
         mServiceProvider(serviceProvider)
     {
     }
 
     skr::Arc<AutoExposurePass> AutoExposurePassBuilder::Build()
     {
-        const auto frameCount = mFreyaOptions->frameCount;
+        const auto frameCount = mWindowOptions->frameCount;
         auto&      vkDevice   = mDevice->Get();
 
-        const auto& root       = mFreyaOptions->shaderRoot;
+        const auto& root       = mWindowOptions->shaderRoot;
         auto        loadShader = [&](const std::string& relative) {
             return mServiceProvider->GetService<ShaderModuleBuilder>()
                 ->SetFilePath(root + "/" + relative)

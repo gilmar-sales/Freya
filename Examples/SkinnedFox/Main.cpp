@@ -114,7 +114,7 @@ class MainApp final : public fra::AbstractApplication
         mTexturePool        = serviceProvider->GetService<fra::TexturePool>();
         mMaterialPool       = serviceProvider->GetService<fra::MaterialPool>();
         mLightService       = windowServices->GetService<fra::LightService>();
-        mFreyaOptions       = windowServices->GetService<fra::FreyaOptions>();
+        mWindowOptions       = windowServices->GetService<fra::WindowOptions>();
     }
 
     void StartUp() override
@@ -186,7 +186,7 @@ class MainApp final : public fra::AbstractApplication
         if (!run)
             run = walk;
 
-        const float bakeHz = std::max(1.f, mFreyaOptions->animBakeHz);
+        const float bakeHz = std::max(1.f, mWindowOptions->animBakeHz);
         mBakeIdle          = fra::BakeClip(mSkinned.skeleton, *idle, bakeHz);
         mBakeWalk          = fra::BakeClip(mSkinned.skeleton, *walk, bakeHz);
         mBakeRun           = fra::BakeClip(mSkinned.skeleton, *run, bakeHz);
@@ -239,7 +239,7 @@ class MainApp final : public fra::AbstractApplication
         const float originZ =
             -0.5f * static_cast<float>(kFoxGridZ - 1) * kFoxSpacing;
 
-        const float   lodMinHz      = fra::AnimLodMinHz(*mFreyaOptions);
+        const float   lodMinHz      = fra::AnimLodMinHz(*mWindowOptions);
         const float   lodStaggerT   = 1.f / std::max(lodMinHz, 1.f);
         std::uint32_t upperCount    = 0;
         std::uint32_t additiveCount = 0;
@@ -312,7 +312,7 @@ class MainApp final : public fra::AbstractApplication
         }
 
         std::cout << "Anim stack — " << foxCount << " foxes | Blend2D bake@"
-                  << mFreyaOptions->animBakeHz << "Hz | upper=" << upperCount
+                  << mWindowOptions->animBakeHz << "Hz | upper=" << upperCount
                   << " additive=" << additiveCount << " look=" << lookCount
                   << " ik=" << ikCount << " rootDrive=" << rootCount << '\n'
                   << "  1/2/3/Up/Down=Speed  Q/E=Strafe  F1=help  F2..F12\n";
@@ -397,11 +397,11 @@ class MainApp final : public fra::AbstractApplication
         for (auto& fox : mFoxes)
         {
             const glm::vec3 foxPos(fox.model[3]);
-            fra::UpdateAnimLodTier(*mFreyaOptions, fox.lodTier,
+            fra::UpdateAnimLodTier(*mWindowOptions, fox.lodTier,
                                    glm::length(foxPos - mCam.cameraPos));
             const auto tier = std::min<std::uint8_t>(fox.lodTier, 3);
             ++lodHist[tier];
-            const float hz  = fra::AnimLodHz(*mFreyaOptions, fox.lodTier);
+            const float hz  = fra::AnimLodHz(*mWindowOptions, fox.lodTier);
             const bool  due = fra::ConsumeAnimLodTick(fox.lodAccum, dt, hz);
             const bool  forceGpuSeed = gpuCrowd && !mGpuCrowdSeeded;
             const bool  mustEval =
@@ -623,7 +623,7 @@ class MainApp final : public fra::AbstractApplication
         const auto  gpuFrameIdx = mRenderer->GetCurrentFrameIndex();
         const float cpuFrameMs  = dt * 1000.f;
         const float cpuUpdateMs = mOverlay.ElapsedUpdateMs();
-        mOverlay.Draw(*mRenderer, *mFreyaOptions, cpuFrameMs, cpuUpdateMs,
+        mOverlay.Draw(*mRenderer, *mWindowOptions, cpuFrameMs, cpuUpdateMs,
                       mLightService.get());
         mOverlay.EndFrame(*mRenderer);
         const double msEndFrame =
@@ -668,7 +668,7 @@ class MainApp final : public fra::AbstractApplication
                 (gpuInstAvg * static_cast<double>(jointCount) * 64.0 * 2.0) /
                 (1024.0 * 1024.0);
             const bool quant = fra::HasFlag(
-                mFreyaOptions->animFlags, fra::AnimFlags::QuantizeJoints);
+                mWindowOptions->animFlags, fra::AnimFlags::QuantizeJoints);
             std::cout << "anim_prof mode=" << gpuAnimModeName(mGpuAnimMode)
                       << " q=" << FreyaExamples::QualityName(mAnimationQuality)
                       << " quant=" << (quant ? 1 : 0) << " fps=" << fps
@@ -792,10 +792,10 @@ class MainApp final : public fra::AbstractApplication
             << "  F12 GPU anim: Off → Fox0 golden → Crowd\n"
             << "  R   root/locomotion drive\n"
             << "  T   stream next clip into GPU ring (LRU)\n"
-            << "Loco Blend2D (Strafe×Speed) bake @" << mFreyaOptions->animBakeHz
+            << "Loco Blend2D (Strafe×Speed) bake @" << mWindowOptions->animBakeHz
             << "Hz; Q/E strafe; LOD wall-clock Hz (F11)\n"
             << "GPU bake "
-            << (fra::HasFlag(mFreyaOptions->animFlags,
+            << (fra::HasFlag(mWindowOptions->animFlags,
                              fra::AnimFlags::QuantizeJoints)
                     ? "quantized"
                     : "float")
@@ -807,7 +807,7 @@ class MainApp final : public fra::AbstractApplication
 
     void printFeatureStatus() const
     {
-        const auto& o   = *mFreyaOptions;
+        const auto& o   = *mWindowOptions;
         const bool  lod = fra::HasFlag(o.animFlags, fra::AnimFlags::Lod);
         const bool  quant =
             fra::HasFlag(o.animFlags, fra::AnimFlags::QuantizeJoints);
@@ -870,9 +870,9 @@ class MainApp final : public fra::AbstractApplication
     void setAnimationQuality(const fra::AnimationQuality quality)
     {
         mAnimationQuality = quality;
-        fra::ApplyAnimationQuality(*mFreyaOptions, quality);
+        fra::ApplyAnimationQuality(*mWindowOptions, quality);
         const float staggerT =
-            1.f / std::max(fra::AnimLodMinHz(*mFreyaOptions), 1.f);
+            1.f / std::max(fra::AnimLodMinHz(*mWindowOptions), 1.f);
         for (std::uint32_t i = 0; i < mFoxes.size(); ++i)
             mFoxes[i].lodAccum =
                 (static_cast<float>(i % 64u) / 64.f) * staggerT;
@@ -961,7 +961,7 @@ class MainApp final : public fra::AbstractApplication
     fra::Ref<fra::TexturePool>  mTexturePool;
     fra::Ref<fra::MaterialPool> mMaterialPool;
     fra::Ref<fra::LightService> mLightService;
-    fra::Ref<fra::FreyaOptions> mFreyaOptions;
+    fra::Ref<fra::WindowOptions> mWindowOptions;
 
     fra::SkinnedModel         mSkinned;
     fra::BakedClip            mBakeIdle;
@@ -1012,7 +1012,7 @@ class MainApp final : public fra::AbstractApplication
         bool lookSkipClamp = false;
     };
 
-    // Effective clip header slots (FreyaOptions::gpuAnimClipCapacity).
+    // Effective clip header slots (WindowOptions::gpuAnimClipCapacity).
     std::uint32_t gpuClipCapacity()
     {
         return fra::Advanced(*mRenderer).GpuAnimation().GetClipCapacity();
@@ -1057,7 +1057,7 @@ class MainApp final : public fra::AbstractApplication
         fra::Advanced(*mRenderer)
             .GpuAnimation()
             .UploadBoneMask(fra::PackBoneMask(mUpperMask, jc));
-        if (fra::HasFlag(mFreyaOptions->animFlags,
+        if (fra::HasFlag(mWindowOptions->animFlags,
                          fra::AnimFlags::QuantizeJoints))
             fra::Advanced(*mRenderer)
                 .GpuAnimation()
@@ -1068,7 +1068,7 @@ class MainApp final : public fra::AbstractApplication
                 .UploadRestJoints(fra::PackRestJointsFloat(mRestPose, jc));
         std::cout
             << "GPU anim bake+mask+rest uploaded ("
-            << (fra::HasFlag(mFreyaOptions->animFlags,
+            << (fra::HasFlag(mWindowOptions->animFlags,
                              fra::AnimFlags::QuantizeJoints)
                     ? "quantized 16B"
                     : "float 48B")
@@ -1083,7 +1083,7 @@ class MainApp final : public fra::AbstractApplication
     {
         mStreamCatalog.clear();
         mStreamCatalogIndex = 0;
-        const float bakeHz  = std::max(1.f, mFreyaOptions->animBakeHz);
+        const float bakeHz  = std::max(1.f, mWindowOptions->animBakeHz);
         const float loHz    = std::max(1.f, bakeHz * 0.5f);
 
         auto add = [&](const fra::AnimationClip* clip, const float hz,
@@ -1209,8 +1209,8 @@ class MainApp final : public fra::AbstractApplication
 
     void toggleQuantizeGpuAnim()
     {
-        fra::SetFlag(mFreyaOptions->animFlags, fra::AnimFlags::QuantizeJoints,
-                     !fra::HasFlag(mFreyaOptions->animFlags,
+        fra::SetFlag(mWindowOptions->animFlags, fra::AnimFlags::QuantizeJoints,
+                     !fra::HasFlag(mWindowOptions->animFlags,
                                    fra::AnimFlags::QuantizeJoints));
         mStreamedUpperSlot  = 0xffffffffu;
         const bool wasCrowd = mGpuAnimMode == GpuAnimMode::Crowd;
@@ -1235,7 +1235,7 @@ class MainApp final : public fra::AbstractApplication
         if (wasFox0)
             mGpuAnimGoldenOnce = true;
         std::cout << "QuantizeGpuAnimJoints "
-                  << (fra::HasFlag(mFreyaOptions->animFlags,
+                  << (fra::HasFlag(mWindowOptions->animFlags,
                                    fra::AnimFlags::QuantizeJoints)
                           ? "ON"
                           : "OFF")
@@ -1642,7 +1642,7 @@ class MainApp final : public fra::AbstractApplication
 int main(int, const char**)
 {
     return fra::RunApp<MainApp>(
-        [](fra::FreyaOptionsBuilder& freyaOptions) {
+        [](fra::WindowOptionsBuilder& freyaOptions) {
             FreyaExamples::ConfigureFog(freyaOptions);
             FreyaExamples::ConfigureAutoExposure(freyaOptions);
             freyaOptions.SetTitle("SkinnedFox — F1 help / F2-F12 toggles")

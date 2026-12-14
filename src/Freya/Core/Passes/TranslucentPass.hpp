@@ -9,7 +9,7 @@
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/Image.hpp"
 #include "Freya/Core/Vulkan/UniformBuffer.hpp"
-#include "Freya/FreyaOptions.hpp"
+#include "Freya/WindowOptions.hpp"
 
 #include <vector>
 
@@ -29,7 +29,7 @@ namespace FREYA_NAMESPACE
       public:
         TranslucentPass(
             const skr::Arc<Device>&                      device,
-            const skr::Arc<FreyaOptions>&                freyaOptions,
+            const skr::Arc<WindowOptions>&                freyaOptions,
             const skr::Arc<MaterialDescriptorResources>& materialResources,
             const skr::Arc<BoneMatrixResources>&         boneResources,
             const skr::Arc<LightService>&                lightService,
@@ -132,7 +132,7 @@ namespace FREYA_NAMESPACE
 
       private:
         skr::Arc<Device>                      mDevice;
-        skr::Arc<FreyaOptions>                mFreyaOptions;
+        skr::Arc<WindowOptions>                mWindowOptions;
         skr::Arc<MaterialDescriptorResources> mMaterialResources;
         skr::Arc<BoneMatrixResources>         mBoneResources;
         skr::Arc<LightService>                mLightService;

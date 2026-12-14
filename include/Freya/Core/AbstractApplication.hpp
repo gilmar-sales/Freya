@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Freya/Builders/FreyaOptionsBuilder.hpp"
+#include "Freya/Builders/WindowOptionsBuilder.hpp"
 #include "Freya/Core/FreyaExtension.hpp"
 #include "Freya/Core/Renderer.hpp"
 #include "Freya/Core/Window.hpp"
@@ -64,7 +64,7 @@ namespace FREYA_NAMESPACE
          * Close with @c window->Close(); the app loop tears down the scope.
          */
         skr::Arc<Window> CreateWindow(
-            const std::function<void(FreyaOptionsBuilder&)>& configure = {});
+            const std::function<void(WindowOptionsBuilder&)>& configure = {});
 
         [[nodiscard]] const std::vector<skr::Arc<Window>>& SecondaryWindows()
             const;
@@ -73,7 +73,7 @@ namespace FREYA_NAMESPACE
          * @brief Service provider for the main window scope.
          *
          * Use this (not the root provider) to resolve scoped Freya services
-         * such as LightService, FreyaOptions, or EventManager.
+         * such as LightService, WindowOptions, or EventManager.
          */
         [[nodiscard]] skr::Arc<skr::ServiceProvider> GetMainServiceProvider()
             const;
@@ -81,7 +81,7 @@ namespace FREYA_NAMESPACE
         /**
          * @brief Serialized Vulkan pipeline cache for the next run.
          *
-         * Pass the result to FreyaOptionsBuilder::SetPipelineCacheData (or
+         * Pass the result to EngineOptionsBuilder::SetPipelineCacheData (or
          * write it to a file for SetPipelineCachePath). Empty when the device
          * has no cache. Call from the main thread.
          */
@@ -119,7 +119,7 @@ namespace FREYA_NAMESPACE
          * far and rebuild all windows' pipelines.
          *
          * Call between frames (e.g. from Update before BeginFrame, or on a
-         * key press). With FreyaOptions::shaderHotReload this happens
+         * key press). With EngineOptions::shaderHotReload this happens
          * automatically when a shader file changes. Shaders that fail to
          * compile are logged and keep their last good SPIR-V.
          *

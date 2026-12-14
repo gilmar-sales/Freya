@@ -3,7 +3,7 @@
 #include "Freya/Core/Vulkan/Buffer.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/Image.hpp"
-#include "Freya/FreyaOptions.hpp"
+#include "Freya/WindowOptions.hpp"
 
 #include <Skirnir/Skirnir.hpp>
 
@@ -15,7 +15,7 @@ namespace FREYA_NAMESPACE
      * Owns equirectangular HDR environment / irradiance maps, a BRDF
      * integration LUT, and LTC matrices for rectangular area lights.
      * Specular env mips are GGX importance-sampled (split-sum prefilter).
-     * Built at construction from FreyaOptions (procedural sky or Radiance
+     * Built at construction from WindowOptions (procedural sky or Radiance
      * .hdr path). CPU bake results (prefiltered env, irradiance, BRDF LUT)
      * are cached under ./Resources/Environments/.ibl_cache/ with versioned
      * keys (HDR identity = stem + size + mtime).
@@ -25,7 +25,7 @@ namespace FREYA_NAMESPACE
       public:
         IBLService(const skr::Arc<Device>&                  device,
                    const skr::Arc<skr::ServiceProvider>&    serviceProvider,
-                   const skr::Arc<FreyaOptions>&            options,
+                   const skr::Arc<WindowOptions>&            options,
                    const skr::Arc<skr::Logger<IBLService>>& logger);
 
         ~IBLService();

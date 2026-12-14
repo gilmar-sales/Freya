@@ -9,9 +9,9 @@ namespace FREYA_NAMESPACE
 {
     VolumetricPassBuilder::VolumetricPassBuilder(
         const skr::Arc<Device>&               device,
-        const skr::Arc<FreyaOptions>&         freyaOptions,
+        const skr::Arc<WindowOptions>&         freyaOptions,
         const skr::Arc<skr::ServiceProvider>& serviceProvider) :
-        mDevice(device), mFreyaOptions(freyaOptions),
+        mDevice(device), mWindowOptions(freyaOptions),
         mServiceProvider(serviceProvider)
     {
     }
@@ -19,10 +19,10 @@ namespace FREYA_NAMESPACE
     skr::Arc<VolumetricPass> VolumetricPassBuilder::Build(
         const vk::DescriptorSetLayout lightingSetLayout)
     {
-        const auto frameCount = mFreyaOptions->frameCount;
+        const auto frameCount = mWindowOptions->frameCount;
         auto&      vkDevice   = mDevice->Get();
 
-        const auto& root = mFreyaOptions->shaderRoot;
+        const auto& root = mWindowOptions->shaderRoot;
         auto        shader =
             mServiceProvider->GetService<ShaderModuleBuilder>()
                 ->SetFilePath(root + "/Volumetric/vol_scatter.comp.spv")

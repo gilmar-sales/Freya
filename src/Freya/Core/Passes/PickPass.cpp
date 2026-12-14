@@ -8,7 +8,7 @@ namespace FREYA_NAMESPACE
     PickPass::PickPass(
         const skr::Arc<Device>&              device,
         const skr::Arc<PhysicalDevice>&      physicalDevice,
-        const skr::Arc<FreyaOptions>&        freyaOptions,
+        const skr::Arc<WindowOptions>&        freyaOptions,
         const skr::Arc<BoneMatrixResources>& boneResources,
         const vk::RenderPass                 renderPass,
         const vk::PipelineLayout             pipelineLayout,
@@ -23,7 +23,7 @@ namespace FREYA_NAMESPACE
         const vk::Framebuffer                framebuffer,
         const vk::Extent2D                   extent) :
         mDevice(device), mPhysicalDevice(physicalDevice),
-        mFreyaOptions(freyaOptions), mBoneResources(boneResources),
+        mWindowOptions(freyaOptions), mBoneResources(boneResources),
         mRenderPass(renderPass), mPipelineLayout(pipelineLayout),
         mPipeline(pipeline), mDescriptorSetLayout(descriptorSetLayout),
         mDescriptorPool(descriptorPool), mDescriptorSet(descriptorSet),
@@ -134,7 +134,7 @@ namespace FREYA_NAMESPACE
         const auto clearColor =
             vk::ClearColorValue().setUint32({ kPickMissId, 0u, 0u, 0u });
         const auto clearDepth = vk::ClearDepthStencilValue().setDepth(
-            HasFlag(mFreyaOptions->renderFlags, RenderFlags::ReverseZ)
+            HasFlag(mWindowOptions->renderFlags, RenderFlags::ReverseZ)
                 ? 0.0f
                 : 1.0f);
 

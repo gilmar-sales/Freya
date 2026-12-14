@@ -25,7 +25,7 @@
 #include "Freya/Core/Vulkan/CommandPool.hpp"
 #include "Freya/Core/Vulkan/SwapChain.hpp"
 #include "Freya/Core/Vulkan/UniformBuffer.hpp"
-#include "Freya/FreyaOptions.hpp"
+#include "Freya/WindowOptions.hpp"
 #include "Freya/Internal/VulkanCompat.hpp"
 
 #include <functional>

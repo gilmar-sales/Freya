@@ -1,4 +1,4 @@
-#include "Freya/FreyaOptions.hpp"
+#include "Freya/WindowOptions.hpp"
 
 #include <algorithm>
 
@@ -32,14 +32,14 @@ namespace FREYA_NAMESPACE
                           std::max(1u, full.height / divisor) };
     }
 
-    void ApplyShadowQuality(FreyaOptions& options, ShadowQuality quality)
+    void ApplyShadowQuality(WindowOptions& options, ShadowQuality quality)
     {
         options.shadowQuality = quality;
         SetFlag(options.renderFlags, RenderFlags::Shadows,
                 quality != ShadowQuality::Off);
     }
 
-    void ApplySsaoQuality(FreyaOptions& options, SsaoQuality quality)
+    void ApplySsaoQuality(WindowOptions& options, SsaoQuality quality)
     {
         if (quality == SsaoQuality::Off)
         {
@@ -84,7 +84,7 @@ namespace FREYA_NAMESPACE
         }
     }
 
-    void ApplyBloomQuality(FreyaOptions& options, BloomQuality quality)
+    void ApplyBloomQuality(WindowOptions& options, BloomQuality quality)
     {
         if (quality == BloomQuality::Off)
         {
@@ -124,7 +124,7 @@ namespace FREYA_NAMESPACE
         }
     }
 
-    void ApplyAnimationQuality(FreyaOptions& options, AnimationQuality quality)
+    void ApplyAnimationQuality(WindowOptions& options, AnimationQuality quality)
     {
         auto setBands = [&](const float e0, const float n0, const float e1,
                             const float n1, const float e2, const float n2) {
@@ -173,7 +173,7 @@ namespace FREYA_NAMESPACE
         }
     }
 
-    [[nodiscard]] float AnimLodHz(const FreyaOptions& o,
+    [[nodiscard]] float AnimLodHz(const WindowOptions& o,
                                   const std::uint8_t  tier)
     {
         if (!HasFlag(o.animFlags, AnimFlags::Lod))
@@ -182,7 +182,7 @@ namespace FREYA_NAMESPACE
         return std::max(1.f, o.animLodHz[i]);
     }
 
-    [[nodiscard]] float AnimLodMinHz(const FreyaOptions& o)
+    [[nodiscard]] float AnimLodMinHz(const WindowOptions& o)
     {
         if (!HasFlag(o.animFlags, AnimFlags::Lod))
             return 1e6f;
@@ -216,7 +216,7 @@ namespace FREYA_NAMESPACE
     /**
      * @brief Hysteresis tier update (0 Near … 3 Far) from camera distance.
      */
-    void UpdateAnimLodTier(const FreyaOptions& o, std::uint8_t& tier,
+    void UpdateAnimLodTier(const WindowOptions& o, std::uint8_t& tier,
                            float dist)
     {
         if (!HasFlag(o.animFlags, AnimFlags::Lod))

@@ -2,7 +2,7 @@
 
 #include "Freya/Core/Flags.hpp"
 #include "Freya/Core/IFrameStage.hpp"
-#include "Freya/FreyaOptions.hpp"
+#include "Freya/WindowOptions.hpp"
 
 #include <Skirnir/Skirnir.hpp>
 

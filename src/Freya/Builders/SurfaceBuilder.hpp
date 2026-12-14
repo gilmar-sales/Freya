@@ -5,14 +5,14 @@
 #include "Freya/Core/Vulkan/PhysicalDevice.hpp"
 #include "Freya/Core/Vulkan/Surface.hpp"
 #include "Freya/Core/Window.hpp"
-#include "Freya/FreyaOptions.hpp"
+#include "Freya/WindowOptions.hpp"
 
 namespace FREYA_NAMESPACE
 {
     class Instance;
     class PhysicalDevice;
     class Window;
-    struct FreyaOptions;
+    struct WindowOptions;
 
     /**
      * @brief Builder for creating Surface objects from SDL3 window.
@@ -29,10 +29,10 @@ namespace FREYA_NAMESPACE
         SurfaceBuilder(const skr::Arc<Instance>&       instance,
                        const skr::Arc<PhysicalDevice>& physicalDevice,
                        const skr::Arc<Window>&         window,
-                       const skr::Arc<FreyaOptions>&   freyaOptions,
+                       const skr::Arc<WindowOptions>&   freyaOptions,
                        const skr::Arc<skr::Logger<SurfaceBuilder>>& logger) :
             mInstance(instance), mPhysicalDevice(physicalDevice),
-            mWindow(window), mFreyaOptions(freyaOptions), mLogger(logger)
+            mWindow(window), mWindowOptions(freyaOptions), mLogger(logger)
         {
         }
 
@@ -47,7 +47,7 @@ namespace FREYA_NAMESPACE
         skr::Arc<Window>                      mWindow;   ///< Window reference
         skr::Arc<Instance>                    mInstance; ///< Instance reference
         skr::Arc<PhysicalDevice> mPhysicalDevice; ///< Physical device reference
-        skr::Arc<FreyaOptions>   mFreyaOptions;   ///< Freya options reference
+        skr::Arc<WindowOptions>   mWindowOptions;   ///< Freya options reference
     };
 
 } // namespace FREYA_NAMESPACE

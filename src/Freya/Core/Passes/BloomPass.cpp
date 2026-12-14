@@ -4,7 +4,7 @@ namespace FREYA_NAMESPACE
 {
     BloomPass::BloomPass(
         const skr::Arc<Device>&       device,
-        const skr::Arc<FreyaOptions>& freyaOptions,
+        const skr::Arc<WindowOptions>& freyaOptions,
         const skr::Arc<Surface>&      surface,
         vk::Extent2D                  halfExtent,
         vk::RenderPass                renderPass,
@@ -23,7 +23,7 @@ namespace FREYA_NAMESPACE
         const std::vector<vk::DescriptorSetLayout>& descriptorSetLayouts,
         const std::vector<vk::DescriptorSet>&       descriptorSets,
         const vk::Sampler                           sampler) :
-        mDevice(device), mFreyaOptions(freyaOptions), mSurface(surface),
+        mDevice(device), mWindowOptions(freyaOptions), mSurface(surface),
         mHalfExtent(halfExtent), mRenderPass(renderPass),
         mPipelineLayout(pipelineLayout),
         mBloomThresholdImages(std::move(bloomThresholdImages)),
@@ -182,8 +182,8 @@ namespace FREYA_NAMESPACE
         {
             float threshold;
             float extractScale;
-        } push { mFreyaOptions->bloomThreshold,
-                 mFreyaOptions->bloomExtractScale };
+        } push { mWindowOptions->bloomThreshold,
+                 mWindowOptions->bloomExtractScale };
         commandBuffer.pushConstants(
             mPipelineLayout, vk::ShaderStageFlagBits::eFragment, 0,
             sizeof(Push), &push);

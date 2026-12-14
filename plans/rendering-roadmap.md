@@ -34,7 +34,7 @@ Pontos de integração reais, para não precisar redescobrir:
   privado em `src/Freya/Builders/` (ex.: `BloomPassBuilder`). Copie esse par.
 - **Composite** (`CompositePass.cpp`, `Shaders/DeferredCompressed/composing.frag`):
   soma bloom, ACES + gamma 2.2 e FXAA. Descriptor com 2 imagens (scene, bloom).
-- **Exposição atual**: `FreyaOptions::exposure` (padrão 0.7) → `LightService` →
+- **Exposição atual**: `WindowOptions::exposure` (padrão 0.7) → `LightService` →
   UBO `lights.exposure`, multiplicado dentro de
   `Shaders/Include/lighting_deferred.inc` (linhas ~385-399) e em `oit_accum.frag`.
   O `Shaders/Post/color_grade.frag` tem outro `exposure` (push constant, EV).
@@ -42,7 +42,7 @@ Pontos de integração reais, para não precisar redescobrir:
   `GetSampledView`, `GetSampler`, `GetMipLevels`.
 - **IBL**: `IBLService` + `Shaders/Include/pbr_ibl.inc` (equirect GGX prefilter,
   irradiância por SH de ordem 2, `brdfLUT`).
-- **Flags**: `RenderFlags` em `include/Freya/FreyaOptions.hpp:165` (usados:
+- **Flags**: `RenderFlags` em `include/Freya/WindowOptions.hpp:165` (usados:
   1, 2, 8, 32, 64, 128). Use bits novos (256, 512, …); confirme se 4 e 16 são
   reservados antes de reaproveitar.
 - **Upscaler**: roda depois de Translucent/Billboard, antes de Bloom. Efeitos que
@@ -56,7 +56,7 @@ Pontos de integração reais, para não precisar redescobrir:
 2. Shader novo em `Shaders/<Variante>/`; nunca compilar com `glslc` à mão
    (o CMake faz). Verificar que o `.spv` sai em `Resources/Shaders` e é copiado
    por `add_freya_example()`.
-3. Opção pública em `FreyaOptions` + `FreyaOptionsBuilder` (+ `RenderFlags` se
+3. Opção pública em `WindowOptions` + `WindowOptionsBuilder` (+ `RenderFlags` se
    for liga/desliga). Padrão **desligado** (não mudar a aparência dos exemplos
    existentes sem opt-in), exceto onde a fase disser o contrário.
 4. Layouts CPU↔GPU (UBO/push constants) com `static_assert` de tamanho e teste
@@ -109,7 +109,7 @@ suavização temporal, sem leitura CPU.
 
 ### API pública
 
-`FreyaOptions`: `autoExposure` (bool), `autoExposureMinEv`, `autoExposureMaxEv`,
+`WindowOptions`: `autoExposure` (bool), `autoExposureMinEv`, `autoExposureMaxEv`,
 `autoExposureSpeedUp`, `autoExposureSpeedDown`, `autoExposureCompensationEv`.
 `RenderFlags::AutoExposure`. Builder: `SetAutoExposure(...)`. Setters em runtime
 via `LightService` (junto de `SetExposure`) para o app alterar compensação.
@@ -144,7 +144,7 @@ Dividida em duas entregas.
   objetos "furando" o fog. Mantenha um `Shaders/Include/fog.inc` com a função
   única `ApplyFog(vec3 color, vec3 worldPos, vec3 viewPos)` e inclua nos
   shaders `oit_accum`, `billboard*.frag`.
-- Opção: `FogSettings` em `FreyaOptions` + `LightService::SetFog(...)`
+- Opção: `FogSettings` em `WindowOptions` + `LightService::SetFog(...)`
   (runtime). Desligado por padrão (densidade 0).
 
 ### 2b — Volumétrico (froxels)
@@ -219,7 +219,7 @@ IBL quando o raio falha.
 
 ### API
 
-`RenderFlags::Ssr`, `FreyaOptions::ssr{ maxRoughness, maxSteps, thickness,
+`RenderFlags::Ssr`, `WindowOptions::ssr{ maxRoughness, maxSteps, thickness,
 halfRes, intensity }`. Debug view `DeferredDebugView::SsrRaw`.
 
 ### Testes
@@ -305,7 +305,7 @@ corrige reflexo de interior vs. HDR do céu; recaptura não causa stall visível
 ### API
 
 `Scene`/`Renderer`: `CreateDecal(desc)`, `UpdateDecal`, `DestroyDecal` (idempotente
-como a remoção de instâncias). `FreyaOptions::maxDecals`.
+como a remoção de instâncias). `WindowOptions::maxDecals`.
 
 ### Testes
 

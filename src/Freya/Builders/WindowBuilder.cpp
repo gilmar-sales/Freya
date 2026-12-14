@@ -14,28 +14,28 @@ namespace FREYA_NAMESPACE
         mLogger->LogTrace("Building 'fra::Window':");
 
         NativeWindowDesc desc {
-            .title       = mFreyaOptions->title,
-            .width       = mFreyaOptions->width,
-            .height      = mFreyaOptions->height,
-            .windowFlags = mFreyaOptions->windowFlags &
+            .title       = mWindowOptions->title,
+            .width       = mWindowOptions->width,
+            .height      = mWindowOptions->height,
+            .windowFlags = mWindowOptions->windowFlags &
                            (WindowFlags::Fullscreen | WindowFlags::Borderless),
         };
 
         auto* nativeWindow = static_cast<SDL_Window*>(
-            mPlatform->CreateNativeWindow(desc, *mFreyaOptions));
+            mPlatform->CreateNativeWindow(desc, *mWindowOptions));
 
-        mLogger->LogTrace("\tSize:{}x{}", mFreyaOptions->width,
-                          mFreyaOptions->height);
+        mLogger->LogTrace("\tSize:{}x{}", mWindowOptions->width,
+                          mWindowOptions->height);
         mLogger->LogTrace(
             "\tVSync: {}",
-            HasFlag(mFreyaOptions->windowFlags, WindowFlags::VSync));
+            HasFlag(mWindowOptions->windowFlags, WindowFlags::VSync));
         mLogger->LogTrace(
             "\tFullscreen: {}",
             (bool) (SDL_GetWindowFlags(nativeWindow) & SDL_WINDOW_FULLSCREEN));
 
         auto impl          = std::make_unique<Window::Impl>();
         impl->eventManager = mEventManager;
-        impl->freyaOptions = mFreyaOptions;
+        impl->freyaOptions = mWindowOptions;
         impl->platform     = mPlatform;
         impl->logger       = mWindowLogger;
         impl->window       = nativeWindow;

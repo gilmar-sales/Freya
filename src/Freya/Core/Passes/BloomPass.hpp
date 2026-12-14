@@ -5,7 +5,7 @@
 #include "Freya/Core/Vulkan/Image.hpp"
 #include "Freya/Core/Vulkan/Surface.hpp"
 #include "Freya/Core/Vulkan/SwapChain.hpp"
-#include "Freya/FreyaOptions.hpp"
+#include "Freya/WindowOptions.hpp"
 
 #include <vulkan/vulkan.hpp>
 
@@ -30,7 +30,7 @@ namespace FREYA_NAMESPACE
       public:
         BloomPass(
             const skr::Arc<Device>&       device,
-            const skr::Arc<FreyaOptions>& freyaOptions,
+            const skr::Arc<WindowOptions>& freyaOptions,
             const skr::Arc<Surface>&      surface,
             vk::Extent2D                  halfExtent,
             vk::RenderPass                renderPass,
@@ -94,7 +94,7 @@ namespace FREYA_NAMESPACE
 
       private:
         skr::Arc<Device>       mDevice;
-        skr::Arc<FreyaOptions> mFreyaOptions;
+        skr::Arc<WindowOptions> mWindowOptions;
         skr::Arc<Surface>      mSurface;
 
         vk::Extent2D mHalfExtent; ///< Half-resolution extent for bloom

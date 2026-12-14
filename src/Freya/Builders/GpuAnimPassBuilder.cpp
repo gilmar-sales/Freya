@@ -18,7 +18,7 @@ namespace FREYA_NAMESPACE
     skr::Arc<GpuAnimPass> GpuAnimPassBuilder::Build()
     {
         const bool quantize =
-            HasFlag(mFreyaOptions->animFlags, AnimFlags::QuantizeJoints);
+            HasFlag(mWindowOptions->animFlags, AnimFlags::QuantizeJoints);
 
         // Validate the cache layout before any GPU allocation.
         const auto jointStride =
@@ -29,7 +29,7 @@ namespace FREYA_NAMESPACE
                 .getProperties()
                 .limits.maxStorageBufferRange);
         auto layoutOrError = ResolveGpuAnimCacheLayout(
-            mFreyaOptions->gpuAnimClipCapacity, mFreyaOptions->gpuAnimBakeBytes,
+            mWindowOptions->gpuAnimClipCapacity, mWindowOptions->gpuAnimBakeBytes,
             static_cast<std::uint32_t>(jointStride),
             static_cast<std::uint32_t>(sizeof(GpuClipHeader)), maxStorageRange);
         if (!layoutOrError)
@@ -40,7 +40,7 @@ namespace FREYA_NAMESPACE
             "GPU anim cache: {} clip headers, {} samples ({} bytes)",
             layout.clipCapacity, layout.sampleCapacity, layout.sampleBytes);
 
-        const auto shaderPath = mFreyaOptions->shaderRoot +
+        const auto shaderPath = mWindowOptions->shaderRoot +
                                 (quantize ? "/Anim/skin_bake_quant.comp.spv"
                                           : "/Anim/skin_bake.comp.spv");
         auto       shader = mServiceProvider->GetService<ShaderModuleBuilder>()
@@ -72,7 +72,7 @@ namespace FREYA_NAMESPACE
             GpuAnimPass::kMaxJoints * sizeof(glm::mat4));
         const auto frameCount =
             std::max(1u, mBoneResources ? mBoneResources->GetFrameCount()
-                                        : mFreyaOptions->frameCount);
+                                        : mWindowOptions->frameCount);
         const FrameUploadLayout instanceLayout(
             frameCount, instBytes,
             mDevice->GetPhysicalDevice()

@@ -41,7 +41,7 @@ class MainApp final : public fra::AbstractApplication
         mTexturePool  = sp->GetService<fra::TexturePool>();
         mMaterialPool = sp->GetService<fra::MaterialPool>();
         mLightService = ws->GetService<fra::LightService>();
-        mFreyaOptions = ws->GetService<fra::FreyaOptions>();
+        mWindowOptions = ws->GetService<fra::WindowOptions>();
     }
 
     void StartUp() override
@@ -254,7 +254,7 @@ class MainApp final : public fra::AbstractApplication
             }
         }
 
-        mFreyaOptions->title = "ParticleShowcase";
+        mWindowOptions->title = "ParticleShowcase";
         std::cout
             << "ParticleShowcase\n"
                "  [1] Campfire (gravity, drag, turbulence, smoke + rotation)\n"
@@ -384,7 +384,7 @@ class MainApp final : public fra::AbstractApplication
         }
 
         const float cpuMs = dt * 1000.f;
-        mOverlay.Draw(*mRenderer, *mFreyaOptions, cpuMs,
+        mOverlay.Draw(*mRenderer, *mWindowOptions, cpuMs,
                       mOverlay.ElapsedUpdateMs(), mLightService.get());
         mOverlay.EndFrame(*mRenderer);
     }
@@ -394,7 +394,7 @@ class MainApp final : public fra::AbstractApplication
     fra::Ref<fra::TexturePool>  mTexturePool;
     fra::Ref<fra::MaterialPool> mMaterialPool;
     fra::Ref<fra::LightService> mLightService;
-    fra::Ref<fra::FreyaOptions> mFreyaOptions;
+    fra::Ref<fra::WindowOptions> mWindowOptions;
 
     fra::MeshHandle     mGroundMesh {};
     fra::MaterialHandle mGroundMat {};
@@ -451,7 +451,7 @@ class MainApp final : public fra::AbstractApplication
 int main(int, const char**)
 {
     return fra::RunApp<MainApp>(
-        [](fra::FreyaOptionsBuilder& o) {
+        [](fra::WindowOptionsBuilder& o) {
             FreyaExamples::ConfigureFog(o);
             FreyaExamples::ConfigureAutoExposure(o);
             o.SetTitle("ParticleShowcase")

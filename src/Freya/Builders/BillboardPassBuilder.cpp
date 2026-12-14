@@ -25,11 +25,11 @@ namespace FREYA_NAMESPACE
         const skr::Arc<Device>&                      device,
         const skr::Arc<PhysicalDevice>&              physicalDevice,
         const skr::Arc<Surface>&                     surface,
-        const skr::Arc<FreyaOptions>&                freyaOptions,
+        const skr::Arc<WindowOptions>&                freyaOptions,
         const skr::Arc<MaterialDescriptorResources>& materials,
         const skr::Arc<skr::ServiceProvider>&        serviceProvider) :
         mDevice(device), mPhysicalDevice(physicalDevice), mSurface(surface),
-        mFreyaOptions(freyaOptions), mMaterials(materials),
+        mWindowOptions(freyaOptions), mMaterials(materials),
         mServiceProvider(serviceProvider)
     {
     }
@@ -367,7 +367,7 @@ namespace FREYA_NAMESPACE
                               .setAttachments(blendAttachments);
 
         const bool reverseZ =
-            HasFlag(mFreyaOptions->renderFlags, RenderFlags::ReverseZ);
+            HasFlag(mWindowOptions->renderFlags, RenderFlags::ReverseZ);
         const auto compare =
             reverseZ ? vk::CompareOp::eGreater : vk::CompareOp::eLess;
         auto depthStencil =
@@ -402,12 +402,12 @@ namespace FREYA_NAMESPACE
         const vk::Extent2D renderExtent)
     {
         const auto depthFormat =
-            mPhysicalDevice->GetDepthFormat(mFreyaOptions->depthPrecision);
+            mPhysicalDevice->GetDepthFormat(mWindowOptions->depthPrecision);
         auto hdrPass          = createHdrRenderPass(depthFormat);
         auto ldrPass          = createLdrRenderPass(depthFormat);
         auto offscreenLdrPass = createOffscreenLdrRenderPass(depthFormat);
 
-        const auto& root       = mFreyaOptions->shaderRoot;
+        const auto& root       = mWindowOptions->shaderRoot;
         auto        loadShader = [&](const std::string& relative) {
             return mServiceProvider->GetService<ShaderModuleBuilder>()
                 ->SetFilePath(root + "/" + relative)
@@ -534,7 +534,7 @@ namespace FREYA_NAMESPACE
             static_cast<std::uint64_t>(maxConnectedQuads) *
             sizeof(ConnectedBillboardGpuInstance);
 
-        const auto frameCount = mFreyaOptions->frameCount;
+        const auto frameCount = mWindowOptions->frameCount;
         auto       poolSize   = vk::DescriptorPoolSize()
                                     .setType(vk::DescriptorType::eStorageBuffer)
                                     .setDescriptorCount(frameCount * 2);
@@ -619,7 +619,7 @@ namespace FREYA_NAMESPACE
                                 ? renderExtent
                                 : outputExtent;
         auto       pass   = skr::MakeArc<BillboardPass>(
-            mDevice, mFreyaOptions, mMaterials, hdrPass, ldrPass,
+            mDevice, mWindowOptions, mMaterials, hdrPass, ldrPass,
             offscreenLdrPass, pipelineLayout, setLayout, pool, sets,
             std::move(buffers), std::move(connectedBuffers), hdr, ldr,
             offscreenLdr, hdrConnected, ldrConnected, offscreenLdrConnected,

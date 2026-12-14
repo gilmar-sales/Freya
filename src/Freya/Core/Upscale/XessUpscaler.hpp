@@ -5,7 +5,7 @@
 #if FREYA_HAS_XESS
 
     #include "Freya/Core/Upscale/IUpscaler.hpp"
-    #include "Freya/FreyaOptions.hpp"
+    #include "Freya/WindowOptions.hpp"
 
     #include <xess/xess_vk.h>
 

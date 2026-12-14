@@ -2,7 +2,7 @@
 
 #include "Freya/Core/Vulkan/SwapChain.hpp"
 
-#include "Freya/FreyaOptions.hpp"
+#include "Freya/WindowOptions.hpp"
 
 #include <optional>
 
@@ -28,11 +28,11 @@ namespace FREYA_NAMESPACE
             const skr::Arc<PhysicalDevice>&                physicalDevice,
             const skr::Arc<Device>&                        device,
             const skr::Arc<Surface>&                       surface,
-            const skr::Arc<FreyaOptions>&                  freyaOptions,
+            const skr::Arc<WindowOptions>&                  freyaOptions,
             const skr::Arc<skr::Logger<SwapChainBuilder>>& logger,
             const skr::Arc<skr::ServiceProvider>&          serviceProvider) :
             mInstance(instance), mPhysicalDevice(physicalDevice),
-            mDevice(device), mSurface(surface), mFreyaOptions(freyaOptions),
+            mDevice(device), mSurface(surface), mWindowOptions(freyaOptions),
             mLogger(logger), mServiceProvider(serviceProvider)
         {
         }
@@ -57,7 +57,7 @@ namespace FREYA_NAMESPACE
         skr::Arc<PhysicalDevice> mPhysicalDevice;
         skr::Arc<Device>         mDevice;
         skr::Arc<Surface>        mSurface;
-        skr::Arc<FreyaOptions>   mFreyaOptions;
+        skr::Arc<WindowOptions>   mWindowOptions;
 
         skr::Arc<skr::Logger<SwapChainBuilder>> mLogger;
         skr::Arc<skr::ServiceProvider>          mServiceProvider;

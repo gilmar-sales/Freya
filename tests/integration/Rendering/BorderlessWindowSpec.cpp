@@ -61,7 +61,7 @@ TEST(BorderlessWindow, OpensBorderlessAndTogglesAtRuntime)
                 .WithExtension<fra::FreyaExtension>(
                     [](fra::FreyaExtension freya) {
                         freya.WithOptions(
-                            [](fra::FreyaOptionsBuilder& options) {
+                            [](fra::WindowOptionsBuilder& options) {
                                 options.SetTitle("Freya borderless")
                                     .SetWidth(128)
                                     .SetHeight(128)

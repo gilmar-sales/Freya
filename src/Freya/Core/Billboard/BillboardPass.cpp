@@ -22,7 +22,7 @@ namespace FREYA_NAMESPACE
 
     BillboardPass::BillboardPass(
         const skr::Arc<Device>&                      device,
-        const skr::Arc<FreyaOptions>&                freyaOptions,
+        const skr::Arc<WindowOptions>&                freyaOptions,
         const skr::Arc<MaterialDescriptorResources>& materials,
         const vk::RenderPass                         hdrRenderPass,
         const vk::RenderPass                         ldrRenderPass,
@@ -47,7 +47,7 @@ namespace FREYA_NAMESPACE
         const std::uint32_t maxQuads,
         const std::uint32_t maxConnectedQuads,
         DepthInputResources depthInput) :
-        mDevice(device), mFreyaOptions(freyaOptions), mMaterials(materials),
+        mDevice(device), mWindowOptions(freyaOptions), mMaterials(materials),
         mHdrRenderPass(hdrRenderPass), mLdrRenderPass(ldrRenderPass),
         mOffscreenLdrRenderPass(offscreenLdrRenderPass),
         mPipelineLayout(pipelineLayout), mSetLayout(setLayout),

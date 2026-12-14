@@ -11,7 +11,7 @@ namespace FREYA_NAMESPACE
 {
     TranslucentPass::TranslucentPass(
         const skr::Arc<Device>&                      device,
-        const skr::Arc<FreyaOptions>&                freyaOptions,
+        const skr::Arc<WindowOptions>&                freyaOptions,
         const skr::Arc<MaterialDescriptorResources>& materialResources,
         const skr::Arc<BoneMatrixResources>&         boneResources,
         const skr::Arc<LightService>&                lightService,
@@ -53,7 +53,7 @@ namespace FREYA_NAMESPACE
         const vk::Sampler  sampler,
         const vk::Format   depthFormat,
         const vk::Extent2D extent) :
-        mDevice(device), mFreyaOptions(freyaOptions),
+        mDevice(device), mWindowOptions(freyaOptions),
         mMaterialResources(materialResources), mBoneResources(boneResources),
         mLightService(lightService), mIblService(iblService),
         mAccumulateRenderPass(accumulateRenderPass),

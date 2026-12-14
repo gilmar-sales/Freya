@@ -15,7 +15,7 @@ namespace FreyaExamples
      * `LightService::SetAutoExposureCompensation` and document them in their
      * help text.
      */
-    inline void ConfigureAutoExposure(fra::FreyaOptionsBuilder& options)
+    inline void ConfigureAutoExposure(fra::WindowOptionsBuilder& options)
     {
         const char* value = std::getenv("FREYA_AUTO_EXPOSURE");
         if (value == nullptr || *value == '\0' || *value == '0')

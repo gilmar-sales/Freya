@@ -122,7 +122,7 @@ class MainApp final : public fra::AbstractApplication
         mMeshPool     = sp->GetService<fra::MeshPool>();
         mMaterialPool = sp->GetService<fra::MaterialPool>();
         mLightService = ws->GetService<fra::LightService>();
-        mFreyaOptions = ws->GetService<fra::FreyaOptions>();
+        mWindowOptions = ws->GetService<fra::WindowOptions>();
     }
 
     void StartUp() override
@@ -210,7 +210,7 @@ class MainApp final : public fra::AbstractApplication
         if (mCapture.Active())
             mAnimateLights = false;
 
-        mFreyaOptions->title = "LightStressShowcase";
+        mWindowOptions->title = "LightStressShowcase";
         std::cout << "LightStressShowcase\n"
                      "  animated point lights (FREYA_STRESS_GRID)\n"
                      "  SPACE toggles light animation\n"
@@ -251,7 +251,7 @@ class MainApp final : public fra::AbstractApplication
         mRenderer->BeginFrame();
         mCam.Apply(*mRenderer);
         mScene.Upload(*mRenderer);
-        mOverlay.Draw(*mRenderer, *mFreyaOptions, dt * 1000.f,
+        mOverlay.Draw(*mRenderer, *mWindowOptions, dt * 1000.f,
                       mOverlay.ElapsedUpdateMs(), mLightService.get());
         mOverlay.EndFrame(*mRenderer);
     }
@@ -273,7 +273,7 @@ class MainApp final : public fra::AbstractApplication
     fra::Ref<fra::MeshPool>         mMeshPool;
     fra::Ref<fra::MaterialPool>     mMaterialPool;
     fra::Ref<fra::LightService>     mLightService;
-    fra::Ref<fra::FreyaOptions>     mFreyaOptions;
+    fra::Ref<fra::WindowOptions>     mWindowOptions;
     fra::Scene                      mScene;
     FreyaExamples::FlyCam           mCam;
     FreyaExamples::DebugOverlay     mOverlay;
@@ -290,7 +290,7 @@ class MainApp final : public fra::AbstractApplication
 int main(int, const char**)
 {
     return fra::RunApp<MainApp>(
-        [](fra::FreyaOptionsBuilder& options) {
+        [](fra::WindowOptionsBuilder& options) {
             FreyaExamples::ConfigureFog(options);
             FreyaExamples::ConfigureAutoExposure(options);
             options.SetTitle("Light Stress Showcase")

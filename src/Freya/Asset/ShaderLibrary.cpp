@@ -1,6 +1,6 @@
 #include "Freya/Asset/ShaderLibrary.hpp"
 
-#include "Freya/Core/Platform/WindowConfigContext.hpp"
+#include "Freya/EngineOptions.hpp"
 
 #include <fstream>
 #include <system_error>
@@ -89,15 +89,14 @@ namespace FREYA_NAMESPACE
 
     ShaderLibrary::ShaderLibrary(
         const skr::Arc<ShaderCompiler>&             compiler,
-        const skr::Arc<FreyaOptionsTemplate>&       options,
+        const skr::Arc<EngineOptions>&       options,
         const skr::Arc<skr::Logger<ShaderLibrary>>& logger) :
         mCompiler(compiler), mLogger(logger)
     {
-        const auto& opts = *options->options;
-        mShaderRoot      = NormalizePath(opts.shaderRoot);
-        if (!opts.shaderSourceRoot.empty())
-            mSourceRoot = NormalizePath(opts.shaderSourceRoot);
-        mHotReload = opts.shaderHotReload;
+        mShaderRoot = NormalizePath(options->windowDefaults->shaderRoot);
+        if (!options->shaderSourceRoot.empty())
+            mSourceRoot = NormalizePath(options->shaderSourceRoot);
+        mHotReload = options->shaderHotReload;
 
         // Mirrors cmake/CompileShaders.cmake: the including file's own
         // directory (implicit for quoted includes), the root, and the

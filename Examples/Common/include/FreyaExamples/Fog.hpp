@@ -23,7 +23,7 @@ namespace FreyaExamples
      * (RenderFlags::VolumetricFog). Without them nothing changes. The
      * DebugOverlay "Fog" and "Volumetric fog" combos toggle them at runtime.
      */
-    inline void ConfigureFog(fra::FreyaOptionsBuilder& options)
+    inline void ConfigureFog(fra::WindowOptionsBuilder& options)
     {
         if (detail::IsEnabled("FREYA_FOG"))
             options.SetEnableFog(true);

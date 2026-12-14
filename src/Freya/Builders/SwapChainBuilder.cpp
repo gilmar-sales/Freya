@@ -17,7 +17,7 @@ namespace FREYA_NAMESPACE
         auto presentMode   = choosePresentMode();
         auto extent        = mSurface->QueryExtent();
 
-        mLogger->LogTrace("\tFrame Count: {}", mFreyaOptions->frameCount);
+        mLogger->LogTrace("\tFrame Count: {}", mWindowOptions->frameCount);
 
         mLogger->LogTrace("\tSurface Format: {}",
                           to_string(surfaceFormat.format));
@@ -40,7 +40,7 @@ namespace FREYA_NAMESPACE
                 .setImageArrayLayers(1)
                 .setPresentMode(presentMode)
                 .setImageExtent(extent)
-                .setMinImageCount(mFreyaOptions->frameCount)
+                .setMinImageCount(mWindowOptions->frameCount)
                 .setPreTransform(supportDetails.capabilities.currentTransform)
                 .setCompositeAlpha(vk::CompositeAlphaFlagBitsKHR::eOpaque)
                 .setImageSharingMode(vk::SharingMode::eExclusive)
@@ -103,19 +103,19 @@ namespace FREYA_NAMESPACE
         }
 
         auto imageAvailableSemaphores =
-            std::vector<vk::Semaphore>(mFreyaOptions->frameCount);
+            std::vector<vk::Semaphore>(mWindowOptions->frameCount);
 
         auto renderFinishedSemaphores = std::vector<vk::Semaphore>(
             SwapChainSync::PresentationSemaphoreCount(frames.size()));
 
-        auto inFlightFences = std::vector<vk::Fence>(mFreyaOptions->frameCount);
+        auto inFlightFences = std::vector<vk::Fence>(mWindowOptions->frameCount);
 
         constexpr auto semaphoreInfo = vk::SemaphoreCreateInfo();
 
         constexpr auto fenceInfo =
             vk::FenceCreateInfo().setFlags(vk::FenceCreateFlagBits::eSignaled);
 
-        for (size_t i = 0; i < mFreyaOptions->frameCount; i++)
+        for (size_t i = 0; i < mWindowOptions->frameCount; i++)
         {
             imageAvailableSemaphores[i] =
                 mDevice->Get().createSemaphore(semaphoreInfo);
@@ -164,7 +164,7 @@ namespace FREYA_NAMESPACE
         }
 
         const auto presentModesByPriotiry =
-            HasFlag(mFreyaOptions->windowFlags, WindowFlags::VSync)
+            HasFlag(mWindowOptions->windowFlags, WindowFlags::VSync)
                 ? std::vector { vk::PresentModeKHR::eFifo,
                                 vk::PresentModeKHR::eMailbox,
                                 vk::PresentModeKHR::eImmediate,

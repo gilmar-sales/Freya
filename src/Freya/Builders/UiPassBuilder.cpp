@@ -23,11 +23,11 @@ namespace FREYA_NAMESPACE
         const skr::Arc<Device>&                      device,
         const skr::Arc<PhysicalDevice>&              physicalDevice,
         const skr::Arc<Surface>&                     surface,
-        const skr::Arc<FreyaOptions>&                freyaOptions,
+        const skr::Arc<WindowOptions>&                freyaOptions,
         const skr::Arc<MaterialDescriptorResources>& materials,
         const skr::Arc<skr::ServiceProvider>&        serviceProvider) :
         mDevice(device), mPhysicalDevice(physicalDevice), mSurface(surface),
-        mFreyaOptions(freyaOptions), mMaterials(materials),
+        mWindowOptions(freyaOptions), mMaterials(materials),
         mServiceProvider(serviceProvider)
     {
     }
@@ -123,7 +123,7 @@ namespace FREYA_NAMESPACE
         auto swapchainPass = createSwapchainRenderPass();
         auto offscreenPass = createOffscreenRenderPass();
 
-        const auto& root       = mFreyaOptions->shaderRoot;
+        const auto& root       = mWindowOptions->shaderRoot;
         auto        loadShader = [&](const std::string& relative) {
             return mServiceProvider->GetService<ShaderModuleBuilder>()
                 ->SetFilePath(root + "/" + relative)
@@ -169,7 +169,7 @@ namespace FREYA_NAMESPACE
         const auto     byteSize =
             static_cast<std::uint64_t>(maxQuads) * sizeof(UiGpuInstance);
 
-        const auto frameCount = mFreyaOptions->frameCount;
+        const auto frameCount = mWindowOptions->frameCount;
         auto       poolSize   = vk::DescriptorPoolSize()
                                     .setType(vk::DescriptorType::eStorageBuffer)
                                     .setDescriptorCount(frameCount);
@@ -210,7 +210,7 @@ namespace FREYA_NAMESPACE
         mDevice->Get().updateDescriptorSets(writes, nullptr);
 
         auto pass = skr::MakeArc<UiPass>(
-            mDevice, mFreyaOptions, mMaterials, swapchainPass, offscreenPass,
+            mDevice, mWindowOptions, mMaterials, swapchainPass, offscreenPass,
             pipelineLayout, setLayout, pool, sets, std::move(buffers),
             swapchainPipeline, offscreenPipeline,
             std::vector<vk::Framebuffer> {}, maxQuads);

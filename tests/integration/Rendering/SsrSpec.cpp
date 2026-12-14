@@ -370,7 +370,7 @@ namespace
                     .WithExtension<fra::FreyaExtension>(
                         [ssr, view](fra::FreyaExtension freya) {
                             freya.WithOptions(
-                                [ssr, view](fra::FreyaOptionsBuilder& options) {
+                                [ssr, view](fra::WindowOptionsBuilder& options) {
                                     options.SetTitle("Freya SSR")
                                         .SetWidth(kSize)
                                         .SetHeight(kSize)

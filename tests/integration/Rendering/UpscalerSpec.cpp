@@ -155,7 +155,7 @@ namespace
                         [kind, title](fra::FreyaExtension freya) {
                             freya.WithOptions(
                                 [kind,
-                                 title](fra::FreyaOptionsBuilder& options) {
+                                 title](fra::WindowOptionsBuilder& options) {
                                     options.SetTitle(title)
                                         .SetWidth(256)
                                         .SetHeight(256)

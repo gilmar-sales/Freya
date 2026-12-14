@@ -2,7 +2,7 @@
 
 #include "Freya/Core/Passes/MotionBlurPass.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
-#include "Freya/FreyaOptions.hpp"
+#include "Freya/WindowOptions.hpp"
 
 #include <Skirnir/Skirnir.hpp>
 
@@ -13,7 +13,7 @@ namespace FREYA_NAMESPACE
       public:
         MotionBlurPassBuilder(
             const skr::Arc<Device>&               device,
-            const skr::Arc<FreyaOptions>&         freyaOptions,
+            const skr::Arc<WindowOptions>&         freyaOptions,
             const skr::Arc<skr::ServiceProvider>& serviceProvider);
 
         /// Builds the pass for scene images of `extent`, one slot per frame.
@@ -22,7 +22,7 @@ namespace FREYA_NAMESPACE
 
       private:
         skr::Arc<Device>               mDevice;
-        skr::Arc<FreyaOptions>         mFreyaOptions;
+        skr::Arc<WindowOptions>         mWindowOptions;
         skr::Arc<skr::ServiceProvider> mServiceProvider;
     };
 } // namespace FREYA_NAMESPACE

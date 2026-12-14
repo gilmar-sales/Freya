@@ -12,10 +12,10 @@ namespace FREYA_NAMESPACE
         const skr::Arc<Device>&               device,
         const skr::Arc<PhysicalDevice>&       physicalDevice,
         const skr::Arc<Surface>&              surface,
-        const skr::Arc<FreyaOptions>&         freyaOptions,
+        const skr::Arc<WindowOptions>&         freyaOptions,
         const skr::Arc<skr::ServiceProvider>& serviceProvider) :
         mDevice(device), mPhysicalDevice(physicalDevice), mSurface(surface),
-        mFreyaOptions(freyaOptions), mServiceProvider(serviceProvider)
+        mWindowOptions(freyaOptions), mServiceProvider(serviceProvider)
     {
     }
 
@@ -26,7 +26,7 @@ namespace FREYA_NAMESPACE
     {
         auto renderPass = createRenderPass();
 
-        const auto& root       = mFreyaOptions->shaderRoot;
+        const auto& root       = mWindowOptions->shaderRoot;
         auto        loadShader = [&](const std::string& relative) {
             return mServiceProvider->GetService<ShaderModuleBuilder>()
                 ->SetFilePath(root + "/" + relative)
@@ -63,7 +63,7 @@ namespace FREYA_NAMESPACE
         if (fullExtent.width == 0 || fullExtent.height == 0)
             fullExtent = mSurface->QueryExtent();
         const auto halfExtent =
-            ScaledExtent(fullExtent, mFreyaOptions->bloomResolutionDivisor);
+            ScaledExtent(fullExtent, mWindowOptions->bloomResolutionDivisor);
 
         auto createBloomImage = [&]() {
             return mServiceProvider->GetService<ImageBuilder>()
@@ -75,7 +75,7 @@ namespace FREYA_NAMESPACE
                 .Build();
         };
 
-        const auto                   frameCount = mFreyaOptions->frameCount;
+        const auto                   frameCount = mWindowOptions->frameCount;
         std::vector<skr::Arc<Image>> bloomThresholdImages(frameCount);
         std::vector<skr::Arc<Image>> bloomDownImages(frameCount);
         std::vector<skr::Arc<Image>> bloomUpImages(frameCount);
@@ -101,17 +101,17 @@ namespace FREYA_NAMESPACE
 
         auto poolSize = vk::DescriptorPoolSize()
                             .setType(vk::DescriptorType::eCombinedImageSampler)
-                            .setDescriptorCount(3 * mFreyaOptions->frameCount);
+                            .setDescriptorCount(3 * mWindowOptions->frameCount);
 
         auto poolInfo = vk::DescriptorPoolCreateInfo()
                             .setPoolSizeCount(1)
                             .setPPoolSizes(&poolSize)
-                            .setMaxSets(3 * mFreyaOptions->frameCount);
+                            .setMaxSets(3 * mWindowOptions->frameCount);
 
         auto descriptorPool = mDevice->Get().createDescriptorPool(poolInfo);
 
         auto layouts = std::vector<vk::DescriptorSetLayout> {};
-        for (auto i = 0; i < 3 * mFreyaOptions->frameCount; i++)
+        for (auto i = 0; i < 3 * mWindowOptions->frameCount; i++)
             layouts.push_back(descriptorSetLayout);
 
         auto allocInfo = vk::DescriptorSetAllocateInfo()
@@ -306,7 +306,7 @@ namespace FREYA_NAMESPACE
         auto finalSets = std::vector<vk::DescriptorSet>(allSets);
 
         return skr::MakeArc<BloomPass>(
-            mDevice, mFreyaOptions, mSurface, halfExtent, renderPass,
+            mDevice, mWindowOptions, mSurface, halfExtent, renderPass,
             pipelineLayout, thresholdPipeline, downsamplePipeline,
             upsamplePipeline, std::move(bloomThresholdImages),
             std::move(bloomDownImages), std::move(bloomUpImages), framebuffers,

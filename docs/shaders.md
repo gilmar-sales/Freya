@@ -98,7 +98,7 @@ the full glslang diagnostics are logged first.
 ## Hot reload
 
 ```cpp
-fra::RunApp<MyApp>([](fra::FreyaOptionsBuilder& o) {
+fra::RunApp<MyApp>([](fra::WindowOptionsBuilder& o) {
     o.SetShaderSourceRoot("D:/dev/MyGame/Shaders") // GLSL tree mirroring shaderRoot
      .SetShaderHotReload();
 });

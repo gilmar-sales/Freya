@@ -1,8 +1,8 @@
-#include <Freya/FreyaOptions.hpp>
+#include <Freya/WindowOptions.hpp>
 
 #include <gtest/gtest.h>
 
-TEST(FreyaOptions, ScaledExtentNeverReturnsZeroAxis)
+TEST(WindowOptions, ScaledExtentNeverReturnsZeroAxis)
 {
     const auto e = fra::ScaledExtent({ 1920, 1080 }, 2);
     EXPECT_EQ(e.width, 960u);
@@ -17,23 +17,23 @@ TEST(FreyaOptions, ScaledExtentNeverReturnsZeroAxis)
     EXPECT_EQ(zeroDiv.height, 64u);
 }
 
-TEST(FreyaOptions, ApplyShadowQualityOffDisablesShadows)
+TEST(WindowOptions, ApplyShadowQualityOffDisablesShadows)
 {
-    fra::FreyaOptions o;
+    fra::WindowOptions o;
     fra::SetFlag(o.renderFlags, fra::RenderFlags::Shadows, true);
     fra::ApplyShadowQuality(o, fra::ShadowQuality::Off);
     EXPECT_FALSE(fra::HasFlag(o.renderFlags, fra::RenderFlags::Shadows));
 }
 
-TEST(FreyaOptions, ApplyShadowQualityOnEnablesShadowsAndRecordsLevel)
+TEST(WindowOptions, ApplyShadowQualityOnEnablesShadowsAndRecordsLevel)
 {
-    fra::FreyaOptions o;
+    fra::WindowOptions o;
     fra::ApplyShadowQuality(o, fra::ShadowQuality::Ultra);
     EXPECT_TRUE(fra::HasFlag(o.renderFlags, fra::RenderFlags::Shadows));
     EXPECT_EQ(o.shadowQuality, fra::ShadowQuality::Ultra);
 }
 
-TEST(FreyaOptions, AnimLodTickFiresAtRequestedRate)
+TEST(WindowOptions, AnimLodTickFiresAtRequestedRate)
 {
     float accum = 0.f;
     EXPECT_FALSE(fra::ConsumeAnimLodTick(accum, 0.008f, 30.f));
@@ -44,15 +44,15 @@ TEST(FreyaOptions, AnimLodTickFiresAtRequestedRate)
     EXPECT_FLOAT_EQ(always, 0.f);
 }
 
-TEST(FreyaOptions, AnimLodHzIgnoresTiersWhenLodDisabled)
+TEST(WindowOptions, AnimLodHzIgnoresTiersWhenLodDisabled)
 {
-    fra::FreyaOptions o;
+    fra::WindowOptions o;
     fra::SetFlag(o.animFlags, fra::AnimFlags::Lod, false);
     EXPECT_GE(fra::AnimLodHz(o, 3), 1e5f);
 }
 
-TEST(FreyaOptions, UpscalerDefaultsToNone)
+TEST(WindowOptions, UpscalerDefaultsToNone)
 {
-    fra::FreyaOptions o;
+    fra::WindowOptions o;
     EXPECT_EQ(o.upscaler, fra::UpscalerKind::None);
 }

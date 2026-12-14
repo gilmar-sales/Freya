@@ -27,12 +27,12 @@ namespace FREYA_NAMESPACE
         const skr::Arc<SwapChain>&            swapChain,
         const skr::Arc<EventManager>&         eventManager,
         const skr::Arc<Window>&               window,
-        const skr::Arc<FreyaOptions>&         freyaOptions,
+        const skr::Arc<WindowOptions>&         freyaOptions,
         const skr::Arc<skr::ServiceProvider>& serviceProvider) :
         mInstance(instance), mSurface(surface), mPhysicalDevice(physicalDevice),
         mDevice(device), mCommandPool(commandPool), mSwapChain(swapChain),
         mEventManager(eventManager), mWindow(window),
-        mFreyaOptions(freyaOptions), mServiceProvider(serviceProvider),
+        mWindowOptions(freyaOptions), mServiceProvider(serviceProvider),
         mLogger(serviceProvider->GetService<skr::Logger<RendererBuilder>>())
     {
     }
@@ -40,14 +40,14 @@ namespace FREYA_NAMESPACE
     skr::Arc<Renderer> RendererBuilder::Build()
     {
         mLogger->LogTrace("Creating renderer - Frame count: {}",
-                          mFreyaOptions->frameCount);
+                          mWindowOptions->frameCount);
 
         auto deferredPass =
             mServiceProvider->GetService<DeferredCompressedPassBuilder>()
                 ->Build(mSwapChain);
 
         skr::Arc<BloomPass> bloomPass;
-        if (HasFlag(mFreyaOptions->renderFlags, RenderFlags::Bloom))
+        if (HasFlag(mWindowOptions->renderFlags, RenderFlags::Bloom))
         {
             bloomPass = mServiceProvider->GetService<BloomPassBuilder>()->Build(
                 mSwapChain,
@@ -55,7 +55,7 @@ namespace FREYA_NAMESPACE
         }
 
         skr::Arc<SsaoPass> ssaoPass;
-        if (HasFlag(mFreyaOptions->renderFlags, RenderFlags::Ssao))
+        if (HasFlag(mWindowOptions->renderFlags, RenderFlags::Ssao))
         {
             ssaoPass = mServiceProvider->GetService<SsaoPassBuilder>()->Build(
                 mSwapChain);
@@ -93,7 +93,7 @@ namespace FREYA_NAMESPACE
             shadowPass,
             pickPass,
             mServiceProvider,
-            mFreyaOptions,
+            mWindowOptions,
             mEventManager));
     }
 

@@ -53,7 +53,7 @@ namespace FREYA_NAMESPACE
 
         auto impl              = std::make_unique<PostProcess::Impl>();
         impl->device           = mServiceProvider->GetService<Device>();
-        impl->options          = mServiceProvider->GetService<FreyaOptions>();
+        impl->options          = mServiceProvider->GetService<WindowOptions>();
         impl->serviceProvider  = mServiceProvider;
         impl->name             = mName;
         impl->fragmentRelative = mFragmentRelative;

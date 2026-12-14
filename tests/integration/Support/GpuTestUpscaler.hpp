@@ -19,7 +19,7 @@ namespace FreyaGpuTests
      *
      * Any other value is treated as "none".
      */
-    inline void ApplyTestUpscaler(fra::FreyaOptionsBuilder& options)
+    inline void ApplyTestUpscaler(fra::WindowOptionsBuilder& options)
     {
         const char*            value = std::getenv("FREYA_TEST_UPSCALER");
         const std::string_view name  = value ? value : "";

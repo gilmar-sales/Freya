@@ -3,7 +3,7 @@
 #include "Freya/Builders/ImageBuilder.hpp"
 #include "Freya/Core/Passes/SsrPass.hpp"
 #include "Freya/Core/Vulkan/Image.hpp"
-#include "Freya/FreyaOptions.hpp"
+#include "Freya/WindowOptions.hpp"
 
 #include <vector>
 
@@ -15,7 +15,7 @@ namespace FREYA_NAMESPACE
     {
       public:
         SsrPassBuilder(const skr::Arc<Device>&               device,
-                       const skr::Arc<FreyaOptions>&         freyaOptions,
+                       const skr::Arc<WindowOptions>&         freyaOptions,
                        const skr::Arc<skr::ServiceProvider>& serviceProvider);
 
         /**
@@ -33,7 +33,7 @@ namespace FREYA_NAMESPACE
 
       private:
         skr::Arc<Device>               mDevice;
-        skr::Arc<FreyaOptions>         mFreyaOptions;
+        skr::Arc<WindowOptions>         mWindowOptions;
         skr::Arc<skr::ServiceProvider> mServiceProvider;
     };
 } // namespace FREYA_NAMESPACE

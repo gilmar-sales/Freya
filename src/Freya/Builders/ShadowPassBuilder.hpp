@@ -5,7 +5,7 @@
 #include "Freya/Core/Passes/ShadowPass.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/PhysicalDevice.hpp"
-#include "Freya/FreyaOptions.hpp"
+#include "Freya/WindowOptions.hpp"
 
 namespace FREYA_NAMESPACE
 {
@@ -19,12 +19,12 @@ namespace FREYA_NAMESPACE
         ShadowPassBuilder(
             const skr::Arc<Device>&                      device,
             const skr::Arc<PhysicalDevice>&              physicalDevice,
-            const skr::Arc<FreyaOptions>&                freyaOptions,
+            const skr::Arc<WindowOptions>&                freyaOptions,
             const skr::Arc<skr::ServiceProvider>&        serviceProvider,
             const skr::Arc<BoneMatrixResources>&         boneResources,
             const skr::Arc<MaterialDescriptorResources>& materials) :
             mDevice(device), mPhysicalDevice(physicalDevice),
-            mFreyaOptions(freyaOptions), mServiceProvider(serviceProvider),
+            mWindowOptions(freyaOptions), mServiceProvider(serviceProvider),
             mBoneResources(boneResources), mMaterials(materials)
         {
         }
@@ -32,7 +32,7 @@ namespace FREYA_NAMESPACE
         skr::Arc<ShadowPass> Build();
 
         /// Physical page budget of the virtual shadow map (default:
-        /// FreyaOptions::vsmPhysicalPages).
+        /// WindowOptions::vsmPhysicalPages).
         ShadowPassBuilder& SetVsmPhysicalPages(std::uint32_t pages)
         {
             mVsmPhysicalPages = pages;
@@ -42,7 +42,7 @@ namespace FREYA_NAMESPACE
       private:
         skr::Arc<Device>                      mDevice;
         skr::Arc<PhysicalDevice>              mPhysicalDevice;
-        skr::Arc<FreyaOptions>                mFreyaOptions;
+        skr::Arc<WindowOptions>                mWindowOptions;
         skr::Arc<skr::ServiceProvider>        mServiceProvider;
         skr::Arc<BoneMatrixResources>         mBoneResources;
         skr::Arc<MaterialDescriptorResources> mMaterials;

@@ -7,7 +7,7 @@ deferred stack without forking the renderer.
 
 | Area | Mechanism |
 |------|-----------|
-| Window / lighting / shadows | `FreyaOptions` / `FreyaOptionsBuilder` |
+| Window / lighting / shadows | `WindowOptions` / `WindowOptionsBuilder` |
 | Post features | `SetEnableShadows` / `SetEnableSsao` / `SetEnableBloom` / `SetEnableFxaa` |
 | Auto exposure | `SetAutoExposure` / `SetAutoExposureRange` / `SetAutoExposureSpeeds`, runtime `LightService::SetAutoExposureCompensation` |
 | Analytic fog | `SetEnableFog` / `SetFogSettings`, runtime `Renderer::SetFog` / `LightService::SetFogSettings` |
@@ -23,7 +23,7 @@ deferred stack without forking the renderer.
 ## Feature flags
 
 ```cpp
-freya.WithOptions([](fra::FreyaOptionsBuilder& o) {
+freya.WithOptions([](fra::WindowOptionsBuilder& o) {
     o.SetEnableSsao(true)
      .SetEnableBloom(false)
      .SetShaderRoot("./Resources/Shaders")
@@ -49,7 +49,7 @@ tonemapping. The manual `exposure` still applies in lighting, so the feature
 stacks on top of it. The multiplier is not read back to the CPU.
 
 ```cpp
-freya.WithOptions([](fra::FreyaOptionsBuilder& o) {
+freya.WithOptions([](fra::WindowOptionsBuilder& o) {
     o.SetAutoExposure(true)
      .SetAutoExposureRange(-8.0f, 4.0f)   // histogram range; also clamps the EV
      .SetAutoExposureSpeeds(2.0f, 1.0f)  // up / down, per second
@@ -69,7 +69,7 @@ Notes:
 - Runtime toggle: `Renderer::SetAutoExposure(bool)` (the Freya Settings overlay
   has an "Auto exposure" combo). The pass is always built; while off it only
   resets the multiplier to 1.0 and the adapted state to 0 EV, so re-enabling
-  starts neutral. The initial state comes from `FreyaOptionsBuilder`.
+  starts neutral. The initial state comes from `WindowOptionsBuilder`.
 
 ## Analytic fog
 
@@ -87,7 +87,7 @@ Fog starts at `distanceStart`. Directional lights add forward in-scatter
 (Henyey-Greenstein, `g = 0.6`) scaled by `sunInScatter`.
 
 ```cpp
-freya.WithOptions([](fra::FreyaOptionsBuilder& o) {
+freya.WithOptions([](fra::WindowOptionsBuilder& o) {
     o.SetEnableFog(true)
      .SetFogSettings(fra::FogSettings{
          .density       = 0.02f,
@@ -122,10 +122,10 @@ Notes:
 ## Quality presets
 
 Each effect has a `Low` / `Medium` / `High` / `Ultra` / `Off` preset (same
-idea as shadows). Presets write the per-effect knobs in `FreyaOptions`
-(startup via `FreyaOptionsBuilder`); individual setters can override
+idea as shadows). Presets write the per-effect knobs in `WindowOptions`
+(startup via `WindowOptionsBuilder`); individual setters can override
 afterward. At runtime prefer `Renderer::Set*Quality` over mutating
-`FreyaOptions` fields directly — resolution / pass rebuilds are handled
+`WindowOptions` fields directly — resolution / pass rebuilds are handled
 there. `Off` clears the matching `enable*` flag without wiping resolution /
 strength knobs.
 
@@ -166,7 +166,7 @@ and a soft current blend when dumping history.
 
 ```cpp
 .WithExtension<fra::FreyaExtension>([](fra::FreyaExtension& freya) {
-    freya.WithOptions([](fra::FreyaOptionsBuilder& o) {
+    freya.WithOptions([](fra::WindowOptionsBuilder& o) {
         o.SetTitle("My App")
          .SetVSync(true)
          .SetShadowQuality(fra::ShadowQuality::High);
@@ -175,7 +175,7 @@ and a soft current blend when dumping history.
 ```
 
 Present mode, GPU type, and device extensions are chosen inside the engine
-from `FreyaOptions` (vsync, sample count, quality presets). Vulkan builders
+from `WindowOptions` (vsync, sample count, quality presets). Vulkan builders
 are not part of the public extension API.
 
 ## Multiple windows
@@ -190,7 +190,7 @@ Each window gets its own scoped `Renderer` / `LightService` /
 | `Device`, `Instance`, `IPlatform` | `ShadowPass`, `CommandPool` | Vulkan builders |
 
 ```cpp
-auto window = CreateWindow([](fra::FreyaOptionsBuilder& o) {
+auto window = CreateWindow([](fra::WindowOptionsBuilder& o) {
     o.SetTitle("Game View").SetWidth(1280).SetHeight(720);
 });
 // Shared mesh ids from the main window's MeshPool still work here.

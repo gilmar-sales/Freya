@@ -21,7 +21,7 @@ class MainApp final : public fra::AbstractApplication
         mMeshPool           = serviceProvider->GetService<fra::MeshPool>();
         mMaterialPool       = serviceProvider->GetService<fra::MaterialPool>();
         mLightService       = windowServices->GetService<fra::LightService>();
-        mFreyaOptions       = windowServices->GetService<fra::FreyaOptions>();
+        mWindowOptions       = windowServices->GetService<fra::WindowOptions>();
     }
 
     void StartUp() override
@@ -107,7 +107,7 @@ class MainApp final : public fra::AbstractApplication
 
         const float cpuFrameMs  = dt * 1000.f;
         const float cpuUpdateMs = mOverlay.ElapsedUpdateMs();
-        mOverlay.Draw(*mRenderer, *mFreyaOptions, cpuFrameMs, cpuUpdateMs,
+        mOverlay.Draw(*mRenderer, *mWindowOptions, cpuFrameMs, cpuUpdateMs,
                       mLightService.get());
         mOverlay.EndFrame(*mRenderer);
     }
@@ -171,7 +171,7 @@ class MainApp final : public fra::AbstractApplication
     fra::Ref<fra::MeshPool>     mMeshPool;
     fra::Ref<fra::MaterialPool> mMaterialPool;
     fra::Ref<fra::LightService> mLightService;
-    fra::Ref<fra::FreyaOptions> mFreyaOptions;
+    fra::Ref<fra::WindowOptions> mWindowOptions;
 
     fra::MeshHandle                mGroundMesh {};
     fra::MaterialHandle            mGroundMaterial {};
@@ -187,7 +187,7 @@ class MainApp final : public fra::AbstractApplication
 int main(int, const char**)
 {
     return fra::RunApp<MainApp>(
-        [](fra::FreyaOptionsBuilder& o) {
+        [](fra::WindowOptionsBuilder& o) {
             FreyaExamples::ConfigureFog(o);
             FreyaExamples::ConfigureAutoExposure(o);
             o.SetTitle("SSAO Debug")

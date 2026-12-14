@@ -145,7 +145,7 @@ TEST(SkinnedImport, CommitKeepsPlacementAndMaterials)
             skr::ApplicationBuilder()
                 .WithExtension<fra::FreyaExtension>(
                     [](fra::FreyaExtension freya) {
-                        freya.WithOptions([](fra::FreyaOptionsBuilder& o) {
+                        freya.WithOptions([](fra::WindowOptionsBuilder& o) {
                             FreyaGpuTests::ApplyTestUpscaler(o);
                             o.SetTitle("SkinnedImport")
                                 .SetWidth(64)

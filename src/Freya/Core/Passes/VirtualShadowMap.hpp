@@ -9,7 +9,7 @@
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/Image.hpp"
 #include "Freya/Core/Vulkan/MemoryAllocator.hpp"
-#include "Freya/FreyaOptions.hpp"
+#include "Freya/WindowOptions.hpp"
 
 #include <Skirnir/Skirnir.hpp>
 
@@ -45,7 +45,7 @@ namespace FREYA_NAMESPACE
     {
       public:
         VirtualShadowMap(const skr::Arc<Device>&               device,
-                         const skr::Arc<FreyaOptions>&         options,
+                         const skr::Arc<WindowOptions>&         options,
                          const skr::Arc<skr::ServiceProvider>& serviceProvider,
                          const skr::Arc<BoneMatrixResources>&  boneResources,
                          const skr::Arc<MaterialDescriptorResources>& materials,
@@ -138,7 +138,7 @@ namespace FREYA_NAMESPACE
                       std::uint32_t frameIndex) const;
 
         skr::Arc<Device>                      mDevice;
-        skr::Arc<FreyaOptions>                mOptions;
+        skr::Arc<WindowOptions>                mOptions;
         skr::Arc<BoneMatrixResources>         mBones;
         skr::Arc<MaterialDescriptorResources> mMaterials;
         std::uint32_t                         mFrameCount = 1;

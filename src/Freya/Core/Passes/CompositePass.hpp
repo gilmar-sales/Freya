@@ -6,7 +6,7 @@
 #include "Freya/Core/Vulkan/Image.hpp"
 #include "Freya/Core/Vulkan/Surface.hpp"
 #include "Freya/Core/Vulkan/SwapChain.hpp"
-#include "Freya/FreyaOptions.hpp"
+#include "Freya/WindowOptions.hpp"
 
 #include <vulkan/vulkan.hpp>
 
@@ -16,7 +16,7 @@ namespace FREYA_NAMESPACE
     {
       public:
         CompositePass(const skr::Arc<Device>&               device,
-                      const skr::Arc<FreyaOptions>&         freyaOptions,
+                      const skr::Arc<WindowOptions>&         freyaOptions,
                       const skr::Arc<Surface>&              surface,
                       vk::RenderPass                        renderPass,
                       vk::PipelineLayout                    pipelineLayout,
@@ -92,7 +92,7 @@ namespace FREYA_NAMESPACE
         };
 
         skr::Arc<Device>       mDevice;
-        skr::Arc<FreyaOptions> mFreyaOptions;
+        skr::Arc<WindowOptions> mWindowOptions;
         skr::Arc<Surface>      mSurface;
 
         vk::RenderPass     mRenderPass;

@@ -9,7 +9,7 @@ namespace FREYA_NAMESPACE
 {
     DeferredCompressedPass::DeferredCompressedPass(
         const skr::Arc<Device>&       device,
-        const skr::Arc<FreyaOptions>& freyaOptions,
+        const skr::Arc<WindowOptions>& freyaOptions,
         const skr::Arc<Surface>&      surface,
         const vk::RenderPass          renderPass,
         const vk::PipelineLayout      vertexPipelineLayout,
@@ -35,7 +35,7 @@ namespace FREYA_NAMESPACE
         const vk::Extent2D                           extent,
         LightCullResources                           lightCull,
         EmissiveImageFactory                         emissiveFactory) :
-        mDevice(device), mFreyaOptions(freyaOptions), mSurface(surface),
+        mDevice(device), mWindowOptions(freyaOptions), mSurface(surface),
         mRenderPass(renderPass), mVertexPipelineLayout(vertexPipelineLayout),
         mFullscreenPipelineLayout(fullscreenPipelineLayout),
         mUniformBuffer(uniformBuffer),
@@ -129,7 +129,7 @@ namespace FREYA_NAMESPACE
         const std::array<vk::ClearValue, 6> clearValues {
             vk::ClearValue().setDepthStencil(
                 vk::ClearDepthStencilValue().setDepth(
-                    HasFlag(mFreyaOptions->renderFlags, RenderFlags::ReverseZ)
+                    HasFlag(mWindowOptions->renderFlags, RenderFlags::ReverseZ)
                         ? 0.0f
                         : 1.0f)),
             vk::ClearValue().setColor({ 0.0f, 0.0f, 0.0f, 0.0f }), // albedo
@@ -295,7 +295,7 @@ namespace FREYA_NAMESPACE
             std::uint32_t reverseZ;
             std::uint32_t pad2;
         } push { lightingDebug, mLightCull.tileCountX,
-                 HasFlag(mFreyaOptions->renderFlags, RenderFlags::ReverseZ)
+                 HasFlag(mWindowOptions->renderFlags, RenderFlags::ReverseZ)
                      ? 1u
                      : 0u,
                  0u };
@@ -413,7 +413,7 @@ namespace FREYA_NAMESPACE
 
         // Light tiles are only read by the lit path and the Shadows view.
         if (!mLightsCulled &&
-            DebugViewNeedsShadowData(mFreyaOptions->deferredDebugView))
+            DebugViewNeedsShadowData(mWindowOptions->deferredDebugView))
             CullLights(commandPool, frameIndex);
 
         const auto lightingFbIndex =
@@ -441,7 +441,7 @@ namespace FREYA_NAMESPACE
         const vk::CommandBuffer& commandBuffer,
         const std::uint32_t      frameIndex) const
     {
-        const auto debugView = mFreyaOptions->deferredDebugView;
+        const auto debugView = mWindowOptions->deferredDebugView;
         // SsrRaw keeps the emissive term: the SSR trace reads the lit scene.
         if (debugView == DeferredDebugView::None ||
             debugView == DeferredDebugView::SsrRaw)
@@ -535,7 +535,7 @@ namespace FREYA_NAMESPACE
     void DeferredCompressedPass::syncEmissiveCopies() const
     {
         const bool wanted =
-            mFreyaOptions->deferredDebugView == DeferredDebugView::Emissive &&
+            mWindowOptions->deferredDebugView == DeferredDebugView::Emissive &&
             mEmissiveFactory;
         if (wanted == !mEmissiveCopies.empty())
             return;
@@ -605,7 +605,7 @@ namespace FREYA_NAMESPACE
             mExtent.width,
             mExtent.height,
             mLightCull.tileCountX,
-            (HasFlag(mFreyaOptions->renderFlags, RenderFlags::ReverseZ) ? 1u
+            (HasFlag(mWindowOptions->renderFlags, RenderFlags::ReverseZ) ? 1u
                                                                         : 0u) |
                 (mCullPerspective[frameIndex] ? 2u : 0u),
         };

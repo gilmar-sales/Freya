@@ -56,7 +56,7 @@ namespace
                     .WithExtension<fra::FreyaExtension>(
                         [&seed](fra::FreyaExtension freya) {
                             freya.WithOptions(
-                                [&seed](fra::FreyaOptionsBuilder& o) {
+                                [&seed](fra::EngineOptionsBuilder& o) {
                                     FreyaGpuTests::ApplyTestUpscaler(o);
                                     o.SetTitle("PipelineCache")
                                         .SetWidth(64)

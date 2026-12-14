@@ -129,7 +129,7 @@ TEST(SwapChainResize, RetiresPreviousChainWhileReferencesRemainAlive)
                 .WithExtension<fra::FreyaExtension>(
                     [](fra::FreyaExtension freya) {
                         freya.WithOptions(
-                            [](fra::FreyaOptionsBuilder& options) {
+                            [](fra::WindowOptionsBuilder& options) {
                                 FreyaGpuTests::ApplyTestUpscaler(options);
                                 options.SetTitle("Freya resize regression")
                                     .SetWidth(64)

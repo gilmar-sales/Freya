@@ -58,7 +58,7 @@ namespace FREYA_NAMESPACE
         const skr::Arc<ShadowPass>&             shadowPass,
         const skr::Arc<PickPass>&               pickPass,
         const skr::Arc<skr::ServiceProvider>&   serviceProvider,
-        const skr::Arc<FreyaOptions>&           freyaOptions,
+        const skr::Arc<WindowOptions>&           freyaOptions,
         const skr::Arc<EventManager>&           eventManager) :
         mInstance(instance), mSurface(surface), mPhysicalDevice(physicalDevice),
         mDevice(device), mSwapChain(swapChain), mDeferredPass(deferredPass),
@@ -67,7 +67,7 @@ namespace FREYA_NAMESPACE
         mGpuAnimPass(gpuAnimPass), mGpuAnimSystem(this),
         mCommandPool(commandPool), mLightService(lightService),
         mShadowPass(shadowPass), mPickPass(pickPass),
-        mServiceProvider(serviceProvider), mFreyaOptions(freyaOptions),
+        mServiceProvider(serviceProvider), mWindowOptions(freyaOptions),
         mEventManager(eventManager), mCurrentProjection({}),
         mMeshPool(serviceProvider->GetService<MeshPool>()),
         mIndirectDraw(serviceProvider->GetService<IndirectDrawSystem>())
@@ -112,7 +112,7 @@ namespace FREYA_NAMESPACE
                 .setAddressModeV(vk::SamplerAddressMode::eClampToEdge)
                 .setAddressModeW(vk::SamplerAddressMode::eClampToEdge));
 
-        if (!HasFlag(mFreyaOptions->renderFlags, RenderFlags::Ssao))
+        if (!HasFlag(mWindowOptions->renderFlags, RenderFlags::Ssao))
             mSsaoFallbackImage = createSsaoFallbackImage();
 
         registerDefaultFrameStages();
@@ -123,7 +123,7 @@ namespace FREYA_NAMESPACE
     void Renderer::Impl::createFrameTimestampPool()
     {
         destroyFrameTimestampPool();
-        if (!mDevice || !mFreyaOptions)
+        if (!mDevice || !mWindowOptions)
             return;
 
         auto physical = mDevice->GetPhysicalDevice();
@@ -144,7 +144,7 @@ namespace FREYA_NAMESPACE
         // Indexed by flight slot (GetCurrentFrameIndex), so size by the
         // flight-slot count, not the swapchain image count.
         const std::uint32_t frameCount =
-            std::max<std::uint32_t>(1u, mFreyaOptions->frameCount);
+            std::max<std::uint32_t>(1u, mWindowOptions->frameCount);
         const auto queriesPerFrame = kMaxFrameGpuStages * kTimestampsPerStage;
         try
         {
@@ -284,19 +284,19 @@ namespace FREYA_NAMESPACE
     vk::Extent2D Renderer::Impl::computeRenderExtent() const
     {
         const auto output = getOutputExtent();
-        const auto kind   = mFreyaOptions->upscaler;
+        const auto kind   = mWindowOptions->upscaler;
         if (!UpscalerAvailable(kind))
             return output;
 
         const auto upscaler = CreateUpscaler(
             kind, mDevice, *mServiceProvider,
-            HasFlag(mFreyaOptions->renderFlags, RenderFlags::ReverseZ),
-            mFreyaOptions->frameCount, mFreyaOptions->upscalerQuality);
+            HasFlag(mWindowOptions->renderFlags, RenderFlags::ReverseZ),
+            mWindowOptions->frameCount, mWindowOptions->upscalerQuality);
         if (!upscaler)
             return output;
 
         const auto render = upscaler->QueryRenderExtent(
-            { output.width, output.height }, mFreyaOptions->upscalerQuality);
+            { output.width, output.height }, mWindowOptions->upscalerQuality);
         return { std::max<std::uint32_t>(render.width, 1u),
                  std::max<std::uint32_t>(render.height, 1u) };
     }
@@ -315,7 +315,7 @@ namespace FREYA_NAMESPACE
         for (auto& stage : mFrameStages)
             stage->Rebuild(ctx, *mServiceProvider);
 
-        if (!HasFlag(mFreyaOptions->renderFlags, RenderFlags::Ssao))
+        if (!HasFlag(mWindowOptions->renderFlags, RenderFlags::Ssao))
         {
             if (!mSsaoFallbackImage)
                 mSsaoFallbackImage = createSsaoFallbackImage();
@@ -383,7 +383,7 @@ namespace FREYA_NAMESPACE
         RenderFrameContext ctx;
         ctx.commandPool      = mCommandPool;
         ctx.swapChain        = mSwapChain;
-        ctx.options          = mFreyaOptions;
+        ctx.options          = mWindowOptions;
         const auto vkExtent  = getRenderExtent();
         ctx.renderExtent     = Extent2D { vkExtent.width, vkExtent.height };
         const auto outExtent = getOutputExtent();
@@ -467,7 +467,7 @@ namespace FREYA_NAMESPACE
         if (mSsaoPass)
         {
             const auto ssaoExtent =
-                ScaledExtent(vkExtent, mFreyaOptions->ssaoResolutionDivisor);
+                ScaledExtent(vkExtent, mWindowOptions->ssaoResolutionDivisor);
             ctx.ssao = MakeGpuImageRef(mSsaoPass->GetOutputImage(),
                                        ssaoExtent.width, ssaoExtent.height);
         }
@@ -495,7 +495,7 @@ namespace FREYA_NAMESPACE
             mIndirectDraw->BuildHiZ(
                 mDeferredPass->GetDepthImage(
                     mSwapChain->GetCurrentFrameIndex()),
-                HasFlag(mFreyaOptions->renderFlags, RenderFlags::ReverseZ));
+                HasFlag(mWindowOptions->renderFlags, RenderFlags::ReverseZ));
         };
         ctx.beginComposite =
             [this](std::uint32_t frameIndex, const skr::Arc<Image>& scene,
@@ -555,7 +555,7 @@ namespace FREYA_NAMESPACE
         const std::uint32_t frameIndex) const
     {
         if (mBloomPass &&
-            HasFlag(mFreyaOptions->renderFlags, RenderFlags::Bloom))
+            HasFlag(mWindowOptions->renderFlags, RenderFlags::Bloom))
         {
             if (auto up = mBloomPass->GetBloomUpImage(frameIndex))
                 return up;
@@ -633,7 +633,7 @@ namespace FREYA_NAMESPACE
             mServiceProvider->GetService<ImageBuilder>()
                 ->SetUsage(ImageUsage::Depth)
                 .SetFormat(mPhysicalDevice->GetDepthFormat(
-                    mFreyaOptions->depthPrecision))
+                    mWindowOptions->depthPrecision))
                 .SetWidth(extent.width)
                 .SetHeight(extent.height)
                 .SetSamples(vk::SampleCountFlagBits::e1)
@@ -647,12 +647,12 @@ namespace FREYA_NAMESPACE
         if (mShadowQuality == quality)
             return;
 
-        ApplyShadowQuality(*mFreyaOptions, quality);
+        ApplyShadowQuality(*mWindowOptions, quality);
         mShadowQuality = quality;
 
         if (mLightService)
             mLightService->SetRenderFlags(
-                LightServiceRenderFlags(*mFreyaOptions));
+                LightServiceRenderFlags(*mWindowOptions));
 
         if (quality == ShadowQuality::Off)
             return;
@@ -669,7 +669,7 @@ namespace FREYA_NAMESPACE
         rebuildSceneResources();
 
         for (std::uint32_t frameIndex = 0;
-             frameIndex < mFreyaOptions->frameCount;
+             frameIndex < mWindowOptions->frameCount;
              ++frameIndex)
         {
             mDeferredPass->UpdateProjection(
@@ -683,16 +683,16 @@ namespace FREYA_NAMESPACE
             return;
 
         const bool wasEnabled =
-            HasFlag(mFreyaOptions->renderFlags, RenderFlags::Ssao);
-        const auto previousDivisor = mFreyaOptions->ssaoResolutionDivisor;
-        ApplySsaoQuality(*mFreyaOptions, quality);
+            HasFlag(mWindowOptions->renderFlags, RenderFlags::Ssao);
+        const auto previousDivisor = mWindowOptions->ssaoResolutionDivisor;
+        ApplySsaoQuality(*mWindowOptions, quality);
         mSsaoQuality = quality;
 
         const bool isEnabled =
-            HasFlag(mFreyaOptions->renderFlags, RenderFlags::Ssao);
+            HasFlag(mWindowOptions->renderFlags, RenderFlags::Ssao);
         const bool enabledChanged = wasEnabled != isEnabled;
         const bool divisorChanged =
-            previousDivisor != mFreyaOptions->ssaoResolutionDivisor;
+            previousDivisor != mWindowOptions->ssaoResolutionDivisor;
         if (!enabledChanged && !divisorChanged)
             return;
 
@@ -702,27 +702,27 @@ namespace FREYA_NAMESPACE
 
     void Renderer::Impl::SetDeferredDebugView(const DeferredDebugView view)
     {
-        mFreyaOptions->deferredDebugView = view;
+        mWindowOptions->deferredDebugView = view;
     }
 
     void Renderer::Impl::SetSsaoRadius(const float radius)
     {
-        mFreyaOptions->ssaoRadius = std::max(0.0f, radius);
+        mWindowOptions->ssaoRadius = std::max(0.0f, radius);
     }
 
     void Renderer::Impl::SetSsaoBias(const float bias)
     {
-        mFreyaOptions->ssaoBias = std::max(0.0f, bias);
+        mWindowOptions->ssaoBias = std::max(0.0f, bias);
     }
 
     void Renderer::Impl::SetSsaoPower(const float power)
     {
-        mFreyaOptions->ssaoPower = std::max(0.0f, power);
+        mWindowOptions->ssaoPower = std::max(0.0f, power);
     }
 
     void Renderer::Impl::SetSsaoIntensity(const float intensity)
     {
-        mFreyaOptions->ssaoIntensity = std::max(0.0f, intensity);
+        mWindowOptions->ssaoIntensity = std::max(0.0f, intensity);
     }
 
     void Renderer::Impl::SetBloomQuality(const BloomQuality quality)
@@ -731,16 +731,16 @@ namespace FREYA_NAMESPACE
             return;
 
         const bool wasEnabled =
-            HasFlag(mFreyaOptions->renderFlags, RenderFlags::Bloom);
-        const auto previousDivisor = mFreyaOptions->bloomResolutionDivisor;
-        ApplyBloomQuality(*mFreyaOptions, quality);
+            HasFlag(mWindowOptions->renderFlags, RenderFlags::Bloom);
+        const auto previousDivisor = mWindowOptions->bloomResolutionDivisor;
+        ApplyBloomQuality(*mWindowOptions, quality);
         mBloomQuality = quality;
 
         const bool isEnabled =
-            HasFlag(mFreyaOptions->renderFlags, RenderFlags::Bloom);
+            HasFlag(mWindowOptions->renderFlags, RenderFlags::Bloom);
         const bool enabledChanged = wasEnabled != isEnabled;
         const bool divisorChanged =
-            previousDivisor != mFreyaOptions->bloomResolutionDivisor;
+            previousDivisor != mWindowOptions->bloomResolutionDivisor;
         if (!enabledChanged && !divisorChanged)
             return;
 
@@ -750,29 +750,29 @@ namespace FREYA_NAMESPACE
 
     void Renderer::Impl::SetUpscaler(const UpscalerKind kind)
     {
-        if (mFreyaOptions->upscaler == kind)
+        if (mWindowOptions->upscaler == kind)
             return;
 
         // UpscaleFrameStage::Rebuild recreates the backend from the option.
         mDevice->WaitIdle();
-        mFreyaOptions->upscaler = kind;
+        mWindowOptions->upscaler = kind;
         rebuildSceneResources();
     }
 
     void Renderer::Impl::SetUpscalerQuality(const UpscalerQuality quality)
     {
-        if (mFreyaOptions->upscalerQuality == quality)
+        if (mWindowOptions->upscalerQuality == quality)
             return;
 
         mDevice->WaitIdle();
-        mFreyaOptions->upscalerQuality = quality;
+        mWindowOptions->upscalerQuality = quality;
         rebuildSceneResources();
     }
 
     void Renderer::Impl::SetSharpness(const float sharpness)
     {
         // Read per frame by the sharpen pass: no scene rebuild needed.
-        mFreyaOptions->sharpness = std::clamp(sharpness, 0.0f, 1.0f);
+        mWindowOptions->sharpness = std::clamp(sharpness, 0.0f, 1.0f);
     }
 
     void Renderer::Impl::SetOutputTarget(const skr::Arc<RenderTarget>& target)
@@ -793,7 +793,7 @@ namespace FREYA_NAMESPACE
     void Renderer::Impl::beginUIPass()
     {
         mCompositePass->Begin(
-            mSwapChain, mCommandPool, ToVkClearValue(mFreyaOptions->clearColor),
+            mSwapChain, mCommandPool, ToVkClearValue(mWindowOptions->clearColor),
             DebugLabel::UI);
 
         const auto extent        = mSwapChain->GetExtent();
@@ -830,12 +830,12 @@ namespace FREYA_NAMESPACE
                                   mOutputTarget->GetFramebuffer(),
                                   mOutputTarget->GetExtent(),
                                   mCommandPool,
-                                  ToVkClearValue(mFreyaOptions->clearColor));
+                                  ToVkClearValue(mWindowOptions->clearColor));
         }
         else
         {
             mCompositePass->Begin(mSwapChain, mCommandPool,
-                                  ToVkClearValue(mFreyaOptions->clearColor));
+                                  ToVkClearValue(mWindowOptions->clearColor));
         }
 
         mCompositePass->BindPipeline(mCommandPool, frameIndex);
@@ -963,23 +963,23 @@ namespace FREYA_NAMESPACE
 
     void Renderer::Impl::SetVSync(const bool vSync)
     {
-        if (HasFlag(mFreyaOptions->windowFlags, WindowFlags::VSync) == vSync)
+        if (HasFlag(mWindowOptions->windowFlags, WindowFlags::VSync) == vSync)
             return;
-        SetFlag(mFreyaOptions->windowFlags, WindowFlags::VSync, vSync);
+        SetFlag(mWindowOptions->windowFlags, WindowFlags::VSync, vSync);
         RebuildSwapChain();
     }
 
     void Renderer::Impl::SetWindowFlags(WindowFlags flags)
     {
-        if (mFreyaOptions->windowFlags == flags)
+        if (mWindowOptions->windowFlags == flags)
             return;
-        mFreyaOptions->windowFlags = flags;
+        mWindowOptions->windowFlags = flags;
         RebuildSwapChain();
     }
 
     void Renderer::Impl::SetDrawDistance(const float drawDistance)
     {
-        mFreyaOptions->drawDistance = drawDistance;
+        mWindowOptions->drawDistance = drawDistance;
         ClearProjections();
     }
 
@@ -989,7 +989,7 @@ namespace FREYA_NAMESPACE
                                              const float far) const
     {
         const bool reverseZ =
-            HasFlag(mFreyaOptions->renderFlags, RenderFlags::ReverseZ);
+            HasFlag(mWindowOptions->renderFlags, RenderFlags::ReverseZ);
         auto projection =
             reverseZ ? glm::perspective(fovRadians, aspect, far, near)
                      : glm::perspective(fovRadians, aspect, near, far);
@@ -1014,7 +1014,7 @@ namespace FREYA_NAMESPACE
         // A 1 m near plane clipped geometry closer than a metre to the
         // camera, which is common indoors. 0.1 m keeps it visible.
         const auto near = 0.1f;
-        const auto far  = mFreyaOptions->drawDistance;
+        const auto far  = mWindowOptions->drawDistance;
 
         auto projectionUniformBuffer = ProjectionUniformBuffer {
             .view       = glm::lookAt(cameraPosition,
@@ -1025,12 +1025,12 @@ namespace FREYA_NAMESPACE
                                              static_cast<float>(extent.height),
                                          near,
                                          far),
-            .ambientLight = glm::vec4(mFreyaOptions->ambientColor,
-                                      mFreyaOptions->ambientIntensity)
+            .ambientLight = glm::vec4(mWindowOptions->ambientColor,
+                                      mWindowOptions->ambientIntensity)
         };
 
         setUnjitteredProjection(projectionUniformBuffer);
-        for (auto frameIndex = 0; frameIndex < mFreyaOptions->frameCount;
+        for (auto frameIndex = 0; frameIndex < mWindowOptions->frameCount;
              frameIndex++)
         {
             mDeferredPass->UpdateProjection(
@@ -1088,7 +1088,7 @@ namespace FREYA_NAMESPACE
 
     glm::vec2 Renderer::Impl::currentJitter() const
     {
-        if (!mUpscaler || mFreyaOptions->upscaler == UpscalerKind::None)
+        if (!mUpscaler || mWindowOptions->upscaler == UpscalerKind::None)
             return { 0.0f, 0.0f };
         const auto render     = getRenderExtent();
         const auto output     = getOutputExtent();
@@ -1100,7 +1100,7 @@ namespace FREYA_NAMESPACE
 
     float Renderer::Impl::upscalerMipBias() const
     {
-        if (!mUpscaler || mFreyaOptions->upscaler == UpscalerKind::None)
+        if (!mUpscaler || mWindowOptions->upscaler == UpscalerKind::None)
             return 0.0f;
         const auto render = getRenderExtent();
         const auto output = getOutputExtent();
@@ -1203,7 +1203,7 @@ namespace FREYA_NAMESPACE
         mUnjitteredProjection.ambientLight = glm::vec4(color, intensity);
         mCurrentProjection.ambientLight    = glm::vec4(color, intensity);
         for (std::uint32_t frameIndex = 0;
-             frameIndex < mFreyaOptions->frameCount;
+             frameIndex < mWindowOptions->frameCount;
              ++frameIndex)
         {
             mDeferredPass->UpdateProjection(
@@ -1627,8 +1627,8 @@ namespace FREYA_NAMESPACE
         const auto cameraPos =
             glm::vec3(glm::inverse(mCurrentProjection.view)[3]);
         mIndirectDraw->SetCullView(cameraPos, getRenderExtent());
-        mIndirectDraw->SetMeshLodCull(mFreyaOptions->meshLodPixelRef,
-                                      mFreyaOptions->meshLodStep);
+        mIndirectDraw->SetMeshLodCull(mWindowOptions->meshLodPixelRef,
+                                      mWindowOptions->meshLodStep);
     }
 
     void Renderer::Impl::DispatchCull(const glm::mat4&    viewProj,
@@ -1648,7 +1648,7 @@ namespace FREYA_NAMESPACE
         prepareCullView();
         mIndirectDraw->DispatchCullBatch(
             requests,
-            HasFlag(mFreyaOptions->renderFlags, RenderFlags::ReverseZ));
+            HasFlag(mWindowOptions->renderFlags, RenderFlags::ReverseZ));
     }
 
     void Renderer::Impl::ExecuteDrawCommands(
@@ -1742,8 +1742,8 @@ namespace FREYA_NAMESPACE
         {
             const auto newW       = mResizeEvent->width;
             const auto newH       = mResizeEvent->height;
-            mFreyaOptions->width  = newW;
-            mFreyaOptions->height = newH;
+            mWindowOptions->width  = newW;
+            mWindowOptions->height = newH;
             mResizeEvent.reset();
 
             // The event size was read when the event was pumped. It can be
@@ -1753,8 +1753,8 @@ namespace FREYA_NAMESPACE
             const auto surfaceExtent = mSurface->QueryExtent();
             if (surfaceExtent.width != 0 && surfaceExtent.height != 0)
             {
-                mFreyaOptions->width  = surfaceExtent.width;
-                mFreyaOptions->height = surfaceExtent.height;
+                mWindowOptions->width  = surfaceExtent.width;
+                mWindowOptions->height = surfaceExtent.height;
 
                 const auto cur =
                     mSwapChain ? mSwapChain->GetExtent() : vk::Extent2D {};
@@ -1850,7 +1850,7 @@ namespace FREYA_NAMESPACE
             mUiContext.HasBegun()
                 ? mUiContext.Scale()
                 : mUiContext.ScaleForExtent(
-                      { mFreyaOptions->width, mFreyaOptions->height });
+                      { mWindowOptions->width, mWindowOptions->height });
         // Frame time for the upscaler, measured between Render calls.
         const auto now = std::chrono::steady_clock::now();
         if (mHasLastFrameStart)

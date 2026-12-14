@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Freya/Asset/ShaderCompiler.hpp"
-#include "Freya/FreyaOptions.hpp"
+#include "Freya/WindowOptions.hpp"
 
 #include <Skirnir/Skirnir.hpp>
 
@@ -15,7 +15,7 @@
 
 namespace FREYA_NAMESPACE
 {
-    struct FreyaOptionsTemplate;
+    struct EngineOptions;
 
     /**
      * @brief Process-wide SPIR-V provider behind ShaderModuleBuilder.
@@ -35,7 +35,7 @@ namespace FREYA_NAMESPACE
     {
       public:
         ShaderLibrary(const skr::Arc<ShaderCompiler>&             compiler,
-                      const skr::Arc<FreyaOptionsTemplate>&       options,
+                      const skr::Arc<EngineOptions>&       options,
                       const skr::Arc<skr::Logger<ShaderLibrary>>& logger);
 
         /**

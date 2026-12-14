@@ -32,7 +32,7 @@ namespace FREYA_NAMESPACE
     namespace
     {
         WindowSlot CreateWindowSlot(const skr::Arc<skr::ServiceProvider>& root,
-                                    const skr::Arc<FreyaOptions>& options)
+                                    const skr::Arc<WindowOptions>& options)
         {
             auto scope = root->CreateServiceScope();
             auto sp    = scope->GetServiceProvider();
@@ -57,14 +57,13 @@ namespace FREYA_NAMESPACE
         mPlatform      = mRootServiceProvider->GetService<IPlatform>();
         mShaderLibrary = mRootServiceProvider->GetService<ShaderLibrary>();
 
-        const auto defaults =
-            mRootServiceProvider->GetService<FreyaOptionsTemplate>();
+        const auto defaults = mRootServiceProvider->GetService<EngineOptions>();
 
-        // Main window seeds the shared template Arc so PhysicalDevice /
-        // Surface clamps (frameCount) update the template for
+        // Main window seeds the shared default Arc so PhysicalDevice /
+        // Surface clamps (frameCount) update the defaults for
         // later CreateWindow clones.
         auto mainSlot =
-            CreateWindowSlot(mRootServiceProvider, defaults->options);
+            CreateWindowSlot(mRootServiceProvider, defaults->windowDefaults);
         mMainScope = mainSlot.scope;
         mWindow    = mainSlot.window;
         mRenderer  = mainSlot.renderer;
@@ -124,13 +123,12 @@ namespace FREYA_NAMESPACE
     }
 
     skr::Arc<Window> AbstractApplication::CreateWindow(
-        const std::function<void(FreyaOptionsBuilder&)>& configure)
+        const std::function<void(WindowOptionsBuilder&)>& configure)
     {
-        const auto defaults =
-            mRootServiceProvider->GetService<FreyaOptionsTemplate>();
+        const auto defaults = mRootServiceProvider->GetService<EngineOptions>();
 
-        FreyaOptionsBuilder builder;
-        *builder.Build() = *defaults->options;
+        WindowOptionsBuilder builder;
+        *builder.Build() = *defaults->windowDefaults;
         if (configure)
             configure(builder);
 
@@ -210,8 +208,7 @@ namespace FREYA_NAMESPACE
         StartUp();
 
         const auto forcedLossFrame =
-            mMainScope->GetServiceProvider()
-                ->GetService<FreyaOptions>()
+            mRootServiceProvider->GetService<EngineOptions>()
                 ->debugForceDeviceLostFrame;
         std::uint32_t frame          = 0;
         bool          forcedLossSent = false;
@@ -235,7 +232,7 @@ namespace FREYA_NAMESPACE
             {
                 forcedLossSent = true;
                 throw vk::DeviceLostError(
-                    "forced by FreyaOptions::debugForceDeviceLostFrame");
+                    "forced by EngineOptions::debugForceDeviceLostFrame");
             }
 
             auto&      multi = *mMultiWindow;

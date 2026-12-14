@@ -71,7 +71,7 @@ namespace FREYA_NAMESPACE
         auto renderPass         = createGeometryRenderPass();
         auto lightingRenderPass = createLightingRenderPass();
 
-        const auto& root       = mFreyaOptions->shaderRoot;
+        const auto& root       = mWindowOptions->shaderRoot;
         auto        loadShader = [&](const std::string& relative) {
             return mServiceProvider->GetService<ShaderModuleBuilder>()
                 ->SetFilePath(root + "/" + relative)
@@ -198,7 +198,7 @@ namespace FREYA_NAMESPACE
                 .setDepthTestEnable(true)
                 .setDepthWriteEnable(true)
                 .setDepthCompareOp(
-                    HasFlag(mFreyaOptions->renderFlags, RenderFlags::ReverseZ)
+                    HasFlag(mWindowOptions->renderFlags, RenderFlags::ReverseZ)
                         ? vk::CompareOp::eGreater
                         : vk::CompareOp::eLess);
 
@@ -207,7 +207,7 @@ namespace FREYA_NAMESPACE
                 .setDepthTestEnable(true)
                 .setDepthWriteEnable(false)
                 .setDepthCompareOp(
-                    HasFlag(mFreyaOptions->renderFlags, RenderFlags::ReverseZ)
+                    HasFlag(mWindowOptions->renderFlags, RenderFlags::ReverseZ)
                         ? vk::CompareOp::eGreaterOrEqual
                         : vk::CompareOp::eLessOrEqual);
 
@@ -217,12 +217,12 @@ namespace FREYA_NAMESPACE
 
         auto uboPoolSize = vk::DescriptorPoolSize()
                                .setType(vk::DescriptorType::eUniformBuffer)
-                               .setDescriptorCount(mFreyaOptions->frameCount);
+                               .setDescriptorCount(mWindowOptions->frameCount);
         auto descriptorPool = mDevice->Get().createDescriptorPool(
             vk::DescriptorPoolCreateInfo()
                 .setPoolSizeCount(1)
                 .setPPoolSizes(&uboPoolSize)
-                .setMaxSets(mFreyaOptions->frameCount));
+                .setMaxSets(mWindowOptions->frameCount));
 
         auto uboLayoutBinding =
             vk::DescriptorSetLayoutBinding()
@@ -233,7 +233,7 @@ namespace FREYA_NAMESPACE
                                vk::ShaderStageFlagBits::eFragment);
 
         auto frameLayouts = std::vector<vk::DescriptorSetLayout> {};
-        for (auto i = 0u; i < mFreyaOptions->frameCount; i++)
+        for (auto i = 0u; i < mWindowOptions->frameCount; i++)
         {
             frameLayouts.push_back(mDevice->Get().createDescriptorSetLayout(
                 vk::DescriptorSetLayoutCreateInfo().setBindings(
@@ -251,10 +251,10 @@ namespace FREYA_NAMESPACE
             BufferBuilder(mDevice)
                 .SetUsage(BufferUsage::Uniform)
                 .SetSize(sizeof(ProjectionUniformBuffer) *
-                         mFreyaOptions->frameCount)
+                         mWindowOptions->frameCount)
                 .Build();
 
-        for (auto i = 0u; i < mFreyaOptions->frameCount; i++)
+        for (auto i = 0u; i < mWindowOptions->frameCount; i++)
         {
             auto bufInfo = vk::DescriptorBufferInfo()
                                .setBuffer(uniformBuffer->Get())
@@ -296,8 +296,8 @@ namespace FREYA_NAMESPACE
         // One full G-buffer set per flight slot so concurrently
         // executing frames never share attachments.
         auto slotImages = std::vector<GBufferSlotImages> {};
-        slotImages.reserve(mFreyaOptions->frameCount);
-        for (std::uint32_t i = 0; i < mFreyaOptions->frameCount; ++i)
+        slotImages.reserve(mWindowOptions->frameCount);
+        for (std::uint32_t i = 0; i < mWindowOptions->frameCount; ++i)
         {
             slotImages.push_back(GBufferSlotImages {
                 .albedo     = createImage(ImageUsage::GBufferAlbedo),
@@ -361,16 +361,16 @@ namespace FREYA_NAMESPACE
         std::array lightingPoolSizes = {
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eCombinedImageSampler)
-                .setDescriptorCount(15 * mFreyaOptions->frameCount),
+                .setDescriptorCount(15 * mWindowOptions->frameCount),
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eUniformBuffer)
-                .setDescriptorCount(4 * mFreyaOptions->frameCount),
+                .setDescriptorCount(4 * mWindowOptions->frameCount),
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eStorageBuffer)
-                .setDescriptorCount(5 * mFreyaOptions->frameCount),
+                .setDescriptorCount(5 * mWindowOptions->frameCount),
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eStorageImage)
-                .setDescriptorCount(mFreyaOptions->frameCount),
+                .setDescriptorCount(mWindowOptions->frameCount),
         };
 
         auto lightCull =
@@ -381,10 +381,10 @@ namespace FREYA_NAMESPACE
                 .setPoolSizeCount(
                     static_cast<std::uint32_t>(lightingPoolSizes.size()))
                 .setPPoolSizes(lightingPoolSizes.data())
-                .setMaxSets(mFreyaOptions->frameCount));
+                .setMaxSets(mWindowOptions->frameCount));
 
         auto lightingSetLayouts = std::vector<vk::DescriptorSetLayout>(
-            mFreyaOptions->frameCount, lightingSetLayout);
+            mWindowOptions->frameCount, lightingSetLayout);
         auto lightingSets = mDevice->Get().allocateDescriptorSets(
             vk::DescriptorSetAllocateInfo()
                 .setDescriptorPool(lightingDescriptorPool)
@@ -439,7 +439,7 @@ namespace FREYA_NAMESPACE
                 .setImageLayout(vk::ImageLayout::eShaderReadOnlyOptimal);
 
         for (std::uint32_t frameIndex = 0;
-             frameIndex < mFreyaOptions->frameCount;
+             frameIndex < mWindowOptions->frameCount;
              ++frameIndex)
         {
             const auto set = lightingSets[frameIndex];
@@ -794,8 +794,8 @@ namespace FREYA_NAMESPACE
 
         auto framebuffers         = std::vector<vk::Framebuffer> {};
         auto lightingFramebuffers = std::vector<vk::Framebuffer> {};
-        framebuffers.reserve(mFreyaOptions->frameCount);
-        lightingFramebuffers.reserve(mFreyaOptions->frameCount);
+        framebuffers.reserve(mWindowOptions->frameCount);
+        lightingFramebuffers.reserve(mWindowOptions->frameCount);
 
         for (const auto& slot : slotImages)
         {
@@ -822,7 +822,7 @@ namespace FREYA_NAMESPACE
         }
 
         return skr::MakeArc<DeferredCompressedPass>(
-            mDevice, mFreyaOptions, mSurface, renderPass, vertexPipelineLayout,
+            mDevice, mWindowOptions, mSurface, renderPass, vertexPipelineLayout,
             fullscreenPipelineLayout, depthPipeline,
             std::move(gbufferTechniques), lightingPipeline, uniformBuffer,
             frameLayouts, descriptorSets, descriptorPool, slotImages,
@@ -884,7 +884,7 @@ namespace FREYA_NAMESPACE
         cull.setLayout = device.createDescriptorSetLayout(
             vk::DescriptorSetLayoutCreateInfo().setBindings(bindings));
 
-        const auto       frames = mFreyaOptions->frameCount;
+        const auto       frames = mWindowOptions->frameCount;
         const std::array poolSizes {
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eCombinedImageSampler)
@@ -976,7 +976,7 @@ namespace FREYA_NAMESPACE
 
         const auto shader =
             mServiceProvider->GetService<ShaderModuleBuilder>()
-                ->SetFilePath(mFreyaOptions->shaderRoot +
+                ->SetFilePath(mWindowOptions->shaderRoot +
                               "/DeferredCompressed/light_cull.comp.spv")
                 .Build();
         const auto stage =
@@ -1001,7 +1001,7 @@ namespace FREYA_NAMESPACE
         auto attachments = std::vector<vk::AttachmentDescription> {
             vk::AttachmentDescription()
                 .setFormat(mPhysicalDevice->GetDepthFormat(
-                    mFreyaOptions->depthPrecision))
+                    mWindowOptions->depthPrecision))
                 .setSamples(vk::SampleCountFlagBits::e1)
                 .setLoadOp(vk::AttachmentLoadOp::eClear)
                 .setStoreOp(vk::AttachmentStoreOp::eStore)

@@ -1,0 +1,272 @@
+#pragma once
+
+#include "Freya/WindowOptions.hpp"
+
+#include <Skirnir/Skirnir.hpp>
+
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <string>
+
+#include <glm/glm.hpp>
+
+namespace FREYA_NAMESPACE
+{
+    /**
+     * @brief Fluent builder for WindowOptions configuration.
+     *
+     * Provides chainable methods for all WindowOptions fields.
+     */
+    class WindowOptionsBuilder
+    {
+      public:
+        /**
+         * @brief Constructs builder with default options.
+         */
+        WindowOptionsBuilder();
+        ~WindowOptionsBuilder() = default;
+
+        /**
+         * @brief Sets window title.
+         * @param title Window title string
+         * @return Reference to this for chaining
+         */
+        WindowOptionsBuilder& SetTitle(const std::string& title);
+
+        /**
+         * @brief Sets window width.
+         * @param width Width in pixels
+         * @return Reference to this for chaining
+         */
+        WindowOptionsBuilder& SetWidth(std::uint32_t width);
+
+        /**
+         * @brief Sets window height.
+         * @param height Height in pixels
+         * @return Reference to this for chaining
+         */
+        WindowOptionsBuilder& SetHeight(std::uint32_t height);
+
+        /**
+         * @brief Sets window presentation flags (VSync / Fullscreen).
+         * @param flags WindowFlags bitmask
+         * @return Reference to this for chaining
+         */
+        WindowOptionsBuilder& SetWindowFlags(WindowFlags flags);
+
+        /**
+         * @brief Sets vertical synchronization.
+         * @param enabled true to enable vsync
+         * @return Reference to this for chaining
+         */
+        WindowOptionsBuilder& SetVSync(bool enabled);
+
+        /**
+         * @brief Sets fullscreen mode.
+         * @param enabled true for fullscreen
+         * @return Reference to this for chaining
+         */
+        WindowOptionsBuilder& SetFullscreen(bool enabled);
+
+        /**
+         * @brief Opens the window without a title bar or frame.
+         * @param enabled true for a borderless window
+         * @return Reference to this for chaining
+         */
+        WindowOptionsBuilder& SetBorderless(bool enabled);
+
+        /**
+         * @brief Sets frame count (swapchain image count).
+         * @param frameCount Number of frames
+         * @return Reference to this for chaining
+         */
+        WindowOptionsBuilder& SetFrameCount(std::uint32_t frameCount);
+
+        /**
+         * @brief Sets clear color for render pass.
+         * @param clearColor Clear color value
+         * @return Reference to this for chaining
+         */
+        WindowOptionsBuilder& SetClearColor(const glm::vec4& clearColor);
+
+        /**
+         * @brief Sets draw distance for frustum culling.
+         * @param drawDistance Draw distance in world units
+         * @return Reference to this for chaining
+         */
+        WindowOptionsBuilder& SetDrawDistance(float drawDistance);
+
+        /**
+         * @brief Sets maximum number of lights.
+         * @param maxLights Maximum light count (default 1024, clamped to
+         * kMaxLights)
+         * @return Reference to this for chaining
+         */
+        WindowOptionsBuilder& SetMaxLights(std::uint32_t maxLights);
+
+        WindowOptionsBuilder& SetIblIntensity(float intensity);
+
+        WindowOptionsBuilder& SetExposure(float exposure);
+
+        /**
+         * @brief Enables or disables RenderFlags::AutoExposure.
+         */
+        WindowOptionsBuilder& SetAutoExposure(bool enable);
+
+        /**
+         * @brief Sets the histogram luminance range in log2 units (EV). The
+         * same range clamps the exposure adjustment.
+         */
+        WindowOptionsBuilder& SetAutoExposureRange(float minEv, float maxEv);
+
+        /**
+         * @brief Sets the adaptation speeds (1/s) toward brighter / darker
+         * exposure targets.
+         */
+        WindowOptionsBuilder& SetAutoExposureSpeeds(float speedUp,
+                                                   float speedDown);
+
+        /**
+         * @brief Sets the extra EV added to the metered exposure.
+         */
+        WindowOptionsBuilder& SetAutoExposureCompensation(float ev);
+
+        /// Fog parameters. Use SetEnableFog to turn the effect on.
+        WindowOptionsBuilder& SetFogSettings(const FogSettings& fog);
+
+        WindowOptionsBuilder& SetAmbient(const glm::vec3& color,
+                                        float            intensity);
+
+        WindowOptionsBuilder& SetEnvironmentMapPath(const std::string& path);
+
+        WindowOptionsBuilder& SetShadowMinVisibility(float minVisibility);
+
+        /**
+         * @brief Enables or disables shadows and records the quality level
+         * reported by Renderer::GetShadowQuality. Off clears
+         * RenderFlags::Shadows.
+         */
+        WindowOptionsBuilder& SetShadowQuality(ShadowQuality quality);
+
+        WindowOptionsBuilder& SetSsaoQuality(SsaoQuality quality);
+
+        WindowOptionsBuilder& SetBloomQuality(BloomQuality quality);
+
+        /**
+         * @brief Applies an AnimationQuality preset (LOD distances /
+         * Hz rates / bakeHz). Per-field setters still override after.
+         */
+        WindowOptionsBuilder& SetAnimationQuality(AnimationQuality quality);
+
+        WindowOptionsBuilder& SetAnimFlags(AnimFlags flags);
+
+        WindowOptionsBuilder& SetAnimLodEnabled(bool enabled);
+
+        WindowOptionsBuilder& SetAnimBakeHz(float hz);
+
+        WindowOptionsBuilder& SetQuantizeGpuAnimJoints(bool enabled);
+
+        /**
+         * @brief Number of GPU clip header slots (1..4096, default 32).
+         * Invalid values are rejected when the renderer builds its GPU anim
+         * pass.
+         */
+        WindowOptionsBuilder& SetGpuAnimClipCapacity(std::uint32_t clips);
+
+        /**
+         * @brief Bytes of the shared GPU joint sample pool (default 3 MiB).
+         * Rounded down to whole samples for the active joint format.
+         */
+        WindowOptionsBuilder& SetGpuAnimBakeBytes(std::uint64_t bytes);
+
+        WindowOptionsBuilder& SetRenderFlags(RenderFlags flags);
+
+        WindowOptionsBuilder& SetSsaoResolutionDivisor(std::uint32_t divisor);
+
+        WindowOptionsBuilder& SetSsaoRadius(float radius);
+
+        WindowOptionsBuilder& SetSsaoBias(float bias);
+
+        WindowOptionsBuilder& SetSsaoPower(float power);
+
+        WindowOptionsBuilder& SetDeferredDebugView(DeferredDebugView view);
+
+        WindowOptionsBuilder& SetSsaoIntensity(float intensity);
+
+        WindowOptionsBuilder& SetBloomResolutionDivisor(std::uint32_t divisor);
+
+        WindowOptionsBuilder& SetBloomThreshold(float threshold);
+
+        WindowOptionsBuilder& SetBloomExtractScale(float scale);
+
+        WindowOptionsBuilder& SetBloomStrength(float strength);
+
+        WindowOptionsBuilder& SetMotionBlurShutter(float shutter);
+        WindowOptionsBuilder& SetMotionBlurMaxPixels(float pixels);
+
+        /// Selects the temporal upscaler (UpscalerKind::None disables it).
+        WindowOptionsBuilder& SetUpscaler(UpscalerKind kind);
+
+        /// Render scale preset of the upscaler (see UpscalerQuality).
+        WindowOptionsBuilder& SetUpscalerQuality(UpscalerQuality quality);
+
+        /// Sharpening of the upscaler output, 0 (off) to 1 (strongest).
+        WindowOptionsBuilder& SetSharpness(float sharpness);
+
+        WindowOptionsBuilder& WithReverseZ(bool value = true);
+
+        /**
+         * @brief Sets depth buffer precision (Standard = D24 default).
+         * @param precision Low (D16), Standard (D24) or High (D32F)
+         * @return Reference to this for chaining
+         */
+        WindowOptionsBuilder& SetDepthPrecision(DepthPrecision precision);
+
+        /**
+         * @brief Enables 32-bit float depth when true, D24 default when
+         * false. Convenience wrapper over SetDepthPrecision.
+         * @param enabled true for High precision
+         * @return Reference to this for chaining
+         */
+        WindowOptionsBuilder& SetHighPrecisionDepth(bool enabled = true);
+
+        WindowOptionsBuilder& SetShaderRoot(const std::string& shaderRoot);
+
+        WindowOptionsBuilder& SetEnableShadows(bool enable);
+
+        WindowOptionsBuilder& SetEnableSsao(bool enable);
+
+        WindowOptionsBuilder& SetEnableBloom(bool enable);
+        WindowOptionsBuilder& SetEnableMotionBlur(bool enable);
+        WindowOptionsBuilder& SetEnableFog(bool enable);
+
+        /// Froxel volumetric fog. Use SetEnableVolumetricFog to turn it on.
+        WindowOptionsBuilder& SetVolumetricFogSettings(
+            const VolumetricFogSettings& settings);
+        WindowOptionsBuilder& SetEnableVolumetricFog(bool enable);
+
+        /// Screen-space reflections. Use SetEnableSsr to turn them on.
+        WindowOptionsBuilder& SetSsrSettings(const SsrSettings& settings);
+        WindowOptionsBuilder& SetEnableSsr(bool enable);
+
+        WindowOptionsBuilder& SetEnableFxaa(bool enable);
+
+        /// Lower = pick coarser mesh LODs sooner (screen diameter in px).
+        WindowOptionsBuilder& SetMeshLodPixelRef(float pixels);
+
+        /// Diameter shrink per LOD step (> 1). Lower = denser LOD ladder.
+        WindowOptionsBuilder& SetMeshLodStep(float step);
+
+        /**
+         * @brief Builds and returns the WindowOptions object.
+         * @return Shared pointer to configured WindowOptions
+         */
+        skr::Arc<WindowOptions> Build();
+
+      private:
+        skr::Arc<WindowOptions>
+            mWindowOptions; ///< WindowOptions instance being built
+    };
+
+} // namespace FREYA_NAMESPACE

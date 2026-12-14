@@ -247,7 +247,7 @@ namespace
 
     void Configure(fra::FreyaExtension freya)
     {
-        freya.WithOptions([](fra::FreyaOptionsBuilder& options) {
+        freya.WithOptions([](fra::WindowOptionsBuilder& options) {
             const auto stride = gQuantize ? kQuantStride : kFloatStride;
             options.SetTitle("Freya gpu anim cache")
                 .SetWidth(64)

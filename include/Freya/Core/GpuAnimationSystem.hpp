@@ -99,11 +99,11 @@ namespace FREYA_NAMESPACE
 
         [[nodiscard]] std::uint32_t GetResidentClipCount() const;
 
-        /// Effective clip header slots (FreyaOptions::gpuAnimClipCapacity).
+        /// Effective clip header slots (WindowOptions::gpuAnimClipCapacity).
         [[nodiscard]] std::uint32_t GetClipCapacity() const;
 
         /// Joint samples in the shared pool; the largest clip fits this many
-        /// (frameCount * jointCount). Set by FreyaOptions::gpuAnimBakeBytes.
+        /// (frameCount * jointCount). Set by WindowOptions::gpuAnimBakeBytes.
         [[nodiscard]] std::uint32_t GetBakeSampleCapacity() const;
 
         /// @deprecated Legacy average (pool / header count), not a per-clip

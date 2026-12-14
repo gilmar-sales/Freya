@@ -63,10 +63,10 @@ namespace FREYA_NAMESPACE
 {
 
     FreyaExtension& FreyaExtension::WithOptions(
-        const std::function<void(FreyaOptionsBuilder&)>&
-            freyaOptionsBuilderFunc)
+        const std::function<void(EngineOptionsBuilder&)>&
+            engineOptionsBuilderFunc)
     {
-        freyaOptionsBuilderFunc(mFreyaOptionsBuilder);
+        engineOptionsBuilderFunc(mEngineOptionsBuilder);
         return *this;
     }
 
@@ -77,14 +77,14 @@ namespace FREYA_NAMESPACE
         {
             services.template AddSingleton<Device>(
                 [](skr::ServiceProvider& serviceProvider) {
-                    const auto options =
-                        serviceProvider.GetService<FreyaOptions>();
-                    std::vector<std::byte> cacheBlob =
-                        options->pipelineCacheData;
-                    if (cacheBlob.empty() &&
-                        !options->pipelineCachePath.empty())
+                    // Singleton: reads process-wide EngineOptions, never a
+                    // scoped WindowOptions of whichever window resolved it.
+                    const auto engine =
+                        serviceProvider.GetService<EngineOptions>();
+                    std::vector<std::byte> cacheBlob = engine->pipelineCacheData;
+                    if (cacheBlob.empty() && !engine->pipelineCachePath.empty())
                     {
-                        std::ifstream           file(options->pipelineCachePath,
+                        std::ifstream           file(engine->pipelineCachePath,
                                                      std::ios::binary);
                         const std::vector<char> bytes(
                             (std::istreambuf_iterator<char>(file)),
@@ -95,14 +95,16 @@ namespace FREYA_NAMESPACE
 
                     auto builder = serviceProvider.GetService<DeviceBuilder>();
                     builder->SetPipelineCache(std::move(cacheBlob));
-                    builder->SetUpscaler(options->upscaler);
+                    // Initial upscaler of the default window (the device
+                    // is process-wide; the upscaler itself is per window).
+                    builder->SetUpscaler(engine->windowDefaults->upscaler);
                     return builder->Build();
                 });
 
             services.template AddScoped<CommandPool>(
                 [](skr::ServiceProvider serviceProvider) {
                     auto freyaOptions =
-                        serviceProvider.GetService<FreyaOptions>();
+                        serviceProvider.GetService<WindowOptions>();
 
                     return serviceProvider.GetService<CommandPoolBuilder>()
                         ->SetCount(freyaOptions->frameCount)
@@ -181,26 +183,24 @@ namespace FREYA_NAMESPACE
 
     void FreyaExtension::ConfigureServices(skr::ServiceCollection& services)
     {
-        const auto baseOptions = mFreyaOptionsBuilder.Build();
+        const auto engineOptions = mEngineOptionsBuilder.Build();
+        const auto baseOptions   = engineOptions->windowDefaults;
 
-        services.AddSingleton<FreyaOptionsTemplate>(
-            [baseOptions](skr::ServiceProvider&) {
-                return skr::MakeArc<FreyaOptionsTemplate>(
-                    FreyaOptionsTemplate { .options = baseOptions });
-            });
+        services.AddSingleton<EngineOptions>(
+            [engineOptions](skr::ServiceProvider&) { return engineOptions; });
 
         services.AddScoped<WindowConfigContext>();
 
-        services.AddScoped<FreyaOptions>(
+        services.AddScoped<WindowOptions>(
             [](skr::ServiceProvider& serviceProvider) {
                 const auto ctx =
                     serviceProvider.GetService<WindowConfigContext>();
                 if (!ctx->options)
                 {
-                    serviceProvider.GetService<skr::Logger<FreyaOptions>>()
+                    serviceProvider.GetService<skr::Logger<WindowOptions>>()
                         ->LogFatal(
                             "WindowConfigContext must be seeded with "
-                            "FreyaOptions before resolving FreyaOptions.");
+                            "WindowOptions before resolving WindowOptions.");
                 }
                 return ctx->options;
             });
@@ -246,7 +246,7 @@ namespace FREYA_NAMESPACE
         services.AddTransient<PickPassBuilder>();
         services.AddTransient<IndirectDrawSystemBuilder>();
 
-        // Instance reads the process-wide template — never scoped FreyaOptions.
+        // Instance reads the process-wide template — never scoped WindowOptions.
         services.AddSingleton<Instance>(
             [baseOptions](skr::ServiceProvider& serviceProvider) {
                 auto instanceBuilder =

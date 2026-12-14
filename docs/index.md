@@ -14,7 +14,7 @@ A Vulkan-based rendering engine powered by [Skirnir](https://github.com/gilmar-s
   `fra::Advanced(renderer).SetViewportTarget` / `ClearOutputTarget`, with
   opaque Vulkan/SDL handles (`GetImGuiNativeHandles`, `GetViewportImage`) for
   hosting the scene in an application-level ImGui viewport; quality and vsync
-  via `FreyaOptions`
+  via `WindowOptions`
 - **ImGui seam** - `fra::Advanced(renderer).BeginUI` / `EndUI` open the
   swapchain UI pass so apps draw Dear ImGui over an offscreen viewport without
   leaking `vk::`/SDL types into public headers
@@ -66,7 +66,7 @@ class MainApp final : public fra::AbstractApplication
         // Scoped to the main window — resolve via GetMainServiceProvider().
         auto windowServices = GetMainServiceProvider();
         mLightService = windowServices->GetService<fra::LightService>();
-        mFreyaOptions = windowServices->GetService<fra::FreyaOptions>();
+        mWindowOptions = windowServices->GetService<fra::WindowOptions>();
     }
 
     void StartUp() override
@@ -89,14 +89,14 @@ class MainApp final : public fra::AbstractApplication
     fra::Ref<fra::TexturePool>  mTexturePool;
     fra::Ref<fra::MaterialPool> mMaterialPool;
     fra::Ref<fra::LightService> mLightService;
-    fra::Ref<fra::FreyaOptions> mFreyaOptions;
+    fra::Ref<fra::WindowOptions> mWindowOptions;
     fra::Camera                 mCamera;
     fra::Scene                  mScene;
 };
 
 int main(int, const char**)
 {
-    return fra::RunApp<MainApp>([](fra::FreyaOptionsBuilder& freyaOptions) {
+    return fra::RunApp<MainApp>([](fra::WindowOptionsBuilder& freyaOptions) {
         freyaOptions.SetTitle("My App")
             .SetWidth(1920)
             .SetHeight(1080)
@@ -127,10 +127,10 @@ Freya/
 
 ## Configuration
 
-Configure Freya using the `FreyaOptionsBuilder`:
+Configure Freya using the `WindowOptionsBuilder`:
 
 ```cpp
-freya.WithOptions([](fra::FreyaOptionsBuilder& freyaOptions) {
+freya.WithOptions([](fra::WindowOptionsBuilder& freyaOptions) {
     freyaOptions.SetTitle("My Window")
         .SetWidth(1920)
         .SetHeight(1080)
@@ -192,7 +192,7 @@ after the preset. Runtime mirrors live on `Renderer`.
 ## Services
 
 Freya registers services via Skirnir. Resolve **scoped** services
-(`Window`, `Renderer`, `EventManager`, `LightService`, `FreyaOptions`) from
+(`Window`, `Renderer`, `EventManager`, `LightService`, `WindowOptions`) from
 the window scope — `GetMainServiceProvider()` (or `GetWindowServices(*window)`
 for secondary windows). Asset pools are process-wide **singletons** and can be
 taken from the root provider:
@@ -203,7 +203,7 @@ taken from the root provider:
 | `Renderer` | Scoped (per window) | Main renderer |
 | `EventManager` | Scoped (per window) | Event system |
 | `LightService` | Scoped (per window) | Point / directional / spot / area lights |
-| `FreyaOptions` | Scoped (per window) | Engine configuration |
+| `WindowOptions` | Scoped (per window) | Engine configuration |
 | `MeshPool` | Singleton | Mesh asset management |
 | `TexturePool` | Singleton | Texture asset management |
 | `MaterialPool` | Singleton | Material asset management |

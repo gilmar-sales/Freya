@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Freya/FreyaOptions.hpp"
+#include "Freya/WindowOptions.hpp"
 
 #include <Skirnir/Skirnir.hpp>
 
@@ -65,7 +65,7 @@ namespace FREYA_NAMESPACE
          * @return Opaque native handle (SDL_Window* for SdlPlatform)
          */
         virtual void* CreateNativeWindow(const NativeWindowDesc& desc,
-                                         FreyaOptions&           options) = 0;
+                                         WindowOptions&           options) = 0;
 
         /**
          * @brief Destroys a native window previously returned by

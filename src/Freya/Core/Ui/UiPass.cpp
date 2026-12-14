@@ -20,7 +20,7 @@ namespace FREYA_NAMESPACE
 
     UiPass::UiPass(
         const skr::Arc<Device>&                      device,
-        const skr::Arc<FreyaOptions>&                freyaOptions,
+        const skr::Arc<WindowOptions>&                freyaOptions,
         const skr::Arc<MaterialDescriptorResources>& materials,
         const vk::RenderPass                         swapchainRenderPass,
         const vk::RenderPass                         offscreenRenderPass,
@@ -35,7 +35,7 @@ namespace FREYA_NAMESPACE
         std::vector<vk::Framebuffer>
                             framebuffers,
         const std::uint32_t maxQuads) :
-        mDevice(device), mFreyaOptions(freyaOptions), mMaterials(materials),
+        mDevice(device), mWindowOptions(freyaOptions), mMaterials(materials),
         mSwapchainRenderPass(swapchainRenderPass),
         mOffscreenRenderPass(offscreenRenderPass),
         mPipelineLayout(pipelineLayout), mSetLayout(setLayout),

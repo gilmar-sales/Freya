@@ -2,7 +2,7 @@
 
 #include "Freya/Asset/BoneMatrixResources.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
-#include "Freya/FreyaOptions.hpp"
+#include "Freya/WindowOptions.hpp"
 
 namespace FREYA_NAMESPACE
 {
@@ -10,21 +10,21 @@ namespace FREYA_NAMESPACE
     {
       public:
         BoneMatrixResourcesBuilder(const skr::Arc<Device>&       device,
-                                   const skr::Arc<FreyaOptions>& freyaOptions) :
-            mDevice(device), mFreyaOptions(freyaOptions)
+                                   const skr::Arc<WindowOptions>& freyaOptions) :
+            mDevice(device), mWindowOptions(freyaOptions)
         {
         }
 
         skr::Arc<BoneMatrixResources> Build()
         {
             return skr::MakeArc<BoneMatrixResources>(
-                mDevice, mFreyaOptions->frameCount,
+                mDevice, mWindowOptions->frameCount,
                 BoneMatrixResources::kDefaultCapacity);
         }
 
       private:
         skr::Arc<Device>       mDevice;
-        skr::Arc<FreyaOptions> mFreyaOptions;
+        skr::Arc<WindowOptions> mWindowOptions;
     };
 
 } // namespace FREYA_NAMESPACE

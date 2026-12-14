@@ -1,7 +1,7 @@
 #include "Freya/Core/Lighting/VolumetricMath.hpp"
 #include "Freya/Core/Limits.hpp"
 #include "Freya/Core/Vulkan/UniformBuffer.hpp"
-#include "Freya/FreyaOptions.hpp"
+#include "Freya/WindowOptions.hpp"
 #include "Freya/Internal/LightServiceGpu.hpp"
 
 #include "Freya/Builders/BufferBuilder.hpp"
@@ -34,7 +34,7 @@ namespace FREYA_NAMESPACE
         mImpl(std::make_unique<Impl>())
     {
         const auto device  = serviceProvider->GetService<Device>();
-        const auto options = serviceProvider->GetService<FreyaOptions>();
+        const auto options = serviceProvider->GetService<WindowOptions>();
 
         mImpl->mDevice       = device;
         mImpl->mFrameCount   = options->frameCount;

@@ -14,9 +14,9 @@ namespace FREYA_NAMESPACE
 {
     MotionBlurPassBuilder::MotionBlurPassBuilder(
         const skr::Arc<Device>&               device,
-        const skr::Arc<FreyaOptions>&         freyaOptions,
+        const skr::Arc<WindowOptions>&         freyaOptions,
         const skr::Arc<skr::ServiceProvider>& serviceProvider) :
-        mDevice(device), mFreyaOptions(freyaOptions),
+        mDevice(device), mWindowOptions(freyaOptions),
         mServiceProvider(serviceProvider)
     {
     }
@@ -151,7 +151,7 @@ namespace FREYA_NAMESPACE
                 .setPushConstantRanges(pushRange));
 
         // Shaders are compiled from Shaders/ at build time into shaderRoot.
-        const auto& root       = mFreyaOptions->shaderRoot;
+        const auto& root       = mWindowOptions->shaderRoot;
         auto        loadShader = [&](const std::string& relative) {
             return mServiceProvider->GetService<ShaderModuleBuilder>()
                 ->SetFilePath(root + "/" + relative)

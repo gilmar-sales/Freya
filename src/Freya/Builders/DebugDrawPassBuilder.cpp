@@ -11,10 +11,10 @@ namespace FREYA_NAMESPACE
         const skr::Arc<Device>&               device,
         const skr::Arc<PhysicalDevice>&       physicalDevice,
         const skr::Arc<Surface>&              surface,
-        const skr::Arc<FreyaOptions>&         freyaOptions,
+        const skr::Arc<WindowOptions>&         freyaOptions,
         const skr::Arc<skr::ServiceProvider>& serviceProvider) :
         mDevice(device), mPhysicalDevice(physicalDevice), mSurface(surface),
-        mFreyaOptions(freyaOptions), mServiceProvider(serviceProvider)
+        mWindowOptions(freyaOptions), mServiceProvider(serviceProvider)
     {
     }
 
@@ -132,7 +132,7 @@ namespace FREYA_NAMESPACE
         auto swapchainPass = createSwapchainRenderPass();
         auto offscreenPass = createOffscreenRenderPass();
 
-        const auto& root       = mFreyaOptions->shaderRoot;
+        const auto& root       = mWindowOptions->shaderRoot;
         auto        loadShader = [&](const std::string& relative) {
             return mServiceProvider->GetService<ShaderModuleBuilder>()
                 ->SetFilePath(root + "/" + relative)
@@ -165,8 +165,8 @@ namespace FREYA_NAMESPACE
             static_cast<std::uint64_t>(maxVerts) * sizeof(DebugDrawVertex);
 
         std::vector<skr::Arc<Buffer>> vertexBuffers;
-        vertexBuffers.reserve(mFreyaOptions->frameCount);
-        for (std::uint32_t i = 0; i < mFreyaOptions->frameCount; ++i)
+        vertexBuffers.reserve(mWindowOptions->frameCount);
+        for (std::uint32_t i = 0; i < mWindowOptions->frameCount; ++i)
         {
             vertexBuffers.push_back(BufferBuilder(mDevice)
                                         .SetUsage(BufferUsage::Vertex)
@@ -175,7 +175,7 @@ namespace FREYA_NAMESPACE
         }
 
         auto pass = skr::MakeArc<DebugDrawPass>(
-            mDevice, mFreyaOptions, swapchainPass, offscreenPass,
+            mDevice, mWindowOptions, swapchainPass, offscreenPass,
             pipelineLayout, swapchainPipeline, offscreenPipeline,
             std::vector<vk::Framebuffer> {}, std::move(vertexBuffers),
             maxVerts);

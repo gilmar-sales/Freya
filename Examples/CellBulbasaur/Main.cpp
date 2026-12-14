@@ -120,7 +120,7 @@ class MainApp final : public fra::AbstractApplication
         mTexturePool        = serviceProvider->GetService<fra::TexturePool>();
         mMaterialPool       = serviceProvider->GetService<fra::MaterialPool>();
         mLightService       = windowServices->GetService<fra::LightService>();
-        mFreyaOptions       = windowServices->GetService<fra::FreyaOptions>();
+        mWindowOptions       = windowServices->GetService<fra::WindowOptions>();
         mServices           = windowServices;
     }
 
@@ -255,7 +255,7 @@ class MainApp final : public fra::AbstractApplication
         mRenderer->RebuildSwapChain();
 
         const auto revZ =
-            fra::HasFlag(mFreyaOptions->renderFlags, fra::RenderFlags::ReverseZ)
+            fra::HasFlag(mWindowOptions->renderFlags, fra::RenderFlags::ReverseZ)
                 ? 1.0f
                 : 0.0f;
         auto insertPost = [&](skr::Arc<fra::PostProcess> effect) {
@@ -798,7 +798,7 @@ class MainApp final : public fra::AbstractApplication
 
         const float cpuFrameMs  = dt * 1000.f;
         const float cpuUpdateMs = mOverlay.ElapsedUpdateMs();
-        mOverlay.Draw(*mRenderer, *mFreyaOptions, cpuFrameMs, cpuUpdateMs,
+        mOverlay.Draw(*mRenderer, *mWindowOptions, cpuFrameMs, cpuUpdateMs,
                       mLightService.get());
         mOverlay.EndFrame(*mRenderer);
     }
@@ -931,7 +931,7 @@ class MainApp final : public fra::AbstractApplication
         auto flag = [](const fra::Ref<fra::PostProcess>& e) {
             return e && e->Enabled() ? '1' : '0';
         };
-        mFreyaOptions->title =
+        mWindowOptions->title =
             std::string("CellBulbasaur | C") + flag(mCellEffect) + " O" +
             flag(mOutlineEffect) + " G" + flag(mGradeEffect) + " U" +
             flag(mUnderwaterEffect) + " H" + flag(mHeatEffect) + " L" +
@@ -962,7 +962,7 @@ class MainApp final : public fra::AbstractApplication
     fra::Ref<fra::TexturePool>     mTexturePool;
     fra::Ref<fra::MaterialPool>    mMaterialPool;
     fra::Ref<fra::LightService>    mLightService;
-    fra::Ref<fra::FreyaOptions>    mFreyaOptions;
+    fra::Ref<fra::WindowOptions>    mWindowOptions;
 
     fra::MeshHandle           mGroundMesh {};
     fra::MaterialHandle       mGroundMaterial {};
@@ -1002,7 +1002,7 @@ class MainApp final : public fra::AbstractApplication
 int main(int, const char**)
 {
     return fra::RunApp<MainApp>(
-        [](fra::FreyaOptionsBuilder& o) {
+        [](fra::EngineOptionsBuilder& o) {
             FreyaExamples::ConfigureFog(o);
             FreyaExamples::ConfigureAutoExposure(o);
             o.SetTitle("CellBulbasaur")

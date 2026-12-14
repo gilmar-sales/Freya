@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Freya/FreyaOptions.hpp"
+#include "Freya/WindowOptions.hpp"
 
 #include <algorithm>
 #include <cstdint>

@@ -59,7 +59,7 @@ namespace FREYA_NAMESPACE
     /// Flags the LightService reads each frame: its shadow gate and the fog
     /// switch. Every call site goes through here, so changing shadow quality
     /// cannot clear the fog bit (or the other way round).
-    inline RenderFlags LightServiceRenderFlags(const FreyaOptions& options)
+    inline RenderFlags LightServiceRenderFlags(const WindowOptions& options)
     {
         RenderFlags flags = RenderFlags::None;
         if (HasFlag(options.renderFlags, RenderFlags::Shadows))
@@ -90,7 +90,7 @@ namespace FREYA_NAMESPACE
              const skr::Arc<ShadowPass>&             shadowPass,
              const skr::Arc<PickPass>&               pickPass,
              const skr::Arc<skr::ServiceProvider>&   serviceProvider,
-             const skr::Arc<FreyaOptions>&           freyaOptions,
+             const skr::Arc<WindowOptions>&           freyaOptions,
              const skr::Arc<EventManager>&           eventManager);
 
         ~Impl();
@@ -374,7 +374,7 @@ namespace FREYA_NAMESPACE
         skr::Arc<PickPass>               mPickPass;
         float                            mCameraNear = 1.0f;
         skr::Arc<EventManager>           mEventManager;
-        skr::Arc<FreyaOptions>           mFreyaOptions;
+        skr::Arc<WindowOptions>           mWindowOptions;
         vk::Extent2D                     mRenderExtent {};
         ShadowQuality                    mShadowQuality = ShadowQuality::High;
         SsaoQuality                      mSsaoQuality   = SsaoQuality::Medium;

@@ -111,7 +111,7 @@ namespace FREYA_NAMESPACE
 
     VirtualShadowMap::VirtualShadowMap(
         const skr::Arc<Device>&                      device,
-        const skr::Arc<FreyaOptions>&                options,
+        const skr::Arc<WindowOptions>&                options,
         const skr::Arc<skr::ServiceProvider>&        serviceProvider,
         const skr::Arc<BoneMatrixResources>&         boneResources,
         const skr::Arc<MaterialDescriptorResources>& materials,

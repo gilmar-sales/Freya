@@ -2,7 +2,7 @@
 
 #include "Freya/Core/Passes/VolumetricPass.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
-#include "Freya/FreyaOptions.hpp"
+#include "Freya/WindowOptions.hpp"
 
 namespace FREYA_NAMESPACE
 {
@@ -13,7 +13,7 @@ namespace FREYA_NAMESPACE
       public:
         VolumetricPassBuilder(
             const skr::Arc<Device>&               device,
-            const skr::Arc<FreyaOptions>&         freyaOptions,
+            const skr::Arc<WindowOptions>&         freyaOptions,
             const skr::Arc<skr::ServiceProvider>& serviceProvider);
 
         /**
@@ -25,7 +25,7 @@ namespace FREYA_NAMESPACE
 
       private:
         skr::Arc<Device>               mDevice;
-        skr::Arc<FreyaOptions>         mFreyaOptions;
+        skr::Arc<WindowOptions>         mWindowOptions;
         skr::Arc<skr::ServiceProvider> mServiceProvider;
     };
 } // namespace FREYA_NAMESPACE

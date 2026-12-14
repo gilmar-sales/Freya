@@ -359,7 +359,7 @@ After a recreation:
   your own sources.
 
 Loss during `StartUp` is not recovered. Use
-`FreyaOptionsBuilder::SetDebugForceDeviceLostFrame(n)` to simulate a loss after
+`EngineOptionsBuilder::SetDebugForceDeviceLostFrame(n)` to simulate a loss after
 `n` frames, for testing.
 
 ## Vertex

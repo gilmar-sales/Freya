@@ -2,7 +2,7 @@
 
 #include "Freya/Core/StageContext.hpp"
 #include "Freya/Core/Vulkan/Image.hpp"
-#include "Freya/FreyaOptions.hpp"
+#include "Freya/WindowOptions.hpp"
 #include "Freya/Internal/VulkanCompat.hpp"
 
 #include <Skirnir/Skirnir.hpp>

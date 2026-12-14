@@ -6,7 +6,7 @@ namespace FREYA_NAMESPACE
 {
     CompositePass::CompositePass(
         const skr::Arc<Device>&               device,
-        const skr::Arc<FreyaOptions>&         freyaOptions,
+        const skr::Arc<WindowOptions>&         freyaOptions,
         const skr::Arc<Surface>&              surface,
         vk::RenderPass                        renderPass,
         vk::PipelineLayout                    pipelineLayout,
@@ -15,7 +15,7 @@ namespace FREYA_NAMESPACE
         vk::DescriptorPool                    descriptorPool,
         const vk::DescriptorSetLayout         descriptorSetLayout,
         const std::vector<vk::DescriptorSet>& descriptorSets) :
-        mDevice(device), mFreyaOptions(freyaOptions), mSurface(surface),
+        mDevice(device), mWindowOptions(freyaOptions), mSurface(surface),
         mRenderPass(renderPass), mPipelineLayout(pipelineLayout),
         mCompositePipeline(compositePipeline), mFramebuffers(framebuffers),
         mDescriptorPool(descriptorPool),
@@ -112,10 +112,10 @@ namespace FREYA_NAMESPACE
             float fxaaEnabled;
         } push { tonemapHdr,
                  // Debug output has no bloom; bloom stage is skipped too.
-                 IsDeferredDebugActive(mFreyaOptions->deferredDebugView)
+                 IsDeferredDebugActive(mWindowOptions->deferredDebugView)
                      ? 0.f
-                     : mFreyaOptions->bloomStrength,
-                 HasFlag(mFreyaOptions->renderFlags, RenderFlags::Fxaa) &&
+                     : mWindowOptions->bloomStrength,
+                 HasFlag(mWindowOptions->renderFlags, RenderFlags::Fxaa) &&
                          tonemapHdr > 0.5f
                      ? 1.0f
                      : 0.0f };

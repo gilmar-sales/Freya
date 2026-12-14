@@ -29,7 +29,7 @@ class MainApp final : public fra::AbstractApplication
         mTexturePool        = serviceProvider->GetService<fra::TexturePool>();
         mMaterialPool       = serviceProvider->GetService<fra::MaterialPool>();
         mLightService       = windowServices->GetService<fra::LightService>();
-        mFreyaOptions       = windowServices->GetService<fra::FreyaOptions>();
+        mWindowOptions       = windowServices->GetService<fra::WindowOptions>();
     }
 
     void StartUp() override
@@ -385,7 +385,7 @@ class MainApp final : public fra::AbstractApplication
 
         const float cpuFrameMs  = mWindow->GetDeltaTime() * 1000.f;
         const float cpuUpdateMs = mOverlay.ElapsedUpdateMs();
-        mOverlay.Draw(*mRenderer, *mFreyaOptions, cpuFrameMs, cpuUpdateMs,
+        mOverlay.Draw(*mRenderer, *mWindowOptions, cpuFrameMs, cpuUpdateMs,
                       mLightService.get());
         mOverlay.EndFrame(*mRenderer);
     }
@@ -419,7 +419,7 @@ class MainApp final : public fra::AbstractApplication
             return;
         }
 
-        mSecondaryWindow = CreateWindow([](fra::FreyaOptionsBuilder& o) {
+        mSecondaryWindow = CreateWindow([](fra::WindowOptionsBuilder& o) {
             o.SetTitle("Industrial Pipe Lamp — Secondary [RMB+WASD | F10]")
                 .SetWidth(1280)
                 .SetHeight(720)
@@ -589,7 +589,7 @@ class MainApp final : public fra::AbstractApplication
             (mShadowCasterMode >= 0 && mShadowCasterMode <= 4)
                 ? kShadow[mShadowCasterMode]
                 : "?";
-        mFreyaOptions->title =
+        mWindowOptions->title =
             std::string("Industrial Pipe Lamp | casters ") + shadowName +
             " [0-4]" + (mShowLightGizmos ? " | gizmos" : "") + " | F1 debug";
     }
@@ -683,7 +683,7 @@ class MainApp final : public fra::AbstractApplication
     fra::Ref<fra::TexturePool>      mTexturePool;
     fra::Ref<fra::MeshPool>         mMeshPool;
     fra::Ref<fra::LightService>     mLightService;
-    fra::Ref<fra::FreyaOptions>     mFreyaOptions;
+    fra::Ref<fra::WindowOptions>     mWindowOptions;
     fra::Ref<fra::Window>           mSecondaryWindow;
     FreyaExamples::FlyCam           mMainCam;
     FreyaExamples::FlyCam           mSecondaryCam;
@@ -705,7 +705,7 @@ class MainApp final : public fra::AbstractApplication
 int main(int, const char**)
 {
     return fra::RunApp<MainApp>(
-        [](fra::FreyaOptionsBuilder& freyaOptions) {
+        [](fra::EngineOptionsBuilder& freyaOptions) {
             freyaOptions.SetTitle("Industrial Pipe Lamp — Deferred [RMB+WASD]")
                 .SetWidth(1920)
                 .SetHeight(1080)

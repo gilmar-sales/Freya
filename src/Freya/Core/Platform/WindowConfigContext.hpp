@@ -1,35 +1,21 @@
 #pragma once
 
-#include "Freya/FreyaOptions.hpp"
+#include "Freya/WindowOptions.hpp"
 
 #include <Skirnir/Skirnir.hpp>
 
 namespace FREYA_NAMESPACE
 {
     /**
-     * @brief Process-wide template FreyaOptions from
-     * FreyaExtension::WithOptions.
-     *
-     * Used to seed the main window scope and to clone options for secondary
-     * windows. PhysicalDevice / Surface builders may mutate the main-window
-     * options Arc (frameCount); secondary clones inherit those
-     * clamps when created after the main window.
-     */
-    struct FreyaOptionsTemplate
-    {
-        skr::Arc<FreyaOptions> options;
-    };
-
-    /**
-     * @brief Per-window-scope seed for FreyaOptions.
+     * @brief Per-window-scope seed for WindowOptions.
      *
      * Skirnir has no API to inject a ready instance into a scope, so
      * AbstractApplication resolves this scoped object, assigns @ref options,
-     * then resolves FreyaOptions (and everything that depends on it).
+     * then resolves WindowOptions (and everything that depends on it).
      */
     struct WindowConfigContext
     {
-        skr::Arc<FreyaOptions> options;
+        skr::Arc<WindowOptions> options;
     };
 
 } // namespace FREYA_NAMESPACE

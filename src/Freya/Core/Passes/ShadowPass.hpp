@@ -2,7 +2,7 @@
 
 #include "Freya/Core/LightService.hpp"
 #include "Freya/Core/Passes/VirtualShadowMap.hpp"
-#include "Freya/FreyaOptions.hpp"
+#include "Freya/WindowOptions.hpp"
 
 #include <Skirnir/Skirnir.hpp>
 
@@ -21,7 +21,7 @@ namespace FREYA_NAMESPACE
     class ShadowPass
     {
       public:
-        ShadowPass(const skr::Arc<FreyaOptions>& freyaOptions,
+        ShadowPass(const skr::Arc<WindowOptions>& freyaOptions,
                    skr::Arc<VirtualShadowMap>
                        virtualShadowMap);
 
@@ -41,7 +41,7 @@ namespace FREYA_NAMESPACE
         }
 
       private:
-        skr::Arc<FreyaOptions>     mFreyaOptions;
+        skr::Arc<WindowOptions>     mWindowOptions;
         skr::Arc<VirtualShadowMap> mVsm;
     };
 

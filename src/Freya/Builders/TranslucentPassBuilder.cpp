@@ -21,14 +21,14 @@ namespace FREYA_NAMESPACE
         const skr::Arc<Device>&                      device,
         const skr::Arc<PhysicalDevice>&              physicalDevice,
         const skr::Arc<Surface>&                     surface,
-        const skr::Arc<FreyaOptions>&                freyaOptions,
+        const skr::Arc<WindowOptions>&                freyaOptions,
         const skr::Arc<MaterialDescriptorResources>& materialResources,
         const skr::Arc<BoneMatrixResources>&         boneResources,
         const skr::Arc<LightService>&                lightService,
         const skr::Arc<IBLService>&                  iblService,
         const skr::Arc<skr::ServiceProvider>&        serviceProvider) :
         mDevice(device), mPhysicalDevice(physicalDevice), mSurface(surface),
-        mFreyaOptions(freyaOptions), mMaterialResources(materialResources),
+        mWindowOptions(freyaOptions), mMaterialResources(materialResources),
         mBoneResources(boneResources), mLightService(lightService),
         mIblService(iblService), mServiceProvider(serviceProvider)
     {
@@ -41,7 +41,7 @@ namespace FREYA_NAMESPACE
         if (extent.width == 0 || extent.height == 0)
             extent = swapChain->GetExtent();
 
-        const auto& root       = mFreyaOptions->shaderRoot;
+        const auto& root       = mWindowOptions->shaderRoot;
         auto        loadShader = [&](const std::string& relative) {
             return mServiceProvider->GetService<ShaderModuleBuilder>()
                 ->SetFilePath(root + "/" + relative)
@@ -54,7 +54,7 @@ namespace FREYA_NAMESPACE
         auto resFrag   = loadShader("DeferredCompressed/oit_resolve.frag.spv");
 
         const auto depthFormat =
-            mPhysicalDevice->GetDepthFormat(mFreyaOptions->depthPrecision);
+            mPhysicalDevice->GetDepthFormat(mWindowOptions->depthPrecision);
 
         auto createImage =
             [&](ImageUsage usage, std::optional<vk::Format> format = {}) {
@@ -69,7 +69,7 @@ namespace FREYA_NAMESPACE
                 return builder.Build();
             };
 
-        const auto frameCount = mFreyaOptions->frameCount;
+        const auto frameCount = mWindowOptions->frameCount;
 
         std::vector<skr::Arc<Image>> oitAccum(frameCount);
         std::vector<skr::Arc<Image>> oitReveal(frameCount);
@@ -293,15 +293,15 @@ namespace FREYA_NAMESPACE
         auto cameraPoolSizes = std::array {
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eUniformBuffer)
-                .setDescriptorCount(mFreyaOptions->frameCount),
+                .setDescriptorCount(mWindowOptions->frameCount),
         };
         auto cameraPool = mDevice->Get().createDescriptorPool(
             vk::DescriptorPoolCreateInfo()
-                .setMaxSets(mFreyaOptions->frameCount)
+                .setMaxSets(mWindowOptions->frameCount)
                 .setPoolSizes(cameraPoolSizes));
 
         auto cameraLayouts = std::vector<vk::DescriptorSetLayout>(
-            mFreyaOptions->frameCount, cameraSetLayout);
+            mWindowOptions->frameCount, cameraSetLayout);
         auto cameraSets = mDevice->Get().allocateDescriptorSets(
             vk::DescriptorSetAllocateInfo()
                 .setDescriptorPool(cameraPool)
@@ -311,10 +311,10 @@ namespace FREYA_NAMESPACE
             BufferBuilder(mDevice)
                 .SetUsage(BufferUsage::Uniform)
                 .SetSize(sizeof(ProjectionUniformBuffer) *
-                         mFreyaOptions->frameCount)
+                         mWindowOptions->frameCount)
                 .Build();
 
-        for (std::uint32_t i = 0; i < mFreyaOptions->frameCount; ++i)
+        for (std::uint32_t i = 0; i < mWindowOptions->frameCount; ++i)
         {
             auto bufInfo = vk::DescriptorBufferInfo()
                                .setBuffer(uniformBuffer->Get())
@@ -361,15 +361,15 @@ namespace FREYA_NAMESPACE
         auto glassPoolSizes = std::array {
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eCombinedImageSampler)
-                .setDescriptorCount(4 * mFreyaOptions->frameCount),
+                .setDescriptorCount(4 * mWindowOptions->frameCount),
         };
         auto glassPool = mDevice->Get().createDescriptorPool(
             vk::DescriptorPoolCreateInfo()
-                .setMaxSets(mFreyaOptions->frameCount)
+                .setMaxSets(mWindowOptions->frameCount)
                 .setPoolSizes(glassPoolSizes));
 
         auto glassLayouts = std::vector<vk::DescriptorSetLayout>(
-            mFreyaOptions->frameCount, glassSetLayout);
+            mWindowOptions->frameCount, glassSetLayout);
         auto glassSets = mDevice->Get().allocateDescriptorSets(
             vk::DescriptorSetAllocateInfo()
                 .setDescriptorPool(glassPool)
@@ -397,7 +397,7 @@ namespace FREYA_NAMESPACE
                 .setImageView(sceneWithTranslucency[0]->GetImageView())
                 .setImageLayout(vk::ImageLayout::eShaderReadOnlyOptimal);
 
-        for (std::uint32_t i = 0; i < mFreyaOptions->frameCount; ++i)
+        for (std::uint32_t i = 0; i < mWindowOptions->frameCount; ++i)
         {
             auto writes = std::array {
                 vk::WriteDescriptorSet()
@@ -470,15 +470,15 @@ namespace FREYA_NAMESPACE
         auto resolvePoolSizes = std::array {
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eCombinedImageSampler)
-                .setDescriptorCount(4 * mFreyaOptions->frameCount),
+                .setDescriptorCount(4 * mWindowOptions->frameCount),
         };
         auto resolvePool = mDevice->Get().createDescriptorPool(
             vk::DescriptorPoolCreateInfo()
-                .setMaxSets(mFreyaOptions->frameCount)
+                .setMaxSets(mWindowOptions->frameCount)
                 .setPoolSizes(resolvePoolSizes));
 
         auto resolveLayouts = std::vector<vk::DescriptorSetLayout>(
-            mFreyaOptions->frameCount, resolveSetLayout);
+            mWindowOptions->frameCount, resolveSetLayout);
         auto resolveSets = mDevice->Get().allocateDescriptorSets(
             vk::DescriptorSetAllocateInfo()
                 .setDescriptorPool(resolvePool)
@@ -487,7 +487,7 @@ namespace FREYA_NAMESPACE
         auto resolveLayout = mDevice->Get().createPipelineLayout(
             vk::PipelineLayoutCreateInfo().setSetLayouts(resolveSetLayout));
 
-        for (std::uint32_t i = 0; i < mFreyaOptions->frameCount; ++i)
+        for (std::uint32_t i = 0; i < mWindowOptions->frameCount; ++i)
         {
             auto accumInfo =
                 vk::DescriptorImageInfo()
@@ -631,7 +631,7 @@ namespace FREYA_NAMESPACE
                 .setDepthTestEnable(true)
                 .setDepthWriteEnable(false)
                 .setDepthCompareOp(
-                    HasFlag(mFreyaOptions->renderFlags, RenderFlags::ReverseZ)
+                    HasFlag(mWindowOptions->renderFlags, RenderFlags::ReverseZ)
                         ? vk::CompareOp::eGreaterOrEqual
                         : vk::CompareOp::eLessOrEqual);
 
@@ -745,7 +745,7 @@ namespace FREYA_NAMESPACE
         }
 
         return skr::MakeArc<TranslucentPass>(
-            mDevice, mFreyaOptions, mMaterialResources, mBoneResources,
+            mDevice, mWindowOptions, mMaterialResources, mBoneResources,
             mLightService, mIblService, accumulateRenderPass, resolveRenderPass,
             accumulateLayout, resolveLayout, accumulatePipeline,
             resolvePipeline, uniformBuffer, cameraSetLayout, cameraPool,

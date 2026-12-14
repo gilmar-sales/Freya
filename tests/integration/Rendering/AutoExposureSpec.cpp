@@ -185,7 +185,7 @@ namespace
                     .WithExtension<fra::FreyaExtension>(
                         [startOn](fra::FreyaExtension freya) {
                             freya.WithOptions(
-                                [startOn](fra::FreyaOptionsBuilder& options) {
+                                [startOn](fra::WindowOptionsBuilder& options) {
                                     options.SetTitle("Freya auto exposure")
                                         .SetWidth(256)
                                         .SetHeight(256)

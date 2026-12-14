@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Freya/Core/Vulkan/PhysicalDevice.hpp"
-#include "Freya/FreyaOptions.hpp"
+#include "Freya/WindowOptions.hpp"
 
 #include <algorithm>
 #include <vector>
@@ -17,19 +17,19 @@ namespace FREYA_NAMESPACE
      * Discrete GPU > Integrated GPU > CPU > Virtual GPU > Other.
      * Also queries and adjusts MSAA sample count to supported maximum.
      *
-     * @param instance    Instance reference
-     * @param freyaOptions Freya options for sample count
-     * @param logger      Logger reference
+     * Singleton-safe: takes no scoped WindowOptions, so PhysicalDevice can be
+     * built from the root provider.
+     *
+     * @param instance Instance reference
+     * @param logger   Logger reference
      */
     class PhysicalDeviceBuilder
     {
       public:
         PhysicalDeviceBuilder(
             const skr::Arc<Instance>& instance,
-            const skr::Arc<FreyaOptions>
-                                                                freyaOptions,
             const skr::Arc<skr::Logger<PhysicalDeviceBuilder>>& logger) :
-            mInstance(instance), mFreyaOptions(freyaOptions), mLogger(logger),
+            mInstance(instance), mLogger(logger),
             mPhysicalDeviceTypePriorities(
                 { vk::PhysicalDeviceType::eDiscreteGpu,
                   vk::PhysicalDeviceType::eIntegratedGpu,
@@ -70,8 +70,7 @@ namespace FREYA_NAMESPACE
         skr::Arc<PhysicalDevice> Build() const;
 
       private:
-        skr::Arc<Instance>     mInstance;     ///< Instance reference
-        skr::Arc<FreyaOptions> mFreyaOptions; ///< Freya options reference
+        skr::Arc<Instance> mInstance; ///< Instance reference
 
         skr::Arc<skr::Logger<PhysicalDeviceBuilder>>
             mLogger; ///< Logger reference

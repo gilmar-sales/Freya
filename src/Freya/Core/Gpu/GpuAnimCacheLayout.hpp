@@ -8,7 +8,7 @@
 
 namespace FREYA_NAMESPACE
 {
-    /// Upper bound for FreyaOptions::gpuAnimClipCapacity.
+    /// Upper bound for WindowOptions::gpuAnimClipCapacity.
     constexpr std::uint32_t kGpuAnimMaxClipCapacity = 4096;
 
     /**

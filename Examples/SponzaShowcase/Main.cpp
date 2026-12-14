@@ -43,7 +43,7 @@ class MainApp final : public fra::AbstractApplication
         auto ws       = GetMainServiceProvider();
         mMeshPool     = sp->GetService<fra::MeshPool>();
         mLightService = ws->GetService<fra::LightService>();
-        mFreyaOptions = ws->GetService<fra::FreyaOptions>();
+        mWindowOptions = ws->GetService<fra::WindowOptions>();
     }
 
     void StartUp() override
@@ -83,7 +83,7 @@ class MainApp final : public fra::AbstractApplication
         mScene.Upload(*mRenderer);
 
         const float cpuMs = dt * 1000.f;
-        mOverlay.Draw(*mRenderer, *mFreyaOptions, cpuMs,
+        mOverlay.Draw(*mRenderer, *mWindowOptions, cpuMs,
                       mOverlay.ElapsedUpdateMs(), mLightService.get());
         mOverlay.EndFrame(*mRenderer);
     }
@@ -121,7 +121,7 @@ class MainApp final : public fra::AbstractApplication
 
     fra::Ref<fra::MeshPool>     mMeshPool;
     fra::Ref<fra::LightService> mLightService;
-    fra::Ref<fra::FreyaOptions> mFreyaOptions;
+    fra::Ref<fra::WindowOptions> mWindowOptions;
 
     fra::Scene                      mScene;
     FreyaExamples::FlyCam           mCam;
@@ -142,7 +142,7 @@ int main(int, const char**)
     }
 
     return fra::RunApp<MainApp>(
-        [](fra::FreyaOptionsBuilder& o) {
+        [](fra::WindowOptionsBuilder& o) {
             FreyaExamples::ConfigureFog(o);
             FreyaExamples::ConfigureAutoExposure(o);
             o.SetTitle("Sponza Showcase | sun shadows | RMB+WASD")

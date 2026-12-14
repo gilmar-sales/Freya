@@ -67,7 +67,7 @@ recusado remove um residente.
 
 ### 2. Integrar configuração e uploads em uma única entrega
 
-- Adicionar a `FreyaOptions` e `FreyaOptionsBuilder` as opções propostas
+- Adicionar a `WindowOptions` e `WindowOptionsBuilder` as opções propostas
   `gpuAnimClipCapacity` e `gpuAnimBakeBytes`, com padrões de 32 e 3 MiB.
   Em `GpuAnimPassBuilder.cpp`, calcular a capacidade em amostras pelo
   stride ativo. Validar tamanhos contra `maxStorageBufferRange`, limites

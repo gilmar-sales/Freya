@@ -15,7 +15,7 @@ namespace FreyaExamples
      * (or an `.inc` they include) rebuilds the pipelines in place.
      * Without it, nothing changes.
      */
-    inline void ConfigureShaderHotReload(fra::FreyaOptionsBuilder& options)
+    inline void ConfigureShaderHotReload(fra::EngineOptionsBuilder& options)
     {
         const char* value = std::getenv("FREYA_SHADER_HOT_RELOAD");
         if (value == nullptr || *value == '\0' || *value == '0')

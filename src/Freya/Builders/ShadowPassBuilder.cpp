@@ -6,11 +6,11 @@ namespace FREYA_NAMESPACE
     {
         const auto pages =
             mVsmPhysicalPages != 0 ? mVsmPhysicalPages
-                                   : mFreyaOptions->vsmPhysicalPages;
+                                   : mWindowOptions->vsmPhysicalPages;
         return skr::MakeArc<ShadowPass>(
-            mFreyaOptions,
+            mWindowOptions,
             skr::MakeArc<VirtualShadowMap>(
-                mDevice, mFreyaOptions, mServiceProvider, mBoneResources,
+                mDevice, mWindowOptions, mServiceProvider, mBoneResources,
                 mMaterials, pages));
     }
 } // namespace FREYA_NAMESPACE

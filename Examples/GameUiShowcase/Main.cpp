@@ -110,7 +110,7 @@ class MainApp final : public fra::AbstractApplication
         mTexturePool        = serviceProvider->GetService<fra::TexturePool>();
         mMaterialPool       = serviceProvider->GetService<fra::MaterialPool>();
         mLightService       = windowServices->GetService<fra::LightService>();
-        mFreyaOptions       = windowServices->GetService<fra::FreyaOptions>();
+        mWindowOptions       = windowServices->GetService<fra::WindowOptions>();
     }
 
     ~MainApp() override
@@ -312,7 +312,7 @@ class MainApp final : public fra::AbstractApplication
 
         const float cpuFrameMs  = mWindow->GetDeltaTime() * 1000.f;
         const float cpuUpdateMs = mOverlay.ElapsedUpdateMs();
-        mOverlay.Draw(*mRenderer, *mFreyaOptions, cpuFrameMs, cpuUpdateMs,
+        mOverlay.Draw(*mRenderer, *mWindowOptions, cpuFrameMs, cpuUpdateMs,
                       mLightService.get());
         mOverlay.EndFrame(*mRenderer);
 
@@ -467,8 +467,8 @@ class MainApp final : public fra::AbstractApplication
         auto& ui        = mRenderer->GetUiContext();
         ui.Style().font = mFont.Valid() ? &mFont : nullptr;
 
-        const auto w = mFreyaOptions->width;
-        const auto h = mFreyaOptions->height;
+        const auto w = mWindowOptions->width;
+        const auto h = mWindowOptions->height;
         ui.Begin(dt, { w, h });
 
         drawHud(ui);
@@ -1572,7 +1572,7 @@ class MainApp final : public fra::AbstractApplication
     fra::Ref<fra::TexturePool>  mTexturePool;
     fra::Ref<fra::MeshPool>     mMeshPool;
     fra::Ref<fra::LightService> mLightService;
-    fra::Ref<fra::FreyaOptions> mFreyaOptions;
+    fra::Ref<fra::WindowOptions> mWindowOptions;
 
     FreyaExamples::FlyCam       mMainCam;
     FreyaExamples::DebugOverlay mOverlay;
@@ -1658,7 +1658,7 @@ class MainApp final : public fra::AbstractApplication
 int main(int, const char**)
 {
     return fra::RunApp<MainApp>(
-        [](fra::FreyaOptionsBuilder& freyaOptions) {
+        [](fra::WindowOptionsBuilder& freyaOptions) {
             FreyaExamples::ConfigureFog(freyaOptions);
             FreyaExamples::ConfigureAutoExposure(freyaOptions);
             freyaOptions

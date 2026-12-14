@@ -35,17 +35,17 @@ namespace FREYA_NAMESPACE
         const skr::Arc<CommandPool>&                 commandPool,
         const skr::Arc<MeshPool>&                    meshPool,
         const skr::Arc<MaterialDescriptorResources>& materials,
-        const skr::Arc<FreyaOptions>&                freyaOptions,
+        const skr::Arc<WindowOptions>&                freyaOptions,
         const skr::Arc<skr::ServiceProvider>&        serviceProvider) :
         mDevice(device), mPhysicalDevice(physicalDevice),
         mCommandPool(commandPool), mMeshPool(meshPool), mMaterials(materials),
-        mFreyaOptions(freyaOptions), mServiceProvider(serviceProvider)
+        mWindowOptions(freyaOptions), mServiceProvider(serviceProvider)
     {
     }
 
     skr::Arc<IndirectDrawSystem> IndirectDrawSystemBuilder::Build()
     {
-        const auto& root = mFreyaOptions->shaderRoot;
+        const auto& root = mWindowOptions->shaderRoot;
         auto        shaderBuilder =
             mServiceProvider->GetService<ShaderModuleBuilder>();
 
@@ -156,7 +156,7 @@ namespace FREYA_NAMESPACE
         const auto expandPipeline = createComputePipeline(
             mDevice, expandPipelineLayout, expandShader->Get());
 
-        const auto frameCount = std::max(1u, mFreyaOptions->frameCount);
+        const auto frameCount = std::max(1u, mWindowOptions->frameCount);
 
         const auto cullSetsPerFrame = IndirectDrawSystem::kCullSetsPerFrame;
         const auto cullPoolSizes    = std::array {

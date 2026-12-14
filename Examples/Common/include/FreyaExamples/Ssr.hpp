@@ -12,7 +12,7 @@ namespace FreyaExamples
      * `FREYA_SSR=1` enables RenderFlags::Ssr. Without it nothing changes. The
      * DebugOverlay "Screen-space reflections" combo toggles it at runtime.
      */
-    inline void ConfigureSsr(fra::FreyaOptionsBuilder& options)
+    inline void ConfigureSsr(fra::WindowOptionsBuilder& options)
     {
         if (detail::IsEnabled("FREYA_SSR"))
             options.SetEnableSsr(true);

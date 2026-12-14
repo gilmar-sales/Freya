@@ -8,7 +8,7 @@
 #include "Freya/Core/Vulkan/Image.hpp"
 #include "Freya/Core/Vulkan/PhysicalDevice.hpp"
 #include "Freya/Core/Vulkan/UniformBuffer.hpp"
-#include "Freya/FreyaOptions.hpp"
+#include "Freya/WindowOptions.hpp"
 
 #include <functional>
 
@@ -26,7 +26,7 @@ namespace FREYA_NAMESPACE
       public:
         PickPass(const skr::Arc<Device>&              device,
                  const skr::Arc<PhysicalDevice>&      physicalDevice,
-                 const skr::Arc<FreyaOptions>&        freyaOptions,
+                 const skr::Arc<WindowOptions>&        freyaOptions,
                  const skr::Arc<BoneMatrixResources>& boneResources,
                  vk::RenderPass                       renderPass,
                  vk::PipelineLayout                   pipelineLayout,
@@ -100,7 +100,7 @@ namespace FREYA_NAMESPACE
 
         skr::Arc<Device>              mDevice;
         skr::Arc<PhysicalDevice>      mPhysicalDevice;
-        skr::Arc<FreyaOptions>        mFreyaOptions;
+        skr::Arc<WindowOptions>        mWindowOptions;
         skr::Arc<BoneMatrixResources> mBoneResources;
 
         vk::RenderPass          mRenderPass;

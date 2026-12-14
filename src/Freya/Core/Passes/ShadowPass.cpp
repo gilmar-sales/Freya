@@ -4,10 +4,10 @@
 
 namespace FREYA_NAMESPACE
 {
-    ShadowPass::ShadowPass(const skr::Arc<FreyaOptions>& freyaOptions,
+    ShadowPass::ShadowPass(const skr::Arc<WindowOptions>& freyaOptions,
                            skr::Arc<VirtualShadowMap>
                                virtualShadowMap) :
-        mFreyaOptions(freyaOptions), mVsm(std::move(virtualShadowMap))
+        mWindowOptions(freyaOptions), mVsm(std::move(virtualShadowMap))
     {
     }
 
@@ -25,7 +25,7 @@ namespace FREYA_NAMESPACE
             return;
         mVsm->SetLights(
             lights, cameraPos,
-            HasFlag(mFreyaOptions->renderFlags, RenderFlags::Shadows));
+            HasFlag(mWindowOptions->renderFlags, RenderFlags::Shadows));
     }
 
 } // namespace FREYA_NAMESPACE

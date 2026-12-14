@@ -228,7 +228,7 @@ namespace FreyaExamples
     }
 
     void DebugOverlay::Draw(fra::Renderer&     renderer,
-                            fra::FreyaOptions& options,
+                            fra::WindowOptions& options,
                             const float        cpuFrameMs,
                             const float        cpuUpdateMs,
                             fra::LightService* lights)
@@ -264,7 +264,7 @@ namespace FreyaExamples
     }
 
     void DebugOverlay::drawFrameWindow(fra::Renderer&           renderer,
-                                       const fra::FreyaOptions& options,
+                                       const fra::WindowOptions& options,
                                        const float              cpuFrameMs,
                                        const float              cpuUpdateMs)
     {
@@ -344,7 +344,7 @@ namespace FreyaExamples
     }
 
     void DebugOverlay::drawSettingsWindow(fra::Renderer&     renderer,
-                                          fra::FreyaOptions& options,
+                                          fra::WindowOptions& options,
                                           fra::LightService* lights)
     {
         auto& ui = mUi;
@@ -520,7 +520,7 @@ namespace FreyaExamples
             contentH += kHeaderH;
             if (ui.CollapsingHeader("dbg_post", "Post-processing", true))
             {
-                // Bloom and motion blur knobs are read from FreyaOptions
+                // Bloom and motion blur knobs are read from WindowOptions
                 // every frame, so writing the options is enough.
                 ui.SliderFloat("Bloom threshold", &options.bloomThreshold, 0.f,
                                3.f, sliderSize);

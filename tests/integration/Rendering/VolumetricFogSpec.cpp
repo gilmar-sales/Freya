@@ -282,7 +282,7 @@ TEST(VolumetricFog, ConstantDensityMatchesExponentialTransmittance)
                 .WithExtension<fra::FreyaExtension>(
                     [](fra::FreyaExtension freya) {
                         freya.WithOptions(
-                            [](fra::FreyaOptionsBuilder& options) {
+                            [](fra::WindowOptionsBuilder& options) {
                                 fra::VolumetricFogSettings settings;
                                 settings.density         = kDensity;
                                 settings.heightFalloff   = 0.0f;

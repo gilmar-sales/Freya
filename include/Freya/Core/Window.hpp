@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Freya/Events/EventManager.hpp"
-#include "Freya/FreyaOptions.hpp"
+#include "Freya/WindowOptions.hpp"
 
 #include <Skirnir/Skirnir.hpp>
 

@@ -73,7 +73,7 @@ namespace FREYA_NAMESPACE
 
     DeferredDebugView Renderer::GetDeferredDebugView() const
     {
-        return mImpl->mFreyaOptions->deferredDebugView;
+        return mImpl->mWindowOptions->deferredDebugView;
     }
 
     void Renderer::SetSsaoRadius(const float radius)
@@ -98,22 +98,22 @@ namespace FREYA_NAMESPACE
 
     float Renderer::GetSsaoRadius() const
     {
-        return mImpl->mFreyaOptions->ssaoRadius;
+        return mImpl->mWindowOptions->ssaoRadius;
     }
 
     float Renderer::GetSsaoBias() const
     {
-        return mImpl->mFreyaOptions->ssaoBias;
+        return mImpl->mWindowOptions->ssaoBias;
     }
 
     float Renderer::GetSsaoPower() const
     {
-        return mImpl->mFreyaOptions->ssaoPower;
+        return mImpl->mWindowOptions->ssaoPower;
     }
 
     float Renderer::GetSsaoIntensity() const
     {
-        return mImpl->mFreyaOptions->ssaoIntensity;
+        return mImpl->mWindowOptions->ssaoIntensity;
     }
 
     void Renderer::SetBloomQuality(const BloomQuality quality)
@@ -128,62 +128,62 @@ namespace FREYA_NAMESPACE
 
     void Renderer::SetFxaaEnabled(const bool enabled)
     {
-        SetFlag(mImpl->mFreyaOptions->renderFlags, RenderFlags::Fxaa, enabled);
+        SetFlag(mImpl->mWindowOptions->renderFlags, RenderFlags::Fxaa, enabled);
     }
 
     bool Renderer::IsFxaaEnabled() const
     {
-        return HasFlag(mImpl->mFreyaOptions->renderFlags, RenderFlags::Fxaa);
+        return HasFlag(mImpl->mWindowOptions->renderFlags, RenderFlags::Fxaa);
     }
 
     void Renderer::SetAutoExposure(const bool enabled)
     {
-        SetFlag(mImpl->mFreyaOptions->renderFlags, RenderFlags::AutoExposure,
+        SetFlag(mImpl->mWindowOptions->renderFlags, RenderFlags::AutoExposure,
                 enabled);
     }
 
     bool Renderer::IsAutoExposureEnabled() const
     {
-        return HasFlag(mImpl->mFreyaOptions->renderFlags,
+        return HasFlag(mImpl->mWindowOptions->renderFlags,
                        RenderFlags::AutoExposure);
     }
 
     void Renderer::SetFog(const bool enabled)
     {
-        SetFlag(mImpl->mFreyaOptions->renderFlags, RenderFlags::Fog, enabled);
+        SetFlag(mImpl->mWindowOptions->renderFlags, RenderFlags::Fog, enabled);
         if (mImpl->mLightService)
             mImpl->mLightService->SetRenderFlags(
-                LightServiceRenderFlags(*mImpl->mFreyaOptions));
+                LightServiceRenderFlags(*mImpl->mWindowOptions));
     }
 
     bool Renderer::IsFogEnabled() const
     {
-        return HasFlag(mImpl->mFreyaOptions->renderFlags, RenderFlags::Fog);
+        return HasFlag(mImpl->mWindowOptions->renderFlags, RenderFlags::Fog);
     }
 
     void Renderer::SetVolumetricFog(const bool enabled)
     {
-        SetFlag(mImpl->mFreyaOptions->renderFlags, RenderFlags::VolumetricFog,
+        SetFlag(mImpl->mWindowOptions->renderFlags, RenderFlags::VolumetricFog,
                 enabled);
         if (mImpl->mLightService)
             mImpl->mLightService->SetRenderFlags(
-                LightServiceRenderFlags(*mImpl->mFreyaOptions));
+                LightServiceRenderFlags(*mImpl->mWindowOptions));
     }
 
     bool Renderer::IsVolumetricFogEnabled() const
     {
-        return HasFlag(mImpl->mFreyaOptions->renderFlags,
+        return HasFlag(mImpl->mWindowOptions->renderFlags,
                        RenderFlags::VolumetricFog);
     }
 
     void Renderer::SetSsr(const bool enabled)
     {
-        SetFlag(mImpl->mFreyaOptions->renderFlags, RenderFlags::Ssr, enabled);
+        SetFlag(mImpl->mWindowOptions->renderFlags, RenderFlags::Ssr, enabled);
     }
 
     bool Renderer::IsSsrEnabled() const
     {
-        return HasFlag(mImpl->mFreyaOptions->renderFlags, RenderFlags::Ssr);
+        return HasFlag(mImpl->mWindowOptions->renderFlags, RenderFlags::Ssr);
     }
 
     void Renderer::SetUpscaler(const UpscalerKind kind)
@@ -193,7 +193,7 @@ namespace FREYA_NAMESPACE
 
     UpscalerKind Renderer::GetUpscaler() const
     {
-        return mImpl->mFreyaOptions->upscaler;
+        return mImpl->mWindowOptions->upscaler;
     }
 
     bool Renderer::IsUpscalerAvailable(const UpscalerKind kind) const
@@ -208,7 +208,7 @@ namespace FREYA_NAMESPACE
 
     UpscalerQuality Renderer::GetUpscalerQuality() const
     {
-        return mImpl->mFreyaOptions->upscalerQuality;
+        return mImpl->mWindowOptions->upscalerQuality;
     }
 
     void Renderer::SetSharpness(const float sharpness)
@@ -218,17 +218,17 @@ namespace FREYA_NAMESPACE
 
     float Renderer::GetSharpness() const
     {
-        return mImpl->mFreyaOptions->sharpness;
+        return mImpl->mWindowOptions->sharpness;
     }
 
     bool Renderer::GetVSync() const
     {
-        return HasFlag(mImpl->mFreyaOptions->windowFlags, WindowFlags::VSync);
+        return HasFlag(mImpl->mWindowOptions->windowFlags, WindowFlags::VSync);
     }
 
     WindowFlags Renderer::GetVSyncFlags() const
     {
-        return mImpl->mFreyaOptions->windowFlags;
+        return mImpl->mWindowOptions->windowFlags;
     }
 
     void Renderer::SetVSync(const bool vSync)
@@ -243,7 +243,7 @@ namespace FREYA_NAMESPACE
 
     float Renderer::GetDrawDistance() const
     {
-        return mImpl->mFreyaOptions->drawDistance;
+        return mImpl->mWindowOptions->drawDistance;
     }
 
     void Renderer::SetDrawDistance(const float drawDistance)

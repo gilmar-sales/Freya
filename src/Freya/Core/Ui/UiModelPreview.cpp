@@ -32,7 +32,7 @@
 #include "Freya/Core/Vulkan/Surface.hpp"
 #include "Freya/Core/Vulkan/SwapChain.hpp"
 #include "Freya/Core/Vulkan/UniformBuffer.hpp"
-#include "Freya/FreyaOptions.hpp"
+#include "Freya/WindowOptions.hpp"
 #include "Freya/Internal/VulkanCompat.hpp"
 
 #include <algorithm>
@@ -95,7 +95,7 @@ namespace FREYA_NAMESPACE
         skr::Arc<Device>         device;
         skr::Arc<Surface>        surface;
         skr::Arc<PhysicalDevice> physicalDevice;
-        skr::Arc<FreyaOptions>   options;
+        skr::Arc<WindowOptions>   options;
         skr::Arc<CommandPool>    commandPool;
 
         skr::Arc<RenderTarget>           renderTarget;
@@ -725,7 +725,7 @@ namespace FREYA_NAMESPACE
         mImpl->device          = serviceProvider->GetService<Device>();
         mImpl->surface         = serviceProvider->GetService<Surface>();
         mImpl->physicalDevice  = serviceProvider->GetService<PhysicalDevice>();
-        mImpl->options         = serviceProvider->GetService<FreyaOptions>();
+        mImpl->options         = serviceProvider->GetService<WindowOptions>();
         mImpl->commandPool     = serviceProvider->GetService<CommandPool>();
         mImpl->rebuildTarget(extent);
     }

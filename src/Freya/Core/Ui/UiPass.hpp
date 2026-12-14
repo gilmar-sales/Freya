@@ -7,7 +7,7 @@
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/Image.hpp"
 #include "Freya/Core/Vulkan/SwapChain.hpp"
-#include "Freya/FreyaOptions.hpp"
+#include "Freya/WindowOptions.hpp"
 
 #include <cstdint>
 #include <vector>
@@ -28,7 +28,7 @@ namespace FREYA_NAMESPACE
     {
       public:
         UiPass(const skr::Arc<Device>&                      device,
-               const skr::Arc<FreyaOptions>&                freyaOptions,
+               const skr::Arc<WindowOptions>&                freyaOptions,
                const skr::Arc<MaterialDescriptorResources>& materials,
                vk::RenderPass                               swapchainRenderPass,
                vk::RenderPass                               offscreenRenderPass,
@@ -68,7 +68,7 @@ namespace FREYA_NAMESPACE
         void destroyFramebuffers();
 
         skr::Arc<Device>                      mDevice;
-        skr::Arc<FreyaOptions>                mFreyaOptions;
+        skr::Arc<WindowOptions>                mWindowOptions;
         skr::Arc<MaterialDescriptorResources> mMaterials;
 
         vk::RenderPass                 mSwapchainRenderPass {};

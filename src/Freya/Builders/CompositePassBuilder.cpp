@@ -11,10 +11,10 @@ namespace FREYA_NAMESPACE
         const skr::Arc<Device>&               device,
         const skr::Arc<PhysicalDevice>&       physicalDevice,
         const skr::Arc<Surface>&              surface,
-        const skr::Arc<FreyaOptions>&         freyaOptions,
+        const skr::Arc<WindowOptions>&         freyaOptions,
         const skr::Arc<skr::ServiceProvider>& serviceProvider) :
         mDevice(device), mPhysicalDevice(physicalDevice), mSurface(surface),
-        mFreyaOptions(freyaOptions), mServiceProvider(serviceProvider)
+        mWindowOptions(freyaOptions), mServiceProvider(serviceProvider)
     {
     }
 
@@ -23,7 +23,7 @@ namespace FREYA_NAMESPACE
     {
         auto renderPass = createRenderPass();
 
-        const auto& root       = mFreyaOptions->shaderRoot;
+        const auto& root       = mWindowOptions->shaderRoot;
         auto        loadShader = [&](const std::string& relative) {
             return mServiceProvider->GetService<ShaderModuleBuilder>()
                 ->SetFilePath(root + "/" + relative)
@@ -76,20 +76,20 @@ namespace FREYA_NAMESPACE
         auto poolSizes = std::array {
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eCombinedImageSampler)
-                .setDescriptorCount(2 * mFreyaOptions->frameCount),
+                .setDescriptorCount(2 * mWindowOptions->frameCount),
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eStorageBuffer)
-                .setDescriptorCount(mFreyaOptions->frameCount),
+                .setDescriptorCount(mWindowOptions->frameCount),
         };
 
         auto poolInfo =
             vk::DescriptorPoolCreateInfo().setPoolSizes(poolSizes).setMaxSets(
-                mFreyaOptions->frameCount);
+                mWindowOptions->frameCount);
 
         auto descriptorPool = mDevice->Get().createDescriptorPool(poolInfo);
 
         auto setLayouts =
-            std::vector<vk::DescriptorSetLayout>(mFreyaOptions->frameCount,
+            std::vector<vk::DescriptorSetLayout>(mWindowOptions->frameCount,
                                                  descriptorSetLayout);
 
         auto allocInfo = vk::DescriptorSetAllocateInfo()
@@ -210,7 +210,7 @@ namespace FREYA_NAMESPACE
 
         auto pass = skr::MakeArc<CompositePass>(
             mDevice,
-            mFreyaOptions,
+            mWindowOptions,
             mSurface,
             renderPass,
             pipelineLayout,
@@ -229,7 +229,7 @@ namespace FREYA_NAMESPACE
                 .SetSize(sizeof(float))
                 .SetData(&unity)
                 .Build();
-        for (std::uint32_t frame = 0; frame < mFreyaOptions->frameCount;
+        for (std::uint32_t frame = 0; frame < mWindowOptions->frameCount;
              ++frame)
             pass->SetExposureBuffer(frame, neutral);
 

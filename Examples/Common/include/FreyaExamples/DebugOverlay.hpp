@@ -54,7 +54,7 @@ namespace FreyaExamples
          * @param cpuUpdateMs Wall time of the example Update body so far.
          */
         void Draw(fra::Renderer&     renderer,
-                  fra::FreyaOptions& options,
+                  fra::WindowOptions& options,
                   float              cpuFrameMs,
                   float              cpuUpdateMs,
                   fra::LightService* lights = nullptr);
@@ -93,11 +93,11 @@ namespace FreyaExamples
         void applyPendingSwapchainChanges();
         void pollCullFrameDump(fra::Renderer& renderer);
         void drawFrameWindow(fra::Renderer&           renderer,
-                             const fra::FreyaOptions& options,
+                             const fra::WindowOptions& options,
                              float                    cpuFrameMs,
                              float                    cpuUpdateMs);
         void drawSettingsWindow(fra::Renderer&     renderer,
-                                fra::FreyaOptions& options,
+                                fra::WindowOptions& options,
                                 fra::LightService* lights);
 
         bool                        mInitialized = false;

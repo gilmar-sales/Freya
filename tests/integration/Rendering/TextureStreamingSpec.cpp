@@ -192,7 +192,7 @@ TEST(TextureStreaming, CompressedAndPlanarLevelsUploadInAnyOrder)
             skr::ApplicationBuilder()
                 .WithExtension<fra::FreyaExtension>(
                     [](fra::FreyaExtension freya) {
-                        freya.WithOptions([](fra::FreyaOptionsBuilder& o) {
+                        freya.WithOptions([](fra::WindowOptionsBuilder& o) {
                             FreyaGpuTests::ApplyTestUpscaler(o);
                             o.SetTitle("TextureStreaming")
                                 .SetWidth(64)

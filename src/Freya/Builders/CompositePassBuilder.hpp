@@ -6,7 +6,7 @@
 #include "Freya/Core/Vulkan/PhysicalDevice.hpp"
 #include "Freya/Core/Vulkan/Surface.hpp"
 #include "Freya/Core/Vulkan/SwapChain.hpp"
-#include "Freya/FreyaOptions.hpp"
+#include "Freya/WindowOptions.hpp"
 
 namespace FREYA_NAMESPACE
 {
@@ -17,7 +17,7 @@ namespace FREYA_NAMESPACE
             const skr::Arc<Device>&               device,
             const skr::Arc<PhysicalDevice>&       physicalDevice,
             const skr::Arc<Surface>&              surface,
-            const skr::Arc<FreyaOptions>&         freyaOptions,
+            const skr::Arc<WindowOptions>&         freyaOptions,
             const skr::Arc<skr::ServiceProvider>& serviceProvider);
 
         skr::Arc<CompositePass> Build(const skr::Arc<SwapChain>& swapChain);
@@ -28,7 +28,7 @@ namespace FREYA_NAMESPACE
         skr::Arc<Device>               mDevice;
         skr::Arc<PhysicalDevice>       mPhysicalDevice;
         skr::Arc<Surface>              mSurface;
-        skr::Arc<FreyaOptions>         mFreyaOptions;
+        skr::Arc<WindowOptions>         mWindowOptions;
         skr::Arc<skr::ServiceProvider> mServiceProvider;
     };
 } // namespace FREYA_NAMESPACE

@@ -100,7 +100,7 @@ namespace FREYA_NAMESPACE
      * Most applications do not need to call this directly: any shader path
      * handed to Freya (post-process, material / lighting techniques) may
      * name a GLSL source instead of a `.spv`, and Freya compiles it on load.
-     * See FreyaOptionsBuilder::SetShaderSourceRoot and SetShaderHotReload.
+     * See EngineOptionsBuilder::SetShaderSourceRoot and SetShaderHotReload.
      */
     class ShaderCompiler
     {

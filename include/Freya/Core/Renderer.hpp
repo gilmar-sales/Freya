@@ -6,7 +6,7 @@
 #include "Freya/Core/Limits.hpp"
 #include "Freya/Core/UiContext.hpp"
 #include "Freya/Core/UiDraw.hpp"
-#include "Freya/FreyaOptions.hpp"
+#include "Freya/WindowOptions.hpp"
 
 #include <Skirnir/Skirnir.hpp>
 
@@ -108,7 +108,7 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] bool IsVolumetricFogEnabled() const;
 
         /// Turns screen-space reflections on or off at runtime (RenderFlags::
-        /// Ssr). Takes effect the next frame. Tune with FreyaOptions::ssr
+        /// Ssr). Takes effect the next frame. Tune with WindowOptions::ssr
         /// before the renderer is created.
         void               SetSsr(bool enabled);
         [[nodiscard]] bool IsSsrEnabled() const;

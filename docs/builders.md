@@ -8,7 +8,7 @@ Vulkan device / swapchain / pass builders are internal (`src/Freya/`).
 
 ```cpp
 .WithExtension<fra::FreyaExtension>([](fra::FreyaExtension& freya) {
-    freya.WithOptions([](fra::FreyaOptionsBuilder& o) {
+    freya.WithOptions([](fra::WindowOptionsBuilder& o) {
         o.SetTitle("My App")
          .SetShaderRoot("./Resources/Shaders")
          .SetEnableBloom(true)
@@ -30,12 +30,12 @@ auto component = SomeBuilder(params)
     .Build();
 ```
 
-## FreyaOptionsBuilder
+## WindowOptionsBuilder
 
 Configures engine options.
 
 ```cpp
-freya.WithOptions([](fra::FreyaOptionsBuilder& freyaOptions) {
+freya.WithOptions([](fra::WindowOptionsBuilder& freyaOptions) {
     freyaOptions.SetTitle("My App")
         .SetWidth(1920)
         .SetHeight(1080)

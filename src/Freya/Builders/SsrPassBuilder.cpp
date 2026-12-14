@@ -10,9 +10,9 @@ namespace FREYA_NAMESPACE
 {
     SsrPassBuilder::SsrPassBuilder(
         const skr::Arc<Device>&               device,
-        const skr::Arc<FreyaOptions>&         freyaOptions,
+        const skr::Arc<WindowOptions>&         freyaOptions,
         const skr::Arc<skr::ServiceProvider>& serviceProvider) :
-        mDevice(device), mFreyaOptions(freyaOptions),
+        mDevice(device), mWindowOptions(freyaOptions),
         mServiceProvider(serviceProvider)
     {
     }
@@ -22,9 +22,9 @@ namespace FREYA_NAMESPACE
         const std::vector<skr::Arc<Image>>& sceneImages,
         const vk::Extent2D                  renderExtent)
     {
-        const auto  frameCount = mFreyaOptions->frameCount;
+        const auto  frameCount = mWindowOptions->frameCount;
         auto&       vkDevice   = mDevice->Get();
-        const auto& root       = mFreyaOptions->shaderRoot;
+        const auto& root       = mWindowOptions->shaderRoot;
 
         auto loadShader = [&](const std::string& relative) {
             return mServiceProvider->GetService<ShaderModuleBuilder>()
@@ -38,7 +38,7 @@ namespace FREYA_NAMESPACE
 
         const auto traceSize =
             SsrTraceExtent(renderExtent.width, renderExtent.height,
-                           mFreyaOptions->ssr.halfRes);
+                           mWindowOptions->ssr.halfRes);
         const vk::Extent2D traceExtent { traceSize.width, traceSize.height };
 
         // Trace output: RGBA16F storage, written by the trace and sampled by

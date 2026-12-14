@@ -56,10 +56,10 @@ namespace FREYA_NAMESPACE
             const skr::Arc<Surface>&                   surface,
             const skr::Arc<Device>&                    device,
             const skr::Arc<skr::Logger<ImageBuilder>>& logger,
-            const skr::Arc<FreyaOptions>&              freyaOptions,
+            const skr::Arc<WindowOptions>&              freyaOptions,
             const skr::Arc<skr::ServiceProvider>&      serviceProvider) :
             mLogger(logger), mSurface(surface), mDevice(device),
-            mServiceProvider(serviceProvider), mFreyaOptions(freyaOptions),
+            mServiceProvider(serviceProvider), mWindowOptions(freyaOptions),
             mUsage(ImageUsage::Texture), mFormat(vk::Format::eUndefined),
             mSamples(vk::SampleCountFlagBits::e1), mWidth(1024), mHeight(1024),
             mChannels(0), mMipLevels(1), mMipLevelsOverride(false),
@@ -211,7 +211,7 @@ namespace FREYA_NAMESPACE
         skr::Arc<Device>                    mDevice;  ///< Device reference
         skr::Arc<skr::ServiceProvider>
                                mServiceProvider; ///< Service provider reference
-        skr::Arc<FreyaOptions> mFreyaOptions;
+        skr::Arc<WindowOptions> mWindowOptions;
 
         skr::Arc<Buffer>
                    mStagingBuffer; ///< Optional pre-allocated staging buffer

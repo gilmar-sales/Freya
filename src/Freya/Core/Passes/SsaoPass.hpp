@@ -4,7 +4,7 @@
 #include "Freya/Core/Vulkan/CommandPool.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/Image.hpp"
-#include "Freya/FreyaOptions.hpp"
+#include "Freya/WindowOptions.hpp"
 
 #include <glm/glm.hpp>
 
@@ -27,7 +27,7 @@ namespace FREYA_NAMESPACE
     {
       public:
         SsaoPass(const skr::Arc<Device>&               device,
-                 const skr::Arc<FreyaOptions>&         freyaOptions,
+                 const skr::Arc<WindowOptions>&         freyaOptions,
                  vk::PipelineLayout                    ssaoPipelineLayout,
                  vk::Pipeline                          ssaoPipeline,
                  vk::PipelineLayout                    blurPipelineLayout,
@@ -81,7 +81,7 @@ namespace FREYA_NAMESPACE
                           vk::PipelineStageFlags       dstStage) const;
 
         skr::Arc<Device>       mDevice;
-        skr::Arc<FreyaOptions> mFreyaOptions;
+        skr::Arc<WindowOptions> mWindowOptions;
 
         vk::PipelineLayout mSsaoPipelineLayout;
         vk::Pipeline       mSsaoPipeline;

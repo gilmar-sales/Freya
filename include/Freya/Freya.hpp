@@ -17,9 +17,9 @@
 #include "Freya/Core/AbstractApplication.hpp"
 #include "Freya/Core/FreyaApp.hpp"
 #include "Freya/Core/FreyaExtension.hpp"
-#include "Freya/FreyaOptions.hpp"
+#include "Freya/WindowOptions.hpp"
 
-#include "Freya/Builders/FreyaOptionsBuilder.hpp"
+#include "Freya/Builders/WindowOptionsBuilder.hpp"
 
 #include "Freya/Asset/AnimGraph.hpp"
 #include "Freya/Asset/AnimationClip.hpp"

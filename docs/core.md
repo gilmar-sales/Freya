@@ -42,7 +42,7 @@ Per window (scoped): `Window`, `Surface`, `SwapChain`, `CommandPool`,
 auto lights = GetMainServiceProvider()->GetService<fra::LightService>();
 
 // F10-style secondary view with its own camera / lights, shared meshes.
-auto game = CreateWindow([](fra::FreyaOptionsBuilder& o) {
+auto game = CreateWindow([](fra::WindowOptionsBuilder& o) {
     o.SetTitle("Game").SetWidth(1280).SetHeight(720).SetFullscreen(false);
 });
 
@@ -284,7 +284,7 @@ Manages analytical lights (point, directional, spot, area) and uploads them
 each frame to a small header UBO plus a `GpuLight` storage buffer used by
 DeferredCompressed lighting and translucency.
 
-`FreyaOptions::maxLights` (default 1024, clamped to `kMaxLights` = 4096)
+`WindowOptions::maxLights` (default 1024, clamped to `kMaxLights` = 4096)
 caps how many lights `AddLight` accepts.
 
 ### Tiled lighting
@@ -336,7 +336,7 @@ point / spot.
 
 Set `LightFlags::CastShadows` on directional / spot / point lights that should
 cast shadows (virtual shadow maps). Area lights never cast shadows. Shadow budgets and quality
-come from `FreyaOptions` (see Shadows below).
+come from `WindowOptions` (see Shadows below).
 
 ### Usage
 
@@ -414,7 +414,7 @@ engine. Provides split-sum image-based lighting: an equirectangular environment 
 with GGX importance-sampled specular mips (roughness → LOD), a convolved
 irradiance map, a BRDF integration LUT, and parametric LTC LUTs used by
 rectangular area lights. Built at startup from
-`FreyaOptions::environmentMapPath` (Radiance `.hdr` via `stbi_loadf`; maps
+`WindowOptions::environmentMapPath` (Radiance `.hdr` via `stbi_loadf`; maps
 wider than 1024px are downsampled for irradiance; specular prefilter bakes
 at ≤512px wide). Default path is
 `./Resources/Environments/studio_small_09_4k.hdr` (copied from the repo-root
@@ -429,7 +429,7 @@ procedural sky; if the file is missing, the procedural sky is used as well.
 | LTC matrix/ampl | Linearly Transformed Cosines for area lights |
 
 Configure with `SetIblIntensity` / `SetEnvironmentMapPath` on
-`FreyaOptionsBuilder`. Deferred lighting bindings 7–9 sample IBL; 10–11 are LTC.
+`WindowOptionsBuilder`. Deferred lighting bindings 7–9 sample IBL; 10–11 are LTC.
 
 ## Shadows
 
@@ -470,8 +470,8 @@ How it works:
 - Lighting filters with a 4×4 tent PCF; a page that is not resident falls
   back to a coarser level or mip.
 
-Configure via `FreyaOptionsBuilder` (`SetShadowQuality`,
-`SetShadowMinVisibility`) and `FreyaOptions` (`vsmPhysicalPages`,
+Configure via `WindowOptionsBuilder` (`SetShadowQuality`,
+`SetShadowMinVisibility`) and `WindowOptions` (`vsmPhysicalPages`,
 `vsmResolutionScale`). `Off` clears `RenderFlags::Shadows`; lighting then
 ignores `castShadows`.
 

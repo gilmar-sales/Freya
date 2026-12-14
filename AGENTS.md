@@ -75,7 +75,7 @@
   `fra::ShaderCompiler` (`include/Freya/Asset/ShaderCompiler.hpp`). Every
   `ShaderModuleBuilder` load goes through the private `ShaderLibrary`
   (`src/Freya/Asset/`), which accepts `.spv` or GLSL paths, caches SPIR-V and
-  drives hot reload (`FreyaOptions::shaderSourceRoot` / `shaderHotReload`,
+  drives hot reload (`EngineOptions::shaderSourceRoot` / `EngineOptions::shaderHotReload`,
   polled in `AbstractApplication::Run`). See `docs/shaders.md`.
 - Examples opt into hot reload with `FREYA_SHADER_HOT_RELOAD=1`
   (IndustrialPipeLamp, CellBulbasaur; `FreyaExamples/ShaderHotReload.hpp`).
@@ -111,7 +111,7 @@
 
 | Path | Purpose |
 |---|---|
-| `include/Freya/` | Public headers. Umbrella `Freya.hpp` is the app surface. Public `Builders/` holds only `FreyaOptionsBuilder.hpp` and `PostProcessBuilder.hpp`; every other builder is private under `src/`. |
+| `include/Freya/` | Public headers. Umbrella `Freya.hpp` is the app surface. Public `Builders/` holds only `WindowOptionsBuilder.hpp` and `PostProcessBuilder.hpp`; every other builder is private under `src/`. |
 | `src/Freya/` | Library sources and private headers, split into `Asset/`, `Builders/`, `Containers/`, `Core/`, `Debug/`, `Internal/`, `Scene/`, and `Vendor/` (`stb_image.h`, `stb_truetype.h`). Private PCH: `src/Freya/Pch.hpp`. |
 | `Examples/` | 10 demo apps (`IndustrialPipeLamp`, `SsaoDebug`, `SkinnedFox`, `CellBulbasaur`, `GameUiShowcase`, `ParticleShowcase`, `BillboardShowcase`, `ChurchShowcase`, `TranslucencyShowcase`, `LightStressShowcase`) plus the shared `Examples/Common/` (`FreyaExamplesCommon`, `add_freya_example()`). |
 | `Shaders/` | GLSL sources in 12 variant directories; shared snippets in `Shaders/Include/` (`.inc`). |
@@ -129,7 +129,7 @@
   and `GLM_ENABLE_EXPERIMENTAL`). `src/Freya/Pch.hpp` only includes it and adds the
   validation-layer flag.
 - Builder pattern for internal GPU objects (`src/Freya/Builders/`). The public builder
-  surface is `FreyaOptionsBuilder` and `PostProcessBuilder`.
+  surface is `WindowOptionsBuilder` and `PostProcessBuilder`.
 - Column limit: 80 (`.clang-format`, Microsoft base style, `NamespaceIndentation: All`).
 - C++26 throughout (`cxx_std_26`).
 - **Shared ownership uses `skr::Arc` (Skirnir), never `std::shared_ptr`.**
@@ -161,16 +161,22 @@
 - Prefer `fra::RunApp<AppT>(configureOptions, configureLogging)`
   (`include/Freya/Core/FreyaApp.hpp`) over building `skr::ApplicationBuilder` by hand
   with `WithExtension<fra::FreyaExtension>()`.
-- Resolve **scoped** services (LightService, FreyaOptions, EventManager) through
+- Resolve **scoped** services (LightService, WindowOptions, EventManager) through
   `GetMainServiceProvider()`, or `GetWindowServices(*window)` for secondary windows.
   The shared pools (`MeshPool`, `TexturePool`, `MaterialPool`) are root singletons
   and can also be taken from the constructor's `serviceProvider`.
 - Open extra windows with `CreateWindow` and close them with `Window::Close()`.
   Override `UpdateSecondaryWindow` and draw with `GetRenderer(*window)`
   (see IndustrialPipeLamp, F10).
-- `FreyaOptions` fields: title, dimensions, `windowFlags` (VSync/Fullscreen),
-  `frameCount`, `clearColor`, `drawDistance`, `maxLights`, `renderFlags`
-  (Shadows, Ssao, Bloom, ReverseZ), `animFlags` (Lod, QuantizeJoints)
-  `shaderRoot`, `shaderSourceRoot` and `shaderHotReload`.
+- `WindowOptions` (per window, scoped): title, dimensions, `windowFlags`
+  (VSync/Fullscreen), `frameCount`, `clearColor`, `drawDistance`, `maxLights`,
+  `renderFlags` (Shadows, Ssao, Bloom, ReverseZ), `animFlags` (Lod,
+  QuantizeJoints), `shaderRoot`, `upscaler`.
+- `EngineOptions` (process-wide root singleton): `shaderSourceRoot`,
+  `shaderHotReload`, `pipelineCacheData` / `pipelineCachePath`,
+  `debugForceDeviceLostFrame`, and `windowDefaults` (the `WindowOptions` new
+  windows are cloned from). Configure it with `EngineOptionsBuilder` in
+  `RunApp` / `WithOptions`. Singletons must read `EngineOptions`, never
+  `WindowOptions`.
 - Application code includes `<Freya/Freya.hpp>`.
 </content>

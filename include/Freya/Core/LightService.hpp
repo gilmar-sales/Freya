@@ -3,7 +3,7 @@
 #include "Freya/Core/Flags.hpp"
 #include "Freya/Core/Limits.hpp"
 #include "Freya/Core/SpinLock.hpp"
-#include "Freya/FreyaOptions.hpp"
+#include "Freya/WindowOptions.hpp"
 
 #include <Skirnir/Skirnir.hpp>
 

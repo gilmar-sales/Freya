@@ -20,7 +20,7 @@ glm and Skirnir remain on the public surface (`skr::Arc`,
 
 Treat as **app-stable**:
 
-- `FreyaOptions` / `FreyaOptionsBuilder`
+- `WindowOptions` / `WindowOptionsBuilder`
 - `FreyaExtension::WithOptions`
 - `MeshPool` / `TexturePool` / `MaterialPool` / `MaterialBuilder`
   (including `PreparedModel` with `PrepareModelFromFile` /
@@ -32,8 +32,8 @@ Treat as **app-stable**:
 - `AbstractApplication::RecreateDevice`, `GetDeviceEpoch`,
   `OnDeviceRecreated`
 - `AbstractApplication::SavePipelineCache` and
-  `FreyaOptions::pipelineCacheData` / `pipelineCachePath` (seeded with
-  `FreyaOptionsBuilder::SetPipelineCacheData` / `SetPipelineCachePath`)
+  `EngineOptions::pipelineCacheData` / `pipelineCachePath` (seeded with
+  `EngineOptionsBuilder::SetPipelineCacheData` / `SetPipelineCachePath`)
 - `AbstractApplication` lifecycle and multi-window API (`CreateWindow`,
   `GetRenderer` / `GetWindowServices`, `GetMainServiceProvider`)
 - `IPlatform` (process-wide window/event backend; default `SdlPlatform`)

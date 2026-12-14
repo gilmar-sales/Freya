@@ -2,7 +2,7 @@
 
 #include "Freya/Asset/MaterialDescriptorResources.hpp"
 #include "Freya/Core/Vulkan/PhysicalDevice.hpp"
-#include "Freya/FreyaOptions.hpp"
+#include "Freya/WindowOptions.hpp"
 
 namespace FREYA_NAMESPACE
 {
@@ -15,11 +15,9 @@ namespace FREYA_NAMESPACE
         MaterialDescriptorResourcesBuilder(
             const skr::Arc<Device>&         device,
             const skr::Arc<PhysicalDevice>& physicalDevice,
-            const skr::Arc<FreyaOptions>&   freyaOptions,
             const skr::Arc<skr::Logger<MaterialDescriptorResourcesBuilder>>&
                 logger = {}) :
-            mDevice(device), mPhysicalDevice(physicalDevice),
-            mFreyaOptions(freyaOptions), mLogger(logger)
+            mDevice(device), mPhysicalDevice(physicalDevice), mLogger(logger)
         {
         }
 
@@ -28,7 +26,6 @@ namespace FREYA_NAMESPACE
       private:
         skr::Arc<Device>         mDevice;
         skr::Arc<PhysicalDevice> mPhysicalDevice;
-        skr::Arc<FreyaOptions>   mFreyaOptions;
         skr::Arc<skr::Logger<MaterialDescriptorResourcesBuilder>> mLogger;
     };
 } // namespace FREYA_NAMESPACE

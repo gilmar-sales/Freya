@@ -2,7 +2,7 @@
 
 Screen-space reflections (SSR) add reflections of visible geometry on glossy
 surfaces. They are off by default. Enable them with
-`FreyaOptionsBuilder::SetEnableSsr(true)` or toggle them at runtime with
+`WindowOptionsBuilder::SetEnableSsr(true)` or toggle them at runtime with
 `Renderer::SetSsr(bool)`. The debug overlay (F1) has a "Screen-space
 reflections" combo that does the same.
 

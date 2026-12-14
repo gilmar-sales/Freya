@@ -25,8 +25,8 @@ namespace FREYA_NAMESPACE
         auto fraSurface =
             skr::MakeArc<Surface>(mInstance, mPhysicalDevice, mWindow, surface);
 
-        mFreyaOptions->frameCount =
-            fraSurface->QueryFrameCountSupport(mFreyaOptions->frameCount);
+        mWindowOptions->frameCount =
+            fraSurface->QueryFrameCountSupport(mWindowOptions->frameCount);
 
         return fraSurface;
     }

@@ -10,7 +10,7 @@
 #include "Freya/Core/Vulkan/Surface.hpp"
 #include "Freya/Core/Vulkan/SwapChain.hpp"
 #include "Freya/Core/Vulkan/UniformBuffer.hpp"
-#include "Freya/FreyaOptions.hpp"
+#include "Freya/WindowOptions.hpp"
 
 #include <functional>
 #include <vector>
@@ -85,7 +85,7 @@ namespace FREYA_NAMESPACE
       public:
         DeferredCompressedPass(
             const skr::Arc<Device>&       device,
-            const skr::Arc<FreyaOptions>& freyaOptions,
+            const skr::Arc<WindowOptions>& freyaOptions,
             const skr::Arc<Surface>&      surface,
             const vk::RenderPass          renderPass,
             const vk::PipelineLayout      vertexPipelineLayout,
@@ -261,7 +261,7 @@ namespace FREYA_NAMESPACE
         std::uint32_t GetCurrentSubpass() const { return mCurrentSubpass; }
 
         skr::Arc<Device>       mDevice;
-        skr::Arc<FreyaOptions> mFreyaOptions;
+        skr::Arc<WindowOptions> mWindowOptions;
         skr::Arc<Surface>      mSurface;
 
         vk::RenderPass mRenderPass;

@@ -13,7 +13,7 @@ namespace FREYA_NAMESPACE
     struct Window::Impl
     {
         skr::Arc<EventManager>        eventManager;
-        skr::Arc<FreyaOptions>        freyaOptions;
+        skr::Arc<WindowOptions>        freyaOptions;
         skr::Arc<IPlatform>           platform;
         skr::Arc<skr::Logger<Window>> logger;
 

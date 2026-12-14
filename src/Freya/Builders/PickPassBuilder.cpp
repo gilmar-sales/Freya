@@ -19,7 +19,7 @@ namespace FREYA_NAMESPACE
     skr::Arc<PickPass> PickPassBuilder::Build(const vk::Extent2D extent)
     {
         const auto depthFormat =
-            mPhysicalDevice->GetDepthFormat(mFreyaOptions->depthPrecision);
+            mPhysicalDevice->GetDepthFormat(mWindowOptions->depthPrecision);
         const auto width  = std::max(1u, extent.width);
         const auto height = std::max(1u, extent.height);
 
@@ -84,12 +84,12 @@ namespace FREYA_NAMESPACE
 
         auto vertShader =
             mServiceProvider->GetService<ShaderModuleBuilder>()
-                ->SetFilePath(mFreyaOptions->shaderRoot + "/Pick/pick.vert.spv")
+                ->SetFilePath(mWindowOptions->shaderRoot + "/Pick/pick.vert.spv")
                 .Build();
 
         auto fragShader =
             mServiceProvider->GetService<ShaderModuleBuilder>()
-                ->SetFilePath(mFreyaOptions->shaderRoot + "/Pick/pick.frag.spv")
+                ->SetFilePath(mWindowOptions->shaderRoot + "/Pick/pick.frag.spv")
                 .Build();
 
         auto stages = std::array {
@@ -183,7 +183,7 @@ namespace FREYA_NAMESPACE
                 .setDepthTestEnable(true)
                 .setDepthWriteEnable(true)
                 .setDepthCompareOp(
-                    HasFlag(mFreyaOptions->renderFlags, RenderFlags::ReverseZ)
+                    HasFlag(mWindowOptions->renderFlags, RenderFlags::ReverseZ)
                         ? vk::CompareOp::eGreater
                         : vk::CompareOp::eLess)
                 .setDepthBoundsTestEnable(false)
@@ -285,7 +285,7 @@ namespace FREYA_NAMESPACE
         return skr::MakeArc<PickPass>(
             mDevice,
             mPhysicalDevice,
-            mFreyaOptions,
+            mWindowOptions,
             mBoneResources,
             renderPass,
             pipelineLayout,

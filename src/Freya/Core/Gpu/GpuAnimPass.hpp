@@ -64,7 +64,7 @@ namespace FREYA_NAMESPACE
         static constexpr std::uint32_t kMaxJoints    = 128;
         static constexpr std::uint32_t kMaxSkeletons = 8;
         static constexpr std::uint32_t kMaxInstances = 2048;
-        /// Defaults for FreyaOptions::gpuAnimClipCapacity / gpuAnimBakeBytes.
+        /// Defaults for WindowOptions::gpuAnimClipCapacity / gpuAnimBakeBytes.
         static constexpr std::uint32_t kDefaultClipCapacity = 32;
         /// Default 3 MiB pool: 65536 float (48 B) or 196608 quant (16 B).
         static constexpr std::uint32_t kMaxBakedJointsFloat = 65536;

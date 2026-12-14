@@ -407,7 +407,7 @@ namespace FREYA_NAMESPACE
     IBLService::IBLService(
         const skr::Arc<Device>&                  device,
         const skr::Arc<skr::ServiceProvider>&    serviceProvider,
-        const skr::Arc<FreyaOptions>&            options,
+        const skr::Arc<WindowOptions>&            options,
         const skr::Arc<skr::Logger<IBLService>>& logger) :
         mDevice(device), mServiceProvider(serviceProvider), mLogger(logger),
         mIntensity(options->iblIntensity)

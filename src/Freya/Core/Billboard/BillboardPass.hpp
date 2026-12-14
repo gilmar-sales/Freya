@@ -7,7 +7,7 @@
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/Image.hpp"
 #include "Freya/Core/Vulkan/SwapChain.hpp"
-#include "Freya/FreyaOptions.hpp"
+#include "Freya/WindowOptions.hpp"
 
 #include <span>
 #include <vector>
@@ -45,7 +45,7 @@ namespace FREYA_NAMESPACE
 
         BillboardPass(
             const skr::Arc<Device>&                      device,
-            const skr::Arc<FreyaOptions>&                freyaOptions,
+            const skr::Arc<WindowOptions>&                freyaOptions,
             const skr::Arc<MaterialDescriptorResources>& materials,
             vk::RenderPass hdrRenderPass, vk::RenderPass ldrRenderPass,
             vk::RenderPass                        offscreenLdrRenderPass,
@@ -106,7 +106,7 @@ namespace FREYA_NAMESPACE
             BillboardTarget target, BillboardBlend blend, bool depthTest) const;
 
         skr::Arc<Device>                      mDevice;
-        skr::Arc<FreyaOptions>                mFreyaOptions;
+        skr::Arc<WindowOptions>                mWindowOptions;
         skr::Arc<MaterialDescriptorResources> mMaterials;
 
         vk::RenderPass                 mHdrRenderPass {};

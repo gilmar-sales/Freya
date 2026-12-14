@@ -2,7 +2,7 @@
 
 #include "Freya/Core/IPlatform.hpp"
 #include "Freya/Core/Window.hpp"
-#include "Freya/FreyaOptions.hpp"
+#include "Freya/WindowOptions.hpp"
 
 namespace FREYA_NAMESPACE
 {
@@ -10,17 +10,17 @@ namespace FREYA_NAMESPACE
      * @brief Builder for creating Window objects.
      *
      * Creates the native window through IPlatform and wires EventManager /
-     * FreyaOptions into Window::Impl.
+     * WindowOptions into Window::Impl.
      */
     class WindowBuilder
     {
       public:
         WindowBuilder(const skr::Arc<EventManager>&               eventManager,
-                      const skr::Arc<FreyaOptions>&               freyaOptions,
+                      const skr::Arc<WindowOptions>&               freyaOptions,
                       const skr::Arc<IPlatform>&                  platform,
                       const skr::Arc<skr::Logger<WindowBuilder>>& logger,
                       const skr::Arc<skr::Logger<Window>>& windowLogger) :
-            mEventManager(eventManager), mFreyaOptions(freyaOptions),
+            mEventManager(eventManager), mWindowOptions(freyaOptions),
             mPlatform(platform), mLogger(logger), mWindowLogger(windowLogger)
         {
         }
@@ -33,7 +33,7 @@ namespace FREYA_NAMESPACE
 
       private:
         skr::Arc<EventManager>               mEventManager;
-        skr::Arc<FreyaOptions>               mFreyaOptions;
+        skr::Arc<WindowOptions>               mWindowOptions;
         skr::Arc<IPlatform>                  mPlatform;
         skr::Arc<skr::Logger<WindowBuilder>> mLogger;
         skr::Arc<skr::Logger<Window>>        mWindowLogger;

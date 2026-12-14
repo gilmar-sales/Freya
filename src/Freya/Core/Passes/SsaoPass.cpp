@@ -4,7 +4,7 @@ namespace FREYA_NAMESPACE
 {
     SsaoPass::SsaoPass(
         const skr::Arc<Device>&               device,
-        const skr::Arc<FreyaOptions>&         freyaOptions,
+        const skr::Arc<WindowOptions>&         freyaOptions,
         const vk::PipelineLayout              ssaoPipelineLayout,
         const vk::Pipeline                    ssaoPipeline,
         const vk::PipelineLayout              blurPipelineLayout,
@@ -24,7 +24,7 @@ namespace FREYA_NAMESPACE
         const skr::Arc<Image>&                noiseImage,
         const vk::Extent2D                    fullExtent,
         const vk::Extent2D                    ssaoExtent) :
-        mDevice(device), mFreyaOptions(freyaOptions),
+        mDevice(device), mWindowOptions(freyaOptions),
         mSsaoPipelineLayout(ssaoPipelineLayout), mSsaoPipeline(ssaoPipeline),
         mBlurPipelineLayout(blurPipelineLayout), mBlurPipeline(blurPipeline),
         mSsaoSetLayout(ssaoSetLayout), mBlurSetLayout(blurSetLayout),
