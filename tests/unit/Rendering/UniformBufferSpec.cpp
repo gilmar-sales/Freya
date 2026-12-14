@@ -26,4 +26,3 @@ TEST(UniformBuffer, LightLayoutsMatchGlsl)
     static_assert(fra::kMaxLights <= 65536u);
     static_assert(fra::kLightTileStride == 1u + fra::kMaxLightsPerTile / 2u);
 }
-

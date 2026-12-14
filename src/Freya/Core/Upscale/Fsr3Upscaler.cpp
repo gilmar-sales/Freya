@@ -1,11 +1,11 @@
 #include "Freya/Core/Upscale/Fsr3Upscaler.hpp"
 
 #include "Freya/Builders/ImageBuilder.hpp"
+#include "Freya/Core/Upscale/UpscalerFactory.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/PhysicalDevice.hpp"
 #include "Freya/Vendor/ffx_api/ffx_upscale.h"
 #include "Freya/Vendor/ffx_api/vk/ffx_api_vk.h"
-#include "Freya/Core/Upscale/UpscalerFactory.hpp"
 
 #include <cstdint>
 #include <string>
@@ -281,14 +281,14 @@ namespace FREYA_NAMESPACE
         if (!runtime.Valid())
             return outputExtent;
 
-        std::uint32_t renderWidth  = 0;
-        std::uint32_t renderHeight = 0;
+        std::uint32_t                                         renderWidth  = 0;
+        std::uint32_t                                         renderHeight = 0;
         ffxQueryDescUpscaleGetRenderResolutionFromQualityMode query {};
         query.header.type =
             FFX_API_QUERY_DESC_TYPE_UPSCALE_GETRENDERRESOLUTIONFROMQUALITYMODE;
-        query.displayWidth    = outputExtent.width;
-        query.displayHeight   = outputExtent.height;
-        query.qualityMode     = mode;
+        query.displayWidth     = outputExtent.width;
+        query.displayHeight    = outputExtent.height;
+        query.qualityMode      = mode;
         query.pOutRenderWidth  = &renderWidth;
         query.pOutRenderHeight = &renderHeight;
         if (runtime.query(nullptr, &query.header) != FFX_API_RETURN_OK ||

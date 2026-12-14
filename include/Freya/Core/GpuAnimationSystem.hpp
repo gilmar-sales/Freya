@@ -160,11 +160,13 @@ namespace FREYA_NAMESPACE
         void UploadRestJoints(std::span<const GpuQuantJoint> joints);
 
         /** @brief Rest joints for a specific skeleton atlas slot. */
-        void UploadRestJoints(std::uint32_t                  skeletonSlot,
-                              std::span<const GpuFloatJoint> joints);
+        // clang-format off
+        void UploadRestJoints(
+            std::uint32_t skeletonSlot, std::span<const GpuFloatJoint> joints);
 
-        void UploadRestJoints(std::uint32_t                  skeletonSlot,
-                              std::span<const GpuQuantJoint> joints);
+        void UploadRestJoints(
+            std::uint32_t skeletonSlot, std::span<const GpuQuantJoint> joints);
+        // clang-format on
 
         void SetRigIndices(
 

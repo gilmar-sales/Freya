@@ -22,8 +22,7 @@ namespace FREYA_NAMESPACE
     }
 
     skr::Arc<MotionBlurPass> MotionBlurPassBuilder::Build(
-        const vk::Extent2D   extent,
-        const std::uint32_t frameCount)
+        const vk::Extent2D extent, const std::uint32_t frameCount)
     {
         auto& vkDevice = mDevice->Get();
 
@@ -41,20 +40,20 @@ namespace FREYA_NAMESPACE
                 .setInitialLayout(vk::ImageLayout::eColorAttachmentOptimal)
                 .setFinalLayout(vk::ImageLayout::eColorAttachmentOptimal);
         const auto colorRef =
-            vk::AttachmentReference()
-                .setAttachment(0)
-                .setLayout(vk::ImageLayout::eColorAttachmentOptimal);
-        const auto subpass = vk::SubpassDescription()
-                                 .setPipelineBindPoint(
-                                     vk::PipelineBindPoint::eGraphics)
-                                 .setColorAttachmentCount(1)
-                                 .setPColorAttachments(&colorRef);
+            vk::AttachmentReference().setAttachment(0).setLayout(
+                vk::ImageLayout::eColorAttachmentOptimal);
+        const auto subpass =
+            vk::SubpassDescription()
+                .setPipelineBindPoint(vk::PipelineBindPoint::eGraphics)
+                .setColorAttachmentCount(1)
+                .setPColorAttachments(&colorRef);
         const auto dependency =
             vk::SubpassDependency()
                 .setSrcSubpass(VK_SUBPASS_EXTERNAL)
                 .setDstSubpass(0)
-                .setSrcStageMask(vk::PipelineStageFlagBits::eTransfer |
-                                 vk::PipelineStageFlagBits::eColorAttachmentOutput)
+                .setSrcStageMask(
+                    vk::PipelineStageFlagBits::eTransfer |
+                    vk::PipelineStageFlagBits::eColorAttachmentOutput)
                 .setSrcAccessMask(vk::AccessFlagBits::eTransferWrite |
                                   vk::AccessFlagBits::eColorAttachmentWrite)
                 .setDstStageMask(
@@ -84,14 +83,13 @@ namespace FREYA_NAMESPACE
         const auto setLayout = vkDevice.createDescriptorSetLayout(
             vk::DescriptorSetLayoutCreateInfo().setBindings(bindings));
 
-        const auto poolSize = vk::DescriptorPoolSize()
-                                  .setType(
-                                      vk::DescriptorType::eCombinedImageSampler)
-                                  .setDescriptorCount(2 * frameCount);
+        const auto poolSize =
+            vk::DescriptorPoolSize()
+                .setType(vk::DescriptorType::eCombinedImageSampler)
+                .setDescriptorCount(2 * frameCount);
         const auto descriptorPool = vkDevice.createDescriptorPool(
-            vk::DescriptorPoolCreateInfo()
-                .setPoolSizes(poolSize)
-                .setMaxSets(frameCount));
+            vk::DescriptorPoolCreateInfo().setPoolSizes(poolSize).setMaxSets(
+                frameCount));
 
         const std::vector<vk::DescriptorSetLayout> layouts(frameCount,
                                                            setLayout);
@@ -174,12 +172,13 @@ namespace FREYA_NAMESPACE
         };
 
         const vk::PipelineVertexInputStateCreateInfo emptyVertexInput {};
-        const auto inputAssembly =
-            vk::PipelineInputAssemblyStateCreateInfo()
-                .setTopology(vk::PrimitiveTopology::eTriangleList);
-        const auto viewportState = vk::PipelineViewportStateCreateInfo()
-                                       .setViewportCount(1)
-                                       .setScissorCount(1);
+        const auto                                   inputAssembly =
+            vk::PipelineInputAssemblyStateCreateInfo().setTopology(
+                vk::PrimitiveTopology::eTriangleList);
+        const auto viewportState =
+            vk::PipelineViewportStateCreateInfo()
+                .setViewportCount(1)
+                .setScissorCount(1);
         const auto rasterizer =
             vk::PipelineRasterizationStateCreateInfo()
                 .setPolygonMode(vk::PolygonMode::eFill)
@@ -187,8 +186,8 @@ namespace FREYA_NAMESPACE
                 .setFrontFace(vk::FrontFace::eCounterClockwise)
                 .setLineWidth(1.0f);
         const auto multisampling =
-            vk::PipelineMultisampleStateCreateInfo()
-                .setRasterizationSamples(vk::SampleCountFlagBits::e1);
+            vk::PipelineMultisampleStateCreateInfo().setRasterizationSamples(
+                vk::SampleCountFlagBits::e1);
         const auto noDepthStencil =
             vk::PipelineDepthStencilStateCreateInfo()
                 .setDepthTestEnable(false)
@@ -200,13 +199,14 @@ namespace FREYA_NAMESPACE
                                    vk::ColorComponentFlagBits::eB |
                                    vk::ColorComponentFlagBits::eA)
                 .setBlendEnable(false);
-        const auto blendState = vk::PipelineColorBlendStateCreateInfo()
-                                    .setAttachmentCount(1)
-                                    .setPAttachments(&noBlend);
+        const auto       blendState    = vk::PipelineColorBlendStateCreateInfo()
+                                             .setAttachmentCount(1)
+                                             .setPAttachments(&noBlend);
         const std::array dynamicStates = { vk::DynamicState::eViewport,
                                            vk::DynamicState::eScissor };
-        const auto dynamicState = vk::PipelineDynamicStateCreateInfo()
-                                      .setDynamicStates(dynamicStates);
+        const auto       dynamicState =
+            vk::PipelineDynamicStateCreateInfo().setDynamicStates(
+                dynamicStates);
 
         const auto pipeline =
             vkDevice

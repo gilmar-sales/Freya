@@ -33,14 +33,16 @@ namespace FREYA_NAMESPACE
     class VelocityDilatePass
     {
       public:
-        VelocityDilatePass(const skr::Arc<Device>&       device,
-                           vk::PipelineLayout            pipelineLayout,
-                           vk::Pipeline                  pipeline,
-                           vk::DescriptorSetLayout       setLayout,
-                           vk::DescriptorPool            descriptorPool,
-                           std::vector<vk::DescriptorSet> sets,
-                           std::vector<skr::Arc<Image>>  outputs,
-                           Extent2D                      extent);
+        VelocityDilatePass(const skr::Arc<Device>& device,
+                           vk::PipelineLayout      pipelineLayout,
+                           vk::Pipeline            pipeline,
+                           vk::DescriptorSetLayout setLayout,
+                           vk::DescriptorPool      descriptorPool,
+                           std::vector<vk::DescriptorSet>
+                               sets,
+                           std::vector<skr::Arc<Image>>
+                                    outputs,
+                           Extent2D extent);
         ~VelocityDilatePass();
 
         VelocityDilatePass(const VelocityDilatePass&)            = delete;

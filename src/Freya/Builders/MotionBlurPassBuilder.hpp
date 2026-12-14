@@ -17,7 +17,7 @@ namespace FREYA_NAMESPACE
             const skr::Arc<skr::ServiceProvider>& serviceProvider);
 
         /// Builds the pass for scene images of `extent`, one slot per frame.
-        skr::Arc<MotionBlurPass> Build(vk::Extent2D extent,
+        skr::Arc<MotionBlurPass> Build(vk::Extent2D  extent,
                                        std::uint32_t frameCount);
 
       private:

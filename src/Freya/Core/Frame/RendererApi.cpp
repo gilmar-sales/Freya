@@ -282,8 +282,10 @@ namespace FREYA_NAMESPACE
         mImpl->UploadBoneMatrices(bones);
     }
 
-    void Renderer::UploadBoneMatrices(
-        const std::uint32_t boneOffset, const std::span<const glm::mat4> bones)
+    // clang-format off
+    void Renderer::UploadBoneMatrices(const std::uint32_t boneOffset,
+                                      const std::span<const glm::mat4> bones)
+    // clang-format on
     {
         mImpl->UploadBoneMatrices(boneOffset, bones);
     }

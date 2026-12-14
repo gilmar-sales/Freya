@@ -17,16 +17,16 @@ namespace FREYA_NAMESPACE
     {
         void createDescriptorResources();
 
-        skr::Arc<Device> mDevice;
-        std::uint32_t    mFrameCount {};
-        std::uint32_t    mMaxLights {};
-        std::uint32_t    mLightCount {};
-        float            mIblIntensity               = 0.7f;
-        float            mExposure                   = 0.7f;
-        float            mAutoExposureCompensationEv = 0.0f;
-        FogSettings      mFog {};
+        skr::Arc<Device>      mDevice;
+        std::uint32_t         mFrameCount {};
+        std::uint32_t         mMaxLights {};
+        std::uint32_t         mLightCount {};
+        float                 mIblIntensity               = 0.7f;
+        float                 mExposure                   = 0.7f;
+        float                 mAutoExposureCompensationEv = 0.0f;
+        FogSettings           mFog {};
         VolumetricFogSettings mVolumetric {};
-        RenderFlags      mRenderFlags = RenderFlags::Shadows;
+        RenderFlags           mRenderFlags = RenderFlags::Shadows;
         /// Indexed by LightType (Point/Directional/Spot/Area).
         LightFlags mTypeFlags[4] = { LightFlags::Enabled, LightFlags::Enabled,
                                      LightFlags::Enabled, LightFlags::Enabled };

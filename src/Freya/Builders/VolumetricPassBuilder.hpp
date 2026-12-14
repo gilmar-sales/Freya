@@ -20,7 +20,8 @@ namespace FREYA_NAMESPACE
          * @param lightingSetLayout Set layout of the deferred lighting set
          *        (set 0), which the compute pipeline binds as is.
          */
-        skr::Arc<VolumetricPass> Build(vk::DescriptorSetLayout lightingSetLayout);
+        skr::Arc<VolumetricPass> Build(
+            vk::DescriptorSetLayout lightingSetLayout);
 
       private:
         skr::Arc<Device>               mDevice;

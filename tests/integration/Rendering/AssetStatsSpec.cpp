@@ -106,11 +106,12 @@ namespace
                     materials->GetStats().live == matBase.live + 1;
                 materials->Destroy(material);
 
-                const auto built = fra::MaterialBuilder(materials)
-                                       .SetAlphaMode(fra::AlphaMode::Mask)
-                                       .SetAlphaCutoff(0.5f)
-                                       .SetDebugName("AssetStatsBuilder")
-                                       .Build();
+                const auto built =
+                    fra::MaterialBuilder(materials)
+                        .SetAlphaMode(fra::AlphaMode::Mask)
+                        .SetAlphaCutoff(0.5f)
+                        .SetDebugName("AssetStatsBuilder")
+                        .Build();
                 gResult.builderCounted =
                     materials->Contains(built) &&
                     materials->GetStats().live == matBase.live + 1;

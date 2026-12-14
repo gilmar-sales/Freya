@@ -21,8 +21,7 @@ namespace FREYA_NAMESPACE
 
         /// Builds one RG16F output per frame in flight at the render extent.
         [[nodiscard]] skr::Arc<VelocityDilatePass> Build(
-            Extent2D      renderExtent,
-            std::uint32_t frameCount);
+            Extent2D renderExtent, std::uint32_t frameCount);
 
       private:
         skr::Arc<Device>      mDevice;

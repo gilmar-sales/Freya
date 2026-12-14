@@ -41,9 +41,9 @@ TEST(VirtualShadowMap, PageLayoutConstants)
     static_assert(fra::kVsmLocalViewEntries == 1365u);
     static_assert((fra::kVsmLocalPagesPerAxis >> (fra::kVsmLocalMips - 1)) ==
                   1u);
-    static_assert(fra::kVsmMaxLevels ==
-                  fra::kVsmLevelCount +
-                      fra::kVsmMaxLocalViews * fra::kVsmLocalMips);
+    static_assert(
+        fra::kVsmMaxLevels ==
+        fra::kVsmLevelCount + fra::kVsmMaxLocalViews * fra::kVsmLocalMips);
     static_assert(fra::kVsmTotalEntries ==
                   fra::kVsmLevelCount * fra::kVsmPagesPerLevel +
                       fra::kVsmMaxLocalViews * fra::kVsmLocalViewEntries);

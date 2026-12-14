@@ -239,8 +239,8 @@ namespace FREYA_NAMESPACE
             std::optional<TextureHandle> occlusion;
 
             glm::vec4     albedoFactor { 1.f, 1.f, 1.f, 1.f };
-            float         roughnessFactor    = 1.f;
-            float         metalnessFactor    = 1.f;
+            float         roughnessFactor = 1.f;
+            float         metalnessFactor = 1.f;
             glm::vec3     emissiveFactor { 1.f, 1.f, 1.f };
             float         aoFactor           = 1.f;
             float         alphaCutoff        = 0.f;
@@ -253,9 +253,9 @@ namespace FREYA_NAMESPACE
             std::uint32_t techniqueId        = 0;
         };
 
-        skr::Arc<MaterialPool>       mPool; ///< Pool that receives the material
-        Data                         mData {};
-        std::string                  mDebugName;
+        skr::Arc<MaterialPool> mPool; ///< Pool that receives the material
+        Data                   mData {};
+        std::string            mDebugName;
         std::optional<MaterialHandle> mTarget; ///< Set by Edit()
     };
 

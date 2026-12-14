@@ -347,15 +347,16 @@ namespace FREYA_NAMESPACE
                                    vk::ColorComponentFlagBits::eG |
                                    vk::ColorComponentFlagBits::eB |
                                    vk::ColorComponentFlagBits::eA);
-        auto maskBlend = vk::PipelineColorBlendAttachmentState()
-                             .setBlendEnable(true)
-                             .setSrcColorBlendFactor(vk::BlendFactor::eOne)
-                             .setDstColorBlendFactor(vk::BlendFactor::eOne)
-                             .setColorBlendOp(vk::BlendOp::eMax)
-                             .setSrcAlphaBlendFactor(vk::BlendFactor::eOne)
-                             .setDstAlphaBlendFactor(vk::BlendFactor::eOne)
-                             .setAlphaBlendOp(vk::BlendOp::eMax)
-                             .setColorWriteMask(vk::ColorComponentFlagBits::eR);
+        auto maskBlend =
+            vk::PipelineColorBlendAttachmentState()
+                .setBlendEnable(true)
+                .setSrcColorBlendFactor(vk::BlendFactor::eOne)
+                .setDstColorBlendFactor(vk::BlendFactor::eOne)
+                .setColorBlendOp(vk::BlendOp::eMax)
+                .setSrcAlphaBlendFactor(vk::BlendFactor::eOne)
+                .setDstAlphaBlendFactor(vk::BlendFactor::eOne)
+                .setAlphaBlendOp(vk::BlendOp::eMax)
+                .setColorWriteMask(vk::ColorComponentFlagBits::eR);
         std::vector<vk::PipelineColorBlendAttachmentState> blendAttachments {
             blendAttachment
         };

@@ -352,8 +352,8 @@ namespace FREYA_NAMESPACE
         // The froxel inject and integrate compute passes read this set too
         // (set 0), so every binding must be visible to the compute stage.
         for (auto& binding : lightingBindings)
-            binding.setStageFlags(binding.stageFlags |
-                                  vk::ShaderStageFlagBits::eCompute);
+            binding.setStageFlags(
+                binding.stageFlags | vk::ShaderStageFlagBits::eCompute);
 
         auto lightingSetLayout = mDevice->Get().createDescriptorSetLayout(
             vk::DescriptorSetLayoutCreateInfo().setBindings(lightingBindings));

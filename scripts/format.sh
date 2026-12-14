@@ -10,7 +10,8 @@ mapfile -t FILES < <(
   git ls-files \
     | grep -E '\.(c|cc|cpp|cxx|h|hpp|hh|inc)$' \
     | grep -v -E '(^|/)Shaders/' \
-    | grep -v -E '(^|/)src/Freya/Vendor/'
+    | grep -v -E '(^|/)src/Freya/Vendor/' \
+    | grep -v -E '^vendor/'
 )
 
 if [[ "${#FILES[@]}" -eq 0 ]]; then

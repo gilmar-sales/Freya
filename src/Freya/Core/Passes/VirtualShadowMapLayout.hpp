@@ -19,9 +19,9 @@ namespace FREYA_NAMESPACE
     constexpr std::uint32_t kVsmRasterSize = 8192;
 
     // --- Directional light: camera-centered clipmap levels ---
-    constexpr std::uint32_t kVsmPagesPerAxis  = 64;
-    constexpr std::uint32_t kVsmPagesPerLevel = kVsmPagesPerAxis *
-                                                kVsmPagesPerAxis;
+    constexpr std::uint32_t kVsmPagesPerAxis = 64;
+    constexpr std::uint32_t kVsmPagesPerLevel =
+        kVsmPagesPerAxis * kVsmPagesPerAxis;
     constexpr std::uint32_t kVsmVirtualSize = kVsmPageSize * kVsmPagesPerAxis;
     constexpr std::uint32_t kVsmLevelCount  = 12;
     /// World width covered by clipmap level 0; level k covers 2^k times it.
@@ -93,10 +93,10 @@ namespace FREYA_NAMESPACE
         glm::mat4  invViewProj { 1.0f };
         glm::vec4  lightDir {};  ///< xyz light travel direction, w enabled
         glm::vec4  cameraPos {}; ///< xyz camera, w pixel size per meter
-        glm::uvec4 info {};    ///< frame, pages per row, sun id, reverseZ
-        glm::uvec4 extent {};  ///< render w/h, instance count, max draws
-        glm::vec4  bias {};    ///< normal, depth, slope bias; min vis
-        glm::uvec4 control {}; ///< reset, pool pages, tiles per row, filter
+        glm::uvec4 info {};      ///< frame, pages per row, sun id, reverseZ
+        glm::uvec4 extent {};    ///< render w/h, instance count, max draws
+        glm::vec4  bias {};      ///< normal, depth, slope bias; min vis
+        glm::uvec4 control {};   ///< reset, pool pages, tiles per row, filter
         /// x local-light texel scale vs. the sun's (2 = half resolution)
         glm::vec4 lod {};
     };

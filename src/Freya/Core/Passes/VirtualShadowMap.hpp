@@ -44,13 +44,12 @@ namespace FREYA_NAMESPACE
     class VirtualShadowMap
     {
       public:
-        VirtualShadowMap(
-            const skr::Arc<Device>&                      device,
-            const skr::Arc<FreyaOptions>&                options,
-            const skr::Arc<skr::ServiceProvider>&        serviceProvider,
-            const skr::Arc<BoneMatrixResources>&         boneResources,
-            const skr::Arc<MaterialDescriptorResources>& materials,
-            std::uint32_t                                physicalPages);
+        VirtualShadowMap(const skr::Arc<Device>&               device,
+                         const skr::Arc<FreyaOptions>&         options,
+                         const skr::Arc<skr::ServiceProvider>& serviceProvider,
+                         const skr::Arc<BoneMatrixResources>&  boneResources,
+                         const skr::Arc<MaterialDescriptorResources>& materials,
+                         std::uint32_t physicalPages);
 
         ~VirtualShadowMap();
 
@@ -91,10 +90,7 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] vk::DescriptorBufferInfo LightViewsInfo(
             std::uint32_t frameIndex) const;
         [[nodiscard]] vk::DescriptorBufferInfo PageTableInfo() const;
-        [[nodiscard]] vk::ImageView            PoolView() const
-        {
-            return mPoolView;
-        }
+        [[nodiscard]] vk::ImageView PoolView() const { return mPoolView; }
         /// Nearest sampler for gathering the pool (layout GENERAL).
         [[nodiscard]] vk::Sampler PoolSampler() const { return mSampler; }
 
@@ -167,8 +163,8 @@ namespace FREYA_NAMESPACE
         std::uint32_t mLastInstanceCount = ~0u;
         std::uint32_t mFrameCounter      = 0;
 
-        skr::Arc<Buffer> mUniforms;   ///< VsmUniformBuffer ring
-        skr::Arc<Buffer> mLevels;     ///< VsmLevelGpu ring
+        skr::Arc<Buffer> mUniforms;       ///< VsmUniformBuffer ring
+        skr::Arc<Buffer> mLevels;         ///< VsmLevelGpu ring
         skr::Arc<Buffer> mLightViewTable; ///< light id -> view ring
         skr::Arc<Buffer> mPageTable;
         skr::Arc<Buffer> mPageAbs;

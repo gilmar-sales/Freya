@@ -31,15 +31,18 @@ namespace FREYA_NAMESPACE
     class SharpenPass
     {
       public:
-        SharpenPass(const skr::Arc<Device>&       device,
-                    vk::PipelineLayout            pipelineLayout,
-                    vk::Pipeline                  pipeline,
-                    vk::DescriptorSetLayout       setLayout,
-                    vk::DescriptorPool            descriptorPool,
-                    std::vector<vk::DescriptorSet> sets,
-                    std::vector<skr::Arc<Image>>  inputs,
-                    std::vector<skr::Arc<Image>>  outputs,
-                    Extent2D                      extent);
+        SharpenPass(const skr::Arc<Device>& device,
+                    vk::PipelineLayout      pipelineLayout,
+                    vk::Pipeline            pipeline,
+                    vk::DescriptorSetLayout setLayout,
+                    vk::DescriptorPool      descriptorPool,
+                    std::vector<vk::DescriptorSet>
+                        sets,
+                    std::vector<skr::Arc<Image>>
+                        inputs,
+                    std::vector<skr::Arc<Image>>
+                             outputs,
+                    Extent2D extent);
         ~SharpenPass();
 
         SharpenPass(const SharpenPass&)            = delete;

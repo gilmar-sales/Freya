@@ -749,8 +749,10 @@ namespace FREYA_NAMESPACE
             compute(i);
     }
 
-    glm::mat4 SubmeshModelTransform(
-        const ModelSubmesh& submesh, std::span<const glm::mat4> joints)
+    // clang-format off
+    glm::mat4 SubmeshModelTransform(const ModelSubmesh&        submesh,
+                                    std::span<const glm::mat4> joints)
+    // clang-format on
     {
         const auto joint = submesh.attachJoint;
         if (joint >= 0 && static_cast<std::size_t>(joint) < joints.size())

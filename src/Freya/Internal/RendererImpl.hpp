@@ -145,13 +145,17 @@ namespace FREYA_NAMESPACE
         void CommitSceneFrame();
 
         void UploadBoneMatrices(std::span<const glm::mat4> bones);
-        void UploadBoneMatrices(
-            std::uint32_t boneOffset, std::span<const glm::mat4> bones);
+        // clang-format off
+        void UploadBoneMatrices(std::uint32_t              boneOffset,
+                                std::span<const glm::mat4> bones);
+        // clang-format on
         void BeginBoneMatrixUploads();
         void ReserveBoneMatrixUploads(std::uint32_t uploadCount,
                                       std::uint32_t totalMatrices);
-        void UploadBoneMatrixUploads(
-            std::uint32_t boneOffset, std::span<const glm::mat4> bones);
+        // clang-format off
+        void UploadBoneMatrixUploads(std::uint32_t              boneOffset,
+                                     std::span<const glm::mat4> bones);
+        // clang-format on
         void EndBoneMatrixUploads();
 
         void ExecuteDrawCommands(
@@ -250,10 +254,12 @@ namespace FREYA_NAMESPACE
         void UploadGpuAnimBoneMask(std::span<const float> weights);
         void UploadGpuAnimRestJoints(std::span<const GpuFloatJoint> joints);
         void UploadGpuAnimRestJoints(std::span<const GpuQuantJoint> joints);
-        void UploadGpuAnimRestJoints(
-            std::uint32_t skeletonSlot, std::span<const GpuFloatJoint> joints);
-        void UploadGpuAnimRestJoints(
-            std::uint32_t skeletonSlot, std::span<const GpuQuantJoint> joints);
+        // clang-format off
+        void UploadGpuAnimRestJoints(std::uint32_t skeletonSlot,
+                                     std::span<const GpuFloatJoint> joints);
+        void UploadGpuAnimRestJoints(std::uint32_t skeletonSlot,
+                                     std::span<const GpuQuantJoint> joints);
+        // clang-format on
         void SetGpuAnimRigIndices(std::uint32_t lookJoint, std::uint32_t ikRoot,
                                   std::uint32_t ikMid, std::uint32_t ikTip,
                                   std::uint32_t rootJoint,

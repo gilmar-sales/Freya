@@ -322,16 +322,17 @@ namespace FREYA_NAMESPACE
             mBoundVolumetricSamplers[frameIndex] == sampler)
             return;
 
-        const auto info = vk::DescriptorImageInfo {}
-                              .setSampler(sampler)
-                              .setImageView(view)
-                              .setImageLayout(vk::ImageLayout::eGeneral);
-        const auto write = vk::WriteDescriptorSet {}
-                               .setDstSet(mLightingSets[frameIndex])
-                               .setDstBinding(28)
-                               .setDescriptorType(
-                                   vk::DescriptorType::eCombinedImageSampler)
-                               .setImageInfo(info);
+        const auto info =
+            vk::DescriptorImageInfo {}
+                .setSampler(sampler)
+                .setImageView(view)
+                .setImageLayout(vk::ImageLayout::eGeneral);
+        const auto write =
+            vk::WriteDescriptorSet {}
+                .setDstSet(mLightingSets[frameIndex])
+                .setDstBinding(28)
+                .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
+                .setImageInfo(info);
         mDevice->Get().updateDescriptorSets(write, nullptr);
         mBoundVolumetricViews[frameIndex]    = view;
         mBoundVolumetricSamplers[frameIndex] = sampler;

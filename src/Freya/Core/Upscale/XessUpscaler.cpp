@@ -104,10 +104,9 @@ namespace FREYA_NAMESPACE
         xess_2d_t optimalInput {};
         xess_2d_t minInput {};
         xess_2d_t maxInput {};
-        if (api->optimalInputResolution(mContext, &output,
-                                        ToXessQuality(mQuality), &optimalInput,
-                                        &minInput, &maxInput) !=
-                XESS_RESULT_SUCCESS ||
+        if (api->optimalInputResolution(
+                mContext, &output, ToXessQuality(mQuality), &optimalInput,
+                &minInput, &maxInput) != XESS_RESULT_SUCCESS ||
             optimalInput.x != renderExtent.width ||
             optimalInput.y != renderExtent.height)
         {
@@ -156,10 +155,10 @@ namespace FREYA_NAMESPACE
             !context)
             return outputExtent;
 
-        xess_2d_t output { outputExtent.width, outputExtent.height };
-        xess_2d_t optimal {};
-        xess_2d_t minimal {};
-        xess_2d_t maximal {};
+        xess_2d_t  output { outputExtent.width, outputExtent.height };
+        xess_2d_t  optimal {};
+        xess_2d_t  minimal {};
+        xess_2d_t  maximal {};
         const auto result = api->optimalInputResolution(
             context, &output, ToXessQuality(quality), &optimal, &minimal,
             &maximal);
@@ -241,14 +240,14 @@ namespace FREYA_NAMESPACE
             inputs.depth, VK_IMAGE_ASPECT_DEPTH_BIT, inputs.renderExtent);
         params.outputTexture =
             ViewInfo(output, VK_IMAGE_ASPECT_COLOR_BIT, inputs.outputExtent);
-        params.exposureScaleTexture.image           = nullptr;
-        params.exposureScaleTexture.imageView       = nullptr;
+        params.exposureScaleTexture.image     = nullptr;
+        params.exposureScaleTexture.imageView = nullptr;
         // 1.0 where the pixel has no valid motion vector (translucents,
         // billboards): XeSS then ignores its history there.
         if (inputs.reactiveMask)
-            params.responsivePixelMaskTexture = ViewInfo(
-                inputs.reactiveMask, VK_IMAGE_ASPECT_COLOR_BIT,
-                inputs.renderExtent);
+            params.responsivePixelMaskTexture =
+                ViewInfo(inputs.reactiveMask, VK_IMAGE_ASPECT_COLOR_BIT,
+                         inputs.renderExtent);
         else
         {
             params.responsivePixelMaskTexture.image     = nullptr;

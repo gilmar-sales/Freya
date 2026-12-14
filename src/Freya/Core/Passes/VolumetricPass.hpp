@@ -77,13 +77,14 @@ namespace FREYA_NAMESPACE
                      const VolumetricParams&      params);
 
         /// The frame's volume, sampled by the lighting pass (binding 28).
-        [[nodiscard]] vk::ImageView GetOutputView(std::uint32_t frameIndex) const;
+        [[nodiscard]] vk::ImageView GetOutputView(
+            std::uint32_t frameIndex) const;
         /// The frame's volume image (GENERAL layout while the frame runs);
         /// null when the index is out of range. Used by GPU tests to read
         /// the froxels back.
         [[nodiscard]] skr::Arc<Image> GetOutputImage(
             std::uint32_t frameIndex) const;
-        [[nodiscard]] vk::Sampler   GetSampler() const { return mSampler; }
+        [[nodiscard]] vk::Sampler GetSampler() const { return mSampler; }
 
         /// Grid of the current volumes: x columns, y rows, z slices.
         [[nodiscard]] glm::uvec3 GetGridSize() const { return mSize; }
@@ -92,11 +93,11 @@ namespace FREYA_NAMESPACE
         void createVolumes(glm::uvec3 size);
         void destroyVolumes();
 
-        skr::Arc<Device>       mDevice;
-        VolumetricResources    mResources;
-        std::uint32_t          mFrameCount = 0;
-        vk::Sampler            mSampler {};
-        glm::uvec3             mSize {};
+        skr::Arc<Device>             mDevice;
+        VolumetricResources          mResources;
+        std::uint32_t                mFrameCount = 0;
+        vk::Sampler                  mSampler {};
+        glm::uvec3                   mSize {};
         std::vector<skr::Arc<Image>> mVolumes;
         /// False until the frame's volume has been moved to GENERAL.
         std::vector<bool> mInitialized;

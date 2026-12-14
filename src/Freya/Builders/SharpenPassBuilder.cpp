@@ -10,11 +10,12 @@
 
 namespace FREYA_NAMESPACE
 {
-    SharpenPassBuilder::SharpenPassBuilder(const skr::Arc<Device>& device,
-                                           const std::string&      shaderRoot,
-                                           skr::ServiceProvider& serviceProvider) :
-        mDevice(device),
-        mShaderRoot(shaderRoot), mServiceProvider(serviceProvider)
+    SharpenPassBuilder::SharpenPassBuilder(
+        const skr::Arc<Device>& device,
+        const std::string&      shaderRoot,
+        skr::ServiceProvider&   serviceProvider) :
+        mDevice(device), mShaderRoot(shaderRoot),
+        mServiceProvider(serviceProvider)
     {
     }
 
@@ -56,26 +57,27 @@ namespace FREYA_NAMESPACE
         const auto setLayout = device.createDescriptorSetLayout(
             vk::DescriptorSetLayoutCreateInfo().setBindings(bindings));
 
-        const auto pushRange = vk::PushConstantRange()
-                                   .setStageFlags(
-                                       vk::ShaderStageFlagBits::eCompute)
-                                   .setOffset(0)
-                                   .setSize(sizeof(SharpenPushConstants));
+        const auto pushRange =
+            vk::PushConstantRange()
+                .setStageFlags(vk::ShaderStageFlagBits::eCompute)
+                .setOffset(0)
+                .setSize(sizeof(SharpenPushConstants));
         const auto pipelineLayout = device.createPipelineLayout(
             vk::PipelineLayoutCreateInfo()
                 .setSetLayouts(setLayout)
                 .setPushConstantRanges(pushRange));
 
-        const auto stage = vk::PipelineShaderStageCreateInfo()
-                               .setStage(vk::ShaderStageFlagBits::eCompute)
-                               .setModule(shader->Get())
-                               .setPName("main");
+        const auto stage =
+            vk::PipelineShaderStageCreateInfo()
+                .setStage(vk::ShaderStageFlagBits::eCompute)
+                .setModule(shader->Get())
+                .setPName("main");
         const auto pipeline =
             device
-                .createComputePipeline(mDevice->GetPipelineCache(),
-                                       vk::ComputePipelineCreateInfo()
-                                           .setStage(stage)
-                                           .setLayout(pipelineLayout))
+                .createComputePipeline(
+                    mDevice->GetPipelineCache(),
+                    vk::ComputePipelineCreateInfo().setStage(stage).setLayout(
+                        pipelineLayout))
                 .value;
 
         const auto poolSizes = std::array {
@@ -121,9 +123,9 @@ namespace FREYA_NAMESPACE
             device.updateDescriptorSets(writes, {});
         }
 
-        return skr::MakeArc<SharpenPass>(mDevice, pipelineLayout, pipeline,
-                                         setLayout, pool, std::move(sets),
-                                         inputs, std::move(outputs), extent);
+        return skr::MakeArc<SharpenPass>(
+            mDevice, pipelineLayout, pipeline, setLayout, pool, std::move(sets),
+            inputs, std::move(outputs), extent);
     }
 
 } // namespace FREYA_NAMESPACE

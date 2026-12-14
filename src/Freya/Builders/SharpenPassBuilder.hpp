@@ -33,8 +33,8 @@ namespace FREYA_NAMESPACE
             std::uint32_t                       frameCount);
 
       private:
-        skr::Arc<Device>     mDevice;
-        std::string          mShaderRoot;
+        skr::Arc<Device>      mDevice;
+        std::string           mShaderRoot;
         skr::ServiceProvider& mServiceProvider;
     };
 

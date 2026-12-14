@@ -23,10 +23,8 @@ namespace FREYA_NAMESPACE
      * Slice i covers depths [DepthAtSlice(i), DepthAtSlice(i + 1)). The
      * result is clamped to [0, slices].
      */
-    [[nodiscard]] inline float VolumetricSliceFromDepth(float depth,
-                                                        float nearZ,
-                                                        float farZ,
-                                                        std::uint32_t slices)
+    [[nodiscard]] inline float VolumetricSliceFromDepth(
+        float depth, float nearZ, float farZ, std::uint32_t slices)
     {
         const float d = std::clamp(depth, nearZ, farZ);
         return static_cast<float>(slices) * std::log(d / nearZ) /
@@ -34,13 +32,11 @@ namespace FREYA_NAMESPACE
     }
 
     /// View depth at a (continuous) slice boundary.
-    [[nodiscard]] inline float VolumetricDepthAtSlice(float slice,
-                                                      float nearZ,
-                                                      float farZ,
-                                                      std::uint32_t slices)
+    [[nodiscard]] inline float VolumetricDepthAtSlice(
+        float slice, float nearZ, float farZ, std::uint32_t slices)
     {
-        return nearZ * std::pow(farZ / nearZ,
-                                slice / static_cast<float>(slices));
+        return nearZ *
+               std::pow(farZ / nearZ, slice / static_cast<float>(slices));
     }
 
     /**

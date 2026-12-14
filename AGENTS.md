@@ -148,8 +148,8 @@
 - Style is enforced by `.clang-format` at the repo root.
 - Format all tracked C/C++ files: `bash scripts/format.sh` (PowerShell: `scripts/format.ps1`).
 - Check without modifying: `bash scripts/format.sh --check`.
-- `Shaders/` and `src/Freya/Vendor/` are excluded (`scripts/format.sh:12-13`, mirrored
-  in `format.ps1`). `.clang-ignore` exists but the scripts do not read it.
+- `Shaders/`, `src/Freya/Vendor/` and the top-level `vendor/` are excluded
+  (`scripts/format.sh:12-14`, mirrored in `format.ps1`). `.clang-ignore` exists but the scripts do not read it.
 - No format-check CI workflow exists. The optional local hook is
   `pip install pre-commit && pre-commit install`, which runs
   `bash scripts/format.sh --check` on staged files (`.pre-commit-config.yaml`).

@@ -21,8 +21,9 @@ namespace FREYA_NAMESPACE
     class ShadowPass
     {
       public:
-        ShadowPass(const skr::Arc<FreyaOptions>&     freyaOptions,
-                   skr::Arc<VirtualShadowMap> virtualShadowMap);
+        ShadowPass(const skr::Arc<FreyaOptions>& freyaOptions,
+                   skr::Arc<VirtualShadowMap>
+                       virtualShadowMap);
 
         ShadowPass(const ShadowPass&)            = delete;
         ShadowPass& operator=(const ShadowPass&) = delete;
@@ -33,8 +34,8 @@ namespace FREYA_NAMESPACE
         /// Picks this frame's shadowed lights.
         void Update(const LightService& lights, const glm::vec3& cameraPos);
 
-        [[nodiscard]] const skr::Arc<VirtualShadowMap>&
-        GetVirtualShadowMap() const
+        [[nodiscard]] const skr::Arc<VirtualShadowMap>& GetVirtualShadowMap()
+            const
         {
             return mVsm;
         }

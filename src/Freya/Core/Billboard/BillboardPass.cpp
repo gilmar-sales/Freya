@@ -165,9 +165,9 @@ namespace FREYA_NAMESPACE
         {
             if (!colors[i] || !masks[i])
                 continue;
-            mHdrColorViews[i] = colors[i]->GetImageView();
-            auto views        = std::array { mHdrColorViews[i], mHdrDepthView,
-                                      masks[i]->GetImageView() };
+            mHdrColorViews[i]   = colors[i]->GetImageView();
+            auto views          = std::array { mHdrColorViews[i], mHdrDepthView,
+                                               masks[i]->GetImageView() };
             mHdrFramebuffers[i] = mDevice->Get().createFramebuffer(
                 vk::FramebufferCreateInfo()
                     .setRenderPass(mHdrRenderPass)

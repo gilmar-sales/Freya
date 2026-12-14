@@ -23,18 +23,17 @@ TEST(VolumetricMathSpec, FirstAndLastBoundariesAreNearAndFar)
 {
     EXPECT_NEAR(VolumetricDepthAtSlice(0.0f, kVolumetricNear, kFar, kSlices),
                 kVolumetricNear, 1e-5f);
-    EXPECT_NEAR(
-        VolumetricDepthAtSlice(static_cast<float>(kSlices), kVolumetricNear,
-                               kFar, kSlices),
-        kFar, 1e-3f);
+    EXPECT_NEAR(VolumetricDepthAtSlice(static_cast<float>(kSlices),
+                                       kVolumetricNear, kFar, kSlices),
+                kFar, 1e-3f);
 }
 
 TEST(VolumetricMathSpec, SliceAndDepthAreInverses)
 {
     for (float depth = 1.0f; depth < kFar; depth *= 1.37f)
     {
-        const float slice = VolumetricSliceFromDepth(depth, kVolumetricNear,
-                                                     kFar, kSlices);
+        const float slice =
+            VolumetricSliceFromDepth(depth, kVolumetricNear, kFar, kSlices);
         const float back =
             VolumetricDepthAtSlice(slice, kVolumetricNear, kFar, kSlices);
         EXPECT_NEAR(back, depth, 1e-3f * depth) << "depth=" << depth;
@@ -45,13 +44,12 @@ TEST(VolumetricMathSpec, SpacingIsExponential)
 {
     // Equal slice counts give equal ratios: the ratio of consecutive
     // boundaries is constant.
-    const float r0 = VolumetricDepthAtSlice(1.0f, kVolumetricNear, kFar,
-                                            kSlices) /
-                     kVolumetricNear;
-    const float r1 = VolumetricDepthAtSlice(11.0f, kVolumetricNear, kFar,
-                                            kSlices) /
-                     VolumetricDepthAtSlice(10.0f, kVolumetricNear, kFar,
-                                            kSlices);
+    const float r0 =
+        VolumetricDepthAtSlice(1.0f, kVolumetricNear, kFar, kSlices) /
+        kVolumetricNear;
+    const float r1 =
+        VolumetricDepthAtSlice(11.0f, kVolumetricNear, kFar, kSlices) /
+        VolumetricDepthAtSlice(10.0f, kVolumetricNear, kFar, kSlices);
     EXPECT_NEAR(r0, r1, 1e-4f);
     EXPECT_NEAR(r0, std::pow(kFar / kVolumetricNear, 1.0f / kSlices), 1e-4f);
 }
@@ -67,13 +65,12 @@ TEST(VolumetricMathSpec, DepthsOutsideTheRangeClampToTheEnds)
 
 TEST(VolumetricMathSpec, TexcoordRunsZeroToOne)
 {
+    EXPECT_NEAR(VolumetricTexcoordFromDepth(
+                    kVolumetricNear, kVolumetricNear, kFar, kSlices),
+                0.0f, 1e-6f);
     EXPECT_NEAR(
-        VolumetricTexcoordFromDepth(kVolumetricNear, kVolumetricNear, kFar,
-                                    kSlices),
-        0.0f, 1e-6f);
-    EXPECT_NEAR(
-        VolumetricTexcoordFromDepth(kFar, kVolumetricNear, kFar, kSlices),
-        1.0f, 1e-6f);
+        VolumetricTexcoordFromDepth(kFar, kVolumetricNear, kFar, kSlices), 1.0f,
+        1e-6f);
     const float mid = VolumetricTexcoordFromDepth(
         std::sqrt(kVolumetricNear * kFar), kVolumetricNear, kFar, kSlices);
     EXPECT_NEAR(mid, 0.5f, 1e-4f);

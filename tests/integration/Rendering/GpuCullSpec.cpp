@@ -105,7 +105,8 @@ namespace
     }
 
     bool ReplayOnDevice(
-        fra::MeshPool& meshPool, const skr::Arc<fra::MaterialPool>& materialPool,
+        fra::MeshPool&                     meshPool,
+        const skr::Arc<fra::MaterialPool>& materialPool,
         fra::IndirectDrawSystem& indirect, fra::CommandPool& commandPool,
         fra::Device& device, const fra::CullFrameSnapshot& snap,
         std::uint32_t&                  outDrawCount,
@@ -114,11 +115,12 @@ namespace
         outDrawCount = 0;
         outSurvivors.clear();
 
-        const auto materialId = fra::MaterialBuilder(materialPool)
-                                    .SetAlbedoFactor({ 1.f, 1.f, 1.f, 1.f })
-                                    .SetRoughnessFactor(1.f)
-                                    .SetMetalnessFactor(0.f)
-                                    .Build();
+        const auto materialId =
+            fra::MaterialBuilder(materialPool)
+                .SetAlbedoFactor({ 1.f, 1.f, 1.f, 1.f })
+                .SetRoughnessFactor(1.f)
+                .SetMetalnessFactor(0.f)
+                .Build();
 
         std::vector<fra::MeshHandle> meshRemap(snap.meshes.size());
         for (std::size_t i = 0; i < snap.meshes.size(); ++i)

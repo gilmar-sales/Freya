@@ -6,6 +6,7 @@ $files = git ls-files |
   Select-String -Pattern '\.(c|cc|cpp|cxx|h|hpp|hh|inc)$' |
   Select-String -NotMatch -Pattern '(^|[\/])Shaders[\/]' |
   Select-String -NotMatch -Pattern '(^|[\/])src[\/]Freya[\/]Vendor[\/]' |
+  Select-String -NotMatch -Pattern '^vendor[\/]' |
   ForEach-Object { $_.ToString().Trim() }
 
 if ($files.Count -eq 0) {

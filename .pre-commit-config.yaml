@@ -11,6 +11,7 @@ repos:
           (?x)^(
               Shaders/.* |
               src/Freya/Vendor/.* |
+              vendor/.* |
               build/.* |
               cmake-build-.*/.* |
               \.cache/.*

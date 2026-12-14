@@ -14,14 +14,13 @@ namespace FREYA_NAMESPACE
         const skr::Arc<Device>& device,
         const std::string&      shaderRoot,
         skr::ServiceProvider&   serviceProvider) :
-        mDevice(device),
-        mShaderRoot(shaderRoot), mServiceProvider(serviceProvider)
+        mDevice(device), mShaderRoot(shaderRoot),
+        mServiceProvider(serviceProvider)
     {
     }
 
     skr::Arc<VelocityDilatePass> VelocityDilatePassBuilder::Build(
-        const Extent2D      renderExtent,
-        const std::uint32_t frameCount)
+        const Extent2D renderExtent, const std::uint32_t frameCount)
     {
         const auto shader =
             mServiceProvider.GetService<ShaderModuleBuilder>()
@@ -81,16 +80,17 @@ namespace FREYA_NAMESPACE
                 .setSetLayouts(setLayout)
                 .setPushConstantRanges(pushRange));
 
-        const auto stage = vk::PipelineShaderStageCreateInfo()
-                               .setStage(vk::ShaderStageFlagBits::eCompute)
-                               .setModule(shader->Get())
-                               .setPName("main");
+        const auto stage =
+            vk::PipelineShaderStageCreateInfo()
+                .setStage(vk::ShaderStageFlagBits::eCompute)
+                .setModule(shader->Get())
+                .setPName("main");
         const auto pipeline =
             device
-                .createComputePipeline(mDevice->GetPipelineCache(),
-                                       vk::ComputePipelineCreateInfo()
-                                           .setStage(stage)
-                                           .setLayout(pipelineLayout))
+                .createComputePipeline(
+                    mDevice->GetPipelineCache(),
+                    vk::ComputePipelineCreateInfo().setStage(stage).setLayout(
+                        pipelineLayout))
                 .value;
 
         // Four sampled images and one storage image per frame.
@@ -113,8 +113,8 @@ namespace FREYA_NAMESPACE
                 .setSetLayouts(layouts));
 
         return skr::MakeArc<VelocityDilatePass>(
-            mDevice, pipelineLayout, pipeline, setLayout, pool,
-            std::move(sets), std::move(outputs), renderExtent);
+            mDevice, pipelineLayout, pipeline, setLayout, pool, std::move(sets),
+            std::move(outputs), renderExtent);
     }
 
 } // namespace FREYA_NAMESPACE

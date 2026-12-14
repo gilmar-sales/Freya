@@ -130,7 +130,7 @@ namespace FREYA_NAMESPACE
 
         /// Sharpening of the upscaler output, 0 (off) to 1. Takes effect on
         /// the next frame without rebuilding the scene resources.
-        void                 SetSharpness(float sharpness);
+        void                SetSharpness(float sharpness);
         [[nodiscard]] float GetSharpness() const;
 
         [[nodiscard]] WindowFlags GetVSyncFlags() const;
@@ -142,8 +142,10 @@ namespace FREYA_NAMESPACE
         void                SetDrawDistance(float drawDistance);
 
         void UploadBoneMatrices(std::span<const glm::mat4> bones);
-        void UploadBoneMatrices(
-            std::uint32_t boneOffset, std::span<const glm::mat4> bones);
+        // clang-format off
+        void UploadBoneMatrices(std::uint32_t              boneOffset,
+                                std::span<const glm::mat4> bones);
+        // clang-format on
 
         /**
          * @brief Per-frame cumulative bone uploads (thread-safe Upload).
@@ -158,8 +160,10 @@ namespace FREYA_NAMESPACE
         void BeginBoneMatrixUploads();
         void ReserveBoneMatrixUploads(std::uint32_t uploadCount,
                                       std::uint32_t totalMatrices);
-        void UploadBoneMatrixUploads(
-            std::uint32_t boneOffset, std::span<const glm::mat4> bones);
+        // clang-format off
+        void UploadBoneMatrixUploads(std::uint32_t              boneOffset,
+                                     std::span<const glm::mat4> bones);
+        // clang-format on
         void EndBoneMatrixUploads();
 
         void RequestPick(std::uint32_t x, std::uint32_t y);

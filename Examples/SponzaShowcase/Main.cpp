@@ -1,10 +1,10 @@
 #include <Freya/Freya.hpp>
 
 #include <FreyaExamples/AutoExposure.hpp>
-#include <FreyaExamples/Fog.hpp>
 #include <FreyaExamples/DebugOverlay.hpp>
 #include <FreyaExamples/ExampleLogging.hpp>
 #include <FreyaExamples/FlyCam.hpp>
+#include <FreyaExamples/Fog.hpp>
 #include <FreyaExamples/GpuTimingCapture.hpp>
 
 #include <filesystem>

@@ -22,10 +22,11 @@ namespace FREYA_NAMESPACE
         const auto frameCount = mFreyaOptions->frameCount;
         auto&      vkDevice   = mDevice->Get();
 
-        const auto& root   = mFreyaOptions->shaderRoot;
-        auto        shader = mServiceProvider->GetService<ShaderModuleBuilder>()
-                              ->SetFilePath(root + "/Volumetric/vol_scatter.comp.spv")
-                              .Build();
+        const auto& root = mFreyaOptions->shaderRoot;
+        auto        shader =
+            mServiceProvider->GetService<ShaderModuleBuilder>()
+                ->SetFilePath(root + "/Volumetric/vol_scatter.comp.spv")
+                .Build();
 
         // Set 1: this frame's output volume (write-only storage image).
         auto volumeBindings = std::array {
@@ -60,8 +61,9 @@ namespace FREYA_NAMESPACE
                         .setOffset(0)
                         .setSize(64);
 
-        const auto setLayouts = std::array { lightingSetLayout, volumeSetLayout };
-        auto       pipelineLayout = vkDevice.createPipelineLayout(
+        const auto setLayouts =
+            std::array { lightingSetLayout, volumeSetLayout };
+        auto pipelineLayout = vkDevice.createPipelineLayout(
             vk::PipelineLayoutCreateInfo()
                 .setSetLayouts(setLayouts)
                 .setPushConstantRanges(push));
@@ -72,10 +74,10 @@ namespace FREYA_NAMESPACE
                          .setPName("main");
         auto pipeline =
             vkDevice
-                .createComputePipeline(mDevice->GetPipelineCache(),
-                                       vk::ComputePipelineCreateInfo()
-                                           .setStage(stage)
-                                           .setLayout(pipelineLayout))
+                .createComputePipeline(
+                    mDevice->GetPipelineCache(),
+                    vk::ComputePipelineCreateInfo().setStage(stage).setLayout(
+                        pipelineLayout))
                 .value;
 
         vkDevice.destroyShaderModule(shader->Get());
@@ -99,7 +101,8 @@ namespace FREYA_NAMESPACE
         resources.volumeSets      = std::move(volumeSets);
         resources.sampler         = sampler;
 
-        return skr::MakeArc<VolumetricPass>(mDevice, std::move(resources),
+        return skr::MakeArc<VolumetricPass>(mDevice,
+                                            std::move(resources),
                                             frameCount);
     }
 } // namespace FREYA_NAMESPACE

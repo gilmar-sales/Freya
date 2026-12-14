@@ -822,12 +822,12 @@ namespace FREYA_NAMESPACE
         {
             const auto&                 h = pack.headers[i];
             ClipResidencyTable::Request request {};
-            request.key               = GpuClipKey(std::to_string(i));
-            request.frameCount        = h.frameCount;
-            request.jointCount        = h.jointCount;
+            request.key        = GpuClipKey(std::to_string(i));
+            request.frameCount = h.frameCount;
+            request.jointCount = h.jointCount;
             request.sourceSampleCount =
                 static_cast<std::uint64_t>(h.frameCount) * h.jointCount;
-            std::uint32_t count       = 0;
+            std::uint32_t count = 0;
             switch (ClipResidencyTable::ValidateShape(
                 request, mSampleCapacity, count))
             {
@@ -852,12 +852,12 @@ namespace FREYA_NAMESPACE
         {
             const auto&                 h = pack.headers[i];
             ClipResidencyTable::Request request {};
-            request.key               = GpuClipKey(std::to_string(i));
-            request.frameCount        = h.frameCount;
-            request.jointCount        = h.jointCount;
+            request.key        = GpuClipKey(std::to_string(i));
+            request.frameCount = h.frameCount;
+            request.jointCount = h.jointCount;
             request.sourceSampleCount =
                 static_cast<std::uint64_t>(h.frameCount) * h.jointCount;
-            const auto placement      = mClips.Place(i, request);
+            const auto placement = mClips.Place(i, request);
             if (!placement.IsOk())
             {
                 ++mCounters.batchRejected;

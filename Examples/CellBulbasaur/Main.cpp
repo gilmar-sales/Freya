@@ -1,12 +1,12 @@
 #include <Freya/Advanced.hpp>
 
-#include <FreyaExamples/AutoExposure.hpp>
-#include <FreyaExamples/Fog.hpp>
 #include <FreyaExamples/AnimClipUtil.hpp>
+#include <FreyaExamples/AutoExposure.hpp>
 #include <FreyaExamples/CullAabbDebugDraw.hpp>
 #include <FreyaExamples/DebugOverlay.hpp>
 #include <FreyaExamples/ExampleLogging.hpp>
 #include <FreyaExamples/FlyCam.hpp>
+#include <FreyaExamples/Fog.hpp>
 #include <FreyaExamples/GroundMesh.hpp>
 #include <FreyaExamples/ShaderHotReload.hpp>
 
@@ -134,110 +134,109 @@ class MainApp final : public fra::AbstractApplication
         mCam.blockMouse = [this] { return mOverlay.WantsCaptureMouse(); };
         mCam.BindInput(*mEventManager);
 
-        mEventManager->Subscribe<fra::KeyReleasedEvent>(
-            [this](const fra::KeyReleasedEvent& event) {
-                if (event.key == fra::KeyCode::F3)
-                {
-                    const bool enabled = !mOverlay.ShowCullAabbs();
-                    mOverlay.SetShowCullAabbs(enabled);
-                    if (enabled)
-                        mRenderer->SetDebugDrawEnabled(true);
-                    std::cout
-                        << "Cull AABB debug draw: " << (enabled ? "on" : "off")
-                        << " (magenta = eye submeshes; also toggleable "
-                           "in the overlay: Freya Debug > GPU Cull)\n";
-                    return;
-                }
-                if (event.key == fra::KeyCode::F4)
-                {
-                    ToggleEffect(mCellEffect, "Cell");
-                    updateTitle();
-                    return;
-                }
-                if (event.key == fra::KeyCode::F5)
-                {
-                    ToggleEffect(mOutlineEffect, "Outline");
-                    updateTitle();
-                    return;
-                }
-                if (event.key == fra::KeyCode::F6)
-                {
-                    ToggleEffect(mGradeEffect, "ColorGrade");
-                    updateTitle();
-                    return;
-                }
-                if (event.key == fra::KeyCode::F7)
-                {
-                    ToggleEffect(mUnderwaterEffect, "Underwater");
-                    updateTitle();
-                    return;
-                }
-                if (event.key == fra::KeyCode::F8)
-                {
-                    ToggleEffect(mHeatEffect, "HeatHaze");
-                    updateTitle();
-                    return;
-                }
-                if (event.key == fra::KeyCode::F9)
-                {
-                    ToggleEffect(mGlowEffect, "ItemGlow");
-                    updateTitle();
-                    return;
-                }
-                if (event.key == fra::KeyCode::F12)
-                {
-                    ToggleEffect(mMuGlowEffect, "MuGlow");
-                    updateTitle();
-                    return;
-                }
-                if (event.key == fra::KeyCode::LeftBracket ||
-                    event.key == fra::KeyCode::Minus)
-                {
-                    mMuGlowLevel = std::max(0, mMuGlowLevel - 1);
-                    applyMuGlowLevel();
-                    return;
-                }
-                if (event.key == fra::KeyCode::RightBracket ||
-                    event.key == fra::KeyCode::Equals)
-                {
-                    mMuGlowLevel = std::min(13, mMuGlowLevel + 1);
-                    applyMuGlowLevel();
-                    return;
-                }
-                if (event.key == fra::KeyCode::F10)
-                {
-                    mGroundTriplanar = !mGroundTriplanar;
-                    fra::MaterialBuilder::Edit(mMaterialPool, mGroundMaterial)
-                        .SetTechniqueId(
-                            mGroundTriplanar
-                                ? mTriplanarTechnique
-                                : fra::MaterialTechniqueRegistry::kDefaultTechnique)
-                        .Apply();
-                    std::cout << "Ground triplanar: "
-                              << (mGroundTriplanar ? "on" : "off") << '\n';
-                    updateTitle();
-                    return;
-                }
-                if (event.key == fra::KeyCode::F11)
-                {
-                    mEyesUnlit      = !mEyesUnlit;
-                    auto setEyeTech = [&](fra::MaterialHandle id,
-                                          std::uint32_t       cellOrDefault) {
+        mEventManager->Subscribe<
+            fra::KeyReleasedEvent>([this](const fra::KeyReleasedEvent& event) {
+            if (event.key == fra::KeyCode::F3)
+            {
+                const bool enabled = !mOverlay.ShowCullAabbs();
+                mOverlay.SetShowCullAabbs(enabled);
+                if (enabled)
+                    mRenderer->SetDebugDrawEnabled(true);
+                std::cout << "Cull AABB debug draw: "
+                          << (enabled ? "on" : "off")
+                          << " (magenta = eye submeshes; also toggleable "
+                             "in the overlay: Freya Debug > GPU Cull)\n";
+                return;
+            }
+            if (event.key == fra::KeyCode::F4)
+            {
+                ToggleEffect(mCellEffect, "Cell");
+                updateTitle();
+                return;
+            }
+            if (event.key == fra::KeyCode::F5)
+            {
+                ToggleEffect(mOutlineEffect, "Outline");
+                updateTitle();
+                return;
+            }
+            if (event.key == fra::KeyCode::F6)
+            {
+                ToggleEffect(mGradeEffect, "ColorGrade");
+                updateTitle();
+                return;
+            }
+            if (event.key == fra::KeyCode::F7)
+            {
+                ToggleEffect(mUnderwaterEffect, "Underwater");
+                updateTitle();
+                return;
+            }
+            if (event.key == fra::KeyCode::F8)
+            {
+                ToggleEffect(mHeatEffect, "HeatHaze");
+                updateTitle();
+                return;
+            }
+            if (event.key == fra::KeyCode::F9)
+            {
+                ToggleEffect(mGlowEffect, "ItemGlow");
+                updateTitle();
+                return;
+            }
+            if (event.key == fra::KeyCode::F12)
+            {
+                ToggleEffect(mMuGlowEffect, "MuGlow");
+                updateTitle();
+                return;
+            }
+            if (event.key == fra::KeyCode::LeftBracket ||
+                event.key == fra::KeyCode::Minus)
+            {
+                mMuGlowLevel = std::max(0, mMuGlowLevel - 1);
+                applyMuGlowLevel();
+                return;
+            }
+            if (event.key == fra::KeyCode::RightBracket ||
+                event.key == fra::KeyCode::Equals)
+            {
+                mMuGlowLevel = std::min(13, mMuGlowLevel + 1);
+                applyMuGlowLevel();
+                return;
+            }
+            if (event.key == fra::KeyCode::F10)
+            {
+                mGroundTriplanar = !mGroundTriplanar;
+                fra::MaterialBuilder::Edit(mMaterialPool, mGroundMaterial)
+                    .SetTechniqueId(
+                        mGroundTriplanar
+                            ? mTriplanarTechnique
+                            : fra::MaterialTechniqueRegistry::kDefaultTechnique)
+                    .Apply();
+                std::cout << "Ground triplanar: "
+                          << (mGroundTriplanar ? "on" : "off") << '\n';
+                updateTitle();
+                return;
+            }
+            if (event.key == fra::KeyCode::F11)
+            {
+                mEyesUnlit = !mEyesUnlit;
+                auto setEyeTech =
+                    [&](fra::MaterialHandle id, std::uint32_t cellOrDefault) {
                         fra::MaterialBuilder::Edit(mMaterialPool, id)
-                            .SetTechniqueId(mEyesUnlit ? mUnlitTechnique
-                                                       : cellOrDefault)
+                            .SetTechniqueId(
+                                mEyesUnlit ? mUnlitTechnique : cellOrDefault)
                             .Apply();
                     };
-                    setEyeTech(mEyeMaterial, mCellTechnique);
-                    setEyeTech(
-                        mPbrEyeMaterial,
-                        fra::MaterialTechniqueRegistry::kDefaultTechnique);
-                    std::cout << "Eyes unlit/emissive: "
-                              << (mEyesUnlit ? "on" : "off") << '\n';
-                    updateTitle();
-                    return;
-                }
-            });
+                setEyeTech(mEyeMaterial, mCellTechnique);
+                setEyeTech(mPbrEyeMaterial,
+                           fra::MaterialTechniqueRegistry::kDefaultTechnique);
+                std::cout << "Eyes unlit/emissive: "
+                          << (mEyesUnlit ? "on" : "off") << '\n';
+                updateTitle();
+                return;
+            }
+        });
 
         mRenderer->ClearProjections();
 
@@ -409,24 +408,25 @@ class MainApp final : public fra::AbstractApplication
 
         mGroundMesh = FreyaExamples::CreateGroundPlane(
             *mMeshPool, 8.0f, glm::vec3(0.72f, 0.78f, 0.55f));
-        mGroundMaterial = GetMainServiceProvider()
-                              ->GetService<fra::MaterialBuilder>()
-                              ->SetAlbedo(bodyAAlbedo)
-                              .SetAlbedoFactor({ 0.75f, 0.82f, 0.55f, 1.0f })
-                              .SetRoughnessFactor(0.95f)
-                              .SetMetalnessFactor(0.0f)
-                              .Build();
+        mGroundMaterial =
+            GetMainServiceProvider()
+                ->GetService<fra::MaterialBuilder>()
+                ->SetAlbedo(bodyAAlbedo)
+                .SetAlbedoFactor({ 0.75f, 0.82f, 0.55f, 1.0f })
+                .SetRoughnessFactor(0.95f)
+                .SetMetalnessFactor(0.0f)
+                .Build();
 
         auto makeBodyMats =
             [&](fra::MaterialHandle& eye, fra::MaterialHandle& bodyB,
                 fra::MaterialHandle& bodyA, std::uint32_t techniqueId) {
-                eye = GetMainServiceProvider()
-                          ->GetService<fra::MaterialBuilder>()
-                          ->SetAlbedo(eyeAlbedo)
-                          .SetRoughnessFactor(1.0f)
-                          .SetMetalnessFactor(0.0f)
-                          .SetTechniqueId(techniqueId)
-                          .Build();
+                eye   = GetMainServiceProvider()
+                            ->GetService<fra::MaterialBuilder>()
+                            ->SetAlbedo(eyeAlbedo)
+                            .SetRoughnessFactor(1.0f)
+                            .SetMetalnessFactor(0.0f)
+                            .SetTechniqueId(techniqueId)
+                            .Build();
                 bodyB = GetMainServiceProvider()
                             ->GetService<fra::MaterialBuilder>()
                             ->SetAlbedo(bodyBAlbedo)

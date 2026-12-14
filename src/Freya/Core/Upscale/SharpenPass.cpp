@@ -15,15 +15,19 @@ namespace FREYA_NAMESPACE
 
     } // namespace
 
-    SharpenPass::SharpenPass(const skr::Arc<Device>&        device,
-                             vk::PipelineLayout             pipelineLayout,
-                             vk::Pipeline                   pipeline,
-                             vk::DescriptorSetLayout        setLayout,
-                             vk::DescriptorPool             descriptorPool,
-                             std::vector<vk::DescriptorSet> sets,
-                             std::vector<skr::Arc<Image>>   inputs,
-                             std::vector<skr::Arc<Image>>   outputs,
-                             Extent2D                       extent) :
+    SharpenPass::SharpenPass(
+        const skr::Arc<Device>& device,
+        vk::PipelineLayout      pipelineLayout,
+        vk::Pipeline            pipeline,
+        vk::DescriptorSetLayout setLayout,
+        vk::DescriptorPool      descriptorPool,
+        std::vector<vk::DescriptorSet>
+            sets,
+        std::vector<skr::Arc<Image>>
+            inputs,
+        std::vector<skr::Arc<Image>>
+                 outputs,
+        Extent2D extent) :
         mDevice(device), mPipelineLayout(pipelineLayout), mPipeline(pipeline),
         mSetLayout(setLayout), mDescriptorPool(descriptorPool),
         mSets(std::move(sets)), mInputs(std::move(inputs)),
@@ -49,7 +53,7 @@ namespace FREYA_NAMESPACE
         return mOutputs[frame];
     }
 
-    void SharpenPass::Execute(vk::CommandBuffer commandBuffer,
+    void SharpenPass::Execute(vk::CommandBuffer   commandBuffer,
                               const std::uint32_t frameIndex,
                               const float         sharpness) const
     {
@@ -93,12 +97,12 @@ namespace FREYA_NAMESPACE
         };
 
         commandBuffer.bindPipeline(vk::PipelineBindPoint::eCompute, mPipeline);
-        commandBuffer.bindDescriptorSets(vk::PipelineBindPoint::eCompute,
-                                         mPipelineLayout, 0,
-                                         mSets[frameIndex], {});
-        commandBuffer.pushConstants(mPipelineLayout,
-                                    vk::ShaderStageFlagBits::eCompute, 0,
-                                    sizeof(push), &push);
+        commandBuffer.bindDescriptorSets(
+            vk::PipelineBindPoint::eCompute, mPipelineLayout, 0,
+            mSets[frameIndex], {});
+        commandBuffer.pushConstants(
+            mPipelineLayout, vk::ShaderStageFlagBits::eCompute, 0, sizeof(push),
+            &push);
         commandBuffer.dispatch((mExtent.width + kTileSize - 1) / kTileSize,
                                (mExtent.height + kTileSize - 1) / kTileSize,
                                1);

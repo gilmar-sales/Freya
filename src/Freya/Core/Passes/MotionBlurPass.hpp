@@ -49,24 +49,27 @@ namespace FREYA_NAMESPACE
             float jitterY;
         };
 
-        MotionBlurPass(const skr::Arc<Device>&        device,
-                       vk::Extent2D                   extent,
-                       vk::RenderPass                 renderPass,
-                       vk::PipelineLayout             pipelineLayout,
-                       vk::Pipeline                   pipeline,
-                       vk::DescriptorSetLayout        setLayout,
-                       vk::DescriptorPool             descriptorPool,
-                       std::vector<vk::DescriptorSet> sets,
-                       std::vector<skr::Arc<Image>>   copyImages,
-                       vk::Sampler                    linearSampler,
-                       vk::Sampler                    nearestSampler);
+        MotionBlurPass(const skr::Arc<Device>& device,
+                       vk::Extent2D            extent,
+                       vk::RenderPass          renderPass,
+                       vk::PipelineLayout      pipelineLayout,
+                       vk::Pipeline            pipeline,
+                       vk::DescriptorSetLayout setLayout,
+                       vk::DescriptorPool      descriptorPool,
+                       std::vector<vk::DescriptorSet>
+                           sets,
+                       std::vector<skr::Arc<Image>>
+                                   copyImages,
+                       vk::Sampler linearSampler,
+                       vk::Sampler nearestSampler);
 
         ~MotionBlurPass();
 
         MotionBlurPass(const MotionBlurPass&)            = delete;
         MotionBlurPass& operator=(const MotionBlurPass&) = delete;
 
-        /// Blurs `scene` in place using `velocity` (both of frame `frameIndex`).
+        /// Blurs `scene` in place using `velocity` (both of frame
+        /// `frameIndex`).
         void Apply(const skr::Arc<CommandPool>& commandPool,
                    std::uint32_t                frameIndex,
                    const skr::Arc<Image>&       scene,
@@ -74,7 +77,8 @@ namespace FREYA_NAMESPACE
                    const MotionBlurParams&      params);
 
       private:
-        void ensureFramebuffer(std::uint32_t slot, const skr::Arc<Image>& scene);
+        void ensureFramebuffer(std::uint32_t          slot,
+                               const skr::Arc<Image>& scene);
 
         skr::Arc<Device>               mDevice;
         vk::Extent2D                   mExtent;

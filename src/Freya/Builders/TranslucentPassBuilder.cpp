@@ -560,9 +560,15 @@ namespace FREYA_NAMESPACE
 
         auto vertexBinding = GetVertexBindingDescription();
         auto vertexAttrs   = GetVertexAttributesDescription();
-        auto vertexInput   = vk::PipelineVertexInputStateCreateInfo()
-                                 .setVertexBindingDescriptions(vertexBinding)
-                                 .setVertexAttributeDescriptions(vertexAttrs);
+        // oit_accum.vert does not read the tangent (location 3). Declaring an
+        // attribute the shader does not consume raises a validation warning.
+        std::erase_if(
+            vertexAttrs, [](const vk::VertexInputAttributeDescription& attr) {
+                return attr.location == 3;
+            });
+        auto vertexInput = vk::PipelineVertexInputStateCreateInfo()
+                               .setVertexBindingDescriptions(vertexBinding)
+                               .setVertexAttributeDescriptions(vertexAttrs);
 
         auto inputAssembly =
             vk::PipelineInputAssemblyStateCreateInfo().setTopology(

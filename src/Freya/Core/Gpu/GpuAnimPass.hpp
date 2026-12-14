@@ -170,10 +170,12 @@ namespace FREYA_NAMESPACE
         void UploadBoneMask(std::span<const float> weights);
         void UploadRestJoints(std::span<const GpuFloatJoint> joints);
         void UploadRestJoints(std::span<const GpuQuantJoint> joints);
-        void UploadRestJoints(
-            std::uint32_t skeletonSlot, std::span<const GpuFloatJoint> joints);
-        void UploadRestJoints(
-            std::uint32_t skeletonSlot, std::span<const GpuQuantJoint> joints);
+        // clang-format off
+        void UploadRestJoints(std::uint32_t                  skeletonSlot,
+                              std::span<const GpuFloatJoint> joints);
+        void UploadRestJoints(std::uint32_t                  skeletonSlot,
+                              std::span<const GpuQuantJoint> joints);
+        // clang-format on
 
         /**
          * @brief Cumulative GPU anim instance upload (thread-safe Upload).

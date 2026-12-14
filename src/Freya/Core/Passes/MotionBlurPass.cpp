@@ -28,17 +28,19 @@ namespace FREYA_NAMESPACE
     } // namespace
 
     MotionBlurPass::MotionBlurPass(
-        const skr::Arc<Device>&        device,
-        vk::Extent2D                   extent,
-        vk::RenderPass                 renderPass,
-        vk::PipelineLayout             pipelineLayout,
-        vk::Pipeline                   pipeline,
-        vk::DescriptorSetLayout        setLayout,
-        vk::DescriptorPool             descriptorPool,
-        std::vector<vk::DescriptorSet> sets,
-        std::vector<skr::Arc<Image>>   copyImages,
-        vk::Sampler                    linearSampler,
-        vk::Sampler                    nearestSampler) :
+        const skr::Arc<Device>& device,
+        vk::Extent2D            extent,
+        vk::RenderPass          renderPass,
+        vk::PipelineLayout      pipelineLayout,
+        vk::Pipeline            pipeline,
+        vk::DescriptorSetLayout setLayout,
+        vk::DescriptorPool      descriptorPool,
+        std::vector<vk::DescriptorSet>
+            sets,
+        std::vector<skr::Arc<Image>>
+                    copyImages,
+        vk::Sampler linearSampler,
+        vk::Sampler nearestSampler) :
         mDevice(device), mExtent(extent), mRenderPass(renderPass),
         mPipelineLayout(pipelineLayout), mPipeline(pipeline),
         mSetLayout(setLayout), mDescriptorPool(descriptorPool),
@@ -72,7 +74,7 @@ namespace FREYA_NAMESPACE
         vkDevice.destroySampler(mNearestSampler);
     }
 
-    void MotionBlurPass::ensureFramebuffer(const std::uint32_t slot,
+    void MotionBlurPass::ensureFramebuffer(const std::uint32_t    slot,
                                            const skr::Arc<Image>& scene)
     {
         const auto view = scene->GetImageView();
@@ -83,13 +85,14 @@ namespace FREYA_NAMESPACE
         if (mFramebuffers[slot])
             vkDevice.destroyFramebuffer(mFramebuffers[slot]);
 
-        const auto framebufferInfo = vk::FramebufferCreateInfo()
-                                         .setRenderPass(mRenderPass)
-                                         .setAttachmentCount(1)
-                                         .setPAttachments(&view)
-                                         .setWidth(mExtent.width)
-                                         .setHeight(mExtent.height)
-                                         .setLayers(1);
+        const auto framebufferInfo =
+            vk::FramebufferCreateInfo()
+                .setRenderPass(mRenderPass)
+                .setAttachmentCount(1)
+                .setPAttachments(&view)
+                .setWidth(mExtent.width)
+                .setHeight(mExtent.height)
+                .setLayers(1);
         mFramebuffers[slot]     = vkDevice.createFramebuffer(framebufferInfo);
         mFramebufferViews[slot] = view;
     }
@@ -144,20 +147,20 @@ namespace FREYA_NAMESPACE
                 .setImage(copy->GetImage())
                 .setSubresourceRange(ColorRange()),
         };
-        cmd.pipelineBarrier(vk::PipelineStageFlagBits::eColorAttachmentOutput |
-                                vk::PipelineStageFlagBits::eTopOfPipe,
-                            vk::PipelineStageFlagBits::eTransfer, {}, {}, {},
-                            toTransfer);
+        cmd.pipelineBarrier(
+            vk::PipelineStageFlagBits::eColorAttachmentOutput |
+                vk::PipelineStageFlagBits::eTopOfPipe,
+            vk::PipelineStageFlagBits::eTransfer, {}, {}, {}, toTransfer);
 
         // 2. Copy the scene into the scratch image.
-        const auto region = vk::ImageCopy()
-                                .setSrcSubresource(ColorLayers())
-                                .setDstSubresource(ColorLayers())
-                                .setExtent(vk::Extent3D { mExtent.width,
-                                                          mExtent.height, 1 });
-        cmd.copyImage(scene->GetImage(),
-                      vk::ImageLayout::eTransferSrcOptimal, copy->GetImage(),
-                      vk::ImageLayout::eTransferDstOptimal, region);
+        const auto region =
+            vk::ImageCopy()
+                .setSrcSubresource(ColorLayers())
+                .setDstSubresource(ColorLayers())
+                .setExtent(vk::Extent3D { mExtent.width, mExtent.height, 1 });
+        cmd.copyImage(scene->GetImage(), vk::ImageLayout::eTransferSrcOptimal,
+                      copy->GetImage(), vk::ImageLayout::eTransferDstOptimal,
+                      region);
 
         // 3. Copy -> shader read (sampled by the blur); scene -> colour
         //    attachment again, so the render pass below can write it.
@@ -181,19 +184,21 @@ namespace FREYA_NAMESPACE
                 .setImage(scene->GetImage())
                 .setSubresourceRange(ColorRange()),
         };
-        cmd.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer,
-                            vk::PipelineStageFlagBits::eFragmentShader |
-                                vk::PipelineStageFlagBits::eColorAttachmentOutput,
-                            {}, {}, {}, toDraw);
+        cmd.pipelineBarrier(
+            vk::PipelineStageFlagBits::eTransfer,
+            vk::PipelineStageFlagBits::eFragmentShader |
+                vk::PipelineStageFlagBits::eColorAttachmentOutput,
+            {}, {}, {}, toDraw);
 
         // 4. Blur: the whole scene is overwritten, so the load is DontCare.
-        const auto viewport = vk::Viewport()
-                                  .setX(0.0f)
-                                  .setY(0.0f)
-                                  .setWidth(static_cast<float>(mExtent.width))
-                                  .setHeight(static_cast<float>(mExtent.height))
-                                  .setMinDepth(0.0f)
-                                  .setMaxDepth(1.0f);
+        const auto viewport =
+            vk::Viewport()
+                .setX(0.0f)
+                .setY(0.0f)
+                .setWidth(static_cast<float>(mExtent.width))
+                .setHeight(static_cast<float>(mExtent.height))
+                .setMinDepth(0.0f)
+                .setMaxDepth(1.0f);
         const auto scissor =
             vk::Rect2D().setOffset({ 0, 0 }).setExtent(mExtent);
         cmd.setViewport(0, 1, &viewport);
@@ -203,8 +208,8 @@ namespace FREYA_NAMESPACE
             vk::RenderPassBeginInfo()
                 .setRenderPass(mRenderPass)
                 .setFramebuffer(mFramebuffers[slot])
-                .setRenderArea(vk::Rect2D().setOffset({ 0, 0 }).setExtent(
-                    mExtent));
+                .setRenderArea(
+                    vk::Rect2D().setOffset({ 0, 0 }).setExtent(mExtent));
         cmd.beginRenderPass(renderPassInfo, vk::SubpassContents::eInline);
         cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, mPipeline);
         cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics,
