@@ -422,6 +422,93 @@ Prefer pre-pin at load and `FindClipSlot` in workers. Worker
 SkinnedFox key `T` remains a main-thread streaming demo (LRU between
 frames).
 
+### Best practices and scaling
+
+The clip cache is sized by two numbers. `gpuAnimClipCapacity` bounds how many
+clips can be resident at once. `gpuAnimBakeBytes` bounds the samples those
+clips occupy together. Size both from the game's working set, not from the
+total clip library.
+
+**Sizing**
+
+- Count the clips a frame can reference at the same time (the *working set*)
+  and add the pinned set. Header capacity must cover that count, plus two or
+  three extra slots so that leased clips from the last frames in flight do not
+  block new placements.
+- A clip costs `frameCount * jointCount` samples: 48 B each with float joints,
+  16 B each with quantized joints. Sum the working set to get the pool size.
+  Example: 256 clips of 60 frames with 64 joints is 15 MiB quantized, or 45 MiB
+  float.
+- Prefer `AnimFlags::QuantizeJoints` when the pool is the bottleneck. It holds
+  three times as many samples in the same bytes. Keep float joints only where
+  the precision difference is visible; check it with a `ReadbackBones`
+  comparison before shipping.
+- Shorter clips and fewer joints per clip are the cheapest way to fit more
+  distinct clips. Trim loops to the period that actually repeats, and do not
+  bake joints a clip never drives.
+
+**Loading and pinning**
+
+- Pin every clip the game always uses (locomotion, idle, the hero's core
+  set) at load with `UploadClipSlot`, then `PinClipSlot(slot, true)`. Pinned
+  clips are never evicted.
+- Stream only the long tail (cutscene or rare actions). Fill it with
+  `EnsureClipResident` from workers only while there are free slots, and
+  between frames on the main thread when a clip must be evicted.
+- Upload clips at load time or between frames, never per frame. Uploads copy
+  samples, and `ResetClipCache` waits for the device.
+- Give stable keys: `GpuClipKey(name)` gives the same key for the same clip
+  name across sessions, so `FindClipSlot` always finds it.
+
+**Frame loop**
+
+- Look up first, then ensure: `FindClipSlot` in the hot path, and
+  `EnsureClipResident` only on a miss.
+- Treat a failed ensure as a normal, per-frame outcome. Skip the actor, keep
+  its last pose, or fall back to the CPU path, and retry one or two frames
+  later. `rejectedBusy` clears once the frames that use the clip retire.
+  `rejectedTooLarge` does not clear: the clip is larger than the pool, so
+  raise `gpuAnimBakeBytes` or shorten the bake.
+- Call `UpdateCamera` every frame. The light and camera uniform header is
+  written there. Skipping it leaves that frame's header uninitialized, and
+  shaders that read it (such as the volumetric fog compute) can fault the
+  device.
+- Reduce the working set before reaching for larger pools. Far actors can use
+  a lower animation LOD tier (see *Animation LOD and quality*) so fewer
+  distinct clips are referenced per frame.
+
+**Watching the cache**
+
+Read `GpuAnimDebugSnapshot` through `CaptureDebugSnapshot` once per second,
+not every frame.
+
+| Signal | Meaning | Action |
+|--------|---------|--------|
+| `cache.evictions` rising every frame | Working set is larger than the cache | Raise capacity or pool, or pin less |
+| `cache.misses` close to `cache.hits` | Thrashing: clips are re-uploaded each frame | Same as above; check `uploadedBytes` |
+| `rejectedBusy` | Clips referenced by in-flight frames hold the space | Add headroom; retry in a frame or two |
+| `rejectedPinned` | Pinned clips hold the space | Unpin clips you no longer need, or raise `gpuAnimBakeBytes` |
+| `rejectedFragmented` with `sampleFree` large | Free samples are split into small runs | Upload clips of similar length together; `ResetClipCache` and reload the working set at a safe point |
+| `rejectedTooLarge` | A single clip exceeds the pool | Configuration error |
+| `rejectedInvalid` | Bad key, shape or source | Fix the bake |
+
+Prefer `GetClipCapacity()` and `GetBakeSampleCapacity()` for the limits.
+`GetJointsPerClipSlot()` is deprecated: it is a legacy average, not a
+per-clip limit.
+
+**Known limits (as of this revision)**
+
+- No measured numbers are published yet. The 256-clip target is sized
+  analytically, and its CPU residency cost and GPU pass time have not been
+  measured.
+- `ResetClipCache` and replacing the skeleton atlas still wait for the device.
+  Run them at load time or between frames, not in a streaming path.
+- Joint extract and timing are one frame late (see below).
+- Crowds at city scale (BAT/VAT with instancing) are not covered by this
+  path.
+- The SkinnedFox streaming demo (key `T`) runs its LRU on the main thread
+  between frames.
+
 ### Joint extract and timing (N+1)
 
 Public facade is `GpuAnimationSystem` (`SetJointExtract`); the
