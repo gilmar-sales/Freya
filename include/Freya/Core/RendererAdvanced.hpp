@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 /**
  * @file RendererAdvanced.hpp
  * @brief Advanced Renderer surface (plugins, UI natives, GPU anim, dumps).
@@ -22,7 +24,7 @@ namespace FREYA_NAMESPACE
      * @brief Advanced operations on a Renderer (frame stages, RHI escapes,
      * ImGui, cull dumps, GPU animation, raw instance upload).
      */
-    class RendererAdvanced
+    class FRA_API RendererAdvanced
     {
       public:
         explicit RendererAdvanced(Renderer& renderer) : mRenderer(renderer) {}

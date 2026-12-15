@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Asset/TexturePool.hpp"
 
 #include <cstdint>
@@ -25,7 +27,7 @@ namespace FREYA_NAMESPACE
     /**
      * @brief CPU-baked SDF atlas for Latin-1 nameplates (TMP/Slate-style).
      */
-    class FontAtlas
+    class FRA_API FontAtlas
     {
       public:
         static FontAtlas Create(TexturePool& textures, const std::string& path,

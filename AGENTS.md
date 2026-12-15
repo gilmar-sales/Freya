@@ -26,7 +26,10 @@
   | google-benchmark | `v1.9.5` | `benchmarks/CMakeLists.txt` |
   | stb_image.h / stb_truetype.h | vendored in `src/Freya/Vendor/` | — |
 
-- Static library only (`BUILD_SHARED_LIBS OFF`).
+- Shared library by default (`FREYA_BUILD_SHARED`, `Freya.dll` / `libFreya.so`);
+  set `-DFREYA_BUILD_SHARED=OFF` for `libFreya.a`. Only `FRA_API` symbols
+  (`include/Freya/Export.hpp`) are exported; see `docs/shared-library.md`.
+  Dependencies stay `BUILD_SHARED_LIBS OFF`.
 - Fetch dependencies with `freya_make_available(<name>)` (`cmake/FreyaDependencies.cmake`),
   not `FetchContent_MakeAvailable`. In Debug it builds the dependency with `-O2 -g0`
   (assimp 315 → 29 MB, example executables ~430 → ~260 MB). Freya, tests and examples

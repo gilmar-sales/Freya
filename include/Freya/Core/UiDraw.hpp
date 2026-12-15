@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Asset/TexturePool.hpp"
 #include "Freya/Core/Flags.hpp"
 #include "Freya/Core/SpinLock.hpp"
@@ -58,7 +60,7 @@ namespace FREYA_NAMESPACE
      * Concurrent Rect/Image/Text/ProgressBar/Quads submits are safe
      * (SpinLock). Readers must use Snapshot — never iterate the live queue.
      */
-    class UiDraw
+    class FRA_API UiDraw
     {
       public:
         static constexpr std::uint32_t kDefaultMaxQuads = 1u << 14; // 16384

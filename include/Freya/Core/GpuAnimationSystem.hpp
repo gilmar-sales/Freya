@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Asset/BakedAnimation.hpp"
 
 #include "Freya/Debug/GpuAnimDebug.hpp"
@@ -32,7 +34,7 @@ namespace FREYA_NAMESPACE
      * `kMaxSkeletons` atlased slabs; set `GpuAnimInstance::skeletonSlot`.
      */
 
-    class GpuAnimationSystem
+    class FRA_API GpuAnimationSystem
 
     {
 

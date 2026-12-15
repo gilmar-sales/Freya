@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Config.hpp"
 
 #include <glm/glm.hpp>
@@ -11,7 +13,7 @@ namespace FREYA_NAMESPACE
     /**
      * @brief App-facing camera; apply each frame via Apply(Renderer&).
      */
-    struct Camera
+    struct FRA_API Camera
     {
         glm::vec3 position   = glm::vec3(0.0f, 0.0f, 3.0f);
         glm::vec3 target     = glm::vec3(0.0f);

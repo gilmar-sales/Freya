@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Asset/AnimationClip.hpp"
 #include "Freya/Asset/Mesh.hpp"
 #include "Freya/Asset/Skeleton.hpp"
@@ -17,7 +19,7 @@ namespace FREYA_NAMESPACE
     /**
      * @brief Per-joint local TRS (animation / blend space).
      */
-    struct JointTRS
+    struct FRA_API JointTRS
     {
         glm::vec3 translation { 0.f };
         glm::quat rotation { 1.f, 0.f, 0.f, 0.f };
@@ -29,7 +31,7 @@ namespace FREYA_NAMESPACE
     /**
      * @brief Local-space pose (one JointTRS per skeleton joint).
      */
-    struct LocalPose
+    struct FRA_API LocalPose
     {
         std::vector<JointTRS> joints;
 
@@ -43,7 +45,7 @@ namespace FREYA_NAMESPACE
     /**
      * @brief Per-joint overlay weights in [0,1] for layered blending.
      */
-    struct BoneMask
+    struct FRA_API BoneMask
     {
         std::vector<float> weights;
 
@@ -128,33 +130,37 @@ namespace FREYA_NAMESPACE
     };
 
     /** First joint whose name contains `needle`, or -1. */
-    [[nodiscard]] std::int32_t FindJointIndex(const Skeleton&  skeleton,
-                                              std::string_view needle);
+    [[nodiscard]] FRA_API std::int32_t FindJointIndex(const Skeleton&  skeleton,
+                                                      std::string_view needle);
 
     /** Rest pose from skeleton.restLocal (decomposed). */
-    LocalPose RestLocalPose(const Skeleton& skeleton);
-    void      RestLocalPoseInto(const Skeleton& skeleton, LocalPose& out);
+    FRA_API LocalPose RestLocalPose(const Skeleton& skeleton);
+    FRA_API void RestLocalPoseInto(const Skeleton& skeleton, LocalPose& out);
 
     /**
      * @brief Sample clip into local TRS (looping when loop=true).
      *
      * Missing tracks keep the rest-pose component.
      */
-    LocalPose SampleClip(const Skeleton& skeleton, const AnimationClip& clip,
-                         float timeSec, bool loop = true);
-    void SampleClipInto(const Skeleton& skeleton, const AnimationClip& clip,
-                        float timeSec, LocalPose& out, bool loop = true);
+    FRA_API LocalPose SampleClip(const Skeleton&      skeleton,
+                                 const AnimationClip& clip, float timeSec,
+                                 bool loop = true);
+    FRA_API void      SampleClipInto(const Skeleton&      skeleton,
+                                     const AnimationClip& clip, float timeSec,
+                                     LocalPose& out, bool loop = true);
 
     /** Nlerp / slerp blend of two local poses (t in [0,1]). */
-    LocalPose BlendLocalPoses(const LocalPose& a, const LocalPose& b, float t);
+    FRA_API LocalPose BlendLocalPoses(const LocalPose& a, const LocalPose& b,
+                                      float t);
 
     /**
      * @brief Layer `overlay` onto `base` using per-joint mask * layerWeight.
      *
      * `out[j] = lerp(base[j], overlay[j], mask[j] * layerWeight)`.
      */
-    LocalPose BlendMasked(const LocalPose& base, const LocalPose& overlay,
-                          const BoneMask& mask, float layerWeight = 1.f);
+    FRA_API LocalPose
+    BlendMasked(const LocalPose& base, const LocalPose& overlay,
+                const BoneMask& mask, float layerWeight = 1.f);
 
     /**
      * @brief Additive layer: apply (additive − reference) onto `base`.
@@ -163,32 +169,35 @@ namespace FREYA_NAMESPACE
      * Translation/scale: `base + (add − ref) * w`.
      * Optional mask scales per-joint weight (same idea as BlendMasked).
      */
-    LocalPose BlendAdditive(const LocalPose& base, const LocalPose& additive,
-                            const LocalPose& reference, float weight);
+    FRA_API LocalPose BlendAdditive(const LocalPose& base,
+                                    const LocalPose& additive,
+                                    const LocalPose& reference, float weight);
 
-    LocalPose BlendAdditive(const LocalPose& base, const LocalPose& additive,
-                            const LocalPose& reference, const BoneMask& mask,
-                            float layerWeight = 1.f);
+    FRA_API LocalPose BlendAdditive(
+        const LocalPose& base, const LocalPose& additive,
+        const LocalPose& reference, const BoneMask& mask,
+        float layerWeight = 1.f);
 
     /**
      * @brief Resolve which two Blend1D samples to lerp for `param`.
      *
      * `values` must be sorted ascending. Empty → {0,0,0}.
      */
-    Blend1DSpan ResolveBlend1D(std::span<const float> values, float param);
+    FRA_API Blend1DSpan ResolveBlend1D(std::span<const float> values,
+                                       float                  param);
 
     /**
      * @brief Sample and blend clips along a 1D parameter (Idle↔Walk↔Run).
      *
      * `times` is per-sample playback time. Resized to samples.size() if empty.
      */
-    LocalPose EvaluateBlend1D(const Skeleton&                skeleton,
-                              std::span<const Blend1DSample> samples,
-                              std::span<float> times, float param);
+    FRA_API LocalPose EvaluateBlend1D(const Skeleton&                skeleton,
+                                      std::span<const Blend1DSample> samples,
+                                      std::span<float> times, float param);
 
     /** Advance each sample's time by dt * playbackSpeed (with loop wrap). */
-    void AdvanceBlend1DTimes(std::span<const Blend1DSample> samples,
-                             std::span<float> times, float dt);
+    FRA_API void AdvanceBlend1DTimes(std::span<const Blend1DSample> samples,
+                                     std::span<float> times, float dt);
 
     /**
      * @brief Advance a shared normalized phase for Blend1D locomotion sync.
@@ -197,13 +206,14 @@ namespace FREYA_NAMESPACE
      * samples' (playbackSpeed / duration). Keeps Walk/Run feet aligned while
      * blending. Returns the wrapped phase in [0,1).
      */
-    [[nodiscard]] float AdvanceBlend1DPhase(
+    [[nodiscard]] FRA_API float AdvanceBlend1DPhase(
         std::span<const Blend1DSample> samples, float param, float phase,
         float dt);
 
     /** Write times[i] = phase * duration[i] for every sample with a clip. */
-    void WriteBlend1DTimesFromPhase(std::span<const Blend1DSample> samples,
-                                    std::span<float> times, float phase);
+    FRA_API void WriteBlend1DTimesFromPhase(
+        std::span<const Blend1DSample> samples, std::span<float> times,
+        float phase);
 
     /**
      * @brief Resolve triangle / barycentric weights for a Blend2D query.
@@ -211,28 +221,30 @@ namespace FREYA_NAMESPACE
      * Brute-force triangles over the sample cloud (fine for small N). Outside
      * the hull snaps to the nearest sample.
      */
-    Blend2DTriangle ResolveBlend2D(std::span<const glm::vec2> positions,
-                                   glm::vec2                  param);
+    FRA_API Blend2DTriangle ResolveBlend2D(std::span<const glm::vec2> positions,
+                                           glm::vec2                  param);
 
-    LocalPose EvaluateBlend2D(const Skeleton&                skeleton,
-                              std::span<const Blend2DSample> samples,
-                              std::span<float> times, glm::vec2 param);
+    FRA_API LocalPose EvaluateBlend2D(const Skeleton&                skeleton,
+                                      std::span<const Blend2DSample> samples,
+                                      std::span<float> times, glm::vec2 param);
 
-    void AdvanceBlend2DTimes(std::span<const Blend2DSample> samples,
-                             std::span<float> times, float dt);
+    FRA_API void AdvanceBlend2DTimes(std::span<const Blend2DSample> samples,
+                                     std::span<float> times, float dt);
 
-    [[nodiscard]] float AdvanceBlend2DPhase(
+    [[nodiscard]] FRA_API float AdvanceBlend2DPhase(
         std::span<const Blend2DSample> samples, glm::vec2 param, float phase,
         float dt);
 
-    void WriteBlend2DTimesFromPhase(std::span<const Blend2DSample> samples,
-                                    std::span<float> times, float phase);
+    FRA_API void WriteBlend2DTimesFromPhase(
+        std::span<const Blend2DSample> samples, std::span<float> times,
+        float phase);
 
     /** Local → global joint matrices. */
-    std::vector<glm::mat4> LocalToGlobal(const Skeleton&  skeleton,
-                                         const LocalPose& local);
-    void LocalToGlobalInto(const Skeleton& skeleton, const LocalPose& local,
-                           std::vector<glm::mat4>& out);
+    FRA_API std::vector<glm::mat4> LocalToGlobal(const Skeleton&  skeleton,
+                                                 const LocalPose& local);
+    FRA_API void LocalToGlobalInto(const Skeleton&         skeleton,
+                                   const LocalPose&        local,
+                                   std::vector<glm::mat4>& out);
 
     /**
      * @brief Model matrix for a submesh, given the joint globals of a pose.
@@ -244,23 +256,23 @@ namespace FREYA_NAMESPACE
      *
      * `joints` comes from LocalToGlobal on the same skeleton.
      */
-    [[nodiscard]] glm::mat4 SubmeshModelTransform(
+    [[nodiscard]] FRA_API glm::mat4 SubmeshModelTransform(
         const ModelSubmesh& submesh, std::span<const glm::mat4> joints);
 
     /** Local → GPU skin matrices (global * inverseBind). */
-    std::vector<glm::mat4> PoseToSkinMatrices(const Skeleton&  skeleton,
-                                              const LocalPose& local);
-    void                   PoseToSkinMatricesInto(const Skeleton&         skeleton,
-                                                  const LocalPose&        local,
-                                                  std::vector<glm::mat4>& out);
+    FRA_API std::vector<glm::mat4> PoseToSkinMatrices(const Skeleton&  skeleton,
+                                                      const LocalPose& local);
+    FRA_API void PoseToSkinMatricesInto(const Skeleton&         skeleton,
+                                        const LocalPose&        local,
+                                        std::vector<glm::mat4>& out);
 
     /**
      * @brief Delta of the first root joint (parent < 0) between t0 and t1.
      *
      * Handles looping when `loop` and duration > 0 (unwraps wrap-around).
      */
-    RootMotionDelta ExtractRootDelta(const Skeleton&      skeleton,
-                                     const AnimationClip& clip, float t0,
-                                     float t1, bool loop = true);
+    FRA_API RootMotionDelta
+    ExtractRootDelta(const Skeleton& skeleton, const AnimationClip& clip,
+                     float t0, float t1, bool loop = true);
 
 } // namespace FREYA_NAMESPACE

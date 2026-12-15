@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Config.hpp"
 
 #include <Skirnir/Skirnir.hpp>
@@ -28,7 +30,7 @@ namespace FREYA_NAMESPACE
      *
      * Tickets are cheap to copy and may be read from any thread.
      */
-    class UploadTicket
+    class FRA_API UploadTicket
     {
       public:
         UploadTicket();

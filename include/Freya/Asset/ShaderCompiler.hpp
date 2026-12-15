@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Config.hpp"
 
 #include <cstddef>
@@ -102,7 +104,7 @@ namespace FREYA_NAMESPACE
      * name a GLSL source instead of a `.spv`, and Freya compiles it on load.
      * See EngineOptionsBuilder::SetShaderSourceRoot and SetShaderHotReload.
      */
-    class ShaderCompiler
+    class FRA_API ShaderCompiler
     {
       public:
         ShaderCompiler();

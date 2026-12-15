@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Core/BillboardDraw.hpp"
 #include "Freya/Core/DebugDraw.hpp"
 #include "Freya/Core/FrameGpuTiming.hpp"
@@ -35,7 +37,7 @@ namespace FREYA_NAMESPACE
      * For frame stages, ImGui natives, cull dumps, and GPU animation, use
      * RendererAdvanced (via <Freya/Advanced.hpp>).
      */
-    class Renderer
+    class FRA_API Renderer
     {
       public:
         class Impl;

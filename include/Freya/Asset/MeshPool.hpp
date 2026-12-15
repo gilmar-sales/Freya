@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Asset/AssetStats.hpp"
 #include "Freya/Asset/Material.hpp"
 #include "Freya/Asset/Mesh.hpp"
@@ -26,7 +28,7 @@ namespace FREYA_NAMESPACE
     class IndirectDrawSystem;
     class MeshPoolGpuAccess;
 
-    class MeshPool
+    class FRA_API MeshPool
     {
       public:
         MeshPool(const skr::Arc<skr::ServiceProvider>& serviceProvider);

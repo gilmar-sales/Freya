@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -72,28 +74,29 @@ namespace FREYA_NAMESPACE
      *
      * Handles looping wrap when `loop` and duration > 0.
      */
-    void CollectClipEvents(const AnimationClip& clip, float tPrev, float tCurr,
-                           bool loop, std::vector<AnimationEvent>& out);
+    FRA_API void CollectClipEvents(const AnimationClip& clip, float tPrev,
+                                   float tCurr, bool loop,
+                                   std::vector<AnimationEvent>& out);
 
     /**
      * @brief Same as CollectClipEvents, tagging `clip` on each fired event.
      */
-    void CollectFiredClipEvents(const AnimationClip& clip, float tPrev,
-                                float tCurr, bool loop,
-                                std::vector<FiredAnimationEvent>& out);
+    FRA_API void CollectFiredClipEvents(const AnimationClip& clip, float tPrev,
+                                        float tCurr, bool loop,
+                                        std::vector<FiredAnimationEvent>& out);
 
     /**
      * @brief If `events` is empty, insert L/R footsteps at ~15% / 65% duration.
      *
      * Useful for Walk/Run clips that have no authored markers (e.g. Fox.glb).
      */
-    void EnsureDefaultFootstepEvents(AnimationClip& clip);
+    FRA_API void EnsureDefaultFootstepEvents(AnimationClip& clip);
 
     /**
      * @brief Evaluate clip at `timeSec` (looping) into skin matrices
      *        (global * inverseBind) sized to skeleton.JointCount().
      */
-    std::vector<glm::mat4> EvaluateSkeletonPose(
+    FRA_API std::vector<glm::mat4> EvaluateSkeletonPose(
         const Skeleton& skeleton, const AnimationClip& clip, float timeSec);
 
 } // namespace FREYA_NAMESPACE

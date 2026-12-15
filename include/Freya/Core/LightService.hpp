@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Core/Flags.hpp"
 #include "Freya/Core/Limits.hpp"
 #include "Freya/Core/SpinLock.hpp"
@@ -102,26 +104,27 @@ namespace FREYA_NAMESPACE
      * automatic range when that is 0 (where it falls below 1% of unit
      * radiance). Directional and area lights are unbounded (returns 0).
      */
-    [[nodiscard]] float EffectiveLightRange(const Light& light);
+    [[nodiscard]] FRA_API float EffectiveLightRange(const Light& light);
 
-    Light MakePointLight(const glm::vec3& position, const glm::vec3& color,
-                         float radius, float intensity = 1.0f);
+    FRA_API Light MakePointLight(const glm::vec3& position,
+                                 const glm::vec3& color, float radius,
+                                 float intensity = 1.0f);
 
-    Light MakeDirectionalLight(const glm::vec3& direction,
-                               const glm::vec3& color,
-                               float            intensity = 1.0f);
+    FRA_API Light MakeDirectionalLight(const glm::vec3& direction,
+                                       const glm::vec3& color,
+                                       float            intensity = 1.0f);
 
-    Light MakeSpotLight(const glm::vec3& position, const glm::vec3& direction,
-                        const glm::vec3& color, float radius,
-                        float innerAngleRad, float outerAngleRad,
-                        float intensity = 1.0f);
+    FRA_API Light MakeSpotLight(
+        const glm::vec3& position, const glm::vec3& direction,
+        const glm::vec3& color, float radius, float innerAngleRad,
+        float outerAngleRad, float intensity = 1.0f);
 
-    Light MakeAreaLight(const glm::vec3& center, const glm::vec3& normal,
-                        const glm::vec3& tangent, float halfWidth,
-                        float halfHeight, const glm::vec3& color,
-                        float intensity = 1.0f);
+    FRA_API Light MakeAreaLight(
+        const glm::vec3& center, const glm::vec3& normal,
+        const glm::vec3& tangent, float halfWidth, float halfHeight,
+        const glm::vec3& color, float intensity = 1.0f);
 
-    class LightService
+    class FRA_API LightService
     {
       public:
         struct Impl;

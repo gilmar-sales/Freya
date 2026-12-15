@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Config.hpp"
 
 #include <string>
@@ -16,7 +18,7 @@ namespace FREYA_NAMESPACE
      * `debugMode`, fullscreen vertex (`lighting.vert`), and additive HDR
      * output.
      */
-    class LightingTechniqueRegistry
+    class FRA_API LightingTechniqueRegistry
     {
       public:
         static constexpr const char* kDefaultFragment =

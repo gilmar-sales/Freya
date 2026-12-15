@@ -22,7 +22,7 @@ target_include_directories(FreyaTests PRIVATE
         ${PROJECT_SOURCE_DIR}/src
         ${CMAKE_CURRENT_SOURCE_DIR})
 
-target_link_libraries(FreyaTests PRIVATE GTest::gtest_main Freya::Freya)
+target_link_libraries(FreyaTests PRIVATE GTest::gtest_main Freya::Internal)
 target_precompile_headers(FreyaTests PRIVATE <Freya/Config.hpp>)
 # ShaderCompilerSpec compiles every stock GLSL shader through the runtime path.
 target_compile_definitions(FreyaTests PRIVATE
@@ -32,12 +32,14 @@ target_compile_definitions(FreyaTests PRIVATE
         FREYA_SKINNED_FIXTURE_ROOT="${PROJECT_SOURCE_DIR}/tests/fixtures/skinned_rig"
         FREYA_EXAMPLES_ROOT="${PROJECT_SOURCE_DIR}/Examples")
 
+freya_copy_runtime_dlls(FreyaTests)
 gtest_discover_tests(FreyaTests PROPERTIES LABELS "unit")
 
 add_executable(FreyaSceneTests Scene/SceneSpec.cpp)
 target_compile_features(FreyaSceneTests PRIVATE cxx_std_26)
 target_include_directories(FreyaSceneTests PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(FreyaSceneTests PRIVATE GTest::gtest_main Freya::Freya)
+target_link_libraries(FreyaSceneTests PRIVATE GTest::gtest_main Freya::Internal)
 target_precompile_headers(FreyaSceneTests PRIVATE <Freya/Config.hpp>)
+freya_copy_runtime_dlls(FreyaSceneTests)
 gtest_discover_tests(FreyaSceneTests PROPERTIES LABELS "unit")

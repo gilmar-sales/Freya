@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Builders/WindowOptionsBuilder.hpp"
 #include "Freya/Core/FreyaExtension.hpp"
 #include "Freya/Core/Renderer.hpp"
@@ -26,7 +28,7 @@ namespace FREYA_NAMESPACE
      * Device / PhysicalDevice singletons must be resolved for the first time
      * from a window scope (done here) because DeviceBuilder needs Surface.
      */
-    class AbstractApplication : public skr::IApplication
+    class FRA_API AbstractApplication : public skr::IApplication
     {
       public:
         explicit AbstractApplication(

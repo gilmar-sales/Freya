@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Asset/AssetStats.hpp"
 #include "Freya/Asset/Material.hpp"
 #include "Freya/Scene/AssetHandle.hpp"
@@ -17,7 +19,7 @@ namespace FREYA_NAMESPACE
     class TexturePool;
     class MaterialBuilder;
 
-    class MaterialPool
+    class FRA_API MaterialPool
     {
       public:
         struct Impl;

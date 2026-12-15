@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Config.hpp"
 
 #include <cstddef>
@@ -16,7 +18,7 @@ namespace FREYA_NAMESPACE
      * Layout matches common TransformComponent (position, scale, rotation).
      * GPU SSBO uses the same stride via scalar block layout.
      */
-    struct SceneTransform
+    struct FRA_API SceneTransform
     {
         glm::vec3 position {};
         glm::vec3 scale { 1.f, 1.f, 1.f };

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Config.hpp"
 
 #include <cstddef>
@@ -17,7 +19,7 @@ namespace FREYA_NAMESPACE
      *
      * Move-only. Committing consumes it.
      */
-    class PreparedModel
+    class FRA_API PreparedModel
     {
       public:
         /// Opaque import state; defined in MeshPool.cpp.

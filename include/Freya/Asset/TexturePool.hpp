@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Asset/AssetStats.hpp"
 #include "Freya/Asset/TextureFormat.hpp"
 #include "Freya/Asset/UploadTicket.hpp"
@@ -31,7 +33,7 @@ namespace FREYA_NAMESPACE
         std::uint32_t height    = 0;
     };
 
-    class TexturePool
+    class FRA_API TexturePool
     {
       public:
         TexturePool(const skr::Arc<skr::ServiceProvider>& serviceProvider);

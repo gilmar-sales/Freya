@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Core/PostProcess.hpp"
 
 #include <Skirnir/Skirnir.hpp>
@@ -9,7 +11,7 @@
 
 namespace FREYA_NAMESPACE
 {
-    class PostProcessBuilder
+    class FRA_API PostProcessBuilder
     {
       public:
         PostProcessBuilder(

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Config.hpp"
 #include "Freya/Core/Flags.hpp"
 
@@ -70,14 +72,14 @@ namespace FREYA_NAMESPACE
         SsrRaw = 13,
     };
 
-    [[nodiscard]] bool IsDeferredDebugActive(DeferredDebugView view);
+    [[nodiscard]] FRA_API bool IsDeferredDebugActive(DeferredDebugView view);
 
     /// True when the view reads shadow data (VSM render + light tiles):
     /// the lit path and the Shadows view. Other debug views skip it.
-    [[nodiscard]] bool DebugViewNeedsShadowData(DeferredDebugView view);
+    [[nodiscard]] FRA_API bool DebugViewNeedsShadowData(DeferredDebugView view);
 
     /// True when the view reads SSAO: the lit path and the SSAO views.
-    [[nodiscard]] bool DebugViewNeedsSsao(DeferredDebugView view);
+    [[nodiscard]] FRA_API bool DebugViewNeedsSsao(DeferredDebugView view);
 
     /**
      * @brief Bloom resolution + extract / composite strength preset.
@@ -222,7 +224,7 @@ namespace FREYA_NAMESPACE
     /**
      * @brief Scales a full render extent by an integer divisor (≥1).
      */
-    Extent2D ScaledExtent(Extent2D full, std::uint32_t divisor);
+    FRA_API Extent2D ScaledExtent(Extent2D full, std::uint32_t divisor);
 
     /**
      * @brief Analytic exponential height fog (RenderFlags::Fog).
@@ -418,27 +420,31 @@ namespace FREYA_NAMESPACE
         std::uint64_t gpuAnimBakeBytes = 3ull * 1024ull * 1024ull;
     };
 
-    void ApplyShadowQuality(WindowOptions& options, ShadowQuality quality);
+    FRA_API void ApplyShadowQuality(WindowOptions& options,
+                                    ShadowQuality  quality);
 
-    void ApplySsaoQuality(WindowOptions& options, SsaoQuality quality);
+    FRA_API void ApplySsaoQuality(WindowOptions& options, SsaoQuality quality);
 
-    void ApplyBloomQuality(WindowOptions& options, BloomQuality quality);
+    FRA_API void ApplyBloomQuality(WindowOptions& options,
+                                   BloomQuality   quality);
 
-    void ApplyAnimationQuality(WindowOptions& options, AnimationQuality quality);
+    FRA_API void ApplyAnimationQuality(WindowOptions&   options,
+                                       AnimationQuality quality);
 
-    [[nodiscard]] float AnimLodHz(const WindowOptions& o, std::uint8_t tier);
+    [[nodiscard]] FRA_API float AnimLodHz(const WindowOptions& o,
+                                          std::uint8_t         tier);
 
-    [[nodiscard]] float AnimLodMinHz(const WindowOptions& o);
+    [[nodiscard]] FRA_API float AnimLodMinHz(const WindowOptions& o);
 
     /**
      * @brief Advance a per-actor LOD accumulator; true when a pose update
      * is due this display frame. Rate is wall-clock Hz (capped by FPS).
      */
-    bool ConsumeAnimLodTick(float& accum, float dt, float hz);
+    FRA_API bool ConsumeAnimLodTick(float& accum, float dt, float hz);
 
     /**
      * @brief Hysteresis tier update (0 Near … 3 Far) from camera distance.
      */
-    void UpdateAnimLodTier(const WindowOptions& o, std::uint8_t& tier,
-                           float dist);
+    FRA_API void UpdateAnimLodTier(const WindowOptions& o, std::uint8_t& tier,
+                                   float dist);
 } // namespace FREYA_NAMESPACE

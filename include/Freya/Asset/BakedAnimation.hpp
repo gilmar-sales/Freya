@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Asset/AnimationClip.hpp"
 #include "Freya/Asset/Pose.hpp"
 #include "Freya/Asset/Skeleton.hpp"
@@ -36,9 +38,9 @@ namespace FREYA_NAMESPACE
      * `bakeHz` is clamped to at least 1. Zero-duration / empty skeletons
      * produce a single rest-pose frame.
      */
-    [[nodiscard]] BakedClip BakeClip(const Skeleton&      skeleton,
-                                     const AnimationClip& clip,
-                                     float                bakeHz = 30.f);
+    [[nodiscard]] FRA_API BakedClip BakeClip(const Skeleton&      skeleton,
+                                             const AnimationClip& clip,
+                                             float bakeHz = 30.f);
 
     /**
      * @brief Reconstruct a local pose from a bake (lerp + slerp).
@@ -46,8 +48,8 @@ namespace FREYA_NAMESPACE
      * When `loop` and duration > 0, time wraps and frame indices wrap.
      * Missing / empty bakes fall back to `RestLocalPose`.
      */
-    [[nodiscard]] LocalPose SampleBaked(const Skeleton&  skeleton,
-                                        const BakedClip& baked, float timeSec,
-                                        bool loop = true);
+    [[nodiscard]] FRA_API LocalPose
+    SampleBaked(const Skeleton& skeleton, const BakedClip& baked, float timeSec,
+                bool loop = true);
 
 } // namespace FREYA_NAMESPACE

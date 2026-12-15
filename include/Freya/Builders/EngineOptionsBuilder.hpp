@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Builders/WindowOptionsBuilder.hpp"
 #include "Freya/EngineOptions.hpp"
 
@@ -23,7 +25,7 @@ namespace FREYA_NAMESPACE
      * CreateWindow takes a plain WindowOptionsBuilder, so engine settings
      * cannot be changed per window.
      */
-    class EngineOptionsBuilder : public WindowOptionsBuilder
+    class FRA_API EngineOptionsBuilder : public WindowOptionsBuilder
     {
       public:
         EngineOptionsBuilder();

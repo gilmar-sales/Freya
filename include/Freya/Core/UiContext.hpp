@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Core/UiDraw.hpp"
 #include "Freya/Core/UiStyle.hpp"
 #include "Freya/Core/UiTypes.hpp"
@@ -25,7 +27,7 @@ namespace FREYA_NAMESPACE
      * @brief Immediate-mode game UI (main-thread). Draws into an owned or
      * shared UiDraw queue; interaction state is retained by UiId.
      */
-    class UiContext
+    class FRA_API UiContext
     {
       public:
         explicit UiContext(UiDraw* draw = nullptr);

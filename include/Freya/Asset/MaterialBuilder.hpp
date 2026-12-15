@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Asset/AssetFlags.hpp"
 #include "Freya/Asset/Material.hpp"
 #include "Freya/Asset/MaterialPool.hpp"
@@ -42,7 +44,7 @@ namespace FREYA_NAMESPACE
      *     .Apply();
      * @endcode
      */
-    class MaterialBuilder
+    class FRA_API MaterialBuilder
     {
       public:
         /**

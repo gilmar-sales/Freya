@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Core/BillboardDraw.hpp"
 
 #include <cstdint>
@@ -20,7 +22,7 @@ namespace FREYA_NAMESPACE
      * Thread model: same as ParticleEmitter — one thread per emitter,
      * concurrent emitters sharing a BillboardDraw are fine.
      */
-    class RibbonEmitter
+    class FRA_API RibbonEmitter
     {
       public:
         glm::vec3 origin { 0.f }; ///< Updated by the caller each frame.

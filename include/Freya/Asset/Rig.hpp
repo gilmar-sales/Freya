@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Asset/Pose.hpp"
 #include "Freya/Asset/Skeleton.hpp"
 
@@ -30,11 +32,11 @@ namespace FREYA_NAMESPACE
      *
      * @return false if indices / pose are invalid.
      */
-    bool ApplyLookAt(const Skeleton& skeleton, LocalPose& local,
-                     const glm::mat4& modelWorld, std::uint32_t joint,
-                     const glm::vec3& targetWorld, float weight = 1.f,
-                     float maxYawRad = 1.2f, float maxPitchRad = 0.8f,
-                     glm::vec3 localForward = glm::vec3(0.f, 0.f, 1.f));
+    FRA_API bool ApplyLookAt(const Skeleton& skeleton, LocalPose& local,
+                             const glm::mat4& modelWorld, std::uint32_t joint,
+                             const glm::vec3& targetWorld, float weight = 1.f,
+                             float maxYawRad = 1.2f, float maxPitchRad = 0.8f,
+                             glm::vec3 localForward = glm::vec3(0.f, 0.f, 1.f));
 
     /**
      * @brief Analytical two-bone IK toward a world-space tip target.
@@ -44,10 +46,10 @@ namespace FREYA_NAMESPACE
      *
      * @return false if unreachable setup / invalid indices.
      */
-    bool SolveTwoBoneIK(const Skeleton& skeleton, LocalPose& local,
-                        const glm::mat4& modelWorld, const TwoBoneChain& chain,
-                        const glm::vec3& targetWorld,
-                        const glm::vec3& poleWorld, float weight = 1.f);
+    FRA_API bool SolveTwoBoneIK(
+        const Skeleton& skeleton, LocalPose& local, const glm::mat4& modelWorld,
+        const TwoBoneChain& chain, const glm::vec3& targetWorld,
+        const glm::vec3& poleWorld, float weight = 1.f);
 
     /**
      * @brief Apply root motion delta to an instance model matrix.
@@ -55,20 +57,22 @@ namespace FREYA_NAMESPACE
      * When `planar` is true, only XZ translation is applied (Y ignored) and
      * yaw from `delta.rotation` is applied around world up.
      */
-    [[nodiscard]] glm::mat4 IntegrateRootMotion(const glm::mat4&       model,
-                                                const RootMotionDelta& delta,
-                                                bool planar = true);
+    [[nodiscard]] FRA_API glm::mat4 IntegrateRootMotion(
+        const glm::mat4&       model,
+        const RootMotionDelta& delta,
+        bool                   planar = true);
 
     /**
      * @brief Zero XZ translation on the skeleton root joint (after consuming
      *        it into the instance transform).
      */
-    void CancelRootTranslationXZ(const Skeleton& skeleton, LocalPose& local);
+    FRA_API void CancelRootTranslationXZ(const Skeleton& skeleton,
+                                         LocalPose&      local);
 
     /**
      * @brief First parentless joint index, or -1.
      */
-    [[nodiscard]] std::int32_t FindRootJoint(const Skeleton& skeleton);
+    [[nodiscard]] FRA_API std::int32_t FindRootJoint(const Skeleton& skeleton);
 
     /**
      * @brief Procedural planar locomotion (for in-place clips).
@@ -76,7 +80,7 @@ namespace FREYA_NAMESPACE
      * Moves `model` along its local forward (−Z by default) by
      * `metersPerSec * dt`. Useful when authored clips have no root curves.
      */
-    [[nodiscard]] glm::mat4 DrivePlanarLocomotion(
+    [[nodiscard]] FRA_API glm::mat4 DrivePlanarLocomotion(
         const glm::mat4& model, float metersPerSec, float dt,
         glm::vec3 localForward = glm::vec3(0.f, 0.f, -1.f));
 

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/WindowOptions.hpp"
 
 #include <Skirnir/Skirnir.hpp>
@@ -18,7 +20,7 @@ namespace FREYA_NAMESPACE
      *
      * Provides chainable methods for all WindowOptions fields.
      */
-    class WindowOptionsBuilder
+    class FRA_API WindowOptionsBuilder
     {
       public:
         /**

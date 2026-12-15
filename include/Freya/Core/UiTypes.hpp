@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Asset/TexturePool.hpp"
 
 #include <cstdint>
@@ -102,7 +104,7 @@ namespace FREYA_NAMESPACE
         COUNT
     };
 
-    struct UiRect
+    struct FRA_API UiRect
     {
         float x = 0.f;
         float y = 0.f;

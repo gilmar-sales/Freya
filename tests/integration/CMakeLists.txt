@@ -51,7 +51,7 @@ target_compile_definitions(FreyaGpuTests PRIVATE
 
 target_link_libraries(FreyaGpuTests PRIVATE
         GTest::gtest_main
-        Freya::Freya
+        Freya::Internal
         nlohmann_json::nlohmann_json
         SDL3::SDL3
         Vulkan::Vulkan)
@@ -61,4 +61,5 @@ target_precompile_headers(FreyaGpuTests PRIVATE
         <Freya/Config.hpp>)
 
 add_dependencies(FreyaGpuTests Shaders)
+freya_copy_runtime_dlls(FreyaGpuTests)
 gtest_discover_tests(FreyaGpuTests PROPERTIES LABELS "integration;gpu")

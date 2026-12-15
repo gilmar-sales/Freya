@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Core/Flags.hpp"
 #include "Freya/Core/SpinLock.hpp"
 
@@ -146,7 +148,7 @@ namespace FREYA_NAMESPACE
      * Concurrent Quad/Quads/HealthBar/Text submits are safe (SpinLock).
      * Readers must use Snapshot — never iterate the live queue.
      */
-    class BillboardDraw
+    class FRA_API BillboardDraw
     {
       public:
         static constexpr std::uint32_t kDefaultMaxQuads          = 1u << 16;

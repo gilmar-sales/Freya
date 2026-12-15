@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Core/Flags.hpp"
 #include "Freya/Core/IFrameStage.hpp"
 #include "Freya/WindowOptions.hpp"
@@ -44,7 +46,7 @@ namespace FREYA_NAMESPACE
     static_assert(sizeof(PostProcessMaterialMask) == 144,
                   "PostProcessMaterialMask must match GLSL std140");
 
-    class PostProcess : public skr::enable_arc_from_this<PostProcess>
+    class FRA_API PostProcess : public skr::enable_arc_from_this<PostProcess>
     {
       public:
         class Impl;

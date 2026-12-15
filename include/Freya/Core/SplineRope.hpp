@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Core/BillboardDraw.hpp"
 
 #include <cstdint>
@@ -20,7 +22,7 @@ namespace FREYA_NAMESPACE
      *
      * Set @c growT in [0, 1] to animate growth from root to tip.
      */
-    class SplineRope
+    class FRA_API SplineRope
     {
       public:
         std::vector<glm::vec3> controlPoints;

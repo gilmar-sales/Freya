@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Core/BillboardDraw.hpp"
 
 #include <cstdint>
@@ -39,7 +41,7 @@ namespace FREYA_NAMESPACE
      * Tick on different emitters sharing one BillboardDraw is fine
      * (BillboardDraw is thread-safe).
      */
-    class ParticleEmitter
+    class FRA_API ParticleEmitter
     {
       public:
         // ── Spawn ──────────────────────────────────────────────────────────

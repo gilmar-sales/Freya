@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Core/LightService.hpp"
 #include "Freya/Events/Mouse.hpp"
 #include "Freya/Scene/AssetHandle.hpp"
@@ -66,7 +68,7 @@ namespace FREYA_NAMESPACE
      * FeedMouse / SetOrbit from the UI thread. CaptureSnapshot from
      * main/render thread after at least one Record.
      */
-    class UiModelPreview
+    class FRA_API UiModelPreview
     {
       public:
         UiModelPreview(const skr::Arc<skr::ServiceProvider>& serviceProvider,

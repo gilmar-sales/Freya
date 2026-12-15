@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Asset/MeshLod.hpp"
 #include "Freya/Asset/SkinnedModel.hpp"
 #include "Freya/Config.hpp"
@@ -63,7 +65,7 @@ namespace FREYA_NAMESPACE
      *
      * Move-only. Committing consumes it.
      */
-    class PreparedSkinnedModel
+    class FRA_API PreparedSkinnedModel
     {
       public:
         /// Opaque import state; defined in SkinnedModelImport.cpp.
@@ -102,7 +104,7 @@ namespace FREYA_NAMESPACE
      * vertex data. Rigid meshes get a placement relative to their nearest
      * joint ancestor. Fails when the file cannot be read or has no bones.
      */
-    [[nodiscard]] PreparedSkinnedModel PrepareSkinnedModelFromFile(
+    [[nodiscard]] FRA_API PreparedSkinnedModel PrepareSkinnedModelFromFile(
         const std::string& path, const SkinnedImportOptions& options = {});
 
 } // namespace FREYA_NAMESPACE

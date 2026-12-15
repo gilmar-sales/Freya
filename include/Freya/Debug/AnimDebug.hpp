@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Asset/AnimationClip.hpp"
 #include "Freya/Asset/Pose.hpp"
 #include "Freya/Asset/Skeleton.hpp"
@@ -51,10 +53,10 @@ namespace FREYA_NAMESPACE
         std::vector<Joint> joints;
     };
 
-    [[nodiscard]] SkeletonDebugSnapshot CaptureSkeletonDebug(
-        const Skeleton& skeleton);
+    [[nodiscard]] FRA_API SkeletonDebugSnapshot
+    CaptureSkeletonDebug(const Skeleton& skeleton);
 
-    [[nodiscard]] PoseWorldDebugSnapshot CapturePoseWorldDebug(
+    [[nodiscard]] FRA_API PoseWorldDebugSnapshot CapturePoseWorldDebug(
         const Skeleton& skeleton, const LocalPose& local,
         const glm::mat4& modelWorld);
 
@@ -64,7 +66,7 @@ namespace FREYA_NAMESPACE
      * Agnostic — push after Advance/Evaluate; UI reads oldest→newest or
      * reverse.
      */
-    class AnimEventRing
+    class FRA_API AnimEventRing
     {
       public:
         explicit AnimEventRing(std::uint32_t capacity = 64);

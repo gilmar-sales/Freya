@@ -2,7 +2,13 @@ cmake_minimum_required(VERSION 3.29)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-project(Freya LANGUAGES CXX VERSION 0.73.1)
+project(Freya LANGUAGES CXX VERSION 0.74.0)
+
+option(FREYA_BUILD_SHARED
+        "Build Freya as a shared library (Freya.dll / libFreya.so)" ON)
+if (FREYA_BUILD_SHARED)
+    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+endif ()
 
 if (WIN32 AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     add_compile_options(
@@ -88,13 +94,21 @@ FetchContent_Declare(
 )
 freya_make_available(assimp)
 
+# Follow Freya's linkage unless the caller sets SKIRNIR_BUILD_SHARED explicitly.
+if (NOT DEFINED SKIRNIR_BUILD_SHARED)
+    set(SKIRNIR_BUILD_SHARED "${FREYA_BUILD_SHARED}")
+endif ()
+
 FetchContent_Declare(
         skirnir
         GIT_REPOSITORY "https://github.com/gilmar-sales/Skirnir.git"
-        GIT_TAG "v0.25.0"
+        GIT_TAG "v0.26.0"
         GIT_SHALLOW TRUE
 )
 freya_make_available(skirnir)
+if (MINGW AND SKIRNIR_BUILD_SHARED)
+    target_link_options(skirnir PRIVATE -static-libgcc -static-libstdc++)
+endif ()
 
 set(MESHOPT_BUILD_DEMO OFF CACHE BOOL "" FORCE)
 set(MESHOPT_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
@@ -134,18 +148,24 @@ endif ()
 
 file(GLOB_RECURSE Freya_SRCS CONFIGURE_DEPENDS src/**.cpp)
 
-add_library(Freya ${Freya_SRCS}
+add_library(FreyaObjects OBJECT ${Freya_SRCS}
         src/Freya/WindowOptions.cpp)
 
-add_library(Freya::Freya ALIAS Freya)
+set_target_properties(FreyaObjects PROPERTIES
+        CXX_VISIBILITY_PRESET hidden
+        VISIBILITY_INLINES_HIDDEN ON)
 
-target_compile_features(Freya PUBLIC cxx_std_26)
-target_include_directories(Freya
-        PUBLIC
+if (FREYA_BUILD_SHARED)
+    target_compile_definitions(FreyaObjects PRIVATE FRA_BUILDING_DLL)
+else ()
+    target_compile_definitions(FreyaObjects PRIVATE FRA_STATIC)
+endif ()
+
+set(_freya_public_includes
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:include>
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/vendor>
-        PRIVATE
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/vendor>)
+set(_freya_private_includes
         ${CMAKE_CURRENT_SOURCE_DIR}/src
         ${CMAKE_CURRENT_SOURCE_DIR}/src/Freya
         ${CMAKE_CURRENT_SOURCE_DIR}/src/Freya/Core
@@ -160,16 +180,69 @@ target_include_directories(Freya
         ${Vulkan_INCLUDE_DIRS}
         ${vma_SOURCE_DIR}/include
 )
-target_link_libraries(Freya
+
+target_compile_features(FreyaObjects PUBLIC cxx_std_26)
+target_include_directories(FreyaObjects
+        PUBLIC ${_freya_public_includes}
+        PRIVATE ${_freya_private_includes})
+target_link_libraries(FreyaObjects
         PUBLIC
         glm skirnir::skirnir
         PRIVATE
         SDL3::SDL3 assimp meshoptimizer ${Vulkan_LIBRARIES})
 
 if (FREYA_ENABLE_SHADER_COMPILER)
-    target_link_libraries(Freya PRIVATE shaderc)
-    target_compile_definitions(Freya PRIVATE FREYA_HAS_SHADERC=1)
+    target_compile_definitions(FreyaObjects PRIVATE FREYA_HAS_SHADERC=1)
 endif ()
+
+if (FREYA_BUILD_SHARED)
+    add_library(Freya SHARED $<TARGET_OBJECTS:FreyaObjects>)
+    if (WIN32)
+        set_target_properties(Freya PROPERTIES PREFIX "")
+    endif ()
+    add_library(FreyaStatic STATIC $<TARGET_OBJECTS:FreyaObjects>)
+    target_compile_definitions(FreyaStatic PUBLIC FRA_STATIC)
+    set(_freya_internal_target FreyaStatic)
+    set(_freya_library_targets Freya FreyaStatic)
+else ()
+    add_library(Freya STATIC $<TARGET_OBJECTS:FreyaObjects>)
+    target_compile_definitions(Freya PUBLIC FRA_STATIC)
+    set(_freya_internal_target Freya)
+    set(_freya_library_targets Freya)
+endif ()
+
+add_library(Freya::Freya ALIAS Freya)
+add_library(Freya::Internal ALIAS ${_freya_internal_target})
+
+foreach (_freya_lib IN LISTS _freya_library_targets)
+    target_compile_features(${_freya_lib} PUBLIC cxx_std_26)
+    target_include_directories(${_freya_lib} PUBLIC ${_freya_public_includes})
+    target_link_libraries(${_freya_lib}
+            PUBLIC
+            glm skirnir::skirnir
+            PRIVATE
+            SDL3::SDL3 assimp meshoptimizer ${Vulkan_LIBRARIES})
+    if (FREYA_ENABLE_SHADER_COMPILER)
+        target_link_libraries(${_freya_lib} PRIVATE shaderc)
+    endif ()
+endforeach ()
+
+if (MINGW AND FREYA_BUILD_SHARED)
+    target_link_options(Freya PRIVATE -static-libgcc -static-libstdc++)
+endif ()
+
+set(FREYA_COPY_RUNTIME_DLLS_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CopyRuntimeDlls.cmake")
+function(freya_copy_runtime_dlls target)
+    if (WIN32 AND FREYA_BUILD_SHARED)
+        add_custom_target(${target}_runtime_dlls ALL
+                COMMAND ${CMAKE_COMMAND}
+                "-DFREYA_RUNTIME_DLLS=$<TARGET_RUNTIME_DLLS:${target}>"
+                "-DFREYA_RUNTIME_DLL_DIR=$<TARGET_FILE_DIR:${target}>"
+                -P "${FREYA_COPY_RUNTIME_DLLS_SCRIPT}"
+                VERBATIM)
+        add_dependencies(${target}_runtime_dlls ${target})
+    endif ()
+endfunction()
 
 # Intel XeSS (optional). The SDK is not vendored: point this at an unpacked
 # XeSS SDK (the folder with inc/ and bin/). Headers are compiled against; the
@@ -177,14 +250,14 @@ endif ()
 set(FREYA_XESS_SDK_DIR "" CACHE PATH
         "Unpacked Intel XeSS SDK (contains inc/xess). Empty disables XeSS.")
 if (FREYA_XESS_SDK_DIR AND EXISTS "${FREYA_XESS_SDK_DIR}/inc/xess/xess_vk.h")
-    target_include_directories(Freya PRIVATE "${FREYA_XESS_SDK_DIR}/inc")
-    target_compile_definitions(Freya PRIVATE FREYA_HAS_XESS=1)
+    target_include_directories(FreyaObjects PRIVATE "${FREYA_XESS_SDK_DIR}/inc")
+    target_compile_definitions(FreyaObjects PRIVATE FREYA_HAS_XESS=1)
     message(STATUS "Freya: XeSS enabled (${FREYA_XESS_SDK_DIR})")
 else ()
-    target_compile_definitions(Freya PRIVATE FREYA_HAS_XESS=0)
+    target_compile_definitions(FreyaObjects PRIVATE FREYA_HAS_XESS=0)
 endif ()
 
-target_precompile_headers(Freya PRIVATE
+target_precompile_headers(FreyaObjects PRIVATE
         <memory>
         <limits>
         <cstdint>
@@ -212,7 +285,7 @@ add_shader_target(TARGET Shaders
         FROM "${CMAKE_CURRENT_SOURCE_DIR}/Shaders"
         INTO "${CMAKE_BINARY_DIR}/Resources/Shaders"
 )
-add_dependencies(Freya Shaders)
+add_dependencies(FreyaObjects Shaders)
 
 if (FREYA_BUILD_EXAMPLES)
     add_subdirectory(Examples)

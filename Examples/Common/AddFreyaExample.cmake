@@ -19,6 +19,7 @@ function(add_freya_example EXAMPLE_NAME)
 
     target_link_libraries(${EXAMPLE_NAME}
         PRIVATE Freya::Freya FreyaExamplesCommon)
+    freya_copy_runtime_dlls(${EXAMPLE_NAME})
 
     if(MSVC)
         target_compile_options(${EXAMPLE_NAME} PUBLIC "/ZI" "/MP")

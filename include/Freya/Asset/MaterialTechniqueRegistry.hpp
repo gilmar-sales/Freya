@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Config.hpp"
 
 #include <cstdint>
@@ -18,7 +20,7 @@ namespace FREYA_NAMESPACE
      * `EngineOptions::shaderRoot`. Register during `StartUp` before the first
      * deferred rebuild.
      */
-    class MaterialTechniqueRegistry
+    class FRA_API MaterialTechniqueRegistry
     {
       public:
         static constexpr std::uint32_t kDefaultTechnique = 0;

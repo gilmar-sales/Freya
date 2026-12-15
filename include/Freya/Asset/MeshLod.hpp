@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Asset/GpuScene.hpp"
 #include "Freya/Asset/Vertex.hpp"
 
@@ -46,9 +48,9 @@ namespace FREYA_NAMESPACE
      * LOD0 is always a copy of `indices`. Further LODs are decimated with
      * meshoptimizer attribute-aware simplify (UV + normal weights).
      */
-    [[nodiscard]] std::vector<std::vector<std::uint32_t>> BuildMeshLodIndexSets(
-        std::span<const Vertex>        vertices,
-        std::span<const std::uint32_t> indices,
-        const MeshLodBuildOptions&     options = {});
+    [[nodiscard]] FRA_API std::vector<std::vector<std::uint32_t>>
+    BuildMeshLodIndexSets(std::span<const Vertex>        vertices,
+                          std::span<const std::uint32_t> indices,
+                          const MeshLodBuildOptions&     options = {});
 
 } // namespace FREYA_NAMESPACE

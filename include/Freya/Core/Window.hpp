@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Events/EventManager.hpp"
 #include "Freya/WindowOptions.hpp"
 
@@ -13,7 +15,7 @@ namespace FREYA_NAMESPACE
     /**
      * @brief Platform window, event polling, and timing.
      */
-    class Window
+    class FRA_API Window
     {
       public:
         struct Impl;

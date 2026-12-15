@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Asset/AnimationClip.hpp"
 #include "Freya/Asset/BakedAnimation.hpp"
 #include "Freya/Asset/Pose.hpp"
@@ -68,7 +70,7 @@ namespace FREYA_NAMESPACE
     /**
      * @brief Transition predicate for AnimGraph.
      */
-    struct AnimCondition
+    struct FRA_API AnimCondition
     {
         enum class Kind : std::uint8_t
         {
@@ -102,7 +104,7 @@ namespace FREYA_NAMESPACE
      * Evaluate(dt) advances time, resolves transitions, blends poses, then
      * applies enabled layers in authoring order.
      */
-    class AnimGraph
+    class FRA_API AnimGraph
     {
       public:
         void SetFloat(std::string_view name, float value);
@@ -298,7 +300,7 @@ namespace FREYA_NAMESPACE
         float         mBlendElapsed  = 0.f;
     };
 
-    class AnimGraphBuilder
+    class FRA_API AnimGraphBuilder
     {
       public:
         AnimGraphBuilder& SetSkeleton(const Skeleton* skeleton);

@@ -15,3 +15,7 @@ include(GoogleTest)
 
 add_subdirectory(unit)
 add_subdirectory(integration)
+
+if (FREYA_BUILD_SHARED)
+    add_subdirectory(exports)
+endif ()

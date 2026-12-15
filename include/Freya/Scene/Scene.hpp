@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Asset/SceneTransform.hpp"
 #include "Freya/Config.hpp"
 #include "Freya/Core/Limits.hpp"
@@ -36,7 +38,7 @@ namespace FREYA_NAMESPACE
      * frames-in-flight GPU slot when needed. Uses Renderer Begin/Reserve/
      * Upload/End (cumulative staging) under the hood.
      */
-    class Scene
+    class FRA_API Scene
     {
       public:
         struct Instance

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Asset/BakedAnimation.hpp"
 #include "Freya/Asset/Pose.hpp"
 #include "Freya/Asset/Skeleton.hpp"
@@ -171,27 +173,27 @@ namespace FREYA_NAMESPACE
 
     /// Pack unit quaternion: omit largest abs component (index in bits 31..30),
     /// store the other three as 10-bit values in [-1/sqrt(2), 1/sqrt(2)].
-    [[nodiscard]] std::uint32_t PackQuatSmallestThree(glm::quat q);
+    [[nodiscard]] FRA_API std::uint32_t PackQuatSmallestThree(glm::quat q);
 
-    [[nodiscard]] GpuFloatJoint ToGpuFloatJoint(const JointTRS& j);
+    [[nodiscard]] FRA_API GpuFloatJoint ToGpuFloatJoint(const JointTRS& j);
 
-    [[nodiscard]] GpuQuantJoint ToGpuQuantJoint(const JointTRS& j);
+    [[nodiscard]] FRA_API GpuQuantJoint ToGpuQuantJoint(const JointTRS& j);
 
-    [[nodiscard]] std::uint64_t GpuClipKey(std::string_view name);
+    [[nodiscard]] FRA_API std::uint64_t GpuClipKey(std::string_view name);
 
-    [[nodiscard]] GpuClipHeader MakeGpuClipHeader(const BakedClip& clip,
-                                                  std::uint32_t    jointsBase);
+    [[nodiscard]] FRA_API GpuClipHeader
+    MakeGpuClipHeader(const BakedClip& clip, std::uint32_t jointsBase);
 
-    [[nodiscard]] std::vector<GpuFloatJoint> PackClipJointsFloat(
+    [[nodiscard]] FRA_API std::vector<GpuFloatJoint> PackClipJointsFloat(
         const BakedClip& clip);
 
-    [[nodiscard]] std::vector<GpuQuantJoint> PackClipJointsQuant(
+    [[nodiscard]] FRA_API std::vector<GpuQuantJoint> PackClipJointsQuant(
         const BakedClip& clip);
 
     /**
      * @brief Pack clips into contiguous headers + joints for one SSBO.
      */
-    struct GpuBakePack
+    struct FRA_API GpuBakePack
     {
         std::vector<GpuClipHeader> headers;
         std::vector<GpuFloatJoint> floatJoints;
@@ -201,8 +203,8 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] std::uint32_t JointCount() const;
     };
 
-    [[nodiscard]] GpuBakePack PackBakedClips(std::span<const BakedClip> clips,
-                                             bool quantize = true);
+    [[nodiscard]] FRA_API GpuBakePack
+    PackBakedClips(std::span<const BakedClip> clips, bool quantize = true);
 
     /**
      * @brief Per-skeleton atlas meta (std430), one entry per skeleton slot.
@@ -224,17 +226,17 @@ namespace FREYA_NAMESPACE
         std::vector<glm::mat4>    inverseBind;
     };
 
-    [[nodiscard]] std::uint64_t GpuSkeletonKey(std::string_view name);
+    [[nodiscard]] FRA_API std::uint64_t GpuSkeletonKey(std::string_view name);
 
-    [[nodiscard]] GpuSkeletonPack PackSkeleton(const Skeleton& sk);
+    [[nodiscard]] FRA_API GpuSkeletonPack PackSkeleton(const Skeleton& sk);
 
-    [[nodiscard]] std::vector<float> PackBoneMask(const BoneMask& mask,
-                                                  std::uint32_t   jointCount);
+    [[nodiscard]] FRA_API std::vector<float> PackBoneMask(
+        const BoneMask& mask, std::uint32_t jointCount);
 
-    [[nodiscard]] std::vector<GpuFloatJoint> PackRestJointsFloat(
+    [[nodiscard]] FRA_API std::vector<GpuFloatJoint> PackRestJointsFloat(
         const LocalPose& rest, std::uint32_t jointCount);
 
-    [[nodiscard]] std::vector<GpuQuantJoint> PackRestJointsQuant(
+    [[nodiscard]] FRA_API std::vector<GpuQuantJoint> PackRestJointsQuant(
         const LocalPose& rest, std::uint32_t jointCount);
 
 } // namespace FREYA_NAMESPACE

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Asset/FontAtlas.hpp"
 #include "Freya/Core/UiDraw.hpp"
 #include "Freya/Core/UiTypes.hpp"
@@ -18,7 +20,7 @@ namespace FREYA_NAMESPACE
     /**
      * @brief Game UI theme tokens (ImGui-style).
      */
-    struct UiStyle
+    struct FRA_API UiStyle
     {
         std::array<glm::vec4, static_cast<std::size_t>(UiCol::COUNT)> colors {};
         std::array<float, static_cast<std::size_t>(UiVar::COUNT)>     vars {};

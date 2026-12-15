@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Builders/EngineOptionsBuilder.hpp"
 #include "Freya/Config.hpp"
 
@@ -17,7 +19,7 @@ namespace FREYA_NAMESPACE
      * EngineOptions and the default WindowOptions before ConfigureServices()
      * runs.
      */
-    class FreyaExtension : public skr::IExtension
+    class FRA_API FreyaExtension : public skr::IExtension
     {
       public:
         /**

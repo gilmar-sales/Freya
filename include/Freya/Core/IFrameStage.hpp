@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Config.hpp"
 #include "Freya/Core/StageContext.hpp"
 
@@ -18,7 +20,7 @@ namespace FREYA_NAMESPACE
      * taps and Native* handles (cast to Vulkan in the app) for GPU work.
      * Freya factories such as PostProcess::MakeStage remain available.
      */
-    class IFrameStage
+    class FRA_API IFrameStage
     {
       public:
         virtual ~IFrameStage() = default;

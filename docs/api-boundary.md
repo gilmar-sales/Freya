@@ -91,8 +91,12 @@ target_precompile_headers(Freya PRIVATE
 ```
 
 Consumers link `Freya::Freya` and include from the public tree only. Freya
-is a static library: the linker still sees Vulkan and SDL, but example
-`Main.cpp` files do not get those include directories or the engine PCH.
+is a shared library by default (`Freya.dll` / `libFreya.so`); only symbols
+marked `FRA_API` in the public headers are exported. Set
+`-DFREYA_BUILD_SHARED=OFF` for the static archive. See
+[Shared library and exports](shared-library.md). The linker still sees Vulkan
+and SDL in the library, but example `Main.cpp` files do not get those include
+directories or the engine PCH.
 
 ## Compile firewall
 

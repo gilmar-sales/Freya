@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/WindowOptions.hpp"
 
 #include <Skirnir/Skirnir.hpp>
@@ -46,7 +48,7 @@ namespace FREYA_NAMESPACE
      * creates native windows, routes polled events to Freya windows by
      * native window id, and is shared across all window scopes.
      */
-    class IPlatform
+    class FRA_API IPlatform
     {
       public:
         virtual ~IPlatform() = default;
@@ -65,7 +67,7 @@ namespace FREYA_NAMESPACE
          * @return Opaque native handle (SDL_Window* for SdlPlatform)
          */
         virtual void* CreateNativeWindow(const NativeWindowDesc& desc,
-                                         WindowOptions&           options) = 0;
+                                         WindowOptions&          options) = 0;
 
         /**
          * @brief Destroys a native window previously returned by

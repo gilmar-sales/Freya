@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Export.hpp"
+
 #include "Freya/Asset/Pose.hpp"
 #include "Freya/Asset/Skeleton.hpp"
 #include "Freya/Core/Flags.hpp"
@@ -29,7 +31,7 @@ namespace FREYA_NAMESPACE
      *
      * Cleared each BeginFrame. Apps push world-space lines before EndFrame.
      */
-    class DebugDraw
+    class FRA_API DebugDraw
     {
       public:
         static constexpr std::uint32_t kDefaultMaxVertices = 1u << 18; // 256K
