@@ -681,6 +681,14 @@ namespace FREYA_NAMESPACE
         mUniformBuffer->Copy(&upload, sizeof(ProjectionUniformBuffer), offset);
     }
 
+    const GBufferSlotImages& DeferredCompressedPass::Slot(const std::uint32_t frameIndex) const
+    {
+        static const GBufferSlotImages kEmpty {};
+        if (mSlotImages.empty())
+            return kEmpty;
+        return mSlotImages[frameIndex % mSlotImages.size()];
+    }
+
     const char* DeferredCompressedPass::GetSubpassLabel(
         const std::uint32_t subpass)
     {

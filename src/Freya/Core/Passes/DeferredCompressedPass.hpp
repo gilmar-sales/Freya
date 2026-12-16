@@ -301,13 +301,7 @@ namespace FREYA_NAMESPACE
         mutable std::vector<skr::Arc<Image>> mEmissiveCopies;
         EmissiveImageFactory                 mEmissiveFactory;
 
-        const GBufferSlotImages& Slot(std::uint32_t frameIndex) const
-        {
-            static const GBufferSlotImages kEmpty {};
-            if (mSlotImages.empty())
-                return kEmpty;
-            return mSlotImages[frameIndex % mSlotImages.size()];
-        }
+        const GBufferSlotImages& Slot(std::uint32_t frameIndex) const;
 
         vk::Extent2D mExtent;
 

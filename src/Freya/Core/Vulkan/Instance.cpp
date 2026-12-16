@@ -2,6 +2,8 @@
 
 namespace FREYA_NAMESPACE
 {
+    const char* const ValidationLayer = "VK_LAYER_KHRONOS_validation";
+
     /**
      * @brief Constructs Instance with Vulkan instance and debug messenger.
      * @param instance       Vulkan instance handle

@@ -2,7 +2,9 @@
 
 namespace FREYA_NAMESPACE
 {
-    static auto ValidationLayer = "VK_LAYER_KHRONOS_validation";
+    /// Name of the Khronos validation layer. Defined once in Instance.cpp so
+    /// every translation unit compares against the same address.
+    extern const char* const ValidationLayer;
 
     /**
      * @brief Wraps a Vulkan instance and debug messenger for lifecycle
