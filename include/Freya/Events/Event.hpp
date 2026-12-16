@@ -1,8 +1,11 @@
 #pragma once
 
 #include "Freya/Config.hpp"
+#include "Freya/Export.hpp"
+#include "Skirnir/Common/Reflection.hpp"
 
 #include <cstdint>
+#include <string_view>
 #include <type_traits>
 
 namespace FREYA_NAMESPACE
@@ -13,9 +16,9 @@ namespace FREYA_NAMESPACE
     using EventId = std::uint64_t;
 
     /**
-     * @brief Global event counter for generating unique event IDs.
+     * @brief Returns the process-wide ID registered for a type key.
      */
-    inline EventId EventCount = 0;
+    FRA_API EventId RegisterEventType(std::string_view typeKey);
 
     /**
      * @brief Base event struct with handled flag.
@@ -45,9 +48,9 @@ namespace FREYA_NAMESPACE
      */
     template <typename T>
         requires IsEvent<T>
-    constexpr auto GetEventId() -> EventId
+    inline auto GetEventId() -> EventId
     {
-        static auto id = EventCount++;
+        static const EventId id = RegisterEventType(refl::type_name<T>());
 
         return id;
     }
