@@ -50,8 +50,8 @@ bool MaterialIncluded(uint matId) {
 
 float SampleLight(vec2 uv) {
     vec3 scene = texture(inScene, uv).rgb;
-    vec3 albedoLin =
-        pow(max(texture(inAlbedo, uv).rgb, vec3(0.0)), vec3(2.2));
+    // The sRGB G-buffer sampler already returns linear RGB.
+    vec3 albedoLin = texture(inAlbedo, uv).rgb;
     float albedoLuma =
         max(dot(albedoLin, vec3(0.2126, 0.7152, 0.0722)), 1e-4);
     float luma = max(dot(scene, vec3(0.2126, 0.7152, 0.0722)), 0.0);
@@ -72,7 +72,6 @@ void main() {
 
     // Soften light before banding so close-up shadow texels do not snap
     // into a hard checkerboard of cel bands.
-    float lightRaw = SampleLight(inUV);
     float lightSum = 0.0;
     float weightSum = 0.0;
     for (int y = -1; y <= 1; ++y) {
@@ -86,10 +85,16 @@ void main() {
     float lightSmooth = lightSum / max(weightSum, 1e-4);
 
     float bands = max(push.bands, 1.0);
-    float light = clamp(lightSmooth, 0.0, 2.0);
+    // Space bands over two exposure stops and repeat across the HDR range.
+    // Apply only the rounding correction to preserve local shadow contrast
+    // even when the filter straddles a silhouette.
+    float stops = log2(max(lightSmooth, 1e-4));
+    float stepEV = 2.0 / bands;
+    float snapped = floor(stops / stepEV + 0.5) * stepEV;
+    float gain = exp2(snapped - stops);
     float lift = clamp(push.shadowLift, 0.0, 1.0);
-    float quantized = max(floor(light * bands + 0.5) / bands, lift);
-    vec3 cel = scene * (quantized / max(lightRaw, 1e-4));
+    gain *= 1.0 + lift * (1.0 - smoothstep(0.0, 1.0, lightSmooth));
+    vec3 cel = scene * gain;
 
     float widthPx =
         max(push.edgeWidth, 1.0) * max(float(size.y) / 1080.0, 1.0);
