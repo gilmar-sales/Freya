@@ -56,21 +56,6 @@ namespace FREYA_NAMESPACE
 
         mImpl->secondTime += mImpl->deltaTime;
         mImpl->previousCounter = currentCount;
-
-        if (mImpl->secondTime >= 1.0f)
-        {
-            mImpl->secondTime = 0;
-            if (mImpl->window)
-            {
-                auto titleStream = std::stringstream();
-
-                titleStream << mImpl->freyaOptions->title << " - "
-                            << mImpl->frames << " FPS";
-                SDL_SetWindowTitle(mImpl->window, titleStream.str().c_str());
-            }
-            mImpl->frames = 0;
-        }
-        mImpl->frames++;
     }
 
     std::uint32_t Window::GetWidth() const
@@ -87,6 +72,7 @@ namespace FREYA_NAMESPACE
     {
         if (!mImpl->window)
             return 1.0f;
+        
         if (mImpl->platform)
             return mImpl->platform->GetDisplayContentScale(mImpl->window);
 
@@ -145,8 +131,10 @@ namespace FREYA_NAMESPACE
     {
         SetFlag(mImpl->freyaOptions->windowFlags, WindowFlags::Fullscreen,
                 fullscreen);
+        
         if (!mImpl->window)
             return;
+
         SDL_SetWindowFullscreen(mImpl->window, fullscreen);
     }
 
@@ -203,9 +191,6 @@ namespace FREYA_NAMESPACE
         {
             case SDL_EVENT_WINDOW_CLOSE_REQUESTED: {
                 running = false;
-                // Destroy the OS window immediately. The Freya Window / scope
-                // may still be held by the app (e.g. a cached Arc<Window>);
-                // waiting for Arc release would leave a zombie SDL window.
                 if (platform && window)
                 {
                     platform->DestroyNativeWindow(window);
@@ -253,9 +238,10 @@ namespace FREYA_NAMESPACE
                 break;
             }
             case SDL_EVENT_MOUSE_MOTION: {
+                const float density = window ? SDL_GetWindowPixelDensity(window) : 1.f;
                 const auto mouseEvent =
-                    MouseMoveEvent { .x      = sdlEvent.motion.x,
-                                     .y      = sdlEvent.motion.y,
+                    MouseMoveEvent { .x      = sdlEvent.motion.x * density,
+                                     .y      = sdlEvent.motion.y * density,
                                      .deltaX = sdlEvent.motion.xrel,
                                      .deltaY = sdlEvent.motion.yrel };
                 eventManager->Send(mouseEvent);

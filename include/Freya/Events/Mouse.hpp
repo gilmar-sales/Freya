@@ -26,8 +26,8 @@ namespace FREYA_NAMESPACE
      */
     struct MouseMoveEvent : Event
     {
-        float x;      ///< Absolute X position
-        float y;      ///< Absolute Y position
+        float x;      ///< Absolute X position (framebuffer pixels)
+        float y;      ///< Absolute Y position (framebuffer pixels)
         float deltaX; ///< Relative X movement
         float deltaY; ///< Relative Y movement
     };

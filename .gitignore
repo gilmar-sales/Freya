@@ -6,5 +6,6 @@ cmake-build-*/
 .vs/
 .vscode/
 .idea/
+.openidea/
 site/
 
