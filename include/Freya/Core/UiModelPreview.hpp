@@ -11,6 +11,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 
 #include <glm/glm.hpp>
 
@@ -44,12 +45,48 @@ namespace FREYA_NAMESPACE
         float       nearPlane  = 0.1f;
         float       farPlane   = 50.f;
 
+        /// Orbit camera up vector (must not be parallel to the view dir).
+        glm::vec3 up { 0.f, 1.f, 0.f };
+        /// Orthographic projection instead of perspective. orthoHeight is
+        /// the visible world-space height; width follows the aspect ratio.
+        bool  orthographic = false;
+        float orthoHeight  = 2.f;
+
+        /// Explicit matrices bypass the orbit camera. customProjection must
+        /// already follow the Vulkan convention (depth 0..1, Y flipped) and
+        /// the window's ReverseZ setting. Either may be set on its own: the
+        /// other one still comes from the orbit parameters.
+        std::optional<glm::mat4> customView;
+        std::optional<glm::mat4> customProjection;
+
         [[nodiscard]] float ClampPitch(float pitch) const
         {
             return pitch < minPitch   ? minPitch
                    : pitch > maxPitch ? maxPitch
                                       : pitch;
         }
+    };
+
+    /**
+     * @brief Per-preview look: post-processing, ambient and background.
+     *
+     * Every optional that is empty falls back to the window's
+     * WindowOptions (renderFlags, ambientColor/ambientIntensity,
+     * clearColor), so a default-constructed look keeps the old behavior.
+     */
+    struct UiModelPreviewLook
+    {
+        std::optional<bool>      ssao;  ///< RenderFlags::Ssao override
+        std::optional<bool>      bloom; ///< RenderFlags::Bloom override
+        std::optional<bool>      shadows; ///< RenderFlags::Shadows override
+        std::optional<float>     ssaoRadius;
+        std::optional<float>     ssaoBias;
+        std::optional<float>     ssaoPower;
+        std::optional<float>     ssaoIntensity;
+        std::optional<glm::vec3> ambientColor;
+        std::optional<float>     ambientIntensity;
+        /// Composite clear color (RGBA). Alpha 0 keeps the panel transparent.
+        std::optional<glm::vec4> background;
     };
 
     /**
@@ -60,9 +97,11 @@ namespace FREYA_NAMESPACE
      * UiDraw::Image. CaptureSnapshot copies LDR pixels into a static
      * TexturePool-owned handle (HUD portrait, etc.).
      *
-     * Post-process follows WindowOptions: RenderFlags::Ssao /
-     * RenderFlags::Bloom
-     * (same stack as the main window path).
+     * Post-process, ambient and background default to WindowOptions
+     * (RenderFlags::Ssao / Bloom, ambient*, clearColor) and can be
+     * overridden per preview through UiModelPreviewLook / SetLook.
+     * Camera: orbit (perspective or orthographic) or explicit matrices
+     * via UiModelPreviewOrbit.
      *
      * Threading: Record only from the frame stage (render thread). Orbit
      * FeedMouse / SetOrbit from the UI thread. CaptureSnapshot from
@@ -89,6 +128,11 @@ namespace FREYA_NAMESPACE
         // Snapshot by value: modify a copy, then publish with SetOrbit.
         [[nodiscard]] UiModelPreviewOrbit Orbit() const;
         void SetOrbit(const UiModelPreviewOrbit& orbit);
+
+        // Same snapshot/publish pattern as Orbit. Safe from the UI thread;
+        // post passes are created/destroyed on the next Record.
+        [[nodiscard]] UiModelPreviewLook Look() const;
+        void SetLook(const UiModelPreviewLook& look);
 
         Scene&                     PreviewScene();
         [[nodiscard]] const Scene& PreviewScene() const;

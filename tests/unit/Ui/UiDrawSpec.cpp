@@ -381,6 +381,50 @@ TEST(UiModelPreview, ClampPitchRespectsMinMax)
     EXPECT_FLOAT_EQ(orbit.ClampPitch(10.f), 10.f);
 }
 
+TEST(UiModelPreview, OrbitDefaultsKeepPerspectiveYUpCamera)
+{
+    const fra::UiModelPreviewOrbit orbit {};
+    EXPECT_FALSE(orbit.orthographic);
+    EXPECT_GT(orbit.orthoHeight, 0.f);
+    EXPECT_EQ(orbit.up, glm::vec3(0.f, 1.f, 0.f));
+    EXPECT_FALSE(orbit.customView.has_value());
+    EXPECT_FALSE(orbit.customProjection.has_value());
+}
+
+TEST(UiModelPreview, OrbitCustomMatricesAreIndependent)
+{
+    fra::UiModelPreviewOrbit orbit {};
+    orbit.customView = glm::mat4(2.f);
+    EXPECT_TRUE(orbit.customView.has_value());
+    EXPECT_FALSE(orbit.customProjection.has_value());
+    EXPECT_EQ(orbit.customView->operator[](0)[0], 2.f);
+}
+
+TEST(UiModelPreview, LookDefaultsFallBackToWindowOptions)
+{
+    const fra::UiModelPreviewLook look {};
+    EXPECT_FALSE(look.ssao.has_value());
+    EXPECT_FALSE(look.bloom.has_value());
+    EXPECT_FALSE(look.shadows.has_value());
+    EXPECT_FALSE(look.ssaoRadius.has_value());
+    EXPECT_FALSE(look.ssaoBias.has_value());
+    EXPECT_FALSE(look.ssaoPower.has_value());
+    EXPECT_FALSE(look.ssaoIntensity.has_value());
+    EXPECT_FALSE(look.ambientColor.has_value());
+    EXPECT_FALSE(look.ambientIntensity.has_value());
+    EXPECT_FALSE(look.background.has_value());
+}
+
+TEST(UiModelPreview, LookOverridesCanDisableWindowEffects)
+{
+    fra::UiModelPreviewLook look {};
+    look.bloom      = false;
+    look.background = glm::vec4(0.f, 0.f, 0.f, 0.f);
+    EXPECT_TRUE(look.bloom.has_value());
+    EXPECT_FALSE(*look.bloom);
+    EXPECT_FLOAT_EQ(look.background->a, 0.f);
+}
+
 TEST(UiDraw, ImageTextureHandleConcurrentWithSnapshot)
 {
     // Static / snapshot handles share the same bindless Image path as live

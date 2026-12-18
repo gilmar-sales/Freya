@@ -55,9 +55,33 @@ UI-thread; `Record` is render-thread only.
 `Orbit()` returns a synchronized copy: edit it and call `SetOrbit(copy)`.
 It no longer exposes a mutable reference to render-thread state.
 
+Camera (extra `UiModelPreviewOrbit` fields): `orthographic` +
+`orthoHeight` (visible world height; width follows the aspect), `up`, and
+optional `customView` / `customProjection`. Custom matrices bypass the
+orbit; either one may be set alone. `customProjection` must already use
+the Vulkan convention (depth 0..1, Y flipped) and the window's ReverseZ.
+
+Look (`UiModelPreviewLook`, `Look()` / `SetLook(copy)`, UI-thread): per
+preview overrides for `ssao`, `bloom`, `shadows`, `ssaoRadius` /
+`ssaoBias` / `ssaoPower` / `ssaoIntensity`, `ambientColor` /
+`ambientIntensity` and `background` (RGBA composite clear; alpha 0 keeps
+the panel transparent). Every empty optional falls back to the window's
+`WindowOptions`. Toggling SSAO/Bloom creates or destroys those passes on
+the next `Record` (with a `WaitIdle`), so avoid flipping it every frame.
+
+```cpp
+auto look       = preview->Look();
+look.bloom      = false;
+look.background = glm::vec4(0.1f, 0.1f, 0.12f, 1.f);
+preview->SetLook(look);
+```
+
+Not overridable per preview: bloom resolution/strength, exposure /
+tonemap and the IBL environment (shared with the window).
+
 **Cost:** each preview owns a mini deferred/shadow/composite stack
-(plus SSAO / shadow-mask / Bloom when those WindowOptions flags are
-on). Prefer one paper-doll; N stacks scale linearly.
+(plus SSAO / shadow-mask / Bloom when enabled by `WindowOptions` or
+`UiModelPreviewLook`). Prefer one paper-doll; N stacks scale linearly.
 
 ### Thread-safety contract
 
@@ -66,7 +90,7 @@ on). Prefer one paper-doll; N stacks scale linearly.
 | `UiDraw::Image` (live or snapshot handle) | SpinLock; workers OK between `BeginFrame` and `EndScene` |
 | `TexturePool::RegisterExternal` / `Unregister` / snapshot create | Same pool lock as `CreateTextureFromMemory`; do not race `Destroy` on the same id |
 | `UiModelPreview::Record` | Frame stage / render thread only |
-| Orbit / `FeedMouse*` / `SetOrbit` | UI thread; entire configuration and drag state synchronized; `Record` uses one snapshot |
+| Orbit / Look / `FeedMouse*` / `SetOrbit` / `SetLook` | UI thread; entire configuration and drag state synchronized; `Record` uses one snapshot |
 | `UiContext::ModelPreview` | Main-thread only |
 | `CaptureSnapshot` | Main/render thread after ≥1 `Record`; GPU copy finishes before the handle is used (or use next frame) |
 | `AddModelPreview` / `RemoveModelPreview` | Removal waits for active `Record`; remove before destroying; never mutate registration from a `Record` callback |

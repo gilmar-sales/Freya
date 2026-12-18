@@ -32,8 +32,8 @@
 #include "Freya/Core/Vulkan/Surface.hpp"
 #include "Freya/Core/Vulkan/SwapChain.hpp"
 #include "Freya/Core/Vulkan/UniformBuffer.hpp"
-#include "Freya/WindowOptions.hpp"
 #include "Freya/Internal/VulkanCompat.hpp"
+#include "Freya/WindowOptions.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -85,6 +85,20 @@ namespace FREYA_NAMESPACE
             return projection;
         }
 
+        glm::mat4 MakePreviewOrtho(const float height, const float aspect,
+                                   const float nearP, const float farP,
+                                   const bool reverseZ)
+        {
+            const float halfH = std::max(0.001f, height) * 0.5f;
+            const float halfW = halfH * aspect;
+            auto        projection =
+                reverseZ
+                    ? glm::ortho(-halfW, halfW, -halfH, halfH, farP, nearP)
+                    : glm::ortho(-halfW, halfW, -halfH, halfH, nearP, farP);
+            projection[1][1] *= -1.f;
+            return projection;
+        }
+
     } // namespace
 
     struct UiModelPreview::Impl
@@ -95,7 +109,7 @@ namespace FREYA_NAMESPACE
         skr::Arc<Device>         device;
         skr::Arc<Surface>        surface;
         skr::Arc<PhysicalDevice> physicalDevice;
-        skr::Arc<WindowOptions>   options;
+        skr::Arc<WindowOptions>  options;
         skr::Arc<CommandPool>    commandPool;
 
         skr::Arc<RenderTarget>           renderTarget;
@@ -117,9 +131,12 @@ namespace FREYA_NAMESPACE
             UiModelPreviewOrbit orbit;
             bool                dragging = false;
         };
-        SynchronizedState<OrbitState> orbitState;
-        std::mutex                    renderMutex;
-        Scene                         scene;
+        SynchronizedState<OrbitState>         orbitState;
+        SynchronizedState<UiModelPreviewLook> lookState;
+        // Render-only copy, protected by renderMutex.
+        UiModelPreviewLook look {};
+        std::mutex         renderMutex;
+        Scene              scene;
         // Render-only snapshot, protected by renderMutex. UI mutations only
         // touch orbitState; deferred/shadow stages share this frame's copy.
         UiModelPreviewOrbit orbit {};
@@ -132,6 +149,25 @@ namespace FREYA_NAMESPACE
         ProjectionUniformBuffer projection {};
         glm::mat4               prevViewProjection { 1.f };
         float                   cameraNear = 0.1f;
+
+        bool useSsao() const
+        {
+            return look.ssao.value_or(
+                HasFlag(options->renderFlags, RenderFlags::Ssao));
+        }
+
+        bool useBloom() const
+        {
+            return look.bloom.value_or(
+                HasFlag(options->renderFlags, RenderFlags::Bloom));
+        }
+
+        glm::vec4 ambient() const
+        {
+            return glm::vec4(
+                look.ambientColor.value_or(options->ambientColor),
+                look.ambientIntensity.value_or(options->ambientIntensity));
+        }
 
         void unregisterLive()
         {
@@ -246,9 +282,8 @@ namespace FREYA_NAMESPACE
                     glm::vec3(1.f, 0.97f, 0.92f), 2.5f));
             }
 
-            projection.ambientLight =
-                glm::vec4(options->ambientColor, options->ambientIntensity);
-            cameraNear = orbit.nearPlane;
+            projection.ambientLight = ambient();
+            cameraNear              = orbit.nearPlane;
             registerLive();
         }
 
@@ -287,19 +322,18 @@ namespace FREYA_NAMESPACE
                 DeferredCompressedPassBuilder(
                     device, physicalDevice, surface, options,
                     serviceProvider->GetService<EngineOptions>(),
-                    serviceProvider,
-                    lights, ibl, shadow, materials, bones)
+                    serviceProvider, lights, ibl, shadow, materials, bones)
                     .Build(sc, vk::Extent2D { extent.x, extent.y });
 
             composite =
                 serviceProvider->GetService<CompositePassBuilder>()->Build(sc);
 
-            indirect = IndirectDrawSystemBuilder(
-                           device, physicalDevice, commandPool, meshPool,
-                           materials, options,
-                           serviceProvider->GetService<EngineOptions>(),
-                           serviceProvider)
-                           .Build();
+            indirect =
+                IndirectDrawSystemBuilder(
+                    device, physicalDevice, commandPool, meshPool, materials,
+                    options, serviceProvider->GetService<EngineOptions>(),
+                    serviceProvider)
+                    .Build();
             if (indirect)
                 indirect->ResizeHiZ(vk::Extent2D { extent.x, extent.y });
 
@@ -324,17 +358,20 @@ namespace FREYA_NAMESPACE
 
             const vk::Extent2D vkExtent { extent.x, extent.y };
 
-            if (HasFlag(options->renderFlags, RenderFlags::Ssao))
+            if (useSsao())
             {
                 if (!ssao)
                     ssao =
                         serviceProvider->GetService<SsaoPassBuilder>()->Build(
                             swapChain, vkExtent);
             }
-            else
+            else if (ssao)
+            {
+                device->WaitIdle(); // toggled at runtime: retire in-flight use
                 ssao.reset();
+            }
 
-            if (HasFlag(options->renderFlags, RenderFlags::Bloom))
+            if (useBloom())
             {
                 if (!bloom)
                 {
@@ -358,8 +395,9 @@ namespace FREYA_NAMESPACE
                     }
                 }
             }
-            else
+            else if (bloom)
             {
+                device->WaitIdle();
                 bloom.reset();
                 bloomResults.clear();
             }
@@ -387,23 +425,37 @@ namespace FREYA_NAMESPACE
                 dist * std::cos(pitchRad) * std::cos(yawRad)
             };
             const glm::vec3 eye = orbit.target + offset;
-            const glm::vec3 up  = { 0.f, 1.f, 0.f };
+            const glm::vec3 up  = glm::length(orbit.up) > 1e-4f
+                                      ? glm::normalize(orbit.up)
+                                      : glm::vec3 { 0.f, 1.f, 0.f };
             const float aspect = extent.y > 0 ? static_cast<float>(extent.x) /
                                                     static_cast<float>(extent.y)
                                               : 1.f;
 
-            projection.view       = glm::lookAt(eye, orbit.target, up);
-            projection.projection = MakePreviewProjection(
-                glm::radians(orbit.fovDegrees), aspect, orbit.nearPlane,
-                orbit.farPlane,
-                HasFlag(options->renderFlags, RenderFlags::ReverseZ));
+            const bool reverseZ =
+                HasFlag(options->renderFlags, RenderFlags::ReverseZ);
+
+            projection.view =
+                orbit.customView.value_or(glm::lookAt(eye, orbit.target, up));
+            projection.projection = orbit.customProjection.value_or(
+                orbit.orthographic
+                    ? MakePreviewOrtho(orbit.orthoHeight, aspect,
+                                       orbit.nearPlane, orbit.farPlane,
+                                       reverseZ)
+                    : MakePreviewProjection(
+                          glm::radians(orbit.fovDegrees), aspect,
+                          orbit.nearPlane, orbit.farPlane, reverseZ));
+            projection.ambientLight       = ambient();
             projection.prevViewProjection = prevViewProjection;
             projection.invViewProjection =
                 glm::inverse(projection.projection * projection.view);
             cameraNear = orbit.nearPlane;
 
-            const auto forward = glm::normalize(orbit.target - eye);
-            lights->Update(0, eye, forward);
+            const glm::vec3 camPos =
+                glm::vec3(glm::inverse(projection.view)[3]);
+            const auto forward =
+                -glm::normalize(glm::vec3(glm::transpose(projection.view)[2]));
+            lights->Update(0, camPos, forward);
         }
 
         void blitBloomToFullRes(const skr::Arc<CommandPool>& cmdPool,
@@ -565,12 +617,13 @@ namespace FREYA_NAMESPACE
             const glm::mat4 viewProj = projection.projection * projection.view;
             const glm::vec3 cameraPos =
                 glm::vec3(glm::inverse(projection.view)[3]);
+            const glm::vec3 cameraForward =
+                -glm::normalize(glm::vec3(glm::transpose(projection.view)[2]));
             const bool reverseZ =
                 HasFlag(options->renderFlags, RenderFlags::ReverseZ);
 
             deferred->UpdateProjection(projection, frameIndex);
-            lights->Update(frameIndex, cameraPos,
-                           glm::normalize(orbit.target - cameraPos));
+            lights->Update(frameIndex, cameraPos, cameraForward);
 
             uploadScene(frameIndex);
 
@@ -632,11 +685,15 @@ namespace FREYA_NAMESPACE
                 ssao->Dispatch(cmdPool, deferred->GetDepthImage(frameIndex),
                                deferred->GetNormalImage(frameIndex),
                                projection.view, projection.projection, reverseZ,
-                               options->ssaoRadius, options->ssaoBias,
-                               options->ssaoPower, options->ssaoIntensity);
+                               look.ssaoRadius.value_or(options->ssaoRadius),
+                               look.ssaoBias.value_or(options->ssaoBias),
+                               look.ssaoPower.value_or(options->ssaoPower),
+                               look.ssaoIntensity.value_or(
+                                   options->ssaoIntensity));
             }
 
-            if (HasFlag(options->renderFlags, RenderFlags::Shadows) &&
+            if (look.shadows.value_or(
+                    HasFlag(options->renderFlags, RenderFlags::Shadows)) &&
                 shadow->GetVirtualShadowMap())
             {
                 shadow->Update(*lights, cameraPos);
@@ -710,7 +767,7 @@ namespace FREYA_NAMESPACE
             composite->Begin(
                 renderTarget->GetRenderPass(), renderTarget->GetFramebuffer(),
                 renderTarget->GetExtent(), cmdPool,
-                ToVkClearValue(options->clearColor));
+                ToVkClearValue(look.background.value_or(options->clearColor)));
             composite->BindPipeline(cmdPool, frameIndex);
             composite->DrawFullscreenTriangle(cmdPool, 1.0f);
             composite->End(cmdPool);
@@ -775,6 +832,18 @@ namespace FREYA_NAMESPACE
         mImpl->orbitState.WithLock([&](Impl::OrbitState& state) {
             state.orbit          = orbit;
             state.orbit.pitchDeg = orbit.ClampPitch(orbit.pitchDeg);
+        });
+    }
+
+    UiModelPreviewLook UiModelPreview::Look() const
+    {
+        return mImpl->lookState.Snapshot();
+    }
+
+    void UiModelPreview::SetLook(const UiModelPreviewLook& look)
+    {
+        mImpl->lookState.WithLock([&](UiModelPreviewLook& state) {
+            state = look;
         });
     }
 
@@ -850,6 +919,8 @@ namespace FREYA_NAMESPACE
         const float dt =
             mImpl->frameDt.exchange(0.f, std::memory_order_relaxed);
         mImpl->orbit = mImpl->updateOrbit(dt);
+        mImpl->look  = mImpl->lookState.Snapshot();
+        mImpl->ensurePostPasses();
         mImpl->applyCamera(mImpl->orbit);
         mImpl->recordDeferred(commandPool, swapChain, frameIndex);
     }
