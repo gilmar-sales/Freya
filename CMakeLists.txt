@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.29)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-project(Freya LANGUAGES CXX VERSION 0.75.0)
+project(Freya LANGUAGES CXX VERSION 0.76.0)
 
 option(FREYA_BUILD_SHARED
         "Build Freya as a shared library (Freya.dll / libFreya.so)" ON)
