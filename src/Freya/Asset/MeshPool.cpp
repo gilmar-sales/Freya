@@ -869,12 +869,16 @@ namespace FREYA_NAMESPACE
         }
 
         /// GPU step for a skinned import: materials, then one mesh per submesh.
-        SkinnedModel commitSkinnedModel(PreparedSkinnedModel::Impl& prepared)
+        SkinnedModel commitSkinnedModel(PreparedSkinnedModel::Impl& prepared,
+                                        MaterialImport              mode)
         {
-            const auto directory =
-                normalizeSlashes(parentDirectory(prepared.path));
-            const auto materials =
-                importAllMaterials(prepared.scene, directory);
+            std::vector<MaterialHandle> materials;
+            if (mode == MaterialImport::Load)
+            {
+                const auto directory =
+                    normalizeSlashes(parentDirectory(prepared.path));
+                materials = importAllMaterials(prepared.scene, directory);
+            }
 
             SkinnedModel out = std::move(prepared.model);
             assert(out.submeshes.size() == prepared.meshes.size());
@@ -1057,13 +1061,19 @@ namespace FREYA_NAMESPACE
 
     SkinnedModel MeshPool::CommitSkinnedModel(PreparedSkinnedModel&& model)
     {
+        return CommitSkinnedModel(std::move(model), MaterialImport::Load);
+    }
+
+    SkinnedModel MeshPool::CommitSkinnedModel(PreparedSkinnedModel&& model,
+                                              MaterialImport         materials)
+    {
         if (!model.IsValid())
         {
             if (!model.Error().empty())
                 mImpl->logger->LogError("{}", model.Error());
             return {};
         }
-        auto result = mImpl->commitSkinnedModel(*model.mImpl);
+        auto result = mImpl->commitSkinnedModel(*model.mImpl, materials);
         model.mImpl.reset();
         return result;
     }

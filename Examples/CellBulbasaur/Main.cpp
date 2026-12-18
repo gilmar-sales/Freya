@@ -15,6 +15,7 @@
 #include <cmath>
 #include <cstdint>
 #include <iostream>
+#include <utility>
 #include <vector>
 
 #include <glm/glm.hpp>
@@ -480,9 +481,13 @@ class MainApp final : public fra::AbstractApplication
         }
 
         // Opt-in mesh LODs (shared verts/UVs); cull picks LOD by screen size.
-        mSkinned = mMeshPool->CreateSkinnedModelFromFile(
+        // Both techniques use our PNG materials via materialForMesh().
+        // Avoid decoding the GLB's unused embedded WebP textures.
+        auto prepared = fra::PrepareSkinnedModelFromFile(
             "./Resources/Models/bulbasaur.glb",
             fra::MeshLodBuildOptions { .enabled = true });
+        mSkinned = mMeshPool->CommitSkinnedModel(std::move(prepared),
+                                                 fra::MaterialImport::Skip);
         if (mSkinned.submeshes.empty() || mSkinned.skeleton.JointCount() == 0)
         {
             std::cerr << "Failed to load bulbasaur.glb as a skinned model\n";

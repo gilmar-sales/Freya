@@ -104,6 +104,12 @@ step is CPU-only, so `Description()` can be inspected before any GPU object
 exists. `SkinnedImportOptions` converts implicitly from
 `MeshLodBuildOptions`, so existing calls still compile.
 
+If the application supplies every material, use
+`meshPool->CommitSkinnedModel(std::move(prepared), fra::MaterialImport::Skip)`.
+This leaves the submesh material handles empty and skips texture decoding
+and material creation. CellBulbasaur uses this path for its custom cell
+and PBR materials. The default overload still imports the file's materials.
+
 The result keeps the scene graph, not only the meshes:
 
 - `nodes`: every node of the file in parent-first order, with `name`,

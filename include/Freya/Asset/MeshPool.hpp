@@ -28,6 +28,12 @@ namespace FREYA_NAMESPACE
     class IndirectDrawSystem;
     class MeshPoolGpuAccess;
 
+    enum class MaterialImport
+    {
+        Load,
+        Skip
+    };
+
     class FRA_API MeshPool
     {
       public:
@@ -87,6 +93,11 @@ namespace FREYA_NAMESPACE
         /// Call on the GPU thread. Consumes `model`; an invalid model returns
         /// an empty SkinnedModel and logs its error.
         SkinnedModel CommitSkinnedModel(PreparedSkinnedModel&& model);
+
+        /// Skip leaves submesh material handles empty and avoids loading
+        /// textures when the application supplies all materials.
+        SkinnedModel CommitSkinnedModel(PreparedSkinnedModel&& model,
+                                        MaterialImport         materials);
 
         /// Skinned import. Equivalent to
         /// CommitSkinnedModel(PrepareSkinnedModelFromFile(path, options)).

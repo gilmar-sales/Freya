@@ -17,6 +17,14 @@ Set `-DFREYA_BUILD_SHARED=OFF` to build the static archive `libFreya.a`
 (`Freya.lib` with MSVC, which is not supported) instead. The public headers
 and the `Freya::Freya` target are the same in both modes.
 
+## Rebuilding after an update
+
+Rebuild all consumers when a public C++ type changes layout. For example,
+the 0.75.0 update changed `FontAtlas`. An older executable loading the new
+library can corrupt memory even if it links successfully. Run
+`cmake --build build --parallel` to refresh all enabled examples and their
+shaders. Building only the library leaves old executables in place.
+
 ## Exported symbols
 
 Only symbols marked with `FRA_API` are exported. The macro is defined in
