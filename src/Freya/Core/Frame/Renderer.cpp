@@ -202,6 +202,8 @@ namespace FREYA_NAMESPACE
 
     Renderer::Impl::~Impl()
     {
+        if (mEventManager)
+            mUiContext.UnbindEvents(*mEventManager);
         if (mRecordingId != 0)
         {
             mDevice->EndRecording(mRecordingId);
@@ -840,7 +842,7 @@ namespace FREYA_NAMESPACE
 
         mCompositePass->BindPipeline(mCommandPool, frameIndex);
         mCompositePass->DrawFullscreenTriangle(
-            mCommandPool, tonemapHdr ? 1.0f : 0.0f);
+            mCommandPool, tonemapHdr ? 1.0f : 0.0f, mUiDraw.SceneBlur());
         mCompositePass->End(mCommandPool);
 
         // Defer swapchain UI pass until BeginUI so BillboardUi can draw into

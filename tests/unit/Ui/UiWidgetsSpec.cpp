@@ -143,6 +143,27 @@ TEST(UiBaseWidgets, SpinBoxButtonsStep)
     ui.UnbindEvents(events);
 }
 
+TEST(UiBaseWidgets, VectorIconsScaleAndCenterWithoutFont)
+{
+    fra::UiDraw draw;
+    draw.Icon(fra::UiIcon::ChevronDown, { 0, 0, 40, 20 }, glm::vec4(1));
+    draw.Icon(fra::UiIcon::ChevronUp, { 0, 0, 80, 40 }, glm::vec4(1));
+    draw.Icon(fra::UiIcon::Close, { 0, 0, 0, 20 }, glm::vec4(1));
+    draw.Icon(fra::UiIcon::None, { 0, 0, 20, 20 }, glm::vec4(1));
+    std::vector<fra::UiQuad> quads;
+    draw.Snapshot(quads);
+    ASSERT_EQ(quads.size(), 4u);
+    for (const auto& q : quads)
+        EXPECT_EQ(q.flags, fra::UiFlags::Line);
+    const auto tip = [](const fra::UiQuad& q) {
+        return glm::vec2(q.rect) + glm::vec2(q.rect.z, q.rect.w) *
+                                       glm::vec2(q.uvRect.z, q.uvRect.w);
+    };
+    EXPECT_EQ(tip(quads[0]), glm::vec2(20, 12.5f));
+    EXPECT_EQ(tip(quads[2]), glm::vec2(40, 15));
+    EXPECT_FLOAT_EQ(quads[2].rounding, 2 * quads[0].rounding);
+}
+
 TEST(UiBaseWidgets, ComboBoxSelectsItem)
 {
     fra::UiDraw       draw;
@@ -172,9 +193,33 @@ TEST(UiBaseWidgets, ComboBoxSelectsItem)
     ClickLeft(events);
     ui.Begin(0.016f, { 1920, 1080 });
     EXPECT_TRUE(ui.ComboBox("cls", items, &sel, { 220.f, 32.f }));
+    bool behind = false;
+    EXPECT_FALSE(ui.Checkbox("Behind popup", &behind, { 220.f, 64.f }));
+    EXPECT_FALSE(behind);
     ui.End();
     EXPECT_EQ(sel, 1);
 
+    ui.UnbindEvents(events);
+}
+
+TEST(UiBaseWidgets, SliderIgnoresDragStartingOutside)
+{
+    fra::UiDraw       draw;
+    fra::UiContext    ui(&draw);
+    fra::EventManager events;
+    ui.BindEvents(events);
+    float value = 0.f;
+    MoveMouse(events, 300, 10);
+    PressLeft(events);
+    for (float x : { 300.f, 100.f })
+    {
+        MoveMouse(events, x, 10);
+        ui.Begin(0.016f, { 1920, 1080 });
+        EXPECT_FALSE(ui.SliderFloat("Radius", &value, 0, 1, { 200, 24 }));
+        ui.End();
+    }
+    EXPECT_FLOAT_EQ(value, 0.f);
+    ReleaseLeft(events);
     ui.UnbindEvents(events);
 }
 
@@ -211,9 +256,11 @@ TEST(UiBaseWidgets, ComboBoxDropdownBackgroundCoversAllRows)
 
             std::vector<fra::UiQuad> snap;
             draw.Snapshot(snap);
-            // No font: closed box, dropdown background, selected last row.
-            ASSERT_EQ(snap.size(), 3u);
-            const auto& background = snap[1].rect;
+            // The two chevron strokes are present even without a font.
+            ASSERT_EQ(snap.size(), 5u);
+            EXPECT_EQ(snap[1].flags, fra::UiFlags::Line);
+            EXPECT_EQ(snap[2].flags, fra::UiFlags::Line);
+            const auto& background = snap[3].rect;
             EXPECT_FLOAT_EQ(background.x, box.x);
             EXPECT_FLOAT_EQ(background.y, box.y + box.h + 2.f);
             EXPECT_FLOAT_EQ(background.z, box.w);
@@ -224,7 +271,7 @@ TEST(UiBaseWidgets, ComboBoxDropdownBackgroundCoversAllRows)
                 background.y + 4.f + (count - 1) * (28.f + spacing));
             EXPECT_FLOAT_EQ(background.y + background.w,
                             lastRow.y + lastRow.h + 4.f);
-            EXPECT_FLOAT_EQ(snap[2].rect.y + snap[2].rect.w,
+            EXPECT_FLOAT_EQ(snap.back().rect.y + snap.back().rect.w,
                             lastRow.y + lastRow.h);
 
             ui.UnbindEvents(events);
@@ -670,9 +717,7 @@ TEST(UiBaseWidgets, ComboBoxDropdownShowsItemText)
     // Regression: dropdown rows rendered the internal "id##index" label
     // (GameUiShowcase showed "input_class##0") instead of the item text.
     // The font stub emits one UiFlags::SdfGlyph quad per character, so the
-    // glyph count pins the rendered strings: box "A" (1) + chevron (1) +
-    // rows "A" (1) + "BB" (2) + "CCCC" (4) = 9. Pre-fix rows were
-    // "cb##0/1/2" (5 chars each) for a total of 17.
+    // box and row labels use 1 + 1 + 2 + 4 glyphs. The arrow uses none.
     fra::UiDraw       draw;
     fra::UiContext    ui(&draw);
     fra::EventManager events;
@@ -682,7 +727,8 @@ TEST(UiBaseWidgets, ComboBoxDropdownShowsItemText)
     fra::FontAtlas font =
         fra::FontAtlas::Create(*static_cast<fra::TexturePool*>(nullptr),
                                "stub");
-    ui.Style().font = &font;
+    ui.Style().font                           = &font;
+    ui.Style().Var(fra::UiVar::FontSizeSmall) = 16.f;
 
     std::array<std::string_view, 3> items { "A", "BB", "CCCC" };
     int                             sel = 0;
@@ -697,6 +743,7 @@ TEST(UiBaseWidgets, ComboBoxDropdownShowsItemText)
     draw.Clear();
     ui.Begin(0.016f, { 1920, 1080 });
     EXPECT_FALSE(ui.ComboBox("cb", items, &sel, { 220.f, 32.f }));
+    const auto lastRow = ui.LastItemRect();
     ui.End();
 
     std::vector<fra::UiQuad> snap;
@@ -705,9 +752,16 @@ TEST(UiBaseWidgets, ComboBoxDropdownShowsItemText)
     for (const auto& q : snap)
     {
         if (fra::HasFlag(q.flags, fra::UiFlags::SdfGlyph))
+        {
+            const float center = q.rect.y + q.rect.w * .5f;
+            if (glyphs == 0)
+                EXPECT_FLOAT_EQ(center, box.Center().y);
+            if (glyphs >= 4)
+                EXPECT_FLOAT_EQ(center, lastRow.Center().y);
             ++glyphs;
+        }
     }
-    EXPECT_EQ(glyphs, 9);
+    EXPECT_EQ(glyphs, 8);
 
     ui.UnbindEvents(events);
 }
@@ -744,7 +798,7 @@ TEST(UiBaseWidgets, SliderIntDrawsSingleLabel)
 TEST(UiBaseWidgets, SpinBoxHidesInnerLabel)
 {
     // Regression: SpinBox displayed its internal id ("party_size") above
-    // the slider. Only the "-" / "+" button glyphs may render.
+    // the slider. The minus and plus icons use three strokes in total.
     fra::UiDraw    draw;
     fra::UiContext ui(&draw);
 
@@ -760,14 +814,14 @@ TEST(UiBaseWidgets, SpinBoxHidesInnerLabel)
 
     std::vector<fra::UiQuad> snap;
     draw.Snapshot(snap);
-    int glyphs = 0;
+    int strokes = 0;
     for (const auto& q : snap)
     {
-        if (fra::HasFlag(q.flags, fra::UiFlags::SdfGlyph))
-            ++glyphs;
+        EXPECT_FALSE(fra::HasFlag(q.flags, fra::UiFlags::SdfGlyph));
+        if (fra::HasFlag(q.flags, fra::UiFlags::Line))
+            ++strokes;
     }
-    // Pre-fix: "party" (5) + "-" + "+" = 7.
-    EXPECT_EQ(glyphs, 2);
+    EXPECT_EQ(strokes, 3);
 }
 
 TEST(UiBaseWidgets, ColorEditShowsChannelNames)
@@ -802,7 +856,7 @@ TEST(UiBaseWidgets, ColorEditShowsChannelNames)
 TEST(UiBaseWidgets, WindowClipsOverflowContent)
 {
     // Content taller than the window must carry the content-rect clip;
-    // only pre-push chrome (bg, title bar, resize grip) stays unclipped.
+    // only the window background, title bar and controls stay unclipped.
     fra::UiDraw       draw;
     fra::UiContext    ui(&draw);
     fra::EventManager events;
@@ -837,7 +891,7 @@ TEST(UiBaseWidgets, WindowClipsOverflowContent)
             ++unflagged;
     }
     EXPECT_EQ(flagged, 5);
-    EXPECT_EQ(unflagged, 3); // bg + title bar + resize grip
+    EXPECT_EQ(unflagged, 6); // bg + bar + two strokes per window icon
 
     ui.UnbindEvents(events);
 }
@@ -1094,4 +1148,160 @@ TEST(UiBaseWidgets, StyleVarPushPop)
     EXPECT_NEAR(ui.Style().Var(fra::UiVar::FontSize), 30.f, 1e-5f);
     ui.PopStyleVar();
     EXPECT_NEAR(ui.Style().Var(fra::UiVar::FontSize), base, 1e-5f);
+}
+
+TEST(UiTheme, PainterKeepsInteractionAndFallsBack)
+{
+    fra::UiDraw       draw;
+    fra::UiContext    ui(&draw);
+    fra::EventManager events;
+    ui.BindEvents(events);
+    int calls          = 0;
+    ui.Style().painter = [&](const fra::UiPaintContext& ctx) {
+        ++calls;
+        if (ctx.widget == fra::UiWidget::Button)
+        {
+            EXPECT_TRUE(ctx.variant.empty());
+            return false;
+        }
+        EXPECT_EQ(ctx.variant, "toggle");
+        EXPECT_TRUE(ctx.focused);
+        EXPECT_TRUE(ctx.selected);
+        EXPECT_EQ(ctx.rect.w, 400.f);
+        ctx.draw.Line({ 0, 0 }, { 20, 20 }, 2, { 1, 1, 1, 1 });
+        return true;
+    };
+    bool on = false;
+    MoveMouse(events, 360, 15);
+    ClickLeft(events);
+    ui.Begin(.016f, { 1920, 1080 });
+    ui.SetNextVariant("toggle");
+    EXPECT_TRUE(ui.Checkbox("Health", &on, { 400, 40 }));
+    EXPECT_TRUE(on);
+    ui.Button("Apply");
+    ui.End();
+    EXPECT_EQ(calls, 2);
+    std::vector<fra::UiQuad> quads;
+    draw.Snapshot(quads);
+    ASSERT_EQ(quads.size(), 2u);
+    EXPECT_EQ(quads[0].flags, fra::UiFlags::Line);
+    EXPECT_EQ(quads[1].flags, fra::UiFlags::SdfRounded);
+    ui.UnbindEvents(events);
+}
+
+TEST(UiTheme, FocusActivationIsConsumedAndSkipsDisabledItems)
+{
+    fra::UiContext    ui;
+    fra::EventManager events;
+    ui.BindEvents(events);
+    bool a = false, b = false;
+    auto frame = [&] {
+        ui.Begin(.016f, { 1920, 1080 });
+        ui.Checkbox("A", &a);
+        ui.BeginDisabled(true);
+        ui.Checkbox("Disabled", &a);
+        ui.EndDisabled();
+        ui.Checkbox("B", &b);
+        ui.End();
+    };
+    ui.FocusNextItem();
+    frame();
+    events.Send(fra::KeyPressedEvent { .key = fra::KeyCode::Down });
+    events.Send(fra::KeyPressedEvent { .key = fra::KeyCode::Return });
+    frame();
+    frame();
+    EXPECT_FALSE(a);
+    EXPECT_TRUE(b);
+    ui.UnbindEvents(events);
+}
+
+TEST(UiTheme, BrushesRespectClipsAndSkipDegenerateGeometry)
+{
+    fra::UiDraw draw;
+    draw.PushClip({ 1, 2, 100, 80 });
+    draw.Fill({ 0, 0, 50, 50 },
+              { { 1, 0, 0, 1 },
+                glm::vec4 { 0, 0, 1, 1 },
+                fra::UiGradient::Radial,
+                4 });
+    draw.Shadow({ 0, 0, 50, 50 }, 4, 10, { 0, 0, 0, 1 });
+    draw.Line({ 1, 1 }, { 1, 1 }, 1, { 1, 1, 1, 1 });
+    draw.PopClip();
+    std::vector<fra::UiQuad> quads;
+    draw.Snapshot(quads);
+    ASSERT_EQ(quads.size(), 2u);
+    EXPECT_TRUE(fra::HasFlag(quads[0].flags, fra::UiFlags::Gradient));
+    EXPECT_TRUE(fra::HasFlag(quads[1].flags, fra::UiFlags::Shadow));
+    EXPECT_EQ(quads[1].rect.z, 70.f);
+    for (const auto& q : quads)
+        EXPECT_TRUE(fra::HasFlag(q.flags, fra::UiFlags::ClipRect));
+}
+
+TEST(UiTheme, AtlasRegionSurvivesSlotsAndDragPreview)
+{
+    fra::UiDraw       draw;
+    fra::UiContext    ui(&draw);
+    fra::EventManager events;
+    ui.BindEvents(events);
+    const fra::UiSprite icon { fra::TextureHandle { 7, 1 },
+                               { .3f, .4f, .5f, .8f } };
+    MoveMouse(events, 10, 10);
+    PressLeft(events);
+    ui.Begin(.016f, { 1920, 1080 });
+    ui.ItemSlot("item", icon, 2, false);
+    ASSERT_TRUE(ui.BeginDragDropSource("item", 1, icon));
+    ui.AbilitySlot("ability", icon, "1", .2f);
+    ui.End();
+    std::vector<fra::UiQuad> quads;
+    draw.Snapshot(quads);
+    int images = 0;
+    for (const auto& q : quads)
+    {
+        if (q.textureIndex != fra::TexturePool::BindlessIndex(icon.texture))
+            continue;
+        EXPECT_EQ(q.uvRect, icon.uvRect);
+        ++images;
+    }
+    EXPECT_EQ(images, 3);
+    ui.UnbindEvents(events);
+}
+
+TEST(UiTheme, SlotPainterReceivesStateAndRespectsCooldown)
+{
+    fra::UiDraw       draw;
+    fra::UiContext    ui(&draw);
+    fra::EventManager events;
+    ui.BindEvents(events);
+    int calls          = 0;
+    ui.Style().painter = [&](const fra::UiPaintContext& c) {
+        ++calls;
+        if (c.widget == fra::UiWidget::ItemSlot)
+        {
+            EXPECT_EQ(c.slot.stackCount, 12);
+            EXPECT_TRUE(c.selected);
+        }
+        else
+        {
+            EXPECT_EQ(c.widget, fra::UiWidget::AbilitySlot);
+            EXPECT_EQ(c.slot.hotkey, "2");
+            EXPECT_TRUE(c.focused);
+        }
+        return true;
+    };
+    auto frame = [&](float cooldown) {
+        ui.Begin(.016f, { 1920, 1080 });
+        ui.ItemSlot("item", {}, 12, true);
+        ui.FocusNextItem();
+        bool cast = ui.AbilitySlot("skill", {}, "2", cooldown);
+        ui.End();
+        return cast;
+    };
+    EXPECT_FALSE(frame(1));
+    events.Send(fra::KeyPressedEvent { .key = fra::KeyCode::Return });
+    EXPECT_FALSE(frame(.5f));
+    events.Send(fra::KeyPressedEvent { .key = fra::KeyCode::Return });
+    EXPECT_TRUE(frame(0));
+    EXPECT_TRUE(draw.Empty());
+    EXPECT_EQ(calls, 6);
+    ui.UnbindEvents(events);
 }

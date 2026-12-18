@@ -1,5 +1,10 @@
 #include <Freya/Freya.hpp>
 
+#include "EffectsPreview.hpp"
+#include "GamePanels.hpp"
+#include "ThemeGallery.hpp"
+
+#include <FreyaExamples/ShaderHotReload.hpp>
 #include <FreyaExamples/AutoExposure.hpp>
 #include <FreyaExamples/CullAabbDebugDraw.hpp>
 #include <FreyaExamples/DebugOverlay.hpp>
@@ -11,6 +16,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <iostream>
 #include <memory>
 #include <optional>
@@ -31,6 +37,11 @@ namespace
         Dialogue  = 2,
         Chat      = 3,
         Showcase  = 4,
+        Skills    = 7,
+        Wheel     = 8,
+        Editor    = 9,
+        Themes    = 5,
+        Effects   = 6,
     };
 
     enum class EquipSlot : int
@@ -67,35 +78,33 @@ namespace
 
     struct InvItem
     {
-        std::string        name;
-        fra::TextureHandle icon {};
-        int                stack = 1;
+        std::string   name;
+        fra::UiSprite icon {};
+        int           stack = 1;
     };
 
     struct Ability
     {
-        const char*        name        = "";
-        const char*        description = "";
-        const char*        hotkey      = "";
-        fra::KeyCode       key         = fra::KeyCode::Unknown;
-        fra::TextureHandle icon {};
-        float              duration  = 4.f;
-        float              remaining = 0.f;
+        const char*   name        = "";
+        const char*   description = "";
+        const char*   hotkey      = "";
+        fra::KeyCode  key         = fra::KeyCode::Unknown;
+        fra::UiSprite icon {};
+        float         duration  = 4.f;
+        float         remaining = 0.f;
+        float         readyAge  = 1.f;
     };
 
-    fra::TextureHandle MakeSolidTexture(fra::TexturePool& pool, std::uint8_t r,
-                                        std::uint8_t g, std::uint8_t b,
-                                        std::uint32_t size = 64)
+    fra::UiSprite atlasIcon(fra::TextureHandle texture, int col, int row)
     {
-        std::vector<std::uint8_t> pixels(size * size * 4);
-        for (std::uint32_t i = 0; i < size * size; ++i)
-        {
-            pixels[i * 4 + 0] = r;
-            pixels[i * 4 + 1] = g;
-            pixels[i * 4 + 2] = b;
-            pixels[i * 4 + 3] = 255;
-        }
-        return pool.CreateTextureFromMemory(pixels.data(), size, size, 4, 1);
+        // The illustrated rows have different heights. Inset the UVs to
+        // prevent the sampler from picking up the neighboring illustration.
+        constexpr float x[] = { 0, 417, 836, 1254 };
+        constexpr float y[] = { 0, 401, 802, 1254 };
+        // TexturePool flips file images vertically on upload.
+        return { texture, glm::vec4 { x[col] + 4, 1254 - y[row] - 4,
+                                      x[col + 1] - 4, 1254 - y[row + 1] + 4 } /
+                              1254.f };
     }
 } // namespace
 
@@ -115,6 +124,16 @@ class MainApp final : public fra::AbstractApplication
 
     ~MainApp() override
     {
+        if (mEventManager)
+        {
+            if (mKeys)
+                mEventManager->Unsubscribe<fra::KeyReleasedEvent>(mKeys);
+            if (mInteraction)
+                mEventManager->Unsubscribe<fra::UiInteractionEvent>(
+                    mInteraction);
+            if (mMarker)
+                mEventManager->Unsubscribe<fra::UiAnimationEvent>(mMarker);
+        }
         if (mRenderer && mDollPreview)
             mRenderer->RemoveModelPreview(mDollPreview.get());
     }
@@ -123,19 +142,29 @@ class MainApp final : public fra::AbstractApplication
     {
         mMainCam.window     = mWindow;
         mMainCam.blockMouse = [this] {
-            return mRenderer->GetUiContext().WantCaptureMouse() ||
+            return mScreen == UiScreen::Themes ||
+                   mScreen == UiScreen::Effects ||
+                   mRenderer->GetUiContext().WantCaptureMouse() ||
                    mOverlay.WantsCaptureMouse();
         };
         mMainCam.blockKeyboard = [this] {
-            return mRenderer->GetUiContext().WantTextInput();
+            return mScreen == UiScreen::Themes ||
+                   mScreen == UiScreen::Effects ||
+                   mRenderer->GetUiContext().WantTextInput();
         };
         mMainCam.BindInput(*mEventManager);
 
         if (mPlatform)
             mOverlay.Init(*mRenderer, *mWindow, GetMainServiceProvider());
+        mOverlay.SetToggleKey(fra::KeyCode::F6);
+        mOverlay.SetEnabled(false);
         mOverlay.SetCullDumpExampleName("GameUiShowcase");
 
-        mEventManager->Subscribe<fra::KeyReleasedEvent>(
+        mInteraction = mEventManager->Subscribe<fra::UiInteractionEvent>(
+            [this](const auto& event) { mPanels.record(event); });
+        mMarker = mEventManager->Subscribe<fra::UiAnimationEvent>(
+            [this](const auto& event) { mPanels.record(event); });
+        mKeys = mEventManager->Subscribe<fra::KeyReleasedEvent>(
             [this](const fra::KeyReleasedEvent& event) {
                 if (mRenderer && mRenderer->GetUiContext().WantTextInput())
                     return;
@@ -146,6 +175,55 @@ class MainApp final : public fra::AbstractApplication
                         mScreen = UiScreen::None;
                         return;
                     }
+                }
+                if (event.key == fra::KeyCode::F12)
+                {
+                    mMonitor = !mMonitor;
+                    return;
+                }
+                if (event.key == fra::KeyCode::F9 ||
+                    event.key == fra::KeyCode::F10 ||
+                    event.key == fra::KeyCode::F11)
+                {
+                    auto target =
+                        event.key == fra::KeyCode::F9    ? UiScreen::Skills
+                        : event.key == fra::KeyCode::F10 ? UiScreen::Wheel
+                                                         : UiScreen::Editor;
+                    mScreen = mScreen == target ? UiScreen::None : target;
+                    return;
+                }
+                if (event.key == fra::KeyCode::F8)
+                {
+                    mScreen = mScreen == UiScreen::Effects ? UiScreen::None
+                                                           : UiScreen::Effects;
+                    mEffects.open(mGallery.motion);
+                    return;
+                }
+                if (event.key == fra::KeyCode::F7)
+                {
+                    mIllustrated = !mIllustrated;
+                    return;
+                }
+                if (event.key == fra::KeyCode::F5)
+                {
+                    mScreen = mScreen == UiScreen::Themes ? UiScreen::None
+                                                          : UiScreen::Themes;
+                    mGallery.open();
+                    return;
+                }
+                if (mScreen == UiScreen::Effects)
+                {
+                    if (event.key == fra::KeyCode::Left)
+                        mEffects.step(-1);
+                    if (event.key == fra::KeyCode::Right)
+                        mEffects.step(1);
+                }
+                if (mScreen == UiScreen::Themes)
+                {
+                    if (event.key == fra::KeyCode::Left)
+                        mGallery.cycle(-1);
+                    if (event.key == fra::KeyCode::Right)
+                        mGallery.cycle(1);
                 }
                 if (event.key == fra::KeyCode::F1)
                 {
@@ -189,21 +267,49 @@ class MainApp final : public fra::AbstractApplication
                 }
             });
 
-        mFont = fra::FontAtlas::Create(
+        mFont = fra::FontAtlas::CreateMsdf(
             *mTexturePool, "./Resources/Fonts/NotoSans-Regular.ttf");
         if (!mFont.Valid())
             std::cerr << "Failed to load NotoSans-Regular.ttf\n";
 
-        mIconSword  = MakeSolidTexture(*mTexturePool, 180, 80, 40);
-        mIconPotion = MakeSolidTexture(*mTexturePool, 40, 160, 90);
-        mIconGem    = MakeSolidTexture(*mTexturePool, 60, 100, 200);
-        mPortrait   = MakeSolidTexture(*mTexturePool, 90, 70, 55, 128);
-        mIconFire   = MakeSolidTexture(*mTexturePool, 220, 70, 30);
-        mIconIce    = MakeSolidTexture(*mTexturePool, 80, 160, 230);
-        mIconHeal   = MakeSolidTexture(*mTexturePool, 80, 200, 120);
-        mIconShield = MakeSolidTexture(*mTexturePool, 180, 160, 60);
-        mIconDash   = MakeSolidTexture(*mTexturePool, 140, 100, 220);
-        mIconStun   = MakeSolidTexture(*mTexturePool, 200, 120, 40);
+        mGallery.init(*mTexturePool);
+        mEffects.init(*mTexturePool);
+        mValley = mTexturePool->CreateTextureFromFile("./Resources/Valley.png")
+                      .value_or(fra::TextureHandle {});
+        if (const char* screen = std::getenv("FREYA_UI_SCREEN"))
+        {
+            if (std::string_view(screen) == "skills")
+                mScreen = UiScreen::Skills;
+            if (std::string_view(screen) == "wheel")
+                mScreen = UiScreen::Wheel;
+            if (std::string_view(screen) == "editor")
+                mScreen = UiScreen::Editor;
+            if (std::string_view(screen) == "combat")
+            {
+                mScreen  = UiScreen::None;
+                mMonitor = true;
+            }
+            if (std::string_view(screen) == "inventory")
+                mScreen = UiScreen::Inventory;
+            if (std::string_view(screen) == "effects")
+                mScreen = UiScreen::Effects;
+            if (std::string_view(screen) == "hud")
+                mScreen = UiScreen::None;
+        }
+        const auto icons =
+            mTexturePool->CreateTextureFromFile("./Resources/Icons.png");
+        if (!icons)
+            std::cerr << "Failed to load the UI icon atlas\n";
+        const auto atlas = icons.value_or(fra::TextureHandle {});
+        mIconFire        = atlasIcon(atlas, 0, 0);
+        mIconIce         = atlasIcon(atlas, 1, 0);
+        mIconHeal        = atlasIcon(atlas, 2, 0);
+        mIconShield      = atlasIcon(atlas, 0, 1);
+        mIconDash        = atlasIcon(atlas, 1, 1);
+        mIconStun        = atlasIcon(atlas, 2, 1);
+        mIconSword       = atlasIcon(atlas, 0, 2);
+        mIconPotion      = atlasIcon(atlas, 1, 2);
+        mIconGem         = atlasIcon(atlas, 2, 2);
 
         mAbilities = { {
             { "Firebolt", "Hurl a searing bolt. 4s cooldown.", "1",
@@ -273,8 +379,9 @@ class MainApp final : public fra::AbstractApplication
         std::cout
             << "GameUiShowcase — native Freya UI (not ImGui)\n"
             << "  1-6 Abilities | F1 Inventory (paper-doll) | F2 Dialogue | "
-               "F3 Chat | F4 Showcase | Esc\n"
-            << "  RMB look | WASD move | F1 debug overlay still available\n";
+               "F3 Chat | F4 Showcase | F5 Themes | Esc\n"
+            << "  RMB look | WASD move | F6 debug overlay | F7 backdrop | F8 "
+               "effects\n";
     }
 
     void Update() override
@@ -286,15 +393,20 @@ class MainApp final : public fra::AbstractApplication
         mTime += dt;
         for (auto& a : mAbilities)
         {
+            a.readyAge += dt;
             if (a.remaining > 0.f)
             {
                 a.remaining -= dt;
-                if (a.remaining < 0.f)
+                if (a.remaining <= 0.f)
+                {
+                    a.readyAge  = -a.remaining;
                     a.remaining = 0.f;
+                }
             }
         }
         mMainCam.Update(dt);
-        mHpPulse = 0.55f + 0.45f * std::sin(mTime * 0.8f);
+        mHpPulse =
+            !mGallery.motion ? .8f : 0.55f + 0.45f * std::sin(mTime * 0.8f);
 
         const bool dollActive =
             mPortraitPending || mScreen == UiScreen::Inventory ||
@@ -312,8 +424,9 @@ class MainApp final : public fra::AbstractApplication
 
         const float cpuFrameMs  = mWindow->GetDeltaTime() * 1000.f;
         const float cpuUpdateMs = mOverlay.ElapsedUpdateMs();
-        mOverlay.Draw(*mRenderer, *mWindowOptions, cpuFrameMs, cpuUpdateMs,
-                      mLightService.get());
+        if (mScreen != UiScreen::Themes && mScreen != UiScreen::Effects)
+            mOverlay.Draw(*mRenderer, *mWindowOptions, cpuFrameMs, cpuUpdateMs,
+                          mLightService.get());
         mOverlay.EndFrame(*mRenderer);
 
         // After ModelPreviewFrameStage has Recorded at least once.
@@ -354,10 +467,10 @@ class MainApp final : public fra::AbstractApplication
         orbit.sensitivity = 0.35f;
         orbit.yawDeg      = 35.f;
         orbit.pitchDeg    = -12.f;
-        orbit.distance    = 2.8f;
+        orbit.distance    = 5.3f;
         orbit.autoRotate  = true;
         orbit.autoSpeed   = 18.f;
-        orbit.target      = { 0.f, 0.55f, 0.f };
+        orbit.target      = { 0.f, 0.8f, 0.f };
         mDollPreview->SetOrbit(orbit);
 
         rebuildDollScene();
@@ -462,6 +575,15 @@ class MainApp final : public fra::AbstractApplication
         mScene.Add(ground);
     }
 
+    static std::string_view screenName(UiScreen screen)
+    {
+        constexpr std::array tags {
+            "hud",    "inventory", "dialogue", "chat",  "widgets",
+            "themes", "effects",   "skills",   "wheel", "editor"
+        };
+        return tags[static_cast<int>(screen)];
+    }
+
     void drawGameUi(float dt)
     {
         auto& ui        = mRenderer->GetUiContext();
@@ -469,11 +591,123 @@ class MainApp final : public fra::AbstractApplication
 
         const auto w = mWindowOptions->width;
         const auto h = mWindowOptions->height;
+        mGallery.update(ui, dt);
+        if (mScreen != mPrevious)
+        {
+            if (mScreen == UiScreen::Editor)
+                mPanels.beginEdit(ui.Style());
+            if (mPrevious != UiScreen::None)
+                ui.Notify(fra::UiEventType::Closed, screenName(mPrevious));
+            if (mScreen != UiScreen::None)
+                ui.Notify(fra::UiEventType::Opened, screenName(mScreen));
+            mPrevious      = mScreen;
+            mFade.progress = 0;
+        }
+        const float before  = mFade.progress;
+        const float opacity = mFade.Advance(dt, true, !mGallery.motion);
+        ui.AnimationMarker("screen", "reveal", .5f, before, mFade.progress);
         ui.Begin(dt, { w, h });
+        auto finish = [&] {
+            if (mMonitor)
+                mPanels.monitor(ui);
+            if (opacity < 1 && ui.GetDraw())
+                ui.GetDraw()->Rect(
+                    { 0, 0, ui.LogicalSize().x, ui.LogicalSize().y },
+                    { 0, 0, 0, 1 - opacity });
+            ui.End();
+        };
+        if (mScreen == UiScreen::Themes)
+        {
+            if (mGallery.draw(ui, mTime))
+                mScreen = UiScreen::None;
+            finish();
+            return;
+        }
 
+        if ((mScreen == UiScreen::Wheel || mScreen == UiScreen::Inventory ||
+             mScreen == UiScreen::Editor) &&
+            !mIllustrated && ui.GetDraw())
+            ui.GetDraw()->RequestSceneBlur(10.f * opacity);
+        if (mIllustrated && mValley.IsValid())
+        {
+            const auto screen = ui.LogicalSize();
+            if ((mScreen == UiScreen::Wheel || mScreen == UiScreen::Inventory ||
+                 mScreen == UiScreen::Editor) &&
+                ui.GetDraw())
+            {
+                const float ratio = screen.x / screen.y / (1672.f / 941.f);
+                const float u     = std::min(1.f, ratio) * .5f;
+                const float v     = std::min(1.f, 1.f / ratio) * .5f;
+                ui.GetDraw()->Sprite(
+                    { 0, 0, screen.x, screen.y },
+                    { mValley, { .5f - u, .5f + v, .5f + u, .5f - v } },
+                    { .effect = fra::UiEffect::Blur, .phase = opacity });
+            }
+            else
+                ui.Image(mValley, fra::UiRect { 0, 0, screen.x, screen.y },
+                         { .uvRect     = { 0, 1, 1, 0 },
+                           .fit        = fra::UiImageFit::Cover,
+                           .sourceSize = { 1672, 941 } });
+        }
+        if (mScreen == UiScreen::Effects)
+        {
+            if (mEffects.draw(ui, dt,
+                              { mIconFire, mIconIce, mIconShield, mIconGem }))
+                mScreen = UiScreen::None;
+            finish();
+            return;
+        }
+        if (mScreen == UiScreen::Editor || mScreen == UiScreen::Skills ||
+            mScreen == UiScreen::Wheel)
+        {
+            if (mScreen == UiScreen::Editor)
+                mPanels.editor(ui, mIconGem);
+            if (mScreen == UiScreen::Skills)
+                mPanels.skills(ui, mAbilities);
+            if (mScreen == UiScreen::Wheel)
+            {
+                int choice = mPanels.wheel(ui, mAbilities);
+                if (choice >= 0)
+                {
+                    tryActivateAbility(choice);
+                    mScreen = UiScreen::None;
+                }
+            }
+            finish();
+            return;
+        }
         drawHud(ui);
-        drawAbilityBar(ui);
+        if (mMonitor)
+        {
+            ui.BeginAnchor(fra::UiAnchor::Top, { -295, 150 });
+            ui.BeginPanel("combat", { 590, 100 });
+            ui.Label("Training target", 24);
+            ui.SegmentedBar(mTarget, 12, { 556, 26 });
+            ui.EndPanel();
+            ui.EndAnchor();
+            if (!mIllustrated)
+            {
+                auto vp = mRenderer->CalculateProjectionMatrix(.1f, 1000.f) *
+                          glm::lookAt(mMainCam.cameraPos,
+                                      mMainCam.cameraPos + mMainCam.Forward(),
+                                      glm::vec3(0, 1, 0));
+                auto screen = ui.LogicalSize();
+                if (auto point = fra::ProjectUiPoint(
+                        { 0, 0, 0 }, vp, { 0, 0, screen.x, screen.y }))
+                {
+                    ui.BeginAnchor(fra::UiAnchor::TopLeft,
+                                   *point - glm::vec2 { 90, 0 });
+                    ui.Label("World origin", 24);
+                    ui.SegmentedBar(mTarget, 6, { 180, 16 });
+                    ui.EndAnchor();
+                }
+            }
+        }
+        if (mGallery.skills)
+            drawAbilityBar(ui);
 
+        if (!mGallery.notifications)
+            mConfirmTimer = 0;
         if (mConfirmTimer > 0.f)
         {
             mConfirmTimer -= dt;
@@ -505,7 +739,7 @@ class MainApp final : public fra::AbstractApplication
                 break;
         }
 
-        ui.End();
+        finish();
     }
 
     void tryActivateAbility(std::size_t index)
@@ -515,7 +749,11 @@ class MainApp final : public fra::AbstractApplication
         auto& a = mAbilities[index];
         if (a.remaining > 0.f)
             return;
+        if (mMonitor)
+            mTarget = mTarget <= .01f ? 1.f : std::max(0.f, mTarget - .125f);
+        mRenderer->GetUiContext().Notify(fra::UiEventType::Confirmed, a.name);
         a.remaining = a.duration;
+        a.readyAge  = 1.f;
         mConfirmMsg = std::string("Cast ") + a.name + " — cooldown " +
                       std::to_string(static_cast<int>(a.duration + 0.5f)) + "s";
         mConfirmTimer = 1.6f;
@@ -524,31 +762,51 @@ class MainApp final : public fra::AbstractApplication
 
     void drawHud(fra::UiContext& ui)
     {
-        ui.BeginAnchor(fra::UiAnchor::TopLeft, { 24.f, 24.f });
+        if (mGallery.health)
         {
-            float widths[] = { 72.f, 230.f };
+            ui.BeginAnchor(fra::UiAnchor::TopLeft, { 24.f, 24.f });
+            ui.BeginPanel("vitals", { 378, 108 });
+            float widths[] = { 100.f, 248.f };
             ui.BeginColumns("hud_hp", 2, widths);
-            ui.Image(mPortrait, glm::vec2 { 64.f, 64.f });
+            ui.Image(mPortrait, glm::vec2 { 84, 84 }, { .rounding = 42 });
+            if (auto d = ui.GetDraw())
+                d->Rect(ui.LastItemRect(), glm::vec4(0), 42, 2,
+                        ui.Style().Color(fra::UiCol::FocusRing));
             ui.NextColumn();
-            ui.Label("HP", ui.Style().Var(fra::UiVar::FontSizeSmall));
-            ui.ProgressBar(mHpPulse, { 220.f, 18.f });
+            ui.Label("Health     " +
+                         std::to_string(int(std::round(mHpPulse * 100))) +
+                         " / 100",
+                     23);
+            ui.ProgressBar(mHpPulse, { 230, 18 });
             ui.EndColumns();
+            ui.EndPanel();
+            ui.EndAnchor();
         }
+        if (!mGallery.hints)
+            return;
+        ui.BeginAnchor(fra::UiAnchor::TopRight, { -944, 24 });
+        ui.BeginPanel("shortcuts", { 920, 58 });
+        ui.Label("F1 Inventory    F2 Dialogue    F3 Chat    F4 Widgets    F5 "
+                 "Themes    F6 Debug    F7 Scene    F8 Effects",
+                 22);
+        ui.EndPanel();
         ui.EndAnchor();
-
-        ui.BeginAnchor(fra::UiAnchor::TopRight, { -560.f, 24.f });
-        ui.Label("1-6 Skills | F1 Inv | F2 Dialog | F3 Chat | F4 Showcase",
-                 ui.Style().Var(fra::UiVar::FontSizeSmall));
+        ui.BeginAnchor(fra::UiAnchor::TopRight, { -706, 94 });
+        ui.BeginPanel("shortcuts", { 682, 54 });
+        ui.Label(
+            "F9 Skills     F10 Radial menu     F11 Theme editor     F12 Events",
+            22);
+        ui.EndPanel();
         ui.EndAnchor();
     }
 
     void drawAbilityBar(fra::UiContext& ui)
     {
-        constexpr float kCell  = 68.f;
+        constexpr float kCell  = 90.f;
         constexpr float kGap   = 8.f;
         constexpr int   kCount = 6;
         const float     barW   = kCount * kCell + (kCount - 1) * kGap + 24.f;
-        ui.BeginAnchor(fra::UiAnchor::Bottom, { -barW * 0.5f, -110.f });
+        ui.BeginAnchor(fra::UiAnchor::Bottom, { -barW * 0.5f, -146.f });
         if (!ui.BeginPanel("ability_bar", { barW, kCell + 28.f }))
         {
             ui.EndAnchor();
@@ -561,9 +819,27 @@ class MainApp final : public fra::AbstractApplication
             auto&       a   = mAbilities[i];
             const float rem = a.duration > 0.f ? a.remaining / a.duration : 0.f;
             const auto  id  = std::string("ability_") + std::to_string(i);
+            ui.SetNextEventTag(a.name);
             if (ui.AbilitySlot(id, a.icon, a.hotkey, rem, { kCell, kCell }))
                 tryActivateAbility(i);
 
+            if (mGallery.motion && ui.GetDraw() && a.readyAge < .65f)
+            {
+                auto r     = ui.LastItemRect();
+                auto color = ui.Style().Color(fra::UiCol::FocusRing);
+                ui.GetDraw()->Burst(r.Center(), a.readyAge,
+                                    { .color = color, .speed = 190 });
+                color.a *= 1 - a.readyAge / .65f;
+                ui.GetDraw()->Rect(r.Expand(4 * a.readyAge), glm::vec4(0), 8, 3,
+                                   color);
+            }
+            if (a.remaining > 0 && ui.GetDraw() && ui.Style().font)
+            {
+                auto p = ui.LastItemRect().Center();
+                ui.GetDraw()->Text({ p.x - 9, p.y - 23, 30, 34 },
+                                   std::to_string(int(std::ceil(a.remaining))),
+                                   *ui.Style().font, 34, glm::vec4(1), 0, 2);
+            }
             if (ui.IsItemHovered() && ui.BeginTooltip("ability_tip", 0.2f))
             {
                 ui.Label(a.name, ui.Style().Var(fra::UiVar::FontSize));
@@ -581,7 +857,7 @@ class MainApp final : public fra::AbstractApplication
         const auto idx   = static_cast<std::size_t>(slot);
         auto&      eq    = mEquip[idx];
         const auto id    = std::string("equip_") + std::to_string(idx);
-        const auto icon  = eq ? eq->icon : fra::TextureHandle {};
+        const auto icon  = eq ? eq->icon : fra::UiSprite {};
         const int  stack = eq ? eq->stack : 0;
 
         if (ui.ItemSlot(id, icon, stack, false, { cell, cell }))
@@ -631,68 +907,59 @@ class MainApp final : public fra::AbstractApplication
 
     void drawInventory(fra::UiContext& ui)
     {
-        if (!ui.BeginModal("inventory", { 780.f, 600.f }))
+        if (!ui.BeginModal("inventory", { 1140.f, 740.f }))
             return;
-
-        ui.Label("Inventory — paper-doll",
-                 ui.Style().Var(fra::UiVar::FontSizeTitle));
-        ui.Separator();
-
-        // Doll column (~740px) exceeds the modal: scroll both columns.
-        ui.BeginScrollView("inv_scroll", { 756.f, 480.f }, 760.f);
-
-        float colW[] = { 300.f, 440.f };
-        ui.BeginColumns("inv_cols", 2, colW);
-
-        // Left: doll preview + equip ring
+        mGallery.inventoryHeading(ui, ui.LogicalSize() * .5f);
+        const auto accent = ui.Style().Color(fra::UiCol::FocusRing);
+        ui.BeginAnchor(fra::UiAnchor::TopLeft, { 50, 100 });
+        ui.LabelColored("Equipment", accent, 28);
+        ui.EndAnchor();
+        ui.BeginAnchor(fra::UiAnchor::TopLeft, { 89, 150 });
+        if (mDollPreview)
+            ui.ModelPreview("paper_doll", mDollPreview->Texture(), { 288, 288 },
+                            mDollPreview.get());
+        else
+            ui.Label("Preview unavailable", 20);
+        ui.EndAnchor();
+        for (int i = 0; i < static_cast<int>(EquipSlot::Count); ++i)
         {
-            constexpr float kEquip = 56.f;
-            ui.Label("Character", ui.Style().Var(fra::UiVar::FontSize));
-            drawEquipSlot(ui, EquipSlot::Head, kEquip);
-            drawEquipSlot(ui, EquipSlot::Chest, kEquip);
-
-            if (mDollPreview)
-            {
-                ui.ModelPreview("paper_doll", mDollPreview->Texture(),
-                                { 256.f, 256.f }, mDollPreview.get());
-            }
-            else
-            {
-                ui.Label("(preview unavailable)",
-                         ui.Style().Var(fra::UiVar::FontSizeSmall));
-            }
-
-            drawEquipSlot(ui, EquipSlot::Hands, kEquip);
-            drawEquipSlot(ui, EquipSlot::Legs, kEquip);
-            drawEquipSlot(ui, EquipSlot::Feet, kEquip);
-            drawEquipSlot(ui, EquipSlot::Weapon, kEquip);
-
-            if (ui.Button("Tirar foto", { 140.f, 32.f }))
-                capturePortraitNow();
-            ui.Label("LMB drag orbit | auto-rotate",
-                     ui.Style().Var(fra::UiVar::FontSizeSmall));
+            auto slot = static_cast<EquipSlot>(i);
+            ui.BeginAnchor(fra::UiAnchor::TopLeft, { 43.f + i * 65.f, 462 });
+            drawEquipSlot(ui, slot, 56);
+            ui.Label(EquipSlotName(slot), 15);
+            ui.EndAnchor();
         }
-
-        ui.NextColumn();
-
-        // Right: bag grid
+        ui.BeginAnchor(fra::UiAnchor::TopLeft, { 50, 575 });
+        ui.Label("Drag the character to rotate", 20);
+        ui.EndAnchor();
+        ui.BeginAnchor(fra::UiAnchor::TopLeft, { 50, 630 });
+        if (ui.Button("Capture portrait", { 210, 46 }))
+            capturePortraitNow();
+        ui.EndAnchor();
+        ui.BeginAnchor(fra::UiAnchor::TopLeft, { 532, 100 });
         {
-            ui.Label("Bag", ui.Style().Var(fra::UiVar::FontSize));
+            int used = 0;
+            for (const auto& slot : mSlots)
+                if (slot)
+                    ++used;
+            ui.LabelColored("Bag     " + std::to_string(used) + " / 20", accent,
+                            28);
             constexpr int   kCols = 5;
-            constexpr float kCell = 72.f;
-            constexpr float kGap  = 8.f;
+            constexpr float kCell = 96;
+            constexpr float kGap  = 12;
             ui.BeginGrid("inv_grid", kCols, { kCell, kCell }, kGap);
 
             for (std::size_t i = 0; i < mSlots.size(); ++i)
             {
                 const auto id   = std::string("slot_") + std::to_string(i);
                 auto&      slot = mSlots[i];
-                const fra::TextureHandle icon =
-                    slot ? slot->icon : fra::TextureHandle {};
-                const int stack = slot ? slot->stack : 0;
+                const fra::UiSprite icon = slot ? slot->icon : fra::UiSprite {};
+                const int           stack = slot ? slot->stack : 0;
 
-                if (ui.ItemSlot(id, icon, stack, false, { kCell, kCell }))
+                if (ui.ItemSlot(id, icon, stack, i == mSelectedSlot,
+                                { kCell, kCell }))
                 {
+                    mSelectedSlot = i;
                     if (slot)
                         std::cout << "Selected: " << slot->name << '\n';
                 }
@@ -753,12 +1020,20 @@ class MainApp final : public fra::AbstractApplication
             ui.EndGrid();
         }
 
-        ui.EndColumns();
-        ui.EndScrollView();
-
-        if (ui.Button("Close", { 160.f, 36.f }))
+        ui.EndAnchor();
+        ui.BeginAnchor(fra::UiAnchor::TopLeft, { 532, 575 });
+        auto& item = mSlots[mSelectedSlot];
+        ui.LabelColored(item ? item->name + "   x" + std::to_string(item->stack)
+                             : "Empty slot",
+                        accent, 24);
+        ui.EndAnchor();
+        ui.BeginAnchor(fra::UiAnchor::TopLeft, { 532, 633 });
+        ui.Label("Drag to equip   /   Right-click for actions", 19);
+        ui.EndAnchor();
+        ui.BeginAnchor(fra::UiAnchor::TopLeft, { 913, 630 });
+        if (ui.Button("Close", { 146, 46 }))
             mScreen = UiScreen::None;
-
+        ui.EndAnchor();
         ui.EndModal();
     }
 
@@ -780,11 +1055,24 @@ class MainApp final : public fra::AbstractApplication
             "Traveler: The road north is blocked by mist.",
             "Traveler: Will you help clear the path?",
         };
-        ui.Label("Traveler", ui.Style().Var(fra::UiVar::FontSizeTitle));
+        if (auto* d = ui.GetDraw())
+        {
+            const fra::UiTextRun title[] = {
+                { "Traveler   ", ui.Style().font, 27,
+                  ui.Style().Color(fra::UiCol::FocusRing), 1 },
+                { .size = 22, .icon = mIconGem },
+                { "   North road", ui.Style().font, 20,
+                  ui.Style().Color(fra::UiCol::Text) }
+            };
+            auto p = ui.CurrentParent();
+            d->RichText({ p.x + 140, p.y, 740, 35 }, title);
+        }
+        ui.Label("", 28);
         ui.TextWrapped(lines[mDialogueLine % 2], 740.f);
 
         if (mDialogueLine == 0)
         {
+            ui.SetNextEventTag("dialogue.continue");
             if (ui.Button("Continue", { 160.f, 32.f }))
                 mDialogueLine = 1;
         }
@@ -822,7 +1110,17 @@ class MainApp final : public fra::AbstractApplication
             return;
         }
 
-        ui.Label("Chat", ui.Style().Var(fra::UiVar::FontSizeTitle));
+        if (auto* d = ui.GetDraw())
+        {
+            const fra::UiTextRun runs[] = {
+                { "Chat  ", ui.Style().font, 28,
+                  ui.Style().Color(fra::UiCol::Text) },
+                { "Party", ui.Style().font, 19,
+                  ui.Style().Color(fra::UiCol::FocusRing), 1 }
+            };
+            d->RichText(ui.CurrentParent(), runs);
+        }
+        ui.Label("", 28);
         constexpr float kItemH = 22.f;
         ui.BeginList("chat_list", { 360.f, 220.f },
                      static_cast<int>(mChatLog.size()), kItemH);
@@ -1412,7 +1710,7 @@ class MainApp final : public fra::AbstractApplication
         {
             const int          idx = first + i;
             const auto         id  = std::string("shop_") + std::to_string(idx);
-            fra::TextureHandle icon =
+            fra::UiSprite      icon =
                 idx % 3 == 0 ? mIconPotion
                              : (idx % 3 == 1 ? mIconSword : mIconGem);
             if (ui.ItemSlot(id, icon, 0, false, { 56.f, 56.f }))
@@ -1452,8 +1750,7 @@ class MainApp final : public fra::AbstractApplication
         {
             const auto id   = std::string("show_") + std::to_string(i);
             auto&      slot = mShowSlots[i];
-            const fra::TextureHandle icon =
-                slot ? slot->icon : fra::TextureHandle {};
+            const fra::UiSprite icon  = slot ? slot->icon : fra::UiSprite {};
             const int stack = slot ? slot->stack : 0;
             if (ui.ItemSlot(id, icon, stack, false, { 72.f, 72.f }) && slot)
                 mDnDLog = "Clicked " + slot->name + ".";
@@ -1517,7 +1814,8 @@ class MainApp final : public fra::AbstractApplication
         ui.Separator();
 
         ui.Label("IconBadge", ui.Style().Var(fra::UiVar::FontSize));
-        ui.Image(mIconPotion, glm::vec2 { 64.f, 64.f });
+        ui.Image(mIconPotion.texture, glm::vec2 { 64.f, 64.f },
+                 { .uvRect = mIconPotion.uvRect });
         ui.IconBadge("99", ui.LastItemRect());
         ui.Label("Badge is drawn over LastItemRect().",
                  ui.Style().Var(fra::UiVar::FontSizeSmall));
@@ -1580,17 +1878,28 @@ class MainApp final : public fra::AbstractApplication
     fra::MeshHandle             mGroundMesh {};
     fra::MaterialHandle         mGroundMaterial {};
 
+    std::size_t            mSelectedSlot = 0;
+    ThemeGallery           mGallery;
+    EffectsPreview         mEffects;
+    GamePanels             mPanels;
+    fra::EventSubscription mInteraction = 0, mMarker = 0, mKeys = 0;
+    fra::UiTransition      mFade;
+    UiScreen               mPrevious = UiScreen::None;
+    bool                   mMonitor  = false;
+    float                  mTarget   = 1.f;
     fra::FontAtlas     mFont;
-    fra::TextureHandle mIconSword {};
-    fra::TextureHandle mIconPotion {};
-    fra::TextureHandle mIconGem {};
+    fra::UiSprite          mIconSword {};
+    fra::UiSprite          mIconPotion {};
+    fra::UiSprite          mIconGem {};
     fra::TextureHandle mPortrait {};
-    fra::TextureHandle mIconFire {};
-    fra::TextureHandle mIconIce {};
-    fra::TextureHandle mIconHeal {};
-    fra::TextureHandle mIconShield {};
-    fra::TextureHandle mIconDash {};
-    fra::TextureHandle mIconStun {};
+    fra::TextureHandle     mValley {};
+    bool                   mIllustrated = true;
+    fra::UiSprite          mIconFire {};
+    fra::UiSprite          mIconIce {};
+    fra::UiSprite          mIconHeal {};
+    fra::UiSprite          mIconShield {};
+    fra::UiSprite          mIconDash {};
+    fra::UiSprite          mIconStun {};
 
     std::unique_ptr<fra::UiModelPreview> mDollPreview;
     fra::SkinnedModel                    mSkinned;
@@ -1599,7 +1908,7 @@ class MainApp final : public fra::AbstractApplication
     bool                                 mPortraitPending = false;
     int                                  mPortraitFrames  = 0;
 
-    UiScreen                               mScreen = UiScreen::None;
+    UiScreen                               mScreen = UiScreen::Themes;
     std::array<std::optional<InvItem>, 20> mSlots {};
     std::array<std::optional<InvItem>,
                static_cast<std::size_t>(EquipSlot::Count)>
@@ -1658,12 +1967,13 @@ class MainApp final : public fra::AbstractApplication
 int main(int, const char**)
 {
     return fra::RunApp<MainApp>(
-        [](fra::WindowOptionsBuilder& freyaOptions) {
+        [](fra::EngineOptionsBuilder& freyaOptions) {
             FreyaExamples::ConfigureFog(freyaOptions);
             FreyaExamples::ConfigureAutoExposure(freyaOptions);
+            FreyaExamples::ConfigureShaderHotReload(freyaOptions);
             freyaOptions
                 .SetTitle("GameUiShowcase — Freya UI [1-6 skills | "
-                          "F1/F2/F3/F4 | RMB+WASD]")
+                          "F1/F2/F3/F4/F5 | RMB+WASD]")
                 .SetWidth(1920)
                 .SetHeight(1080)
                 .SetVSync(false)

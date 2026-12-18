@@ -32,14 +32,6 @@ namespace FreyaExamples
             "Balanced",  "Performance",        "Ultra Performance"
         };
 
-        // Auto exposure combo, in index order (0 = off, 1 = on).
-        constexpr std::array<std::string_view, 2> kAutoExposureItems = {
-            "Off", "On"
-        };
-
-        // Fog combo, same index order as kAutoExposureItems.
-        constexpr std::array<std::string_view, 2> kFogItems = { "Off", "On" };
-
         constexpr std::array<std::string_view, 14> kDebugViews = {
             "Lit",       "Albedo",       "Normal",      "Depth",
             "Roughness", "Metalness",    "Material AO", "Material ID",
@@ -47,15 +39,32 @@ namespace FreyaExamples
             "Emissive",  "SSR Raw"
         };
 
-        // Window content metrics (logical px; the overlay UI runs at the
-        // host UI scale).
-        constexpr float kWindowW    = 400.f;
-        constexpr float kContentW   = kWindowW - 36.f;
-        constexpr float kRowH       = 30.f;
-        constexpr float kHeaderH    = 38.f;
-        constexpr float kWrapWidth  = kContentW - 8.f;
-        constexpr float kSliderH    = 24.f;
-        constexpr float kSliderRowH = 58.f;
+        using fra::UiCol;
+        using fra::UiVar;
+        constexpr glm::vec4 kAccent { .32f, .88f, .81f, 1 };
+        constexpr glm::vec4 kMuted { .65f, .74f, .84f, 1 };
+
+        void StyleOverlay(fra::UiStyle& style)
+        {
+            style.Var(UiVar::WindowPadding)   = 10;
+            style.Var(UiVar::ItemSpacing)     = 5;
+            style.Var(UiVar::Rounding)        = 5;
+            style.Var(UiVar::FontSize)        = 16;
+            style.Var(UiVar::FontSizeSmall)   = 16;
+            style.Color(UiCol::PanelBg)       = { .048f, .073f, .11f, .96f };
+            style.Color(UiCol::HeaderBg)      = { .10f, .16f, .23f, 1 };
+            style.Color(UiCol::FrameBg)       = { .09f, .13f, .19f, 1 };
+            style.Color(UiCol::Button)        = style.Color(UiCol::FrameBg);
+            style.Color(UiCol::ButtonHovered) = { .14f, .34f, .42f, 1 };
+            style.Color(UiCol::ButtonActive)  = { .08f, .40f, .42f, 1 };
+            style.Color(UiCol::Border)        = { .2f, .29f, .38f, 1 };
+            style.Color(UiCol::Text)          = { .92f, .96f, 1, 1 };
+            style.Color(UiCol::ListSelected) = style.Color(UiCol::ButtonActive);
+            style.Color(UiCol::TextOutline)  = { 0, 0, 0, 0 };
+            for (auto c : { UiCol::ProgressFill, UiCol::CheckMark,
+                            UiCol::SliderGrab, UiCol::FocusRing })
+                style.Color(c) = kAccent;
+        }
 
         template <typename... Args>
         std::string Format(const char* fmt, Args... args)
@@ -65,25 +74,34 @@ namespace FreyaExamples
             return buf;
         }
 
-        // Two-column "label  value" row (the UI font is proportional).
-        void StatRow(fra::UiContext& ui, std::string_view id,
-                     std::string_view label, const std::string& value)
+        // The scroll parent is offset by the current wheel position.
+        void EndScroll(fra::UiContext& ui, float height)
         {
-            float widths[] = { 200.f, 150.f };
-            ui.BeginColumns(id, 2, widths);
-            ui.Label(label, 14.f);
-            ui.NextColumn();
-            ui.Label(value, 14.f);
-            ui.EndColumns();
+            const auto content = ui.CurrentParent();
+            ui.EndScrollView();
+            const auto area = ui.CurrentParent();
+            if (content.h > height && ui.GetDraw())
+            {
+                const float top   = area.y + area.h - height;
+                const float scale = height / content.h;
+                ui.GetDraw()->Rect(
+                    { area.x + area.w - 3, top + (top - content.y) * scale, 3,
+                      height * scale },
+                    kMuted, 1.5f);
+            }
         }
 
-        // Quality combo with a caption row. Returns true when changed.
-        bool QualityCombo(fra::UiContext& ui, std::string_view id, int* value)
+        bool Choice(fra::UiContext& ui, std::string_view label,
+                    std::span<const std::string_view> items, int* value)
         {
-            ui.Label(id, 14.f);
-            return ui.ComboBox(id,
-                               std::span<const std::string_view>(kQualityItems),
-                               value, { kContentW, 30.f });
+            const float w        = ui.CurrentParent().w;
+            float       widths[] = { w * .39f, w * .61f };
+            ui.BeginColumns(label, 2, widths);
+            ui.LabelColored(label, kMuted, 16);
+            ui.NextColumn();
+            bool changed = ui.ComboBox(label, items, value, { widths[1], 26 });
+            ui.EndColumns();
+            return changed;
         }
 
         // Backend combo. A backend whose runtime is missing stays selectable
@@ -108,20 +126,7 @@ namespace FreyaExamples
             const std::array<std::string_view, 3> items = {
                 labels[0], labels[1], labels[2]
             };
-            ui.Label("Upscaler", 14.f);
-            return ui.ComboBox("Upscaler",
-                               std::span<const std::string_view>(items), value,
-                               { kContentW, 30.f });
-        }
-
-        // Upscaler render scale combo. Returns true when changed.
-        bool UpscaleQualityCombo(fra::UiContext& ui, int* value)
-        {
-            ui.Label("Upscale quality", 14.f);
-            return ui.ComboBox(
-                "Upscale quality",
-                std::span<const std::string_view>(kUpscaleQualityItems), value,
-                { kContentW, 30.f });
+            return Choice(ui, "Upscaler", items, value);
         }
     } // namespace
 
@@ -154,10 +159,12 @@ namespace FreyaExamples
         mRenderer = &renderer;
         mUi.SetDraw(renderer.GetUiContext().GetDraw());
         mUi.BindEvents(*mEvents);
+        mUi.SetEventsEnabled(false);
+        StyleOverlay(mUi.Style());
 
         mEvents->Subscribe<fra::KeyReleasedEvent>(
             [this, alive = mAlive](const fra::KeyReleasedEvent& event) {
-                if (*alive && mInitialized && event.key == fra::KeyCode::F1)
+                if (*alive && mInitialized && event.key == mToggleKey)
                     mEnabled = !mEnabled;
             });
 
@@ -227,11 +234,11 @@ namespace FreyaExamples
         return mInitialized && mEnabled && mUi.WantCaptureKeyboard();
     }
 
-    void DebugOverlay::Draw(fra::Renderer&     renderer,
+    void DebugOverlay::Draw(fra::Renderer&      renderer,
                             fra::WindowOptions& options,
-                            const float        cpuFrameMs,
-                            const float        cpuUpdateMs,
-                            fra::LightService* lights)
+                            const float         cpuFrameMs,
+                            const float         cpuUpdateMs,
+                            fra::LightService*  lights)
     {
         if (!mInitialized || !mEnabled)
             return;
@@ -263,170 +270,176 @@ namespace FreyaExamples
         pollCullFrameDump(renderer);
     }
 
-    void DebugOverlay::drawFrameWindow(fra::Renderer&           renderer,
+    void DebugOverlay::drawFrameWindow(fra::Renderer&            renderer,
                                        const fra::WindowOptions& options,
-                                       const float              cpuFrameMs,
-                                       const float              cpuUpdateMs)
+                                       const float               cpuFrameMs,
+                                       const float               cpuUpdateMs)
     {
         auto& ui = mUi;
 
-        const float winH = std::clamp(ui.LogicalSize().y - 24.f, 200.f, 460.f);
-
-        fra::UiWindowOpts winOpts {};
-        winOpts.defaultPos = {
-            std::max(12.f, ui.LogicalSize().x - kWindowW - 12.f), 12.f
-        };
-        winOpts.defaultSize = { kWindowW, winH };
-        winOpts.closable    = false;
-
-        float contentH = 0.f;
-        if (ui.BeginWindow("freya_frame", "Frame Stats", { kWindowW, winH },
-                           winOpts))
+        constexpr float   width = 316;
+        fra::UiWindowOpts opts {};
+        opts.defaultPos = { std::max(12.f, ui.LogicalSize().x - width - 12),
+                            12 };
+        if (ui.BeginWindow("freya_frame", "Performance", { width, 308 }, opts))
         {
-            ui.BeginScrollView("freya_frame_scroll",
-                               { kWindowW - 16.f, winH - 48.f },
-                               mLastFrameContentH);
-
-            // ---- Timing -------------------------------------------------
-            contentH += kHeaderH;
-            if (ui.CollapsingHeader("frm_timing", "Timing", true))
+            const auto                area = ui.CurrentParent();
+            fra::FrameGpuTimingSample gpu {};
+            const bool ready = renderer.PollFrameGpuTiming(gpu) && gpu.enabled;
+            ui.BeginColumns("metrics", 3, nullptr);
+            auto metric = [&](std::string_view name, const std::string& value) {
+                ui.LabelColored(name, kMuted, 14);
+                ui.LabelColored(value, kAccent, 23);
+            };
+            metric("FPS", cpuFrameMs > 1e-3f
+                              ? Format("%.0f", 1000.f / cpuFrameMs)
+                              : "--");
+            ui.NextColumn();
+            metric("CPU ms", Format("%.2f", cpuFrameMs));
+            ui.NextColumn();
+            metric("GPU ms", ready ? Format("%.2f", gpu.totalGpuMs) : "--");
+            ui.EndColumns();
+            ui.Label(Format("Update %.2f ms     %u x %u     Index %u of %u",
+                            cpuUpdateMs, options.width, options.height,
+                            renderer.GetCurrentFrameIndex(),
+                            renderer.GetFrameCount()),
+                     15);
+            ui.Separator();
+            ui.BeginColumns("stage_filter", 2, nullptr);
+            ui.LabelColored("GPU stages", kMuted, 16);
+            ui.NextColumn();
+            ui.Checkbox("Show all", &mShowAllStages, { area.w / 2, 20 });
+            ui.EndColumns();
+            const auto  filter = ui.LastItemRect();
+            const float h =
+                std::max(1.f, area.y + area.h - filter.y - filter.h - 5);
+            const bool autoExposure = renderer.IsAutoExposureEnabled();
+            auto       visible = [&](const fra::FrameGpuStageTiming& stage) {
+                // ResetOutput can exceed the timing threshold even when off.
+                return mShowAllStages ||
+                       (stage.gpuMs >= .005f &&
+                        (autoExposure ||
+                         std::string_view(stage.name) != "AutoExposure"));
+            };
+            int rows = 0;
+            for (unsigned i = 0; i < gpu.stageCount; ++i)
+                rows += visible(gpu.stages[i]);
+            if (!ready || !rows)
+                ui.LabelColored(ready ? "No stages match the filter"
+                                      : "Waiting for GPU timestamps",
+                                kMuted, 15);
+            else
             {
-                StatRow(ui, "t_cpu", "CPU frame",
-                        Format("%.2f ms (%.1f FPS)", cpuFrameMs,
-                               cpuFrameMs > 1e-3f ? 1000.f / cpuFrameMs : 0.f));
-                StatRow(ui, "t_upd", "CPU update",
-                        Format("%.2f ms", cpuUpdateMs));
-                contentH += 2 * 24.f;
-
-                fra::FrameGpuTimingSample gpu {};
-                if (renderer.PollFrameGpuTiming(gpu) && gpu.enabled)
+                ui.BeginScrollView(
+                    mShowAllStages ? "all_stages" : "active_stages",
+                    { area.w, h }, rows * 21.f);
+                for (unsigned i = 0; i < gpu.stageCount; ++i)
                 {
-                    StatRow(ui, "t_gpu", "GPU total",
-                            Format("%.2f ms", gpu.totalGpuMs));
-                    ui.Separator();
-                    contentH += 24.f + 12.f;
-                    for (std::uint32_t i = 0; i < gpu.stageCount; ++i)
-                    {
-                        StatRow(ui, Format("t_stage%u", i), gpu.stages[i].name,
-                                Format("%.2f ms", gpu.stages[i].gpuMs));
-                        contentH += 24.f;
-                    }
+                    const auto& stage = gpu.stages[i];
+                    if (!visible(stage))
+                        continue;
+                    float widths[] = { area.w * .49f, area.w * .28f,
+                                       area.w * .23f };
+                    ui.BeginColumns("stage", 3, widths);
+                    ui.Label(stage.name, 16);
+                    ui.NextColumn();
+                    ui.ProgressBar(
+                        std::clamp(
+                            stage.gpuMs / std::max(.001f, gpu.totalGpuMs), 0.f,
+                            1.f),
+                        { widths[1] - 10, 10 });
+                    ui.NextColumn();
+                    ui.LabelColored(Format("%.2f ms", stage.gpuMs), kMuted, 16);
+                    ui.EndColumns();
                 }
-                else
-                {
-                    ui.Label("GPU timestamps: warming up / unavailable", 13.f);
-                    contentH += 24.f;
-                }
-                ui.TextWrapped(
-                    "GPU times are Vulkan timestamp deltas per frame stage "
-                    "(desktop). Not Mali HWCPipe PTILES / late-ZS.",
-                    kWrapWidth, 12.f);
-                contentH += 64.f;
+                EndScroll(ui, h);
             }
-
-            // ---- Frame --------------------------------------------------
-            contentH += kHeaderH;
-            if (ui.CollapsingHeader("frm_frame", "Frame", true))
-            {
-                StatRow(ui, "f_res", "Render resolution",
-                        Format("%ux%u", options.width, options.height));
-                StatRow(ui, "f_idx", "Frame index",
-                        Format("%u of %u in flight",
-                               renderer.GetCurrentFrameIndex(),
-                               renderer.GetFrameCount()));
-                contentH += 2 * 24.f;
-            }
-
-            ui.EndScrollView();
-            mLastFrameContentH = contentH + 24.f;
         }
         ui.EndWindow();
     }
 
-    void DebugOverlay::drawSettingsWindow(fra::Renderer&     renderer,
+    void DebugOverlay::drawSettingsWindow(fra::Renderer&      renderer,
                                           fra::WindowOptions& options,
-                                          fra::LightService* lights)
+                                          fra::LightService*  lights)
     {
         auto& ui = mUi;
 
-        // Tall enough to show the first sections without scrolling.
-        const float winH = std::clamp(ui.LogicalSize().y - 24.f, 320.f, 900.f);
-
-        fra::UiWindowOpts winOpts {};
-        winOpts.defaultPos  = { 12.f, 12.f };
-        winOpts.defaultSize = { kWindowW, winH };
-        winOpts.closable    = false;
-
-        const glm::vec2 sliderSize { kContentW, kSliderH };
-
-        float contentH = 0.f;
-        if (ui.BeginWindow("freya_debug", "Freya Settings  (F1 hide)",
-                           { kWindowW, winH }, winOpts))
+        fra::UiWindowOpts opts {};
+        opts.defaultPos  = { 12, 12 };
+        const auto title = mToggleKey == fra::KeyCode::F1
+                               ? "Freya Settings    /    F1"
+                               : "Freya Settings";
+        if (ui.BeginWindow("freya_debug", title, { 344, 440 }, opts))
         {
-            ui.BeginScrollView("freya_debug_scroll",
-                               { kWindowW - 16.f, winH - 64.f },
-                               mLastSettingsContentH);
-
-            // ---- Quality ------------------------------------------------
-            contentH += kHeaderH;
-            if (ui.CollapsingHeader("dbg_quality", "Quality", true))
+            const auto           area  = ui.CurrentParent();
+            constexpr std::array pages = { "Quality", "Scene", "Effects",
+                                           "Debug" };
+            ui.BeginGrid("pages", 4, { (area.w - 12) / 4, 30 }, 4);
+            for (int i = 0; i < 4; ++i)
             {
+                const bool active = mPage == i;
+                if (active)
+                    ui.PushStyleColor(UiCol::Button,
+                                      ui.Style().Color(UiCol::ButtonActive));
+                if (ui.Button(pages[i]))
+                    mPage = i;
+                if (active)
+                    ui.PopStyleColor();
+            }
+            ui.EndGrid();
+            const float     w = area.w;
+            const glm::vec2 sliderSize { w, 14 };
+            const float     viewHeight = std::max(1.f, area.h - 34);
+            ui.BeginScrollView(Format("settings_%d", mPage),
+                               { w, viewHeight },
+                               mPageHeights[mPage]);
+            if (mPage == 0)
+            {
+                ui.LabelColored("Rendering quality", kAccent, 16);
                 int shadow = static_cast<int>(renderer.GetShadowQuality());
-                if (QualityCombo(ui, "Shadow", &shadow))
+                if (Choice(ui, "Shadow", kQualityItems, &shadow))
                     renderer.SetShadowQuality(
                         static_cast<fra::ShadowQuality>(shadow));
 
                 int ssao = static_cast<int>(renderer.GetSsaoQuality());
-                if (QualityCombo(ui, "SSAO", &ssao))
+                if (Choice(ui, "SSAO", kQualityItems, &ssao))
                     renderer.SetSsaoQuality(
                         static_cast<fra::SsaoQuality>(ssao));
 
                 int bloom = static_cast<int>(renderer.GetBloomQuality());
-                if (QualityCombo(ui, "Bloom", &bloom))
+                if (Choice(ui, "Bloom", kQualityItems, &bloom))
                     renderer.SetBloomQuality(
                         static_cast<fra::BloomQuality>(bloom));
 
+                ui.BeginGrid("features", 2, { (w - 6) / 2, 22 }, 6);
                 bool fxaa = renderer.IsFxaaEnabled();
                 if (ui.Checkbox("FXAA", &fxaa))
                     renderer.SetFxaaEnabled(fxaa);
-
-                int autoExposure = renderer.IsAutoExposureEnabled() ? 1 : 0;
-                ui.Label("Auto exposure", 14.f);
-                if (ui.ComboBox(
-                        "dbg_auto_exposure",
-                        std::span<const std::string_view>(kAutoExposureItems),
-                        &autoExposure, { kContentW, 30.f }))
+                bool exposure = renderer.IsAutoExposureEnabled();
+                if (ui.Checkbox("Auto exposure", &exposure))
+                    renderer.SetAutoExposure(exposure);
+                bool fog = renderer.IsFogEnabled();
+                if (ui.Checkbox("Fog", &fog))
+                    renderer.SetFog(fog);
+                bool volume = renderer.IsVolumetricFogEnabled();
+                if (ui.Checkbox("Volumetric fog", &volume))
+                    renderer.SetVolumetricFog(volume);
+                bool ssr = renderer.IsSsrEnabled();
+                if (ui.Checkbox("Reflections (SSR)", &ssr))
+                    renderer.SetSsr(ssr);
+                // Defer SetVSync: rebuilding the swapchain mid-frame (open
+                // CB / stale image index / new framebuffer count) aborts.
+                bool vsync =
+                    mPendingVSync ? mPendingVSyncValue : renderer.GetVSync();
+                if (ui.Checkbox("VSync", &vsync))
                 {
-                    renderer.SetAutoExposure(autoExposure == 1);
+                    mPendingVSync      = true;
+                    mPendingVSyncValue = vsync;
                 }
 
-                int fog = renderer.IsFogEnabled() ? 1 : 0;
-                ui.Label("Fog", 14.f);
-                if (ui.ComboBox("dbg_fog",
-                                std::span<const std::string_view>(kFogItems),
-                                &fog, { kContentW, 30.f }))
-                {
-                    renderer.SetFog(fog == 1);
-                }
-
-                int volumetric = renderer.IsVolumetricFogEnabled() ? 1 : 0;
-                ui.Label("Volumetric fog", 14.f);
-                if (ui.ComboBox("dbg_volumetric_fog",
-                                std::span<const std::string_view>(kFogItems),
-                                &volumetric, { kContentW, 30.f }))
-                {
-                    renderer.SetVolumetricFog(volumetric == 1);
-                }
-
-                int ssr = renderer.IsSsrEnabled() ? 1 : 0;
-                ui.Label("Screen-space reflections", 14.f);
-                if (ui.ComboBox("dbg_ssr",
-                                std::span<const std::string_view>(kFogItems),
-                                &ssr, { kContentW, 30.f }))
-                {
-                    renderer.SetSsr(ssr == 1);
-                }
-
+                ui.EndGrid();
+                ui.Separator();
+                ui.LabelColored("Upscaling", kAccent, 16);
                 int backend = 0;
                 for (int i = 0; i < static_cast<int>(kBackendKinds.size()); ++i)
                 {
@@ -438,7 +451,7 @@ namespace FreyaExamples
 
                 int upscaleQuality =
                     static_cast<int>(renderer.GetUpscalerQuality());
-                if (UpscaleQualityCombo(ui, &upscaleQuality))
+                if (Choice(ui, "Preset", kUpscaleQualityItems, &upscaleQuality))
                     renderer.SetUpscalerQuality(
                         static_cast<fra::UpscalerQuality>(upscaleQuality));
 
@@ -446,23 +459,11 @@ namespace FreyaExamples
                 if (ui.SliderFloat("Sharpness", &sharpness, 0.f, 1.f,
                                    sliderSize))
                     renderer.SetSharpness(sharpness);
-
-                // Defer SetVSync: rebuilding the swapchain mid-frame (open
-                // CB / stale image index / new framebuffer count) aborts.
-                bool vsync =
-                    mPendingVSync ? mPendingVSyncValue : renderer.GetVSync();
-                if (ui.Checkbox("VSync", &vsync))
-                {
-                    mPendingVSync      = true;
-                    mPendingVSyncValue = vsync;
-                }
-                contentH += 9 * 58.f + 2 * kRowH + kSliderRowH;
             }
 
-            // ---- Rendering ----------------------------------------------
-            contentH += kHeaderH;
-            if (ui.CollapsingHeader("dbg_render", "Rendering", true))
+            if (mPage == 1)
             {
+                ui.LabelColored("Environment", kAccent, 16);
                 float drawDistance = renderer.GetDrawDistance();
                 if (ui.SliderFloat("Draw distance", &drawDistance, 50.f, 5000.f,
                                    sliderSize))
@@ -475,16 +476,17 @@ namespace FreyaExamples
                     options.ambientIntensity = ambient;
                     renderer.SetAmbient(options.ambientColor, ambient);
                 }
-                contentH += 2 * kSliderRowH;
 
-                ui.Label("Ambient color", 14.f);
-                glm::vec3 ambientColor = options.ambientColor;
-                if (ui.ColorEdit("dbg_ambient_color", &ambientColor))
+                if (ui.CollapsingHeader("ambient", "Ambient color", false))
                 {
-                    options.ambientColor = ambientColor;
-                    renderer.SetAmbient(ambientColor, options.ambientIntensity);
+                    glm::vec3 ambientColor = options.ambientColor;
+                    if (ui.ColorEdit("dbg_ambient_color", &ambientColor))
+                    {
+                        options.ambientColor = ambientColor;
+                        renderer.SetAmbient(ambientColor,
+                                            options.ambientIntensity);
+                    }
                 }
-                contentH += kRowH + 3 * kSliderRowH / 2;
 
                 if (lights != nullptr)
                 {
@@ -497,81 +499,12 @@ namespace FreyaExamples
                     if (ui.SliderFloat("IBL intensity", &ibl, 0.f, 2.f,
                                        sliderSize))
                         lights->SetIblIntensity(ibl);
-                    contentH += 2 * kSliderRowH;
                 }
-
-                // SSAO tuning sits next to the SSAO quality preset (Quality).
-                ui.SliderFloat("SSAO radius", &options.ssaoRadius, 0.05f, 2.0f,
-                               sliderSize);
-                renderer.SetSsaoRadius(options.ssaoRadius);
-                ui.SliderFloat("SSAO bias", &options.ssaoBias, 0.0f, 0.1f,
-                               sliderSize);
-                renderer.SetSsaoBias(options.ssaoBias);
-                ui.SliderFloat("SSAO power", &options.ssaoPower, 0.5f, 4.0f,
-                               sliderSize);
-                renderer.SetSsaoPower(options.ssaoPower);
-                ui.SliderFloat("SSAO intensity", &options.ssaoIntensity, 0.0f,
-                               2.0f, sliderSize);
-                renderer.SetSsaoIntensity(options.ssaoIntensity);
-                contentH += 4 * kSliderRowH;
-            }
-
-            // ---- Post-processing ----------------------------------------
-            contentH += kHeaderH;
-            if (ui.CollapsingHeader("dbg_post", "Post-processing", true))
-            {
-                // Bloom and motion blur knobs are read from WindowOptions
-                // every frame, so writing the options is enough.
-                ui.SliderFloat("Bloom threshold", &options.bloomThreshold, 0.f,
-                               3.f, sliderSize);
-                ui.SliderFloat("Bloom extract scale",
-                               &options.bloomExtractScale, 0.f, 4.f,
-                               sliderSize);
-                ui.SliderFloat("Bloom strength", &options.bloomStrength, 0.f,
-                               2.f, sliderSize);
-                contentH += 3 * kSliderRowH;
-
-                bool motionBlur =
-                    HasFlag(options.renderFlags, fra::RenderFlags::MotionBlur);
-                if (ui.Checkbox("Motion blur", &motionBlur))
-                {
-                    SetFlag(options.renderFlags, fra::RenderFlags::MotionBlur,
-                            motionBlur);
-                    // The pass is built in the stage's Rebuild, not per frame.
-                    mPendingRebuild = true;
-                }
-                contentH += kRowH;
-
-                if (motionBlur)
-                {
-                    ui.SliderFloat("Blur shutter", &options.motionBlurShutter,
-                                   0.f, 1.f, sliderSize);
-                    ui.SliderFloat("Blur max pixels",
-                                   &options.motionBlurMaxPixels, 1.f, 64.f,
-                                   sliderSize);
-                    contentH += 2 * kSliderRowH;
-                }
-            }
-
-            // ---- Animation ----------------------------------------------
-            contentH += kHeaderH;
-            if (ui.CollapsingHeader("dbg_anim", "Animation", true))
-            {
-                bool animLod = HasFlag(options.animFlags, fra::AnimFlags::Lod);
-                if (ui.Checkbox("Animation LOD", &animLod))
-                    SetFlag(options.animFlags, fra::AnimFlags::Lod, animLod);
-                ui.TextWrapped(
-                    "Read by apps that schedule skinning with "
-                    "fra::UpdateAnimLodTier / ConsumeAnimLodTick (SkinnedFox). "
-                    "Quantized joints are set at startup.",
-                    kWrapWidth, 12.f);
-                contentH += kRowH + 48.f;
             }
 
             // ---- Lights -------------------------------------------------
-            if (lights != nullptr)
+            if (mPage == 1 && lights != nullptr)
             {
-                contentH += kHeaderH;
                 if (ui.CollapsingHeader("dbg_lights", "Lights", true))
                 {
                     auto typeToggle =
@@ -585,80 +518,120 @@ namespace FreyaExamples
                                 lights->SetLightTypeFlags(type, flags);
                             }
                         };
+                    ui.BeginGrid("light_types", 2, { (w - 6) / 2, 22 }, 6);
                     typeToggle("Directional", fra::LightType::Directional);
                     typeToggle("Point", fra::LightType::Point);
                     typeToggle("Spot", fra::LightType::Spot);
                     typeToggle("Area", fra::LightType::Area);
-                    ui.TextWrapped(
-                        "Mutes lighting and shadow casting for the type; "
-                        "host light data is unchanged.",
-                        kWrapWidth, 12.f);
-                    contentH += 4 * kRowH + 64.f;
+                    ui.EndGrid();
+                    ui.LabelColored("Controls lighting and shadows.", kMuted,
+                                    15);
                 }
             }
 
-            // ---- Debug views --------------------------------------------
-            contentH += kHeaderH;
-            if (ui.CollapsingHeader("dbg_views", "Debug views", true))
+            if (mPage == 2)
             {
-                int view = static_cast<int>(renderer.GetDeferredDebugView());
-                ui.Label("Deferred view", 14.f);
-                if (ui.ComboBox("dbg_deferred_view",
-                                std::span<const std::string_view>(kDebugViews),
-                                &view, { kContentW, 30.f }))
+                ui.LabelColored("Ambient occlusion", kAccent, 16);
+                ui.SliderFloat("SSAO radius", &options.ssaoRadius, 0.05f, 2.0f,
+                               sliderSize);
+                renderer.SetSsaoRadius(options.ssaoRadius);
+                ui.SliderFloat("SSAO bias", &options.ssaoBias, 0.0f, 0.1f,
+                               sliderSize);
+                renderer.SetSsaoBias(options.ssaoBias);
+                ui.SliderFloat("SSAO power", &options.ssaoPower, 0.5f, 4.0f,
+                               sliderSize);
+                renderer.SetSsaoPower(options.ssaoPower);
+                ui.SliderFloat("SSAO intensity", &options.ssaoIntensity, 0.0f,
+                               2.0f, sliderSize);
+                renderer.SetSsaoIntensity(options.ssaoIntensity);
+                ui.LabelColored("Bloom", kAccent, 16);
+                // Bloom and motion blur knobs are read from WindowOptions
+                // every frame, so writing the options is enough.
+                ui.SliderFloat("Bloom threshold", &options.bloomThreshold, 0.f,
+                               3.f, sliderSize);
+                ui.SliderFloat("Bloom extract scale",
+                               &options.bloomExtractScale, 0.f, 4.f,
+                               sliderSize);
+                ui.SliderFloat("Bloom strength", &options.bloomStrength, 0.f,
+                               2.f, sliderSize);
+
+                bool motionBlur =
+                    HasFlag(options.renderFlags, fra::RenderFlags::MotionBlur);
+                if (ui.Checkbox("Motion blur", &motionBlur))
                 {
-                    renderer.SetDeferredDebugView(
-                        static_cast<fra::DeferredDebugView>(view));
+                    SetFlag(options.renderFlags, fra::RenderFlags::MotionBlur,
+                            motionBlur);
+                    // The pass is built in the stage's Rebuild, not per frame.
+                    mPendingRebuild = true;
                 }
 
+                if (motionBlur)
+                {
+                    ui.SliderFloat("Blur shutter", &options.motionBlurShutter,
+                                   0.f, 1.f, sliderSize);
+                    ui.SliderFloat("Blur max pixels",
+                                   &options.motionBlurMaxPixels, 1.f, 64.f,
+                                   sliderSize);
+                }
+            }
+
+            if (mPage == 3)
+            {
+                // ---- Debug views --------------------------------------------
+                ui.LabelColored("Inspection", kAccent, 16);
+                int view = static_cast<int>(renderer.GetDeferredDebugView());
+                if (Choice(ui, "Deferred view", kDebugViews, &view))
+                    renderer.SetDeferredDebugView(
+                        static_cast<fra::DeferredDebugView>(view));
                 bool dbgDraw = renderer.IsDebugDrawEnabled();
                 if (ui.Checkbox("Debug draw", &dbgDraw))
                     renderer.SetDebugDrawEnabled(dbgDraw);
-                contentH += 58.f + kRowH;
-            }
+                // ---- Animation ----------------------------------------------
+                if (ui.CollapsingHeader("dbg_anim", "Animation", true))
+                {
+                    bool animLod =
+                        HasFlag(options.animFlags, fra::AnimFlags::Lod);
+                    if (ui.Checkbox("Animation LOD", &animLod))
+                        SetFlag(options.animFlags, fra::AnimFlags::Lod,
+                                animLod);
+                    ui.LabelColored(
+                        "Requires animation LOD support in the app.", kMuted,
+                        15);
+                }
 
-            // ---- GPU Cull -----------------------------------------------
-            contentH += kHeaderH;
-            if (ui.CollapsingHeader("dbg_cull", "GPU Cull", false))
-            {
-                if (ui.Button("Dump cull frame", { kContentW, 32.f }))
+                // ---- GPU Cull -----------------------------------------------
+                if (ui.CollapsingHeader("dbg_cull", "GPU culling", true))
                 {
-                    fra::Advanced(renderer).RequestCullFrameDump();
-                    mCullDumpPending = true;
-                    mLastCullDumpPath.clear();
+                    if (ui.Button("Dump cull frame", { w, 32.f }))
+                    {
+                        fra::Advanced(renderer).RequestCullFrameDump();
+                        mCullDumpPending = true;
+                        mLastCullDumpPath.clear();
+                    }
+                    if (mCullDumpPending)
+                    {
+                        ui.Label("Waiting for GPU readback...", 13.f);
+                    }
+                    else if (!mLastCullDumpPath.empty())
+                    {
+                        ui.TextWrapped("Wrote " + mLastCullDumpPath, w, 12.f);
+                    }
+                    ui.LabelColored("Saves frame data to ./cull_dumps/", kMuted,
+                                    15);
+                    ui.Separator();
+                    if (ui.Checkbox("Show cull AABBs", &mShowCullAabbs))
+                    {
+                        if (mShowCullAabbs)
+                            renderer.SetDebugDrawEnabled(true);
+                    }
+                    ui.LabelColored(
+                        "Draws instance bounds used for GPU culling.", kMuted,
+                        15);
                 }
-                contentH += 40.f;
-                if (mCullDumpPending)
-                {
-                    ui.Label("Waiting for GPU readback...", 13.f);
-                    contentH += 24.f;
-                }
-                else if (!mLastCullDumpPath.empty())
-                {
-                    ui.TextWrapped("Wrote " + mLastCullDumpPath, kWrapWidth,
-                                   12.f);
-                    contentH += 48.f;
-                }
-                ui.TextWrapped(
-                    "Writes frame.json (+ hiz.r32f) under ./cull_dumps/ for "
-                    "FreyaGpuTests fixtures.",
-                    kWrapWidth, 12.f);
-                ui.Separator();
-                if (ui.Checkbox("Show cull AABBs", &mShowCullAabbs))
-                {
-                    if (mShowCullAabbs)
-                        renderer.SetDebugDrawEnabled(true);
-                }
-                ui.TextWrapped(
-                    "Wireframe of the AABB the GPU cull compute shader tests "
-                    "per instance (mesh-local aabbMin/aabbMax x model). "
-                    "Color coding is example-defined.",
-                    kWrapWidth, 12.f);
-                contentH += 64.f + 12.f + kRowH + 96.f;
             }
-
-            ui.EndScrollView();
-            mLastSettingsContentH = contentH + 24.f;
+            const auto last     = ui.LastItemRect();
+            mPageHeights[mPage] = last.y + last.h - ui.CurrentParent().y + 5;
+            EndScroll(ui, viewHeight);
         }
         ui.EndWindow();
     }

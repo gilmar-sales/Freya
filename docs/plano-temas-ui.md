@@ -9,8 +9,8 @@ ilustram a API desejada. Para consultar a API disponível, veja [Screen UI](ui.m
 
 ## 1. Diagnóstico da implementação atual
 
-A UI de jogo da Freya usa o modelo de modo imediato. O Dear ImGui é usado
-nas ferramentas dos exemplos. A evolução proposta preserva essa separação.
+A UI da Freya usa o modelo de modo imediato. O painel de diagnóstico dos
+exemplos usa um contexto separado da interface do jogo.
 
 | Recurso | Situação atual |
 |---|---|
@@ -18,11 +18,11 @@ nas ferramentas dos exemplos. A evolução proposta preserva essa separação.
 | Sobrescrita local | Disponível com Push/Pop |
 | Serialização INI | Cobre as chaves `Color.*` e `Var.*` |
 | Nine-Slice | Disponível no desenho de imagens |
-| Tipografia | Uma referência global a `FontAtlas` por estilo |
+| Tipografia | Fontes por trecho, ícones e contornos via `UiDraw::RichText` |
 | Estilos individuais, estados e animações | Suporte parcial |
 | Variantes nomeadas e temas completos com recursos | A implementar |
-| Desenho customizado dos widgets padrão | Sem mecanismo dedicado |
-| Editor visual de temas | A implementar |
+| Desenho customizado dos widgets padrão | Parcial via `UiStyle::painter` e `SetNextVariant` |
+| Editor visual de temas | Parcial no F11 do GameUiShowcase, com cores, arredondamento, contraste e exportação INI |
 
 Hoje, parte das decisões visuais fica dentro dos widgets. Um botão aceita
 cores, arredondamento e textura, mas criar categorias com tipografia, dimensões,

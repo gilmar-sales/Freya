@@ -12,8 +12,9 @@ struct UiInstance
     float clipMax;
     float outlineWidth;
     float z;
-    float _pad;
+    uint maskIndex;
     vec4 outlineColor;
+    vec4 materialParams;
 };
 
 layout(std430, set = 0, binding = 0) readonly buffer InstanceBuffer
@@ -39,6 +40,10 @@ layout(location = 8) out vec2 vSizePx;
 layout(location = 9) out float vRounding;
 layout(location = 10) out float vBorderWidth;
 layout(location = 11) out vec2 vUv01;
+layout(location = 12) flat out vec4 vSegment;
+
+layout(location = 13) flat out uint vMaskIndex;
+layout(location = 14) flat out vec3 vMaterial;
 
 void main()
 {
@@ -56,6 +61,18 @@ void main()
     float x = inst.rect.x + local.x * inst.rect.z;
     float y = inst.rect.y + local.y * inst.rect.w;
 
+    vMaskIndex = inst.maskIndex;
+    vMaterial = inst.materialParams.xyz;
+    float angle = inst.materialParams.w;
+    if (angle != 0.0)
+    {
+        vec2 center = inst.rect.xy + inst.rect.zw * 0.5;
+        float c = cos(angle), s = sin(angle);
+        vec2 pos = center + mat2(c, s, -s, c) * (vec2(x, y) - center);
+        x = pos.x;
+        y = pos.y;
+    }
+
     // Pixel (top-left, Y down) → Vulkan NDC (Y=-1 is top of viewport).
     float ndcX = (x / pc.framebufferSize.x) * 2.0 - 1.0;
     float ndcY = (y / pc.framebufferSize.y) * 2.0 - 1.0;
@@ -64,6 +81,7 @@ void main()
 
     vUv           = mix(inst.uvRect.xy, inst.uvRect.zw, uv01);
     vUv01         = uv01;
+    vSegment      = inst.uvRect * inst.rect.zwzw;
     vColor        = inst.color;
     vTextureIndex = inst.textureIndex;
     vClipU        = uv01.x;

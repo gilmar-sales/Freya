@@ -86,6 +86,213 @@ widgets on `UiContext` are main-thread only. `WantCaptureMouse` /
 See **GameUiShowcase** for inventory paper-doll, HUD portrait snapshot,
 dialogue, chat, and ability bar (radial cooldown) recipes.
 
+## Game themes and custom painting
+
+GameUiShowcase opens the theme gallery. F5 toggles it and F6 toggles the
+debug overlay during gameplay. F7 switches between the illustrated
+background and the live 3D scene. F1 opens the inventory. Use Left/Right to switch themes, Up/Down
+to navigate and Enter or Space to activate a control. Click any setting
+to change it. The HUD keeps its settings when the theme changes.
+
+Run from the example binary directory. For example, on Linux
+
+```sh
+cd build/Examples/GameUiShowcase
+FREYA_UI_THEME=Gothic ./GameUiShowcase
+FREYA_UI_SCREEN=inventory ./GameUiShowcase
+FREYA_UI_SCREEN=hud ./GameUiShowcase
+FREYA_UI_SCREEN=effects ./GameUiShowcase
+```
+
+The example checks the active file under `./Resources/Themes/` every
+half second. Edit the **binary directory** copy for live changes. Keep
+permanent changes in the source tree and configure CMake to copy them.
+The presets are Royal, Gothic, Arcane, Cybernetic and Retro. INI files
+supply colors and variables. The example's `ThemeGallery.hpp` supplies
+fonts, ornaments and painting logic.
+
+Install a painter on a context's style. Return true to handle the entire
+widget drawing or false to keep the standard drawing. Layout, clipping,
+hit testing and value changes still run in the context.
+
+```cpp
+ui.Style().painter = [](const fra::UiPaintContext& c) {
+    if (c.widget != fra::UiWidget::Progress || c.variant != "health")
+        return false;
+
+    auto bar = c.rect;
+    c.draw.Rect(bar, c.style.Color(fra::UiCol::FrameBg), 4.f);
+    bar.w *= c.progress;
+    c.draw.Fill(bar, { { .4f, .05f, .1f, 1.f },
+                       glm::vec4{ 1.f, .3f, .2f, 1.f } });
+    return true;
+};
+ui.SetNextVariant("health");
+ui.ProgressBar(.72f, { 220.f, 18.f });
+```
+
+The next supported widget consumes the variant. Supported widgets are
+buttons, checkboxes, selectables, panels, collapsing headers, sliders
+using `SliderFloatImpl`, progress bars, item slots and ability slots. Use the sized checkbox overload
+to make an entire settings row interactive. Call `FocusNextItem()` before
+the first enabled control when opening a menu. The painter receives
+borrowed references and string views valid only during the call.
+The application owns the required font and texture resources. Rebuild
+clients and shaders alongside the library when upgrading its UI types.
+
+`UiDraw::Fill` uses a texture when supplied, otherwise a gradient if
+`endColor` is present, otherwise a solid color. Use `UiBrush::image`
+for image fitting, UVs and slice margins, and `UiBrush::rounding` for
+the corner radius. Gradients can be horizontal, vertical or radial.
+`Line` draws a round-ended segment. `Shadow` draws a soft rounded
+rectangle that can also be used for glows. Each of these procedural
+primitives uses a single quad and respects the current clip.
+
+### Inventory and ability icons
+
+`UiSprite` pairs a borrowed texture handle with a normalized UV rectangle.
+A plain texture handle still selects the entire image. The example uses
+one atlas for both inventory and abilities. Pass the same sprite to
+`BeginDragDropSource` to retain the icon crop while dragging.
+
+```cpp
+// Top-left quarter of a file texture flipped vertically during upload.
+fra::UiSprite potion{atlas, {0.f, 1.f, .5f, .5f}};
+ui.ItemSlot("potion", potion, 3, false);
+ui.BeginDragDropSource("items", 1, potion);
+```
+
+For both slot types, the painter receives the widget ID as `label` and
+the sprite in `slot.icon`. Item slots supply `slot.stackCount` and
+`slot.dragging`. Ability slots supply `slot.hotkey` and the remaining
+cooldown fraction in `progress`. Returning true replaces all visual
+elements, including the badges, cooldown sweep and focus ring.
+
+### Sprite materials and animation
+
+Open **F8** in GameUiShowcase to compare masks and effects on the same
+illustration. Drag the timeline to pause, or use Left/Right to step
+by 1/60 second. Play resumes at the current time and Restart replays
+the 2.4-second track. With motion disabled in F5, the preview starts
+paused. F8 and Escape return to gameplay.
+
+`UiDraw::Sprite` draws one quad. The mask follows the sprite through
+rotation and scaling. `UiMask` supports rectangles with optional rounding,
+ellipses, diamonds and hexagons. A supplied `alphaMask` multiplies coverage
+by a second texture's alpha, sampled over its full UV range. Its first UV
+corner is (0,0) at the sprite's top left. The icon can occupy a separate
+atlas region. See `EffectsPreview.hpp` for a procedural eight-lobed mask.
+
+```cpp
+const fra::UiKeyframe keys[] = {
+    {0.f, {{0.f, 12.f}, .8f, -.15f, 0.f}, fra::UiEase::OutCubic},
+    {.25f, {{0.f, -4.f}, 1.05f, .03f, 1.f}},
+    {.5f, {}}
+};
+fra::UiMaterial material{};
+material.mask = fra::UiMask::Hexagon;
+material.effect = fra::UiEffect::Shimmer;
+material.phase = elapsedSeconds / .5f;
+material.strength = .5f;
+draw.Sprite(bounds, icon, material,
+            fra::SampleUiAnimation(keys, elapsedSeconds));
+draw.Burst(bounds.Center(), elapsedSeconds, {.seed = 42});
+```
+
+Each sprite selects one effect. Shimmer moves a diagonal highlight
+across the icon, Dissolve controls visibility from hidden to visible, and
+Scanlines shifts a pattern by one cycle. Phase and strength are clamped
+to [0, 1]. The default effect is None. The material shares the UI pipeline.
+Rebuild the library and both UI shaders together because the instance stride
+changed to 112 bytes.
+
+Keyframes use ascending seconds. The outgoing key selects linear, smooth
+or cubic ease-out interpolation. Offset is in logical pixels, scale and
+rotation are applied around the center, and positive radians rotate clockwise.
+These visual transformations leave hit testing and layout unchanged.
+An empty track returns the identity pose. Outside the time range the nearest
+endpoint is held.
+
+`Burst` uses the supplied seed and elapsed time to reproduce particle
+positions without storing frame history. Speed is in logical pixels per
+second and gravity acts downwards in logical pixels per second squared.
+A burst submits up to 256 quads, subject to the normal queue limit and
+clipping. No quads are emitted outside the burst lifetime.
+
+## Game feedback and audio
+
+Subscribe once to the window's EventManager. The game owns cue selection,
+volume, rate limiting and playback. A project can also use the same events
+for controller vibration or narration. Here `playCue` is a game callback.
+
+```cpp
+auto token = manager.Subscribe<fra::UiInteractionEvent>(
+    [playCue](const fra::UiInteractionEvent& e) {
+        if (e.type == fra::UiEventType::Clicked && e.tag == "preview.action")
+            playCue("menu.confirm");
+    });
+
+// Each frame between Begin and End
+ui.SetNextEventTag("preview.action");
+ui.Button("Test feedback");
+
+// When removing the listener
+manager.Unsubscribe<fra::UiInteractionEvent>(token);
+```
+
+Keep widget IDs unique. Tags are independent of labels and consumed by the
+next observed widget. Events are queued until `End()`. Hover and focus
+changes fire on transitions. Use `Clicked` for activation and `ValueChanged`
+for slider or toggle changes, with `previousValue` and `currentValue`.
+Use `SuppressNextEvents()` to silence a widget or `SetEventsEnabled(false)`
+to silence a context. For standalone contexts, pair `BindEvents(manager)`
+with `UnbindEvents(manager)` before destroying either object.
+
+Use `Notify(UiEventType::Error, "inventory.full")` for game decisions.
+`AnimationMarker(animation, marker, seconds, previous, current)` queues a
+separate `UiAnimationEvent` when time crosses the marker going forward.
+Supply all three time values in the same units.
+
+## Vector icons
+
+`UiDraw::Icon` centers a symbol in the supplied rectangle. Its rounded
+strokes scale with the shorter side and use the current clip. No font
+or texture is required. The default controls use these same symbols.
+
+```cpp
+draw.Icon(fra::UiIcon::Check, { 12, 12, 20, 20 },
+          ui.Style().Color(fra::UiCol::CheckMark));
+```
+
+## Composition and showcase controls
+
+- `UiDraw::Layers` draws visible layers in order. Each can have its own
+  sprite, material, left/top/right/bottom insets and pose.
+- `UiDraw::RichText` accepts runs with individual font atlases, colors,
+  sizes, tracking, outlines and icons. It wraps to the available width.
+  Use a clip rectangle for a fixed-height region.
+- `UiTransition::Advance` returns eased progress. Reverse the direction
+  with the open flag or jump to the endpoint with reduced motion.
+- F8 shows material effects. Extend `customUiColor` in
+  `Shaders/Ui/Material.inc` and rebuild with CMake. Select
+  `UiEffect::Custom` with the matching `customId`. ID zero is a ripple.
+  `UiEffect::Blur` samples the supplied sprite texture. The inventory,
+  wheel and editor use the illustrated backdrop for this effect.
+- F9 shows a skill tree with local prerequisites. Learning nodes is
+  independent of the ability shortcuts. F10 opens a playable radial menu.
+- F11 previews four colors, corner radius and high contrast. The palette
+  uses `BeginResponsiveGrid`. Apply updates the reset point. Save copy
+  writes colors and variables to a new Theme-*.ini in the working directory.
+  Load last copy rereads the file saved during this session.
+- F12 toggles the event history and HUD training target. Use keys 1–6
+  to damage the target and F7 to switch to the 3D scene. `ProjectUiPoint`
+  maps the world anchor into the UI viewport and rejects out-of-frustum
+  points. It does not test scene depth.
+
+Enable `FREYA_BUILD_BENCHMARKS` and build `UiBench` to measure CPU cost
+for layer composition and a 128-button frame with events enabled or disabled.
+Run `build/benchmarks/Ui/UiBench` from the repository root.
+
 ## Extended widgets (groups 1/2/3/6/7)
 
 Input: `RadioButton`, `ToggleSwitch`, `SliderInt`, `SpinBox`, `ComboBox`

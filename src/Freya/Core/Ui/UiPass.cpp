@@ -188,30 +188,27 @@ namespace FREYA_NAMESPACE
                 if (clip.w <= 0.f || clip.h <= 0.f)
                     continue; // fully clipped away
             }
-            if (!runs.empty())
+            // Rotated sprites may extend outside the untransformed bounds.
+            if (q.materialParams.w == 0.f)
             {
-                auto&      back = runs.back();
-                const bool same =
-                    back.clipped == clipped &&
-                    (!clipped ||
-                     (back.clip.x == clip.x && back.clip.y == clip.y &&
-                      back.clip.w == clip.w && back.clip.h == clip.h));
-                if (same)
-                {
-                    ++back.count;
-                    auto g = ToUiGpu(q);
-                    g.rect.x *= scale;
-                    g.rect.y *= scale;
-                    g.rect.z *= scale;
-                    g.rect.w *= scale;
-                    g.rounding *= scale;
-                    g.borderWidth *= scale;
-                    gpu.push_back(g);
+                const float left = clipped ? std::max(0.f, clip.x) : 0.f;
+                const float top = clipped ? std::max(0.f, clip.y) : 0.f;
+                if (q.rect.x + q.rect.z <= left ||
+                    q.rect.y + q.rect.w <= top ||
+                    q.rect.x * scale >= drawExtent.width ||
+                    q.rect.y * scale >= drawExtent.height ||
+                    (clipped && (q.rect.x >= clip.x + clip.w ||
+                                 q.rect.y >= clip.y + clip.h)))
                     continue;
-                }
             }
-            runs.push_back(ClipRun {
-                static_cast<std::uint32_t>(gpu.size()), 1, clipped, clip });
+            if (runs.empty() || runs.back().clipped != clipped ||
+                (clipped && (runs.back().clip.x != clip.x ||
+                             runs.back().clip.y != clip.y ||
+                             runs.back().clip.w != clip.w ||
+                             runs.back().clip.h != clip.h)))
+                runs.push_back({ static_cast<std::uint32_t>(gpu.size()), 0,
+                                 clipped, clip });
+            ++runs.back().count;
             auto g = ToUiGpu(q);
             g.rect.x *= scale;
             g.rect.y *= scale;

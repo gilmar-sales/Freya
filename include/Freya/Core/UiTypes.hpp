@@ -129,6 +129,19 @@ namespace FREYA_NAMESPACE
         }
     };
 
+    /// A borrowed texture and normalized (u0,v0,u1,v1) region.
+    struct UiSprite
+    {
+        TextureHandle texture {};
+        glm::vec4     uvRect { 0, 0, 1, 1 };
+
+        UiSprite() = default;
+        UiSprite(TextureHandle handle, glm::vec4 uv = { 0, 0, 1, 1 }) :
+            texture(handle), uvRect(uv)
+        {
+        }
+    };
+
     struct UiImageOpts
     {
         glm::vec4  uvRect { 0.f, 0.f, 1.f, 1.f };

@@ -186,9 +186,22 @@ namespace FREYA_NAMESPACE
         mOverlayQuads.reserve(64);
     }
 
+    void UiDraw::RequestSceneBlur(float radiusPx)
+    {
+        SpinLockGuard lock(mLock);
+        mSceneBlur = std::max(mSceneBlur, std::min(radiusPx, 24.f));
+    }
+
+    float UiDraw::SceneBlur() const
+    {
+        SpinLockGuard lock(mLock);
+        return mSceneBlur;
+    }
+
     void UiDraw::Clear()
     {
         SpinLockGuard lock(mLock);
+        mSceneBlur = 0;
         mQuads.clear();
         mOverlayQuads.clear();
         mClips.clear();
@@ -269,6 +282,222 @@ namespace FREYA_NAMESPACE
         if (out)
             *out = clip;
         return true;
+    }
+
+    void UiDraw::Fill(const UiRect& r, const UiBrush& b)
+    {
+        if (r.w <= 0 || r.h <= 0)
+            return;
+        if (b.texture.IsValid())
+        {
+            auto opts = b.image;
+            opts.tint *= b.color;
+            opts.rounding = b.rounding;
+            Image(r, b.texture, opts);
+            return;
+        }
+        if (!b.endColor)
+            return Rect(r, b.color, b.rounding);
+        auto q         = MakeBase(r, b.color, 0);
+        q.flags        = UiFlags::Gradient;
+        q.rounding     = b.rounding;
+        q.outlineColor = *b.endColor;
+        q.clipMax      = static_cast<float>(b.direction);
+        Quad(q);
+    }
+
+    void UiDraw::Icon(UiIcon icon, const UiRect& bounds, glm::vec4 color)
+    {
+        // Centered 20-unit grid. Line supplies rounded caps and antialiasing.
+        const float scale = std::min(bounds.w, bounds.h) / 20.f;
+        if (scale <= 0 || icon == UiIcon::None)
+            return;
+        const auto center = bounds.Center();
+        auto       stroke = [&](glm::vec2 a, glm::vec2 b, float weight = 2.f) {
+            Line(center + scale * a, center + scale * b, weight * scale, color);
+        };
+        auto chevron = [&](glm::vec2 tip) {
+            const glm::vec2 arm { -2 * tip.y, 2 * tip.x };
+            stroke(arm - tip, tip);
+            stroke(tip, -arm - tip);
+        };
+        switch (icon)
+        {
+            case UiIcon::ChevronDown:
+                chevron({ 0, 2.5f });
+                break;
+            case UiIcon::ChevronUp:
+                chevron({ 0, -2.5f });
+                break;
+            case UiIcon::ChevronLeft:
+                chevron({ -2.5f, 0 });
+                break;
+            case UiIcon::ChevronRight:
+                chevron({ 2.5f, 0 });
+                break;
+            case UiIcon::Check:
+                stroke({ -5.5f, 0 }, { -1.6f, 4 }, 2.5f);
+                stroke({ -1.6f, 4 }, { 5.8f, -4 }, 2.5f);
+                break;
+            case UiIcon::Close:
+                stroke({ -5, -5 }, { 5, 5 });
+                stroke({ -5, 5 }, { 5, -5 });
+                break;
+            case UiIcon::Plus:
+                stroke({ 0, -5.5f }, { 0, 5.5f });
+                [[fallthrough]];
+            case UiIcon::Minus:
+                stroke({ -5.5f, 0 }, { 5.5f, 0 });
+                break;
+            case UiIcon::Resize:
+                stroke({ -5, 6 }, { 6, -5 });
+                stroke({ 1, 6 }, { 6, 1 });
+                break;
+            case UiIcon::None:
+                break;
+        }
+    }
+
+    void UiDraw::Line(glm::vec2 from, glm::vec2 to, float width,
+                      glm::vec4 color)
+    {
+        if (width <= 0 || from == to)
+            return;
+        const float pad  = width * 0.5f + 1.f;
+        const auto  pos  = glm::min(from, to) - pad;
+        const auto  size = glm::abs(from - to) + 2.f * pad;
+        auto        q    = MakeBase({ pos.x, pos.y, size.x, size.y }, color, 0);
+        q.flags          = UiFlags::Line;
+        q.uvRect         = { (from - pos) / size, (to - pos) / size };
+        q.rounding       = width * 0.5f;
+        Quad(q);
+    }
+
+    void UiDraw::Shadow(const UiRect& r, float rounding, float softness,
+                        glm::vec4 color, glm::vec2 offset)
+    {
+        if (r.w <= 0 || r.h <= 0 || softness <= 0)
+            return;
+        auto area = r.Expand(softness);
+        area.x += offset.x;
+        area.y += offset.y;
+        auto q        = MakeBase(area, color, 0);
+        q.flags       = UiFlags::Shadow;
+        q.rounding    = rounding;
+        q.borderWidth = softness;
+        Quad(q);
+    }
+
+    std::optional<glm::vec2> ProjectUiPoint(
+        glm::vec3 world, const glm::mat4& vp, UiRect viewport)
+    {
+        const auto clip = vp * glm::vec4(world, 1);
+        if (!(clip.w > 0 && clip.z >= 0 && clip.z <= clip.w &&
+              std::abs(clip.x) <= clip.w && std::abs(clip.y) <= clip.w &&
+              viewport.w > 0 && viewport.h > 0))
+            return std::nullopt;
+        return viewport.Center() +
+               glm::vec2(clip) * glm::vec2(viewport.w, viewport.h) *
+                   (.5f / clip.w);
+    }
+
+    UiPose SampleUiAnimation(std::span<const UiKeyframe> keys, float seconds)
+    {
+        if (keys.empty())
+            return {};
+        if (seconds < keys.front().seconds)
+            return keys.front().pose;
+        for (std::size_t i = 1; i < keys.size(); ++i)
+        {
+            const auto& a = keys[i - 1];
+            const auto& b = keys[i];
+            if (seconds >= b.seconds)
+                continue;
+            float t = (seconds - a.seconds) / (b.seconds - a.seconds);
+            if (a.ease == UiEase::Smooth)
+                t = t * t * (3.f - 2.f * t);
+            else if (a.ease == UiEase::OutCubic)
+                t = 1.f - (1.f - t) * (1.f - t) * (1.f - t);
+            return { glm::mix(a.pose.offset, b.pose.offset, t),
+                     glm::mix(a.pose.scale, b.pose.scale, t),
+                     glm::mix(a.pose.radians, b.pose.radians, t),
+                     glm::mix(a.pose.opacity, b.pose.opacity, t) };
+        }
+        return keys.back().pose;
+    }
+
+    void UiDraw::Sprite(const UiRect& r, UiSprite sprite, const UiMaterial& m,
+                        const UiPose& pose)
+    {
+        if (r.w <= 0 || r.h <= 0 || pose.scale <= 0 || pose.opacity <= 0 ||
+            m.tint.a <= 0)
+            return;
+        const auto size = glm::vec2(r.w, r.h) * pose.scale;
+        const auto pos  = r.Center() + pose.offset - size * .5f;
+        auto       q    = MakeBase({ pos.x, pos.y, size.x, size.y }, m.tint,
+                                   TexturePool::BindlessIndex(sprite.texture));
+        q.color.a *= std::min(1.f, pose.opacity);
+        q.uvRect         = sprite.uvRect;
+        q.flags          = UiFlags::Material;
+        q.rounding       = m.rounding * pose.scale;
+        q.maskIndex      = TexturePool::BindlessIndex(m.alphaMask);
+        q.materialParams = {
+            static_cast<float>(m.mask),
+            static_cast<float>(m.effect) +
+                (m.effect == UiEffect::Custom ? m.customId : 0),
+            std::clamp(m.phase, 0.f, 1.f), pose.radians
+        };
+        q.outlineColor = m.accent;
+        q.outlineWidth = std::clamp(m.strength, 0.f, 1.f);
+        Quad(q);
+    }
+
+    void UiDraw::Layers(const UiRect& r, std::span<const UiLayer> layers)
+    {
+        for (const auto& layer : layers)
+        {
+            if (!layer.visible)
+                continue;
+            const auto& i = layer.inset;
+            Sprite({ r.x + i.x, r.y + i.y, r.w - i.x - i.z, r.h - i.y - i.w },
+                   layer.sprite, layer.material, layer.pose);
+        }
+    }
+
+    void UiDraw::Burst(glm::vec2 origin, float elapsed, const UiBurst& burst)
+    {
+        if (elapsed < 0 || elapsed >= burst.duration || burst.size <= 0 ||
+            !burst.count)
+            return;
+        // A local sequence makes seeking and varying frame rates deterministic.
+        unsigned seed = burst.seed;
+        auto     unit = [&] {
+            seed = 1664525u * seed + 1013904223u;
+            return static_cast<float>(seed >> 8) * (1.f / 16777216.f);
+        };
+        SpinLockGuard  lock(mLock);
+        const unsigned count = std::min(256u, burst.count);
+        for (unsigned i = 0; i < count; ++i)
+        {
+            const float angle    = 6.2831853f * (i + unit()) / count;
+            const auto  velocity = glm::vec2(std::cos(angle), std::sin(angle)) *
+                                   (burst.speed * (.45f + .55f * unit()));
+            const float t = elapsed / (burst.duration * (.6f + .4f * unit()));
+            if (t >= 1)
+                continue;
+            const auto p =
+                origin + velocity * elapsed +
+                glm::vec2(0, .5f * burst.gravity * elapsed * elapsed);
+            const float radius = burst.size * (1.f - t) * .5f;
+            auto        color  = burst.color;
+            color.a *= 1.f - t * t;
+            auto q =
+                MakeBase({ p.x - radius, p.y - radius, 2 * radius, 2 * radius },
+                         color, 0);
+            q.flags    = UiFlags::SdfRounded;
+            q.rounding = radius;
+            pushUnlocked(q);
+        }
     }
 
     void UiDraw::Quad(const UiQuad& quad)

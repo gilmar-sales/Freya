@@ -102,7 +102,7 @@ namespace FREYA_NAMESPACE
     }
 
     void CompositePass::DrawFullscreenTriangle(
-        const skr::Arc<CommandPool>& commandPool, const float tonemapHdr) const
+        const skr::Arc<CommandPool>& commandPool, const float tonemapHdr, float blur) const
     {
         auto commandBuffer = commandPool->GetCommandBuffer();
         struct Push
@@ -110,6 +110,7 @@ namespace FREYA_NAMESPACE
             float tonemapHdr;
             float bloomStrength;
             float fxaaEnabled;
+            float sceneBlur;
         } push { tonemapHdr,
                  // Debug output has no bloom; bloom stage is skipped too.
                  IsDeferredDebugActive(mWindowOptions->deferredDebugView)
@@ -118,7 +119,7 @@ namespace FREYA_NAMESPACE
                  HasFlag(mWindowOptions->renderFlags, RenderFlags::Fxaa) &&
                          tonemapHdr > 0.5f
                      ? 1.0f
-                     : 0.0f };
+                     : 0.0f, blur };
         commandBuffer.pushConstants(
             mPipelineLayout, vk::ShaderStageFlagBits::eFragment, 0,
             sizeof(Push), &push);

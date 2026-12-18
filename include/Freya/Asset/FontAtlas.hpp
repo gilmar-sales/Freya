@@ -34,6 +34,18 @@ namespace FREYA_NAMESPACE
                                 float         pixelHeight = 48.f,
                                 std::uint32_t padding     = 8);
 
+        /// Multi-channel distance field for screen text with sharp corners.
+        static FontAtlas CreateMsdf(TexturePool& textures, const std::string& path,
+                                    float pixelHeight = 48.f,
+                                    std::uint32_t padding = 8);
+        [[nodiscard]] bool IsMsdf() const { return mMsdf; }
+        [[nodiscard]] float Kerning(char32_t left, char32_t right) const
+        {
+            if (!left || mKerning.empty()) return 0;
+            const auto it = mKerning.find((std::uint64_t(left) << 32) | right);
+            return it == mKerning.end() ? 0 : it->second;
+        }
+
         [[nodiscard]] bool Valid() const { return mTexture.IsValid(); }
 
         [[nodiscard]] TextureHandle TextureId() const { return mTexture; }
@@ -47,6 +59,9 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] float Padding() const { return mPadding; }
 
       private:
+        static FontAtlas Bake(TexturePool&, const std::string&, float, std::uint32_t, bool);
+        bool mMsdf = false;
+        std::unordered_map<std::uint64_t, float> mKerning;
         TextureHandle                           mTexture {};
         float                                   mPixelHeight = 48.f;
         float                                   mPadding     = 8.f;

@@ -131,6 +131,23 @@ namespace FREYA_NAMESPACE
         return s;
     }
 
+    void UiStyle::ApplyHighContrast()
+    {
+        for (auto c : { UiCol::PanelBg, UiCol::WindowBg, UiCol::FrameBg,
+                        UiCol::Button, UiCol::HeaderBg })
+            Color(c) = { 0, 0, 0, 1 };
+        for (auto c :
+             { UiCol::ButtonActive, UiCol::ButtonHovered, UiCol::ListSelected })
+            Color(c) = { .05f, .17f, .37f, 1 };
+        Color(UiCol::Text)         = { 1, 1, 1, 1 };
+        Color(UiCol::TextDisabled) = { .72f, .72f, .72f, 1 };
+        Color(UiCol::Border)       = { .85f, .85f, .85f, 1 };
+        for (auto c : { UiCol::FocusRing, UiCol::CheckMark, UiCol::SliderGrab,
+                        UiCol::ProgressFill })
+            Color(c) = { 1, .94f, .15f, 1 };
+        Var(UiVar::FocusRingWidth) = 3;
+    }
+
     std::string UiStyle::SaveIni() const
     {
         std::ostringstream out;

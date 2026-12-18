@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.29)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-project(Freya LANGUAGES CXX VERSION 0.74.4)
+project(Freya LANGUAGES CXX VERSION 0.75.0)
 
 option(FREYA_BUILD_SHARED
         "Build Freya as a shared library (Freya.dll / libFreya.so)" ON)
@@ -121,6 +121,15 @@ FetchContent_Declare(
 )
 freya_make_available(meshoptimizer)
 
+set(MSDFGEN_CORE_ONLY ON CACHE BOOL "" FORCE)
+set(MSDFGEN_BUILD_STANDALONE OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(msdfgen
+        GIT_REPOSITORY "https://github.com/Chlumsky/msdfgen.git"
+        GIT_TAG "v1.12.1"
+        GIT_SHALLOW TRUE)
+freya_make_available(msdfgen)
+set_target_properties(msdfgen-core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 FetchContent_Declare(
         vma
         GIT_REPOSITORY "https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator.git"
@@ -189,7 +198,7 @@ target_link_libraries(FreyaObjects
         PUBLIC
         glm skirnir::skirnir
         PRIVATE
-        SDL3::SDL3 assimp meshoptimizer ${Vulkan_LIBRARIES})
+        SDL3::SDL3 assimp meshoptimizer msdfgen-core ${Vulkan_LIBRARIES})
 
 if (FREYA_ENABLE_SHADER_COMPILER)
     target_compile_definitions(FreyaObjects PRIVATE FREYA_HAS_SHADERC=1)
@@ -221,7 +230,7 @@ foreach (_freya_lib IN LISTS _freya_library_targets)
             PUBLIC
             glm skirnir::skirnir
             PRIVATE
-            SDL3::SDL3 assimp meshoptimizer ${Vulkan_LIBRARIES})
+            SDL3::SDL3 assimp meshoptimizer msdfgen-core ${Vulkan_LIBRARIES})
     if (FREYA_ENABLE_SHADER_COMPILER)
         target_link_libraries(${_freya_lib} PRIVATE shaderc)
     endif ()

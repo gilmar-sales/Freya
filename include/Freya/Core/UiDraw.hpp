@@ -8,6 +8,7 @@
 #include "Freya/Core/UiTypes.hpp"
 
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -26,7 +27,153 @@ namespace FREYA_NAMESPACE
         ClipRadial = 8u,
         /** Hard scissor: discard fragments outside `clipRect` (xywh logical).
          */
-        ClipRect = 16u
+        ClipRect = 16u,
+        Gradient = 32u,
+        Line     = 64u,
+        Shadow   = 128u,
+        Material = 256u,
+        MsdfGlyph = 512u
+    };
+
+    enum class UiIcon
+    {
+        None,
+        ChevronDown,
+        ChevronUp,
+        ChevronRight,
+        ChevronLeft,
+        Check,
+        Close,
+        Plus,
+        Minus,
+        Resize
+    };
+
+    enum class UiGradient
+    {
+        Horizontal,
+        Vertical,
+        Radial
+    };
+
+    enum class UiMask
+    {
+        Rectangle,
+        Ellipse,
+        Diamond,
+        Hexagon
+    };
+    enum class UiEffect
+    {
+        None,
+        Shimmer,
+        Dissolve,
+        Scanlines,
+        Blur,
+        Custom = 16
+    };
+
+    struct UiMaterial
+    {
+        UiMask        mask = UiMask::Rectangle;
+        TextureHandle alphaMask {};
+        UiEffect      effect   = UiEffect::None;
+        std::uint16_t customId = 0;
+        float         phase = 0.f; ///< Normalized sweep or dissolve visibility.
+        float         strength = 1.f;
+        float         rounding = 0.f;
+        glm::vec4     tint { 1.f };
+        glm::vec4     accent { 1.f };
+    };
+
+    struct UiPose
+    {
+        glm::vec2 offset {};
+        float     scale   = 1.f;
+        float     radians = 0.f;
+        float     opacity = 1.f;
+    };
+
+    enum class UiEase
+    {
+        Linear,
+        Smooth,
+        OutCubic
+    };
+
+    struct UiKeyframe
+    {
+        float  seconds;
+        UiPose pose;
+        UiEase ease = UiEase::Smooth; ///< Easing to the next key.
+    };
+
+    /// Sample ordered keys. Holds the first and last poses outside the track.
+    FRA_API UiPose SampleUiAnimation(std::span<const UiKeyframe> keys,
+                                     float                       seconds);
+
+    struct UiBurst
+    {
+        glm::vec4 color { 1.f };
+        float     duration = .65f;
+        float     speed    = 130.f;
+        float     gravity  = 140.f;
+        float     size     = 5.f;
+        unsigned  count    = 24;
+        unsigned  seed     = 1;
+    };
+
+    /// Layers are painted in declaration order. Insets are L, T, R, B.
+    struct UiLayer
+    {
+        UiSprite   sprite {};
+        UiMaterial material {};
+        glm::vec4  inset {};
+        UiPose     pose {};
+        bool       visible = true;
+    };
+
+    struct UiTextRun
+    {
+        std::string_view       text {};
+        const class FontAtlas* font = nullptr;
+        float                  size = 22.f;
+        glm::vec4              color { 1.f };
+        float                  tracking = 0.f;
+        float                  outline  = 0.f;
+        UiSprite               icon {};
+    };
+
+    /// Reversible normalized transition, advanced once per frame.
+    struct UiTransition
+    {
+        float progress = 0;
+        float duration = .25f;
+        float Advance(float dt, bool open, bool reducedMotion = false)
+        {
+            if (reducedMotion || duration <= 0)
+                progress = open ? 1.f : 0.f;
+            else
+                progress =
+                    glm::clamp(progress + (open ? 1.f : -1.f) *
+                                              glm::max(dt, 0.f) / duration,
+                               0.f, 1.f);
+            return progress * progress * (3.f - 2.f * progress);
+        }
+    };
+
+    /// Project into a top-left UI viewport using a Vulkan view-projection.
+    FRA_API std::optional<glm::vec2> ProjectUiPoint(
+        glm::vec3 world, const glm::mat4& viewProjection, UiRect viewport);
+
+    struct UiBrush
+    {
+        glm::vec4                color { 1.f };
+        std::optional<glm::vec4> endColor;
+        UiGradient               direction = UiGradient::Horizontal;
+        float                    rounding  = 0.f;
+        TextureHandle            texture {};
+        UiImageOpts              image {};
     };
 
     /**
@@ -50,8 +197,10 @@ namespace FREYA_NAMESPACE
         float         clipMax      = 1.f;
         float         outlineWidth = 0.f; ///< SDF units, 0 = no outline
         glm::vec4     outlineColor { 0.f, 0.f, 0.f, 1.f };
-        float         z = 0.f;
-        glm::vec4     clipRect { 0.f }; ///< xywh logical px, UiFlags::ClipRect
+        float         z         = 0.f;
+        std::uint32_t maskIndex = 0;
+        glm::vec4     materialParams {}; ///< Mask, effect, phase, rotation.
+        glm::vec4     clipRect { 0.f };  ///< xywh logical px, UiFlags::ClipRect
     };
 
     /**
@@ -68,6 +217,9 @@ namespace FREYA_NAMESPACE
         explicit UiDraw(std::uint32_t maxQuads = kDefaultMaxQuads);
 
         void Clear();
+        /// Blur the underlying 3D composite until Clear(). Largest request wins.
+        void RequestSceneBlur(float radiusPx);
+        [[nodiscard]] float SceneBlur() const;
 
         /**
          * @brief Route subsequent quads to the overlay list (drawn last).
@@ -110,6 +262,13 @@ namespace FREYA_NAMESPACE
 
         [[nodiscard]] std::uint32_t MaxQuads() const { return mMaxQuads; }
 
+        void Fill(const UiRect& rect, const UiBrush& brush);
+        /// Center a vector symbol in the largest square inside bounds.
+        void Icon(UiIcon icon, const UiRect& bounds, glm::vec4 color);
+        void Line(glm::vec2 from, glm::vec2 to, float width, glm::vec4 color);
+        void Shadow(const UiRect& rect, float rounding, float softness,
+                    glm::vec4 color, glm::vec2 offset = {});
+
         void Quad(const UiQuad& quad);
 
         /**
@@ -134,6 +293,17 @@ namespace FREYA_NAMESPACE
 
         void Image(const UiRect& rect, TextureHandle texture,
                    const UiImageOpts& opts = {});
+
+        /// Stretch a sprite around its center, with optional masking and FX.
+        void Sprite(const UiRect& rect, UiSprite sprite,
+                    const UiMaterial& material = {}, const UiPose& pose = {});
+
+        /// Mixed UTF-8 text and inline icons. Returns consumed height.
+        float RichText(const UiRect& bounds, std::span<const UiTextRun> runs);
+        void  Layers(const UiRect& bounds, std::span<const UiLayer> layers);
+
+        /// Stateless burst, evaluated at elapsed seconds. At most 256 sparks.
+        void Burst(glm::vec2 origin, float elapsed, const UiBurst& burst = {});
 
         /**
          * @brief Background + left-aligned fill (uses ClipU on the fill).
@@ -183,6 +353,7 @@ namespace FREYA_NAMESPACE
         std::vector<UiQuad> mQuads;
         std::vector<UiQuad> mOverlayQuads;
         std::vector<UiRect> mClips;
+        float mSceneBlur = 0;
         int                 mOverlayDepth = 0;
         mutable SpinLock    mLock;
     };

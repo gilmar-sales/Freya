@@ -8,11 +8,25 @@
 #include <cstring>
 #include <filesystem>
 #include <string>
+#include <utility>
 
 namespace FREYA_NAMESPACE
 {
     namespace
     {
+        // UiDraw::Text puts the baseline one font size below the origin.
+        // Center the cap height so labels share a baseline even with
+        // descenders.
+        float CenteredTextY(const UiRect& bounds, const FontAtlas& font,
+                            float size)
+        {
+            const auto* cap = font.Find(U'H');
+            // Symmetric distance-field padding cancels in the midpoint.
+            const float mid =
+                cap ? (cap->planeTop + cap->planeBottom) * .5f : .5f;
+            return bounds.Center().y + (mid - 1.f) * size;
+        }
+
         constexpr std::uint32_t Fnv1a(std::string_view s)
         {
             std::uint32_t h = 2166136261u;
@@ -110,26 +124,30 @@ namespace FREYA_NAMESPACE
         {
             mMouseCursor = UiMouseCursor::Move;
             mWantMouse   = true;
-            if (mDraw && mDrag.preview.IsValid())
+            if (mDraw && mDrag.preview.texture.IsValid())
             {
                 mDraw->BeginOverlay();
                 constexpr float kS = 56.f;
                 UiImageOpts     opts {};
                 opts.tint     = { 1.f, 1.f, 1.f, 0.88f };
                 opts.rounding = 6.f;
+                opts.uvRect   = mDrag.preview.uvRect;
                 mDraw->Rect(
                     { mMouseLogicalX + 10.f, mMouseLogicalY + 10.f, kS, kS },
                     { 0.08f, 0.09f, 0.10f, 0.75f }, 6.f, 1.f,
                     mStyle.Color(UiCol::Border));
                 mDraw->Image({ mMouseLogicalX + 14.f, mMouseLogicalY + 14.f,
                                kS - 8.f, kS - 8.f },
-                             mDrag.preview, opts);
+                             mDrag.preview.texture, opts);
                 mDraw->EndOverlay();
             }
             if (!mMouseDown[static_cast<int>(MouseButton::Left)])
                 mDrag.active = false;
         }
 
+        mActivateId = 0;
+        mFocusNext  = false;
+        mVariant.clear();
         ProcessNav();
         while (!mColorStack.empty())
             PopStyleColor();
@@ -151,11 +169,14 @@ namespace FREYA_NAMESPACE
             c = false;
         mWheel      = 0.f;
         mTextSubmit = false;
+        FlushEvents();
     }
 
     void UiContext::BindEvents(EventManager& events)
     {
-        UnbindEvents(events);
+        if (mBoundEvents)
+            UnbindEvents(*mBoundEvents);
+        mBoundEvents = &events;
         mSubs.push_back(events.Subscribe<MouseMoveEvent>(
             [this](MouseMoveEvent& e) { FeedMouseMove(e.x, e.y); }));
         mSubs.push_back(events.Subscribe<MouseButtonPressedEvent>(
@@ -182,7 +203,7 @@ namespace FREYA_NAMESPACE
                     mCloseTopModal = true;
                 if (e.button == GamepadButton::GamepadButtonSouth &&
                     mFocusId != 0)
-                    mActiveId = mFocusId;
+                    mActivateId = mFocusId;
                 if (e.button == GamepadButton::GamepadButtonDpadUp ||
                     e.button == GamepadButton::GamepadButtonDpadDown ||
                     e.button == GamepadButton::GamepadButtonDpadLeft ||
@@ -217,9 +238,23 @@ namespace FREYA_NAMESPACE
 
     void UiContext::UnbindEvents(EventManager& events)
     {
-        // EventManager lacks typed unbind without knowing T; clear ids only.
-        // Subscriptions are process-lifetime with renderer; no-op safe.
-        (void) events;
+        if (mBoundEvents != &events)
+            return;
+        events.Unsubscribe<MouseMoveEvent>(mSubs[0]);
+        events.Unsubscribe<MouseButtonPressedEvent>(mSubs[1]);
+        events.Unsubscribe<MouseButtonReleasedEvent>(mSubs[2]);
+        events.Unsubscribe<MouseWheelEvent>(mSubs[3]);
+        events.Unsubscribe<KeyPressedEvent>(mSubs[4]);
+        events.Unsubscribe<KeyReleasedEvent>(mSubs[5]);
+        events.Unsubscribe<TextInputEvent>(mSubs[6]);
+        events.Unsubscribe<GamepadButtonPressedEvent>(mSubs[7]);
+        mBoundEvents  = nullptr;
+        mDragEvent    = {};
+        mSuppressNext = false;
+        mEventTag.clear();
+        mEdges.clear();
+        mPendingEvents.clear();
+        mMarkers.clear();
         mSubs.clear();
     }
 
@@ -319,6 +354,13 @@ namespace FREYA_NAMESPACE
 
     void UiContext::RegisterFocusable(UiId id, const UiRect& r)
     {
+        if (IsDisabled())
+            return;
+        if (mFocusNext)
+        {
+            mFocusId   = id;
+            mFocusNext = false;
+        }
         mFocusables.push_back({ id, r, mModalLayer });
     }
 
@@ -376,7 +418,11 @@ namespace FREYA_NAMESPACE
             return;
         if (key == KeyCode::Escape && mModalLayer > 0)
             mCloseTopModal = true;
-        if (key == KeyCode::Tab && !mFocusables.empty())
+        if (!mTextInputId && (key == KeyCode::Return || key == KeyCode::Space))
+            mActivateId = mFocusId;
+        if ((key == KeyCode::Tab ||
+             (!mTextInputId && (key == KeyCode::Up || key == KeyCode::Down))) &&
+            !mFocusables.empty())
         {
             int idx = 0;
             for (std::size_t i = 0; i < mFocusables.size(); ++i)
@@ -387,8 +433,9 @@ namespace FREYA_NAMESPACE
                     break;
                 }
             }
-            idx           = (idx + 1) % static_cast<int>(mFocusables.size());
-            mFocusId      = mFocusables[static_cast<std::size_t>(idx)].id;
+            const int count = static_cast<int>(mFocusables.size());
+            idx      = (idx + (key == KeyCode::Up ? count - 1 : 1)) % count;
+            mFocusId = mFocusables[static_cast<std::size_t>(idx)].id;
             mWantKeyboard = true;
         }
         if (mTextInputId != 0)
@@ -492,6 +539,64 @@ namespace FREYA_NAMESPACE
         if (mCloseTopModal && mModalLayer > 0)
         {
             // Signal handled by EndModal checking flag
+        }
+    }
+
+    int UiContext::BeginResponsiveGrid(std::string_view id, float minWidth,
+                                       float height, float gap, int maxCols)
+    {
+        const float width = std::max(0.f, CurrentParent().w);
+        gap               = std::max(0.f, gap);
+        int cols          = std::clamp(
+            static_cast<int>((width + gap) / (std::max(1.f, minWidth) + gap)),
+            1, std::max(1, maxCols));
+        BeginGrid(id, cols,
+                  { (width - (cols - 1) * gap) / cols, std::max(1.f, height) },
+                  gap);
+        return cols;
+    }
+
+    int UiContext::RadialMenu(std::span<const std::string_view> labels,
+                              glm::vec2 center, float radius, int selected,
+                              glm::vec2 cell)
+    {
+        int result = -1;
+        for (std::size_t i = 0; i < labels.size(); ++i)
+        {
+            const float a = 6.2831853f * i / labels.size();
+            const auto  p =
+                center + glm::vec2(std::sin(a), -std::cos(a)) * radius -
+                cell * .5f;
+            PushParent({ p.x, p.y, cell.x, cell.y });
+            SetNextVariant("radial");
+            SetNextEventTag(labels[i]);
+            if (Selectable(labels[i], selected == static_cast<int>(i), cell))
+                result = static_cast<int>(i);
+            PopParent();
+        }
+        return result;
+    }
+
+    void UiContext::SegmentedBar(float fill, int segments, glm::vec2 size,
+                                 float gap)
+    {
+        if (segments <= 0 || gap < 0)
+            return;
+        const float width = (size.x - gap * (segments - 1)) / segments;
+        if (width <= 0 || size.y <= 0)
+            return;
+        auto r    = Place(size);
+        mLastRect = r;
+        if (!mDraw)
+            return;
+        r.w = width;
+        for (int i = 0; i < segments; ++i)
+        {
+            mDraw->ProgressBar(
+                r, std::clamp(fill * segments - i, 0.f, 1.f),
+                mStyle.Color(UiCol::FrameBg), mStyle.Color(UiCol::ProgressFill),
+                mStyle.Var(UiVar::Rounding));
+            r.x += width + gap;
         }
     }
 
@@ -659,10 +764,9 @@ namespace FREYA_NAMESPACE
     bool UiContext::BeginPanel(std::string_view id, glm::vec2 size,
                                const UiPanelOpts& opts)
     {
-        (void) id;
         const UiRect r = Place(size);
         mLastRect      = r;
-        if (mDraw)
+        if (!Paint(UiWidget::Panel, HashId(id), r, id, false) && mDraw)
         {
             if (opts.bg.IsValid())
             {
@@ -720,8 +824,8 @@ namespace FREYA_NAMESPACE
         UiPanelOpts o  = opts;
         o.modalDim     = true;
         BeginPanel(id, size, o);
-        p.cursorX = cx;
-        p.cursorY = cy;
+        mParents[mParents.size() - 2].cursorX = cx;
+        mParents[mParents.size() - 2].cursorY = cy;
         ++mModalLayer;
         mWantMouse = mWantKeyboard = mWantGamepad = true;
         if (mCloseTopModal)
@@ -802,7 +906,9 @@ namespace FREYA_NAMESPACE
     {
         const UiRect r = Place(size);
         mLastRect      = r;
-        if (!mDraw)
+        if (Paint(UiWidget::Progress, 0, r, {}, false, false,
+                  std::clamp(fill01, 0.f, 1.f)) ||
+            !mDraw)
             return;
         mDraw->ProgressBar(r, fill01, mStyle.Color(UiCol::FrameBg),
                            mStyle.Color(UiCol::ProgressFill),
@@ -854,7 +960,34 @@ namespace FREYA_NAMESPACE
             --mDisabledDepth;
     }
 
+    bool UiContext::Paint(UiWidget widget, UiId id, UiRect rect,
+                          std::string_view label, bool hovered, bool selected,
+                          float progress, UiSlotPaint slot)
+    {
+        auto variant = std::exchange(mVariant, {});
+        if (!mDraw || !mStyle.painter)
+            return false;
+        auto& st = State(id);
+        if (id && widget != UiWidget::Button)
+        {
+            const float delta = mDt * mStyle.Var(UiVar::AnimSpeed);
+            st.hoverT         = std::clamp(
+                st.hoverT + ((hovered || id == mFocusId) ? delta : -delta), 0.f,
+                1.f);
+        }
+        return mStyle.painter(
+            { *mDraw, mStyle, widget, rect, label, hovered,
+              id && id == mFocusId, id && id == mActiveId, IsDisabled(),
+              selected, st.hoverT, mTime, progress, variant, slot });
+    }
+
     bool UiContext::Button(std::string_view label, glm::vec2 size)
+    {
+        return ButtonImpl(label, size, UiIcon::None);
+    }
+
+    bool UiContext::ButtonImpl(std::string_view label, glm::vec2 size,
+                               UiIcon icon)
     {
         const UiId   id = HashId(label);
         const UiRect r  = Place(size);
@@ -882,8 +1015,10 @@ namespace FREYA_NAMESPACE
             mPressTime = mTime;
         }
         const bool clicked =
-            !disabled && hovered && mActiveId == id &&
-            mMouseReleased[static_cast<int>(MouseButton::Left)];
+            !disabled &&
+            (mActivateId == id ||
+             (hovered && mActiveId == id &&
+              mMouseReleased[static_cast<int>(MouseButton::Left)]));
         mLastClicked = clicked;
         mLastActive  = mActiveId == id;
         if (clicked)
@@ -900,7 +1035,8 @@ namespace FREYA_NAMESPACE
             col = mStyle.Color(UiCol::ButtonDisabled);
         col = ApplyDisabled(col);
 
-        if (mDraw)
+        Observe(UiWidget::Button, id, r, label, hovered, clicked);
+        if (!Paint(UiWidget::Button, id, r, label, hovered) && mDraw)
         {
             TextureHandle slice = mStyle.buttonSlice;
             if (slice.IsValid())
@@ -917,14 +1053,22 @@ namespace FREYA_NAMESPACE
                             mStyle.Var(UiVar::BorderWidth),
                             mStyle.Color(UiCol::Border));
             }
-            if (mStyle.font)
+            if (icon != UiIcon::None)
+            {
+                const float side = std::min({ r.w, r.h, 20.f });
+                mDraw->Icon(icon,
+                            { r.Center().x - side / 2, r.Center().y - side / 2,
+                              side, side },
+                            ApplyDisabled(mStyle.Color(UiCol::Text)));
+            }
+            else if (mStyle.font)
             {
                 const float fs = mStyle.Var(UiVar::FontSizeSmall);
                 const auto  tc =
                     ApplyDisabled(disabled ? mStyle.Color(UiCol::TextDisabled)
                                            : mStyle.Color(UiCol::Text));
                 mDraw->Text({ r.x + mStyle.Var(UiVar::FramePadding),
-                              r.y + (r.h - fs) * 0.5f, r.w, fs },
+                              CenteredTextY(r, *mStyle.font, fs), r.w, fs },
                             label, *mStyle.font, fs, tc, 0.f, 1.f,
                             mStyle.Color(UiCol::TextOutline));
             }
@@ -936,34 +1080,60 @@ namespace FREYA_NAMESPACE
 
     bool UiContext::Checkbox(std::string_view label, bool* value)
     {
+        return Checkbox(label, value, { 200.f, 22.f });
+    }
+
+    bool UiContext::Checkbox(std::string_view label, bool* value,
+                             glm::vec2 size)
+    {
         if (!value)
             return false;
-        const float  box = 22.f;
+        const float  box = std::min(22.f, size.y);
         const UiId   id  = HashId(label);
-        const UiRect r   = Place({ 200.f, box });
-        const UiRect boxR { r.x, r.y, box, box };
+        const UiRect r   = Place(size);
+        const UiRect boxR { r.x, r.y + (r.h - box) * .5f, box, box };
         mLastRect = r;
-        RegisterFocusable(id, boxR);
-        const bool hovered = Hit(boxR);
+        mLastId   = id;
+        RegisterFocusable(id, r);
+        const bool hovered = !IsDisabled() && Hit(r);
         mLastHovered       = hovered;
         if (hovered)
             mWantMouse = true;
         bool changed = false;
-        if (hovered && mMouseClicked[static_cast<int>(MouseButton::Left)])
+        if (!IsDisabled() &&
+            (mActivateId == id ||
+             (hovered && mMouseClicked[static_cast<int>(MouseButton::Left)])))
         {
-            *value  = !*value;
-            changed = true;
+            mFocusId = id;
+            *value   = !*value;
+            changed  = true;
         }
-        if (mDraw)
+        mLastClicked = changed;
+        Observe(UiWidget::Checkbox, id, r, label, hovered, changed, !*value,
+                *value);
+        if (!Paint(UiWidget::Checkbox, id, r, label, hovered, *value) && mDraw)
         {
-            mDraw->Rect(boxR, mStyle.Color(UiCol::FrameBg), 4.f, 1.f,
-                        mStyle.Color(UiCol::Border));
+            if (mFocusId == id)
+                DrawFocusRing(r);
+            const auto accent = mStyle.Color(UiCol::CheckMark);
+            const auto bg     = mStyle.Color(UiCol::FrameBg);
+            mDraw->Rect(
+                boxR, ApplyDisabled(*value ? accent : bg), 5.f,
+                *value ? 0.f : 1.f,
+                ApplyDisabled(hovered ? accent : mStyle.Color(UiCol::Border)));
             if (*value)
-                mDraw->Rect({ boxR.x + 4, boxR.y + 4, box - 8, box - 8 },
-                            mStyle.Color(UiCol::CheckMark), 2.f);
+            {
+                const float luma =
+                    glm::dot(glm::vec3(accent), glm::vec3(.213f, .715f, .072f));
+                mDraw->Icon(
+                    UiIcon::Check, boxR,
+                    ApplyDisabled(luma > .55f ? glm::vec4(.04f, .07f, .1f, 1)
+                                              : glm::vec4(1)));
+            }
             if (mStyle.font)
-                mDraw->Text({ boxR.x + box + 8, boxR.y, 180.f, box }, label,
-                            *mStyle.font, mStyle.Var(UiVar::FontSizeSmall),
+                mDraw->Text({ boxR.x + box + 8, boxR.y, r.w - box - 8, box },
+                            label, *mStyle.font,
+                            mStyle.Var(UiVar::FontSizeSmall),
                             mStyle.Color(UiCol::Text));
         }
         return changed;
@@ -979,7 +1149,7 @@ namespace FREYA_NAMESPACE
 
     bool UiContext::SliderFloatImpl(UiId id, std::string_view label,
                                     float* value, float vMin, float vMax,
-                                    glm::vec2 size)
+                                    glm::vec2 size, bool integral)
     {
         if (!value)
             return false;
@@ -988,17 +1158,21 @@ namespace FREYA_NAMESPACE
         const UiRect r = Place(size);
         mLastRect      = r;
         RegisterFocusable(id, r);
-        const bool hovered = Hit(r);
+        const float oldValue = *value;
+        const bool  hovered  = !IsDisabled() && Hit(r);
         if (hovered)
             mWantMouse = true;
-        bool changed = false;
-        if ((hovered || mActiveId == id) &&
-            mMouseDown[static_cast<int>(MouseButton::Left)])
+        bool      changed = false;
+        const int left    = static_cast<int>(MouseButton::Left);
+        if (!IsDisabled() && mMouseDown[left] &&
+            (mActiveId == id || (hovered && mMouseClicked[left])))
         {
             mActiveId     = id;
             const float t = std::clamp(
                 (mMouseLogicalX - r.x) / std::max(r.w, 1.f), 0.f, 1.f);
-            const float nv = vMin + t * (vMax - vMin);
+            float nv = vMin + t * (vMax - vMin);
+            if (integral)
+                nv = std::round(nv);
             if (nv != *value)
             {
                 *value  = nv;
@@ -1008,14 +1182,25 @@ namespace FREYA_NAMESPACE
         if (mMouseReleased[static_cast<int>(MouseButton::Left)] &&
             mActiveId == id)
             mActiveId = 0;
-        if (mDraw)
+        const float t = std::clamp(
+            (*value - vMin) / std::max(vMax - vMin, 1e-5f), 0.f, 1.f);
+        Observe(UiWidget::Slider, id, r, label, hovered, changed, oldValue,
+                *value);
+        if (!Paint(UiWidget::Slider, id, r, label, hovered, false, t) && mDraw)
         {
-            mDraw->Rect(r, mStyle.Color(UiCol::FrameBg),
-                        mStyle.Var(UiVar::Rounding));
-            const float t = std::clamp(
-                (*value - vMin) / std::max(vMax - vMin, 1e-5f), 0.f, 1.f);
-            mDraw->Rect({ r.x + t * r.w - 6.f, r.y - 2.f, 12.f, r.h + 4.f },
-                        mStyle.Color(UiCol::SliderGrab), 4.f);
+            const float d      = std::min({ r.h, r.w, 18.f });
+            const float x      = r.x + t * (r.w - d);
+            const float y      = r.Center().y;
+            const float track  = d * .36f;
+            auto        accent = ApplyDisabled(mStyle.Color(UiCol::SliderGrab));
+            auto        bg     = ApplyDisabled(mStyle.Color(UiCol::FrameBg));
+            mDraw->Rect({ r.x, y - track / 2, r.w, track }, bg, track / 2);
+            mDraw->Rect({ r.x, y - track / 2, x - r.x + d / 2, track }, accent,
+                        track / 2);
+            mDraw->Rect({ x, y - d / 2, d, d }, accent, d / 2);
+            if (!hovered && mActiveId != id)
+                mDraw->Rect({ x + d * .3f, y - d * .2f, d * .4f, d * .4f }, bg,
+                            d * .2f);
         }
         return changed;
     }
@@ -1037,13 +1222,19 @@ namespace FREYA_NAMESPACE
         mLastHovered        = hovered;
         if (hovered)
             mWantMouse = true;
-        const bool clicked = !disabled && hovered &&
-                             mMouseClicked[static_cast<int>(MouseButton::Left)];
-        mLastClicked       = clicked;
+        const bool clicked =
+            !disabled &&
+            (mActivateId == id ||
+             (hovered && mMouseClicked[static_cast<int>(MouseButton::Left)]));
+        mLastClicked = clicked;
         if (clicked)
             TrackClick(id, r);
-        if (mDraw)
+        Observe(UiWidget::Selectable, id, r, label, hovered, clicked);
+        if (!Paint(UiWidget::Selectable, id, r, label, hovered, selected) &&
+            mDraw)
         {
+            if (mFocusId == id)
+                DrawFocusRing(r);
             if (selected || hovered)
                 mDraw->Rect(r, ApplyDisabled(mStyle.Color(UiCol::ListSelected)),
                             mStyle.Var(UiVar::Rounding));
@@ -1189,15 +1380,15 @@ namespace FREYA_NAMESPACE
             mTabs.pop_back();
     }
 
-    bool UiContext::ItemSlot(std::string_view id, TextureHandle icon,
-                             int stackCount, bool selected, glm::vec2 size)
+    bool UiContext::ItemSlot(std::string_view id, UiSprite icon, int stackCount,
+                             bool selected, glm::vec2 size)
     {
         const UiId   sid = HashId(id);
         const UiRect r   = Place(size);
         mLastRect        = r;
         mLastId          = sid;
         RegisterFocusable(sid, r);
-        const bool hovered = Hit(r);
+        const bool hovered = !IsDisabled() && Hit(r);
         mLastHovered       = hovered;
         if (hovered)
         {
@@ -1218,8 +1409,10 @@ namespace FREYA_NAMESPACE
             State(sid).dragging = true;
 
         const bool clicked =
-            hovered && mMouseReleased[static_cast<int>(MouseButton::Left)] &&
-            !State(sid).dragging;
+            !IsDisabled() &&
+            (mActivateId == sid ||
+             (hovered && mMouseReleased[static_cast<int>(MouseButton::Left)] &&
+              !State(sid).dragging));
         if (mMouseReleased[static_cast<int>(MouseButton::Left)] &&
             mActiveId == sid)
         {
@@ -1232,7 +1425,10 @@ namespace FREYA_NAMESPACE
         if (mDrag.active && hovered)
             mMouseCursor = UiMouseCursor::Move;
 
-        if (mDraw)
+        Observe(UiWidget::ItemSlot, sid, r, id, hovered, clicked);
+        if (!Paint(UiWidget::ItemSlot, sid, r, id, hovered, selected, 0.f,
+                   { icon, stackCount, isDragSource }) &&
+            mDraw)
         {
             glm::vec4 bg = mStyle.Color(UiCol::FrameBg);
             if (selected || hovered || (mDrag.active && hovered))
@@ -1240,15 +1436,16 @@ namespace FREYA_NAMESPACE
             if (isDragSource)
                 bg.a *= 0.45f;
             mDraw->Rect(r, bg, 4.f, 1.f, mStyle.Color(UiCol::Border));
-            if (icon.IsValid())
+            if (icon.texture.IsValid())
             {
                 const float pad = 4.f;
                 UiImageOpts opts {};
+                opts.uvRect = icon.uvRect;
                 if (isDragSource)
                     opts.tint = { 1.f, 1.f, 1.f, 0.35f };
                 mDraw->Image(
                     { r.x + pad, r.y + pad, r.w - pad * 2, r.h - pad * 2 },
-                    icon, opts);
+                    icon.texture, opts);
             }
             if (stackCount > 1)
                 IconBadge(std::to_string(stackCount), r);
@@ -1269,7 +1466,7 @@ namespace FREYA_NAMESPACE
             mStyle.Color(UiCol::TextOutline));
     }
 
-    bool UiContext::AbilitySlot(std::string_view id, TextureHandle icon,
+    bool UiContext::AbilitySlot(std::string_view id, UiSprite icon,
                                 std::string_view hotkey,
                                 float cooldownRemaining01, glm::vec2 size)
     {
@@ -1278,7 +1475,7 @@ namespace FREYA_NAMESPACE
         mLastRect        = r;
         mLastId          = sid;
         RegisterFocusable(sid, r);
-        const bool hovered = Hit(r);
+        const bool hovered = !IsDisabled() && Hit(r);
         mLastHovered       = hovered;
         const float rem    = std::clamp(cooldownRemaining01, 0.f, 1.f);
         const bool  ready  = rem <= 1e-3f;
@@ -1296,8 +1493,10 @@ namespace FREYA_NAMESPACE
             mMouseClicked[static_cast<int>(MouseButton::Left)])
             mActiveId = sid;
         const bool clicked =
-            ready && hovered && mActiveId == sid &&
-            mMouseReleased[static_cast<int>(MouseButton::Left)];
+            !IsDisabled() && ready &&
+            (mActivateId == sid ||
+             (hovered && mActiveId == sid &&
+              mMouseReleased[static_cast<int>(MouseButton::Left)]));
         mLastClicked = clicked;
         mLastActive  = mActiveId == sid;
         if (clicked)
@@ -1306,21 +1505,25 @@ namespace FREYA_NAMESPACE
             mActiveId == sid)
             mActiveId = 0;
 
-        if (mDraw)
+        Observe(UiWidget::AbilitySlot, sid, r, id, hovered, clicked);
+        if (!Paint(UiWidget::AbilitySlot, sid, r, id, hovered, false, rem,
+                   { icon, 0, false, hotkey }) &&
+            mDraw)
         {
             glm::vec4 bg = mStyle.Color(UiCol::FrameBg);
             if (hovered && ready)
                 bg = mStyle.Color(UiCol::ListSelected);
             mDraw->Rect(r, bg, 6.f, 1.f, mStyle.Color(UiCol::Border));
-            if (icon.IsValid())
+            if (icon.texture.IsValid())
             {
                 const float pad = 4.f;
                 UiImageOpts opts {};
+                opts.uvRect = icon.uvRect;
                 if (!ready)
                     opts.tint = { 0.55f, 0.55f, 0.55f, 1.f };
                 mDraw->Image(
                     { r.x + pad, r.y + pad, r.w - pad * 2.f, r.h - pad * 2.f },
-                    icon, opts);
+                    icon.texture, opts);
             }
             if (rem > 1e-3f)
                 mDraw->CooldownRadial(r, rem, { 0.02f, 0.03f, 0.05f, 0.72f },
@@ -1458,8 +1661,8 @@ namespace FREYA_NAMESPACE
         }
     }
 
-    bool UiContext::BeginDragDropSource(
-        std::string_view type, std::uint64_t payload, TextureHandle preview)
+    bool UiContext::BeginDragDropSource(std::string_view type,
+                                        std::uint64_t payload, UiSprite preview)
     {
         if (mLastId == 0)
             return false;
@@ -1467,6 +1670,16 @@ namespace FREYA_NAMESPACE
             return false;
         if (!State(mLastId).dragging)
             return false;
+        if (!mDrag.active && mBoundEvents && mEventsEnabled)
+        {
+            auto it = mEdges.find(mLastId);
+            if (it != mEdges.end())
+            {
+                mDragEvent      = it->second.event;
+                mDragEvent.type = UiEventType::DragStarted;
+                mPendingEvents.push_back(mDragEvent);
+            }
+        }
         mDrag.type    = std::string(type);
         mDrag.value   = payload;
         mDrag.active  = true;
@@ -1486,6 +1699,15 @@ namespace FREYA_NAMESPACE
             return false;
         if (outPayload)
             *outPayload = mDrag.value;
+        if (mDragEvent.id)
+        {
+            if (auto it = mEdges.find(mLastId); it != mEdges.end())
+            {
+                auto e = it->second.event;
+                e.type = UiEventType::Dropped;
+                mPendingEvents.push_back(std::move(e));
+            }
+        }
         mDrag.active = false;
         return true;
     }
@@ -1561,6 +1783,7 @@ namespace FREYA_NAMESPACE
             submitted   = true;
             mTextSubmit = false;
         }
+        Observe(UiWidget::TextInput, tid, r, id, hovered, submitted);
         if (mDraw)
         {
             mDraw->Rect(r, ApplyDisabled(mStyle.Color(UiCol::FrameBg)), 4.f,
@@ -1641,6 +1864,7 @@ namespace FREYA_NAMESPACE
         mLastClicked       = clicked;
         if (clicked)
             TrackClick(id, r);
+        Observe(UiWidget::Radio, id, r, label, hovered, clicked);
         if (mDraw)
         {
             mDraw->Rect(circle, ApplyDisabled(mStyle.Color(UiCol::FrameBg)),
@@ -1689,6 +1913,8 @@ namespace FREYA_NAMESPACE
             changed = true;
             TrackClick(id, sw);
         }
+        Observe(UiWidget::Toggle, id, sw, label, hovered, changed, !*value,
+                *value);
         if (mDraw)
         {
             const auto bg = *value ? mStyle.Color(UiCol::SliderGrab)
@@ -1723,7 +1949,7 @@ namespace FREYA_NAMESPACE
         float      f = static_cast<float>(*value);
         const bool changed =
             SliderFloatImpl(id, label, &f, static_cast<float>(vMin),
-                            static_cast<float>(vMax), size);
+                            static_cast<float>(vMax), size, true);
         const int rounded = static_cast<int>(std::round(f));
         const int clamped = std::clamp(rounded, vMin, vMax);
         if (clamped != *value)
@@ -1740,7 +1966,7 @@ namespace FREYA_NAMESPACE
         float       widths[] = { btnW, size.x - btnW * 2.f, btnW };
         BeginColumns(id, 3, widths);
         bool changed = false;
-        if (Button("-", { btnW, size.y }) && !IsDisabled())
+        if (ButtonImpl("-", { btnW, size.y }, UiIcon::Minus) && !IsDisabled())
         {
             *value  = std::max(vMin, *value - step);
             changed = true;
@@ -1751,7 +1977,7 @@ namespace FREYA_NAMESPACE
         SliderIntImpl(HashId(id), {}, value, vMin, vMax, { widths[1], size.y });
         // SliderInt already reports change; fold in.
         NextColumn();
-        if (Button("+", { btnW, size.y }) && !IsDisabled())
+        if (ButtonImpl("+", { btnW, size.y }, UiIcon::Plus) && !IsDisabled())
         {
             *value  = std::min(vMax, *value + step);
             changed = true;
@@ -1768,11 +1994,13 @@ namespace FREYA_NAMESPACE
             return false;
         *selected =
             std::clamp(*selected, 0, static_cast<int>(items.size()) - 1);
-        const UiId   cid = HashId(id);
-        auto&        st  = State(cid);
-        const UiRect r   = Place(size);
-        mLastRect        = r;
-        mLastId          = cid;
+        const float  fs       = mStyle.Var(UiVar::FontSizeSmall);
+        const int    original = *selected;
+        const UiId   cid      = HashId(id);
+        auto&        st       = State(cid);
+        const UiRect r        = Place(size);
+        mLastRect             = r;
+        mLastId               = cid;
         RegisterFocusable(cid, r);
         const bool disabled = IsDisabled();
         const bool hovered  = !disabled && Hit(r);
@@ -1783,8 +2011,9 @@ namespace FREYA_NAMESPACE
             mMouseCursor = UiMouseCursor::Hand;
         }
         bool changed = false;
-        if (!disabled && hovered &&
-            mMouseClicked[static_cast<int>(MouseButton::Left)])
+        if (!disabled &&
+            (mActivateId == cid ||
+             (hovered && mMouseClicked[static_cast<int>(MouseButton::Left)])))
             st.open = !st.open;
         if (mDraw)
         {
@@ -1792,15 +2021,16 @@ namespace FREYA_NAMESPACE
                         mStyle.Var(UiVar::Rounding), 1.f,
                         ApplyDisabled(mStyle.Color(UiCol::Border)));
             if (mStyle.font)
-                mDraw->Text({ r.x + 8, r.y + 4, r.w - 28, r.h },
+                mDraw->Text({ r.x + 8, CenteredTextY(r, *mStyle.font, fs),
+                              r.w - 28, fs },
                             items[static_cast<std::size_t>(*selected)],
-                            *mStyle.font, mStyle.Var(UiVar::FontSizeSmall),
+                            *mStyle.font, fs,
                             ApplyDisabled(mStyle.Color(UiCol::Text)));
-            if (mStyle.font)
-                mDraw->Text({ r.x + r.w - 20, r.y + 4, 16, r.h },
-                            st.open ? "^" : "v", *mStyle.font,
-                            mStyle.Var(UiVar::FontSizeSmall),
-                            ApplyDisabled(mStyle.Color(UiCol::Text)));
+            mDraw->Icon(
+                st.open ? UiIcon::ChevronUp : UiIcon::ChevronDown,
+                { r.x + r.w - 24, r.y, 20, r.h },
+                ApplyDisabled(mStyle.Color(
+                    hovered || st.open ? UiCol::CheckMark : UiCol::Text)));
         }
         if (st.open && !disabled)
         {
@@ -1823,7 +2053,7 @@ namespace FREYA_NAMESPACE
             {
                 // Unique per-combo identity, but the row displays the item
                 // text (never the internal id).
-                const UiId   rowId = HashId(id, static_cast<int>(i));
+                const UiId   rowId = HashId(id, static_cast<int>(i) + 1);
                 const UiRect row   = Place({ list.w - 8, itemH });
                 mLastRect          = row;
                 mLastId            = rowId;
@@ -1833,8 +2063,10 @@ namespace FREYA_NAMESPACE
                 if (rowHovered)
                     mWantMouse = true;
                 const bool rowClicked =
-                    !disabled && rowHovered &&
-                    mMouseClicked[static_cast<int>(MouseButton::Left)];
+                    !disabled &&
+                    (mActivateId == rowId ||
+                     (rowHovered &&
+                      mMouseClicked[static_cast<int>(MouseButton::Left)]));
                 mLastClicked = rowClicked;
                 if (rowClicked)
                     TrackClick(rowId, row);
@@ -1845,13 +2077,18 @@ namespace FREYA_NAMESPACE
                                     mStyle.Color(UiCol::ListSelected),
                                     mStyle.Var(UiVar::Rounding));
                     if (mStyle.font)
-                        mDraw->Text({ row.x + 8, row.y + 4, row.w - 8, row.h },
-                                    items[i], *mStyle.font,
-                                    mStyle.Var(UiVar::FontSizeSmall),
-                                    mStyle.Color(UiCol::Text));
+                        mDraw->Text(
+                            { row.x + 8, CenteredTextY(row, *mStyle.font, fs),
+                              row.w - 8, fs },
+                            items[i], *mStyle.font, fs,
+                            mStyle.Color(UiCol::Text));
                 }
                 if (rowClicked)
                 {
+                    // The popup covers widgets submitted later in the frame.
+                    if (rowHovered)
+                        mMouseClicked[static_cast<int>(MouseButton::Left)] =
+                            false;
                     *selected = static_cast<int>(i);
                     changed   = true;
                     st.open   = false;
@@ -1866,6 +2103,8 @@ namespace FREYA_NAMESPACE
             if (mMouseClicked[static_cast<int>(MouseButton::Left)] && !hovered)
                 st.open = false;
         }
+        Observe(UiWidget::ComboBox, cid, r, id, hovered, *selected != original,
+                original, *selected);
         return changed;
     }
 
@@ -1905,7 +2144,7 @@ namespace FREYA_NAMESPACE
             TextInput(id, buffer, maxLen, { widths[0], size.y });
         NextColumn();
         bool cleared = false;
-        if (Button("x", { clearW, size.y }))
+        if (ButtonImpl("x", { clearW, size.y }, UiIcon::Close))
         {
             buffer.clear();
             cleared = true;
@@ -1970,18 +2209,26 @@ namespace FREYA_NAMESPACE
             mWantMouse   = true;
             mMouseCursor = UiMouseCursor::Hand;
         }
-        if (!disabled && hovered &&
-            mMouseClicked[static_cast<int>(MouseButton::Left)])
+        const bool wasOpen = st.open;
+        if (!disabled &&
+            (mActivateId == cid ||
+             (hovered && mMouseClicked[static_cast<int>(MouseButton::Left)])))
             st.open = !st.open;
-        if (mDraw)
+        Observe(UiWidget::Header, cid, r, label, hovered, wasOpen != st.open,
+                !st.open, st.open);
+        if (!Paint(UiWidget::Header, cid, r, label, hovered, st.open) && mDraw)
         {
             mDraw->Rect(r, mStyle.Color(UiCol::HeaderBg),
                         mStyle.Var(UiVar::Rounding));
+            if (mFocusId == cid)
+                DrawFocusRing(r);
+            mDraw->Icon(
+                st.open ? UiIcon::ChevronDown : UiIcon::ChevronRight,
+                { r.x + 5, r.y, 20, r.h },
+                ApplyDisabled(mStyle.Color(
+                    hovered || st.open ? UiCol::CheckMark : UiCol::Text)));
             if (mStyle.font)
             {
-                mDraw->Text({ r.x + 8, r.y + 4, 16, r.h }, st.open ? "-" : "+",
-                            *mStyle.font, mStyle.Var(UiVar::FontSize),
-                            mStyle.Color(UiCol::Text));
                 mDraw->Text({ r.x + 28, r.y + 4, r.w - 28, r.h }, label,
                             *mStyle.font, mStyle.Var(UiVar::FontSizeSmall),
                             mStyle.Color(UiCol::Text));
@@ -2151,8 +2398,16 @@ namespace FREYA_NAMESPACE
             st.open    = true;
             st.winInit = true;
         }
+        auto report = [&](bool hover) {
+            Observe(UiWidget::Window, wid,
+                    { st.winPos.x, st.winPos.y, st.winSize.x, kWinTitleH },
+                    title, hover, st.announced != st.open, st.announced,
+                    st.open);
+            st.announced = st.open;
+        };
         if (!st.open)
         {
+            report(false);
             mWindows.push_back({ wid, false });
             return false;
         }
@@ -2165,14 +2420,14 @@ namespace FREYA_NAMESPACE
 
         // Close / collapse buttons (right side of title bar).
         const float bb = 22.f;
-        UiRect      closeR { bar.x + bar.w - bb - 4.f, bar.y + 4.f, bb, bb };
-        UiRect      collR { closeR.x - (opts.closable ? bb + 4.f : 0.f) -
-                                (opts.collapsible ? bb + 4.f : 0.f) + 4.f,
-                            bar.y + 4.f, bb, bb };
-        if (!opts.collapsible)
-            collR = {};
-        if (!opts.closable)
-            closeR = {};
+        UiRect      closeR, collR;
+        auto        placeControls = [&] {
+            closeR = { bar.x + bar.w - bb - 4.f, bar.y + 4.f, bb, bb };
+            collR  = closeR;
+            if (opts.closable)
+                collR.x -= bb + 4.f;
+        };
+        placeControls();
 
         const bool barHover  = opts.draggable && !IsDisabled() && Hit(bar);
         const bool gripHover = opts.resizable && !IsDisabled() && Hit(grip);
@@ -2230,13 +2485,11 @@ namespace FREYA_NAMESPACE
                 st.winResizing = false;
                 mWinActiveId   = 0;
             }
-            win    = { st.winPos.x, st.winPos.y, st.winSize.x, st.winSize.y };
-            bar    = { win.x, win.y, win.w, kWinTitleH };
-            grip   = { win.x + win.w - kWinGrip, win.y + win.h - kWinGrip,
-                       kWinGrip, kWinGrip };
-            closeR = { bar.x + bar.w - bb - 4.f, bar.y + 4.f, bb, bb };
-            if (!opts.closable)
-                closeR = {};
+            win  = { st.winPos.x, st.winPos.y, st.winSize.x, st.winSize.y };
+            bar  = { win.x, win.y, win.w, kWinTitleH };
+            grip = { win.x + win.w - kWinGrip, win.y + win.h - kWinGrip,
+                     kWinGrip, kWinGrip };
+            placeControls();
         }
         else if (gripHover)
         {
@@ -2246,6 +2499,7 @@ namespace FREYA_NAMESPACE
         if (opts.closable && !IsDisabled() && Hit(closeR) && mMouseClicked[btn])
         {
             st.open = false;
+            report(false);
             mWindows.push_back({ wid, false });
             return false;
         }
@@ -2256,6 +2510,7 @@ namespace FREYA_NAMESPACE
         mLastRect = win;
         mLastId   = wid;
         RegisterFocusable(wid, bar);
+        report(Hit(bar));
 
         if (mDraw)
         {
@@ -2274,17 +2529,23 @@ namespace FREYA_NAMESPACE
                       bar.w - (opts.closable ? 70.f : 40.f), kWinTitleH - 6.f },
                     title, *mStyle.font, mStyle.Var(UiVar::FontSizeSmall),
                     ApplyDisabled(mStyle.Color(UiCol::Text)));
-                if (opts.collapsible)
-                    mDraw->Text(collR, st.collapsed ? "+" : "-", *mStyle.font,
-                                mStyle.Var(UiVar::FontSizeSmall),
-                                ApplyDisabled(mStyle.Color(UiCol::Text)));
-                if (opts.closable)
-                    mDraw->Text(closeR, "x", *mStyle.font,
-                                mStyle.Var(UiVar::FontSizeSmall),
-                                ApplyDisabled(mStyle.Color(UiCol::Text)));
             }
+            auto control = [&](UiIcon icon, const UiRect& rect) {
+                const bool hover = !IsDisabled() && Hit(rect);
+                if (hover)
+                    mDraw->Rect(rect, mStyle.Color(UiCol::ButtonHovered), 5);
+                mDraw->Icon(icon, rect,
+                            ApplyDisabled(mStyle.Color(UiCol::Text)));
+            };
+            if (opts.collapsible)
+                control(st.collapsed ? UiIcon::ChevronDown : UiIcon::ChevronUp,
+                        collR);
+            if (opts.closable)
+                control(UiIcon::Close, closeR);
             if (!st.collapsed && opts.resizable)
-                mDraw->Rect(grip, mStyle.Color(UiCol::Border), 3.f);
+                mDraw->Icon(UiIcon::Resize, grip,
+                            ApplyDisabled(mStyle.Color(
+                                gripHover ? UiCol::CheckMark : UiCol::Border)));
         }
 
         if (st.collapsed)
@@ -2472,9 +2733,10 @@ namespace FREYA_NAMESPACE
         if (!IsDisabled() && Hit(tog) &&
             mMouseClicked[static_cast<int>(MouseButton::Left)])
             st.collapsed = !st.collapsed;
-        if (mDraw && mStyle.font)
-            mDraw->Text(tog, st.collapsed ? ">" : "<", *mStyle.font, 16.f,
-                        mStyle.Color(UiCol::Text));
+        if (mDraw)
+            mDraw->Icon(left == st.collapsed ? UiIcon::ChevronRight
+                                             : UiIcon::ChevronLeft,
+                        tog, ApplyDisabled(mStyle.Color(UiCol::Text)));
         if (st.collapsed)
             return false;
         const float pad = mStyle.Var(UiVar::WindowPadding);
@@ -2527,9 +2789,9 @@ namespace FREYA_NAMESPACE
         const UiRect next { r.x + r.w - 40.f, r.y, 40.f, 32.f };
         const int    before = *page;
         // Steal-free mini buttons (do not disturb grid parents).
-        const int  btn = static_cast<int>(MouseButton::Left);
-        const bool dis = IsDisabled();
-        auto mini      = [&](const UiRect& b, const char* glyph, bool enabled) {
+        const int  btn  = static_cast<int>(MouseButton::Left);
+        const bool dis  = IsDisabled();
+        auto       mini = [&](const UiRect& b, UiIcon icon, bool enabled) {
             const bool hov = enabled && !dis && Hit(b);
             if (hov)
                 mWantMouse = true;
@@ -2541,16 +2803,17 @@ namespace FREYA_NAMESPACE
                                 enabled ? mStyle.Color(UiCol::Button)
                                         : mStyle.Color(UiCol::ButtonDisabled)),
                             4.f, 1.f, mStyle.Color(UiCol::Border));
-                if (mStyle.font)
-                    mDraw->Text({ b.x + 12.f, b.y + 6.f, 20.f, 20.f }, glyph,
-                                *mStyle.font, 16.f,
-                                ApplyDisabled(mStyle.Color(UiCol::Text)));
+                mDraw->Icon(
+                    icon, { b.x + 10, b.y, 20, b.h },
+                    ApplyDisabled(mStyle.Color(!enabled ? UiCol::TextDisabled
+                                               : hov    ? UiCol::CheckMark
+                                                        : UiCol::Text)));
             }
             return clicked;
         };
-        if (mini(prev, "<", *page > 0))
+        if (mini(prev, UiIcon::ChevronLeft, *page > 0))
             *page = *page - 1;
-        if (mini(next, ">", *page < pages - 1))
+        if (mini(next, UiIcon::ChevronRight, *page < pages - 1))
             *page = *page + 1;
         if (mDraw && mStyle.font)
         {

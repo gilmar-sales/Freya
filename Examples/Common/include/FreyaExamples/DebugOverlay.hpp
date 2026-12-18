@@ -2,6 +2,7 @@
 
 #include <Freya/Freya.hpp>
 
+#include <array>
 #include <chrono>
 #include <memory>
 #include <string>
@@ -15,10 +16,10 @@ namespace FreyaExamples
      *
      * The overlay owns a separate UiContext that records into the renderer's
      * shared UiDraw queue, so it composes on top of an app's own game UI
-     * without sharing frame state. It draws two windows: "Frame Stats"
+     * without sharing frame state. It draws two windows: "Performance"
      * (CPU/GPU timing and frame info, top-right) and "Freya Settings"
      * (quality, rendering, post-processing, animation, lights, debug views,
-     * GPU cull). Both toggle with F1.
+     * GPU cull). Both toggle with F1 by default.
      *
      * Needs `Resources/Fonts/NotoSans-Regular.ttf` next to the executable
      * (copied by add_freya_example()).
@@ -53,11 +54,11 @@ namespace FreyaExamples
          * @brief Draw debug panels. Call after scene upload / before EndFrame.
          * @param cpuUpdateMs Wall time of the example Update body so far.
          */
-        void Draw(fra::Renderer&     renderer,
+        void Draw(fra::Renderer&      renderer,
                   fra::WindowOptions& options,
-                  float              cpuFrameMs,
-                  float              cpuUpdateMs,
-                  fra::LightService* lights = nullptr);
+                  float               cpuFrameMs,
+                  float               cpuUpdateMs,
+                  fra::LightService*  lights = nullptr);
 
         /** @brief Present the frame (Renderer::EndFrame). */
         void EndFrame(fra::Renderer& renderer);
@@ -65,6 +66,7 @@ namespace FreyaExamples
         [[nodiscard]] bool WantsCaptureMouse() const;
         [[nodiscard]] bool WantsCaptureKeyboard() const;
 
+        void               SetToggleKey(fra::KeyCode key) { mToggleKey = key; }
         [[nodiscard]] bool Enabled() const { return mEnabled; }
         void               SetEnabled(bool enabled) { mEnabled = enabled; }
 
@@ -92,15 +94,16 @@ namespace FreyaExamples
       private:
         void applyPendingSwapchainChanges();
         void pollCullFrameDump(fra::Renderer& renderer);
-        void drawFrameWindow(fra::Renderer&           renderer,
+        void drawFrameWindow(fra::Renderer&            renderer,
                              const fra::WindowOptions& options,
-                             float                    cpuFrameMs,
-                             float                    cpuUpdateMs);
-        void drawSettingsWindow(fra::Renderer&     renderer,
+                             float                     cpuFrameMs,
+                             float                     cpuUpdateMs);
+        void drawSettingsWindow(fra::Renderer&      renderer,
                                 fra::WindowOptions& options,
-                                fra::LightService* lights);
+                                fra::LightService*  lights);
 
         bool                        mInitialized = false;
+        fra::KeyCode                mToggleKey   = fra::KeyCode::F1;
         bool                        mEnabled     = true;
         fra::Renderer*              mRenderer    = nullptr;
         skr::Arc<fra::EventManager> mEvents;
@@ -110,9 +113,9 @@ namespace FreyaExamples
         /// Guards the key listener (events have no unsubscribe API yet).
         skr::Arc<bool> mAlive = skr::MakeArc<bool>(true);
 
-        // Scroll extent estimates per window (logical px).
-        float mLastFrameContentH    = 300.f;
-        float mLastSettingsContentH = 900.f;
+        int                  mPage = 0;
+        std::array<float, 4> mPageHeights {};
+        bool                 mShowAllStages = false;
 
         bool mPendingVSync      = false;
         bool mPendingVSyncValue = false;

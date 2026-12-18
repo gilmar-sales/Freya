@@ -410,3 +410,75 @@ TEST(UiDraw, ImageTextureHandleConcurrentWithSnapshot)
     stop.store(true, std::memory_order_relaxed);
     producer.join();
 }
+
+TEST(UiDraw, SpriteKeepsAtlasUvsAndMaskIndependent)
+{
+    fra::UiDraw     draw;
+    fra::UiSprite   sprite { { 4, 1 }, { .3f, .8f, .6f, .4f } };
+    fra::UiMaterial material { .mask      = fra::UiMask::Hexagon,
+                               .alphaMask = { 9, 1 },
+                               .effect    = fra::UiEffect::Dissolve,
+                               .phase     = 1.5f,
+                               .strength  = -.1f,
+                               .rounding  = 6 };
+    draw.PushClip({ 0, 0, 200, 200 });
+    draw.Sprite({ 10, 20, 100, 50 }, sprite, material,
+                { { 5, 10 }, .5f, .3f, .4f });
+    draw.Sprite({ 10, 20, 100, 50 }, sprite, material, { .scale = 0 });
+    draw.Sprite({ 10, 20, 100, 50 }, sprite, material, { .opacity = 0 });
+    draw.PopClip();
+    std::vector<fra::UiQuad> quads;
+    draw.Snapshot(quads);
+    ASSERT_EQ(quads.size(), 1u);
+    const auto& q = quads.front();
+    EXPECT_EQ(q.rect, glm::vec4(40, 42.5f, 50, 25));
+    EXPECT_EQ(q.uvRect, sprite.uvRect);
+    EXPECT_EQ(q.textureIndex, 6u);
+    EXPECT_EQ(q.maskIndex, 11u);
+    EXPECT_EQ(q.materialParams, glm::vec4(3, 2, 1, .3f));
+    EXPECT_FLOAT_EQ(q.outlineWidth, 0);
+    EXPECT_FLOAT_EQ(q.rounding, 3);
+    EXPECT_FLOAT_EQ(q.color.a, .4f);
+    EXPECT_TRUE(fra::HasFlag(q.flags, fra::UiFlags::ClipRect));
+    EXPECT_TRUE(fra::HasFlag(q.flags, fra::UiFlags::Material));
+}
+
+TEST(UiDraw, AnimationHoldsEndpointsAndInterpolatesTracks)
+{
+    const fra::UiKeyframe keys[] = {
+        { 0, {}, fra::UiEase::Linear },
+        { 1, { { 10, 20 }, 2, 1, .5f }, fra::UiEase::OutCubic },
+        { 2, {} }
+    };
+    EXPECT_EQ(fra::SampleUiAnimation({}, 1).opacity, 1);
+    EXPECT_EQ(fra::SampleUiAnimation(keys, -1).scale, 1);
+    const auto pose = fra::SampleUiAnimation(keys, .5f);
+    EXPECT_EQ(pose.offset, glm::vec2(5, 10));
+    EXPECT_FLOAT_EQ(pose.scale, 1.5f);
+    EXPECT_FLOAT_EQ(pose.radians, .5f);
+    EXPECT_FLOAT_EQ(pose.opacity, .75f);
+    EXPECT_FLOAT_EQ(fra::SampleUiAnimation(keys, 1.5f).scale, 1.125f);
+    EXPECT_FLOAT_EQ(fra::SampleUiAnimation(keys, 5).scale, 1);
+}
+
+TEST(UiDraw, BurstIsSeekableAndBounded)
+{
+    fra::UiDraw  draw;
+    fra::UiBurst burst { .duration = 1, .count = 500, .seed = 15 };
+    draw.Burst({ 10, 20 }, -1, burst);
+    draw.Burst({ 10, 20 }, 1, burst);
+    EXPECT_TRUE(draw.Empty());
+    std::vector<fra::UiQuad> first, second;
+    draw.Burst({ 10, 20 }, .3f, burst);
+    draw.Snapshot(first);
+    ASSERT_EQ(first.size(), 256u);
+    draw.Clear();
+    draw.Burst({ 10, 20 }, .3f, burst);
+    draw.Snapshot(second);
+    ASSERT_EQ(first.size(), second.size());
+    for (std::size_t i = 0; i < first.size(); ++i)
+    {
+        EXPECT_EQ(first[i].rect, second[i].rect);
+        EXPECT_EQ(first[i].color, second[i].color);
+    }
+}

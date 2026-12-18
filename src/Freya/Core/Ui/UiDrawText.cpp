@@ -49,6 +49,81 @@ namespace FREYA_NAMESPACE
         }
     } // namespace
 
+    float UiDraw::RichText(const UiRect&              bounds,
+                           std::span<const UiTextRun> runs)
+    {
+        float height = 0;
+        for (const auto& run : runs)
+            height = std::max(height, run.size);
+        if (height <= 0)
+            return 0;
+        float x = 0, y = 0;
+        auto  next = [&] {
+            x = 0;
+            y += height;
+        };
+        for (const auto& run : runs)
+        {
+            if (run.size <= 0)
+                continue;
+            if (run.icon.texture.IsValid())
+            {
+                if (bounds.w > 0 && x > 0 && x + run.size > bounds.w)
+                    next();
+                Sprite({ bounds.x + x, bounds.y + y + height - run.size,
+                         run.size, run.size },
+                       run.icon, { .tint = run.color });
+                x += run.size + run.tracking;
+            }
+            if (!run.font || !run.font->Valid())
+                continue;
+            std::size_t   i  = 0;
+            char32_t      cp = 0;
+            SpinLockGuard lock(mLock);
+            char32_t previous=0;
+            while (NextCodepoint(run.text, i, cp))
+            {
+                if (cp == U'\n')
+                {
+                    next();
+                    previous=0;
+                    continue;
+                }
+                auto g = run.font->Find(cp);
+                if (!g)
+                    g = run.font->Find(U'?');
+                if (!g)
+                    continue;
+                float kern=run.font->Kerning(previous,cp)*run.size;
+                previous=cp;
+                float advance = g->advance * run.size + run.tracking;
+                if (bounds.w > 0 && x > 0 && x + kern + advance > bounds.w)
+                {
+                    next();
+                    kern=0;
+                    if (IsSpace(cp)) {previous=0; continue;}
+                }
+                x+=kern;
+                UiQuad q {};
+                q.rect  = { bounds.x + x + g->planeLeft * run.size,
+                            bounds.y + y + height - g->planeTop * run.size,
+                            (g->planeRight - g->planeLeft) * run.size,
+                            (g->planeTop - g->planeBottom) * run.size };
+                q.color = run.color;
+                q.textureIndex = run.font->HeapIndex();
+                q.flags = run.font->IsMsdf()?UiFlags::MsdfGlyph:UiFlags::SdfGlyph;
+                q.uvRect       = g->uvRect;
+                q.outlineWidth = std::clamp(
+                    run.outline * .5f / std::max(1.f, run.font->Padding()), 0.f,
+                    .49f);
+                if (q.rect.z > 0 && q.rect.w > 0)
+                    pushUnlocked(q);
+                x += advance;
+            }
+        }
+        return y + height;
+    }
+
     std::size_t UiDraw::MeasureLines(std::string_view utf8,
                                      const FontAtlas& font,
                                      const float      heightPx,
@@ -67,10 +142,12 @@ namespace FREYA_NAMESPACE
 
         // Same wrap decisions as Text() below: newline, advance overflow
         // (non-space), and leading-space skipping.
+        char32_t previous=0;
         while (NextCodepoint(utf8, i, cp))
         {
             if (cp == U'\n')
             {
+                previous=0;
                 penX = 0.f;
                 ++cur;
                 continue;
@@ -83,14 +160,17 @@ namespace FREYA_NAMESPACE
                 continue;
 
             const float adv = g->advance * heightPx;
-            if (wrapW > 0.f && penX > 0.f && penX + adv > wrapW && !IsSpace(cp))
+            const float kern=font.Kerning(previous,cp)*heightPx;
+            previous=cp;
+            if (wrapW > 0.f && penX > 0.f && penX + kern + adv > wrapW && !IsSpace(cp))
             {
                 penX = 0.f;
                 ++cur;
-            }
+            } else penX+=kern;
 
             if (IsSpace(cp) && wrapW > 0.f && penX + adv > wrapW)
             {
+                previous=0;
                 penX = 0.f;
                 ++cur;
                 continue;
@@ -130,10 +210,12 @@ namespace FREYA_NAMESPACE
         std::size_t i    = 0;
         char32_t    cp   = 0;
 
+        char32_t previous=0;
         while (NextCodepoint(utf8, i, cp))
         {
             if (cp == U'\n')
             {
+                previous=0;
                 penX = 0.f;
                 penY += lineHeight;
                 continue;
@@ -146,14 +228,17 @@ namespace FREYA_NAMESPACE
                 continue;
 
             const float adv = g->advance * heightPx;
-            if (wrapW > 0.f && penX > 0.f && penX + adv > wrapW && !IsSpace(cp))
+            const float kern=font.Kerning(previous,cp)*heightPx;
+            previous=cp;
+            if (wrapW > 0.f && penX > 0.f && penX + kern + adv > wrapW && !IsSpace(cp))
             {
                 penX = 0.f;
                 penY += lineHeight;
-            }
+            } else penX+=kern;
 
             if (IsSpace(cp) && wrapW > 0.f && penX + adv > wrapW)
             {
+                previous=0;
                 penX = 0.f;
                 penY += lineHeight;
                 continue;
@@ -189,7 +274,7 @@ namespace FREYA_NAMESPACE
             q.uvRect       = g.uvRect;
             q.color        = color;
             q.textureIndex = font.HeapIndex();
-            q.flags        = UiFlags::SdfGlyph;
+            q.flags = font.IsMsdf()?UiFlags::MsdfGlyph:UiFlags::SdfGlyph;
             q.clipMax      = 1.f;
             q.outlineWidth = outlineSdf;
             q.outlineColor = outlineColor;

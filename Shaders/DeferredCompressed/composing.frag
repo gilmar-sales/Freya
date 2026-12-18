@@ -12,6 +12,7 @@ layout(push_constant) uniform PushConstants {
     float tonemapHdr;    // 1 = ACES+gamma, 0 = LDR passthrough
     float bloomStrength;
     float fxaaEnabled;
+    float sceneBlur;     // UI backdrop blur radius in pixels, 0 = off
 } pc;
 
 layout(location = 0) in vec2 inTexCoord;
@@ -41,7 +42,26 @@ float luma(vec3 color) {
     return dot(color, vec3(0.299, 0.587, 0.114));
 }
 
+// Golden-angle disk blur used behind full-screen UI panels.
+vec3 blurredColor(vec2 uv, float radiusPx) {
+    vec2 pixel = 1.0 / vec2(textureSize(inScene, 0));
+    vec3 sum = compositeColor(uv);
+    float weight = 1.0;
+    for (int i = 1; i < 24; ++i) {
+        float r = sqrt(float(i) / 24.0) * radiusPx;
+        float a = float(i) * 2.399963;
+        float w = 1.0 - 0.5 * float(i) / 24.0;
+        sum += compositeColor(uv + vec2(cos(a), sin(a)) * r * pixel) * w;
+        weight += w;
+    }
+    return sum / weight;
+}
+
 void main() {
+    if (pc.sceneBlur > 0.5) {
+        outColor = vec4(blurredColor(inTexCoord, pc.sceneBlur), 1.0);
+        return;
+    }
     vec3 center = compositeColor(inTexCoord);
     if (pc.fxaaEnabled < 0.5) {
         outColor = vec4(center, 1.0);

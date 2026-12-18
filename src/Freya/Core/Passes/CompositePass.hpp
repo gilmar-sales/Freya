@@ -65,7 +65,7 @@ namespace FREYA_NAMESPACE
          *                   0.0 leaves LDR inputs untouched (forward).
          */
         void DrawFullscreenTriangle(const skr::Arc<CommandPool>& commandPool,
-                                    float tonemapHdr = 0.0f) const;
+                                    float tonemapHdr = 0.0f, float blur = 0.f) const;
 
         void End(const skr::Arc<CommandPool> commandPool) const;
 

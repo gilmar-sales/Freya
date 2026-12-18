@@ -8,6 +8,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -17,6 +18,48 @@
 
 namespace FREYA_NAMESPACE
 {
+    enum class UiWidget
+    {
+        Button,
+        Checkbox,
+        Selectable,
+        Panel,
+        Header,
+        Slider,
+        Progress,
+        ItemSlot,
+        AbilitySlot,
+        Toggle,
+        Radio,
+        TextInput,
+        Window,
+        ComboBox,
+        Menu
+    };
+
+    struct UiSlotPaint
+    {
+        UiSprite         icon {};
+        int              stackCount = 0;
+        bool             dragging   = false;
+        std::string_view hotkey {};
+    };
+
+    struct UiPaintContext
+    {
+        UiDraw&               draw;
+        const struct UiStyle& style;
+        UiWidget              widget;
+        UiRect                rect;
+        std::string_view      label;
+        bool                  hovered, focused, pressed, disabled, selected;
+        float                 transition;
+        float                 time;
+        float                 progress;
+        std::string_view      variant;
+        UiSlotPaint           slot {};
+    };
+
     /**
      * @brief Game UI theme tokens (ImGui-style).
      */
@@ -31,7 +74,11 @@ namespace FREYA_NAMESPACE
         TextureHandle buttonSlice {};
         glm::vec4     sliceMargins { 8.f, 8.f, 8.f, 8.f };
 
+        // Runtime resources are not serialized. Return false for default paint.
+        std::function<bool(const UiPaintContext&)> painter;
+
         [[nodiscard]] static UiStyle Default();
+        void                         ApplyHighContrast();
 
         [[nodiscard]] std::string SaveIni() const;
         bool                      LoadIni(std::string_view ini);

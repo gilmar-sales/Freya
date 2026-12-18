@@ -9,6 +9,7 @@
 #include "Freya/Events/KeyCode.hpp"
 #include "Freya/Events/Keyboard.hpp"
 #include "Freya/Events/Mouse.hpp"
+#include "Freya/Events/Ui.hpp"
 
 #include <cstdint>
 #include <span>
@@ -95,6 +96,23 @@ namespace FREYA_NAMESPACE
          * Overrides the last MouseMoveEvent fed via BindEvents.
          */
         void SetPointerFramebuffer(float x, float y);
+
+        /// Fit as many equal cells as possible into the current parent.
+        int  BeginResponsiveGrid(std::string_view id, float minWidth,
+                                 float height, float gap = 8, int maxCols = 64);
+        int  RadialMenu(std::span<const std::string_view> labels,
+                        glm::vec2 center, float radius, int selected = -1,
+                        glm::vec2 cell = { 160.f, 50.f });
+        void SegmentedBar(float fill, int segments, glm::vec2 size,
+                          float gap = 4);
+
+        void SetEventsEnabled(bool enabled);
+        void SetNextEventTag(std::string_view tag) { mEventTag = tag; }
+        void SuppressNextEvents() { mSuppressNext = true; }
+        void Notify(UiEventType type, std::string_view tag);
+        void AnimationMarker(std::string_view animation,
+                             std::string_view marker, float seconds,
+                             float previous, float current);
 
         // --- Layout ---
         void BeginAnchor(UiAnchor anchor, glm::vec2 offset = { 0.f, 0.f });
@@ -188,6 +206,13 @@ namespace FREYA_NAMESPACE
 
         bool Button(std::string_view label, glm::vec2 size = { 160.f, 40.f });
         bool Checkbox(std::string_view label, bool* value);
+        bool Checkbox(std::string_view label, bool* value, glm::vec2 size);
+        void SetNextVariant(std::string_view variant) { mVariant = variant; }
+        [[nodiscard]] bool IsItemFocused() const
+        {
+            return mLastId && mLastId == mFocusId;
+        }
+        void FocusNextItem() { mFocusNext = true; }
         bool SliderFloat(std::string_view label, float* value, float vMin,
                          float vMax, glm::vec2 size = { 200.f, 24.f });
         // --- Group 1: input widgets ---
@@ -226,7 +251,7 @@ namespace FREYA_NAMESPACE
         bool Tab(std::string_view label);
         void EndTabBar();
 
-        bool ItemSlot(std::string_view id, TextureHandle icon, int stackCount,
+        bool ItemSlot(std::string_view id, UiSprite icon, int stackCount,
                       bool selected, glm::vec2 size = { 64.f, 64.f });
         void IconBadge(std::string_view text, const UiRect& slot);
 
@@ -235,7 +260,7 @@ namespace FREYA_NAMESPACE
          * @param cooldownRemaining01 1 = just triggered, 0 = ready.
          * @return true when activated (click) while ready.
          */
-        bool AbilitySlot(std::string_view id, TextureHandle icon,
+        bool AbilitySlot(std::string_view id, UiSprite icon,
                          std::string_view hotkey, float cooldownRemaining01,
                          glm::vec2 size = { 64.f, 64.f });
 
@@ -246,7 +271,7 @@ namespace FREYA_NAMESPACE
         void EndPopup();
 
         bool BeginDragDropSource(std::string_view type, std::uint64_t payload,
-                                 TextureHandle preview = {});
+                                 UiSprite preview = {});
         bool AcceptDragDropPayload(std::string_view type,
                                    std::uint64_t*   outPayload);
         [[nodiscard]] bool IsDragDropActive() const { return mDrag.active; }
@@ -294,6 +319,7 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] UiRect LastItemRect() const { return mLastRect; }
 
       private:
+        bool ButtonImpl(std::string_view label, glm::vec2 size, UiIcon icon);
         struct StyleColorMod
         {
             UiCol     col;
@@ -325,6 +351,7 @@ namespace FREYA_NAMESPACE
             // Group 4: floating windows / dialogs
             glm::vec2   winPos { 0.f, 0.f };
             glm::vec2   winSize { 0.f, 0.f };
+            bool        announced   = false;
             bool        winInit     = false;
             bool        collapsed   = false;
             bool        winDragging = false;
@@ -344,7 +371,7 @@ namespace FREYA_NAMESPACE
             std::string   type;
             std::uint64_t value  = 0;
             bool          active = false;
-            TextureHandle preview {};
+            UiSprite      preview {};
         };
 
         [[nodiscard]] UiId HashId(std::string_view id) const;
@@ -354,20 +381,27 @@ namespace FREYA_NAMESPACE
         // public Slider* keeps label==id, internals pass explicit ids with
         // their own display text (or empty to skip the label row).
         bool SliderFloatImpl(UiId id, std::string_view label, float* value,
-                             float vMin, float vMax, glm::vec2 size);
+                             float vMin, float vMax, glm::vec2 size,
+                             bool integral = false);
         bool SliderIntImpl(UiId id, std::string_view label, int* value,
                            int vMin, int vMax, glm::vec2 size);
         void AdvanceCursor(glm::vec2 size);
         [[nodiscard]] UiRect Place(glm::vec2 size);
-        void                 DrawFocusRing(const UiRect& r);
-        bool                 Hit(const UiRect& r) const;
-        void                 RegisterFocusable(UiId id, const UiRect& r);
-        void                 FeedMouseMove(float x, float y);
-        void                 FeedMouseButton(MouseButton button, bool down);
-        void                 FeedKey(KeyCode key, bool down);
-        void                 FeedText(std::string_view text);
-        void                 FeedScroll(float dy);
-        void                 ProcessNav();
+        bool Paint(UiWidget widget, UiId id, UiRect rect,
+                   std::string_view label, bool hovered, bool selected = false,
+                   float progress = 0.f, UiSlotPaint slot = {});
+        std::string mVariant;
+        bool        mFocusNext  = false;
+        UiId        mActivateId = 0;
+        void        DrawFocusRing(const UiRect& r);
+        bool        Hit(const UiRect& r) const;
+        void        RegisterFocusable(UiId id, const UiRect& r);
+        void        FeedMouseMove(float x, float y);
+        void        FeedMouseButton(MouseButton button, bool down);
+        void        FeedKey(KeyCode key, bool down);
+        void        FeedText(std::string_view text);
+        void        FeedScroll(float dy);
+        void        ProcessNav();
 
         UiDraw* mDraw  = nullptr;
         UiStyle mStyle = UiStyle::Default();
@@ -420,6 +454,23 @@ namespace FREYA_NAMESPACE
         DragPayload                           mDrag;
         std::string                           mTextEditBuffer;
         std::vector<EventSubscription>        mSubs;
+        EventManager*                         mBoundEvents = nullptr;
+        bool        mEventsEnabled = true, mSuppressNext = false;
+        std::string mEventTag;
+        struct Edge
+        {
+            UiInteractionEvent event;
+            bool hovered = false, focused = false, pressed = false,
+                 seen = false;
+        };
+        std::unordered_map<UiId, Edge>  mEdges;
+        std::vector<UiInteractionEvent> mPendingEvents;
+        std::vector<UiAnimationEvent>   mMarkers;
+        UiInteractionEvent              mDragEvent;
+        void Observe(UiWidget kind, UiId id, UiRect rect,
+                     std::string_view label, bool hover, bool action = false,
+                     float before = 0, float after = 0);
+        void FlushEvents();
 
         // Grid / list / columns / tabs transient
         struct GridCtx
