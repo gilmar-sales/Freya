@@ -552,6 +552,8 @@ namespace FreyaExamples
                 ui.SliderFloat("Bloom extract scale",
                                &options.bloomExtractScale, 0.f, 4.f,
                                sliderSize);
+                ui.SliderFloat("Bloom scatter", &options.bloomScatter, 0.f, 1.f,
+                               sliderSize);
                 ui.SliderFloat("Bloom strength", &options.bloomStrength, 0.f,
                                2.f, sliderSize);
 

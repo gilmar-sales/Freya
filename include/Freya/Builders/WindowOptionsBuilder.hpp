@@ -202,6 +202,8 @@ namespace FREYA_NAMESPACE
 
         WindowOptionsBuilder& SetBloomExtractScale(float scale);
 
+        WindowOptionsBuilder& SetBloomScatter(float scatter);
+
         WindowOptionsBuilder& SetBloomStrength(float strength);
 
         WindowOptionsBuilder& SetMotionBlurShutter(float shutter);

@@ -172,9 +172,11 @@ freya.WithOptions([](fra::WindowOptionsBuilder& freyaOptions) {
 | `ssaoPower` | `float` | `1.5f` | Occlusion curve power |
 | `ssaoIntensity` | `float` | `0.5f` | Occlusion strength |
 | `deferredDebugView` | `DeferredDebugView` | `None` | G-buffer / SSAO / shadow visualization |
-| `bloomResolutionDivisor` | `std::uint32_t` | `2` | Bloom res = full / N |
-| `bloomThreshold` | `float` | `0.75f` | Bright-pass threshold |
+| `bloomQuality` | `BloomQuality` | `Medium` | Pyramid preset used when bloom is enabled |
+| `bloomResolutionDivisor` | `std::uint32_t` | `2` | First bloom level = output resolution / N |
+| `bloomThreshold` | `float` | `0.75f` | Linear HDR threshold, 0 includes the full scene |
 | `bloomExtractScale` | `float` | `1.0f` | Extract gain |
+| `bloomScatter` | `float` | `0.8f` | Weight of the coarser level at each reconstruction step (0–1) |
 | `bloomStrength` | `float` | `0.8f` | Bloom mix in composite |
 | `meshLodPixelRef` | `float` | `128.0f` | Screen diameter (px) keeping LOD0 |
 | `meshLodStep` | `float` | `1.75f` | Diameter shrink per LOD step (> 1) |

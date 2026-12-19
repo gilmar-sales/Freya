@@ -264,13 +264,19 @@ namespace FREYA_NAMESPACE
 
     WindowOptionsBuilder& WindowOptionsBuilder::SetBloomThreshold(float threshold)
     {
-        mWindowOptions->bloomThreshold = threshold;
+        mWindowOptions->bloomThreshold = std::max(0.f, threshold);
         return *this;
     }
 
     WindowOptionsBuilder& WindowOptionsBuilder::SetBloomExtractScale(float scale)
     {
         mWindowOptions->bloomExtractScale = scale;
+        return *this;
+    }
+
+    WindowOptionsBuilder& WindowOptionsBuilder::SetBloomScatter(float scatter)
+    {
+        mWindowOptions->bloomScatter = std::clamp(scatter, 0.f, 1.f);
         return *this;
     }
 

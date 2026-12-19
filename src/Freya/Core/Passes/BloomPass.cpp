@@ -1,226 +1,105 @@
 #include "Freya/Core/Passes/BloomPass.hpp"
 
+#include <algorithm>
+
 namespace FREYA_NAMESPACE
 {
-    BloomPass::BloomPass(
-        const skr::Arc<Device>&       device,
-        const skr::Arc<WindowOptions>& freyaOptions,
-        const skr::Arc<Surface>&      surface,
-        vk::Extent2D                  halfExtent,
-        vk::RenderPass                renderPass,
-        vk::PipelineLayout            pipelineLayout,
-        vk::Pipeline                  thresholdPipeline,
-        vk::Pipeline                  downsamplePipeline,
-        vk::Pipeline                  upsamplePipeline,
-        std::vector<skr::Arc<Image>>
-            bloomThresholdImages,
-        std::vector<skr::Arc<Image>>
-            bloomDownImages,
-        std::vector<skr::Arc<Image>>
-                                                    bloomUpImages,
-        const std::vector<vk::Framebuffer>&         framebuffers,
-        vk::DescriptorPool                          descriptorPool,
-        const std::vector<vk::DescriptorSetLayout>& descriptorSetLayouts,
-        const std::vector<vk::DescriptorSet>&       descriptorSets,
-        const vk::Sampler                           sampler) :
-        mDevice(device), mWindowOptions(freyaOptions), mSurface(surface),
-        mHalfExtent(halfExtent), mRenderPass(renderPass),
-        mPipelineLayout(pipelineLayout),
-        mBloomThresholdImages(std::move(bloomThresholdImages)),
-        mBloomDownImages(std::move(bloomDownImages)),
-        mBloomUpImages(std::move(bloomUpImages)), mFramebuffers(framebuffers),
-        mDescriptorPool(descriptorPool),
-        mDescriptorSetLayouts(descriptorSetLayouts),
-        mDescriptorSets(descriptorSets), mSampler(sampler)
-    {
-        mPipelines[BloomThresholdSubpass]  = thresholdPipeline;
-        mPipelines[BloomDownsampleSubpass] = downsamplePipeline;
-        mPipelines[BloomUpsampleSubpass]   = upsamplePipeline;
-    }
-
     BloomPass::~BloomPass()
     {
         mDevice->WaitIdle();
-        auto& vkDevice = mDevice->Get();
+        auto& device = mDevice->Get();
+        for (const auto& frame : mFrames)
+            for (const auto& level : frame.levels)
+                device.destroyFramebuffer(level.framebuffer);
 
-        for (auto& fb : mFramebuffers)
-            vkDevice.destroyFramebuffer(fb);
-
-        vkDevice.destroyDescriptorPool(mDescriptorPool);
-
-        // Destroy only unique layouts (all entries in the vector are the same)
-        if (!mDescriptorSetLayouts.empty())
-            vkDevice.destroyDescriptorSetLayout(mDescriptorSetLayouts[0]);
-
-        for (auto& pipeline : mPipelines)
-            vkDevice.destroyPipeline(pipeline);
-
-        vkDevice.destroyPipelineLayout(mPipelineLayout);
-        vkDevice.destroyRenderPass(mRenderPass);
-        if (mSampler)
-            vkDevice.destroySampler(mSampler);
-
-        mBloomThresholdImages.clear();
-        mBloomDownImages.clear();
-        mBloomUpImages.clear();
+        device.destroyDescriptorPool(mDescriptorPool);
+        device.destroyDescriptorSetLayout(mDescriptorSetLayout);
+        device.destroyPipeline(mThreshold);
+        device.destroyPipeline(mDownsample);
+        device.destroyPipeline(mUpsample);
+        device.destroyPipelineLayout(mPipelineLayout);
+        device.destroyRenderPass(mWritePass);
+        device.destroyRenderPass(mBlendPass);
+        device.destroySampler(mSampler);
     }
 
-    skr::Arc<Image> BloomPass::GetBloomUpImage(
-        const std::uint32_t frameIndex) const
+    skr::Arc<Image> BloomPass::GetBloomUpImage(std::uint32_t frameIndex) const
     {
-        if (frameIndex >= mBloomUpImages.size())
+        if (frameIndex >= mFrames.size())
             return {};
-        return mBloomUpImages[frameIndex];
+        return mFrames[frameIndex].levels.front().image;
     }
 
-    void BloomPass::SetThresholdInput(const std::uint32_t    frameIndex,
-                                      const skr::Arc<Image>& sourceImage)
+    void BloomPass::BindImage(vk::DescriptorSet set, vk::ImageView view) const
     {
-        if (!sourceImage || !mSampler)
-            return;
-        const auto setIndex = frameIndex * 3u + BloomThresholdSubpass;
-        if (setIndex >= mDescriptorSets.size())
-            return;
-
-        auto info = vk::DescriptorImageInfo()
-                        .setImageLayout(vk::ImageLayout::eShaderReadOnlyOptimal)
-                        .setImageView(sourceImage->GetImageView())
-                        .setSampler(mSampler);
-        auto writer =
+        const vk::DescriptorImageInfo info(
+            mSampler, view, vk::ImageLayout::eShaderReadOnlyOptimal);
+        const auto write =
             vk::WriteDescriptorSet()
-                .setDstSet(mDescriptorSets[setIndex])
-                .setDstBinding(0)
+                .setDstSet(set)
                 .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
-                .setDescriptorCount(1)
                 .setImageInfo(info);
-        mDevice->Get().updateDescriptorSets(1, &writer, 0, nullptr);
+        mDevice->Get().updateDescriptorSets(write, nullptr);
     }
 
-    vk::Pipeline& BloomPass::GetPipeline(const std::uint32_t subpass)
+    void BloomPass::Record(const skr::Arc<CommandPool>& commandPool,
+                           std::uint32_t                frameIndex,
+                           const skr::Arc<Image>&       scene)
     {
-        return mPipelines[subpass];
-    }
+        auto& frame = mFrames.at(frameIndex);
+        if (frame.source != scene->GetImageView())
+        {
+            frame.source = scene->GetImageView();
+            BindImage(frame.scene, frame.source);
+        }
 
-    void BloomPass::Begin(const skr::Arc<CommandPool>& commandPool,
-                          const std::uint32_t          frameIndex) const
-    {
-        auto commandBuffer = commandPool->GetCommandBuffer();
-        mDevice->BeginDebugLabel(commandBuffer, DebugLabel::Bloom);
+        const auto cmd = commandPool->GetCommandBuffer();
+        // Full-resolution levels use half the pixel footprint of High.
+        // Widen the taps to preserve the spread at the same level count.
+        const Push push { mWindowOptions->bloomThreshold,
+                          mWindowOptions->bloomExtractScale,
+                          std::clamp(mWindowOptions->bloomScatter, 0.f, 1.f),
+                          mDivisor == 1 ? 2.f : 1.f };
+        mDevice->BeginDebugLabel(cmd, DebugLabel::Bloom);
+        cmd.pushConstants(mPipelineLayout, vk::ShaderStageFlagBits::eFragment,
+                          0, sizeof(push), &push);
 
-        auto clearValues = std::vector<vk::ClearValue> {
-            vk::ClearValue().setColor({ 0.0f, 0.0f, 0.0f, 0.0f }), // threshold
-            vk::ClearValue().setColor({ 0.0f, 0.0f, 0.0f, 0.0f }), // down
-            vk::ClearValue().setColor({ 0.0f, 0.0f, 0.0f, 0.0f }), // up
+        const auto draw = [&](const Level& target, vk::DescriptorSet source,
+                              vk::Pipeline pipeline, vk::RenderPass pass) {
+            const vk::Rect2D   area({ 0, 0 }, target.extent);
+            const vk::Viewport viewport(
+                0.f, 0.f, static_cast<float>(target.extent.width),
+                static_cast<float>(target.extent.height), 0.f, 1.f);
+            cmd.beginRenderPass(vk::RenderPassBeginInfo()
+                                    .setRenderPass(pass)
+                                    .setFramebuffer(target.framebuffer)
+                                    .setRenderArea(area),
+                                vk::SubpassContents::eInline);
+            cmd.setViewport(0, viewport);
+            cmd.setScissor(0, area);
+            cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, pipeline);
+            cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics,
+                                   mPipelineLayout, 0, source, {});
+            cmd.draw(3, 1, 0, 0);
+            cmd.endRenderPass();
         };
 
-        commandBuffer.beginRenderPass(
-            vk::RenderPassBeginInfo()
-                .setRenderPass(mRenderPass)
-                .setFramebuffer(mFramebuffers[frameIndex])
-                .setRenderArea(
-                    vk::Rect2D().setOffset({ 0, 0 }).setExtent(mHalfExtent))
-                .setClearValues(clearValues),
-            vk::SubpassContents::eInline);
+        const auto& levels = frame.levels;
+        mDevice->BeginDebugLabel(cmd, DebugLabel::BloomThreshold);
+        draw(levels.front(), frame.scene, mThreshold, mWritePass);
+        mDevice->EndDebugLabel(cmd);
 
-        mLabelActive = false;
-        BindPipeline(BloomThresholdSubpass, commandPool, frameIndex);
-    }
+        mDevice->BeginDebugLabel(cmd, DebugLabel::BloomDownsample);
+        for (std::size_t i = 1; i < levels.size(); ++i)
+            draw(levels[i], levels[i - 1].sampled, mDownsample, mWritePass);
+        mDevice->EndDebugLabel(cmd);
 
-    void BloomPass::NextSubpass(const skr::Arc<CommandPool>& commandPool) const
-    {
-        commandPool->GetCommandBuffer().nextSubpass(
-            vk::SubpassContents::eInline);
-    }
-
-    void BloomPass::BindPipeline(const std::uint32_t          subpass,
-                                 const skr::Arc<CommandPool>& commandPool,
-                                 const std::uint32_t          frameIndex) const
-    {
-        auto commandBuffer = commandPool->GetCommandBuffer();
-
-        if (mLabelActive)
-        {
-            mDevice->EndDebugLabel(commandBuffer);
-        }
-
-        commandBuffer.bindPipeline(vk::PipelineBindPoint::eGraphics,
-                                   mPipelines[subpass]);
-
-        mDevice->BeginDebugLabel(commandBuffer, GetSubpassRegion(subpass));
-        mLabelActive = true;
-
-        if (subpass == BloomThresholdSubpass ||
-            subpass == BloomDownsampleSubpass ||
-            subpass == BloomUpsampleSubpass)
-        {
-            const auto setIndex = frameIndex * 3u + subpass;
-            commandBuffer.bindDescriptorSets(
-                vk::PipelineBindPoint::eGraphics,
-                mPipelineLayout,
-                0,
-                1,
-                &mDescriptorSets[setIndex],
-                0,
-                nullptr);
-        }
-    }
-
-    void BloomPass::AdvanceSubpass(const std::uint32_t          subpass,
-                                   const skr::Arc<CommandPool>& commandPool,
-                                   const std::uint32_t frameIndex) const
-    {
-        NextSubpass(commandPool);
-
-        BindPipeline(subpass, commandPool, frameIndex);
-    }
-
-    void BloomPass::DrawFullscreenTriangle(
-        const skr::Arc<CommandPool>& commandPool) const
-    {
-        auto commandBuffer = commandPool->GetCommandBuffer();
-        struct Push
-        {
-            float threshold;
-            float extractScale;
-        } push { mWindowOptions->bloomThreshold,
-                 mWindowOptions->bloomExtractScale };
-        commandBuffer.pushConstants(
-            mPipelineLayout, vk::ShaderStageFlagBits::eFragment, 0,
-            sizeof(Push), &push);
-        commandBuffer.draw(3, 1, 0, 0);
-    }
-
-    void BloomPass::End(const skr::Arc<CommandPool> commandPool) const
-    {
-        auto commandBuffer = commandPool->GetCommandBuffer();
-
-        if (mLabelActive)
-        {
-            mDevice->EndDebugLabel(commandBuffer);
-            mLabelActive = false;
-        }
-
-        commandBuffer.endRenderPass();
-        mDevice->EndDebugLabel(commandBuffer);
-    }
-
-    const char* BloomPass::GetSubpassLabel(const std::uint32_t subpass)
-    {
-        return GetSubpassRegion(subpass).name;
-    }
-
-    DebugRegion BloomPass::GetSubpassRegion(const std::uint32_t subpass)
-    {
-        switch (subpass)
-        {
-            case BloomThresholdSubpass:
-                return DebugLabel::BloomThreshold;
-            case BloomDownsampleSubpass:
-                return DebugLabel::BloomDownsample;
-            case BloomUpsampleSubpass:
-                return DebugLabel::BloomUpsample;
-            default:
-                return { "Bloom Unknown", DebugLabel::BloomColor };
-        }
+        // Load each finer image and blend in the filtered coarser level.
+        // Never sample the image currently bound as the color attachment.
+        mDevice->BeginDebugLabel(cmd, DebugLabel::BloomUpsample);
+        for (auto i = levels.size() - 1; i > 0; --i)
+            draw(levels[i - 1], levels[i].sampled, mUpsample, mBlendPass);
+        mDevice->EndDebugLabel(cmd);
+        mDevice->EndDebugLabel(cmd);
     }
 } // namespace FREYA_NAMESPACE

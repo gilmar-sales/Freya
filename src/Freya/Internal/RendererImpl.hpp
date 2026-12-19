@@ -319,8 +319,8 @@ namespace FREYA_NAMESPACE
         skr::Arc<Image> createSsaoFallbackImage() const;
         skr::Arc<Image> createSolidImage(const std::uint8_t (&rgba)[4]) const;
 
-        /// Bloom texture the composite samples this frame: the half-res
-        /// bloom output when bloom is on, a 1x1 black image otherwise.
+        /// The reconstructed first level, or a black 1x1 fallback when
+        /// bloom is disabled or skipped in a debug view.
         [[nodiscard]] skr::Arc<Image> compositeBloomImage(
             std::uint32_t frameIndex) const;
 

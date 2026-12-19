@@ -82,15 +82,15 @@ namespace FREYA_NAMESPACE
     [[nodiscard]] FRA_API bool DebugViewNeedsSsao(DeferredDebugView view);
 
     /**
-     * @brief Bloom resolution + extract / composite strength preset.
+     * @brief Bloom pyramid preset. Preserves the artistic controls.
      */
     enum class BloomQuality
     {
-        Low,    ///< quarter-res, higher threshold, weaker
-        Medium, ///< half-res (default)
-        High,   ///< half-res, stronger bloom
-        Ultra,  ///< full-res, strongest
-        Off     ///< composite bloom tap cleared to black
+        Low,    ///< quarter-res, 4 levels
+        Medium, ///< half-res, 5 levels (default)
+        High,   ///< half-res, 6 levels
+        Ultra,  ///< full-res, 6 levels
+        Off     ///< black fallback texture
     };
 
     /**
@@ -377,10 +377,15 @@ namespace FREYA_NAMESPACE
         float             ssaoIntensity     = 0.5f;
         DeferredDebugView deferredDebugView = DeferredDebugView::None;
 
+        BloomQuality  bloomQuality           = BloomQuality::Medium;
         std::uint32_t bloomResolutionDivisor = 2;
+        /// Linear HDR luminance. Zero includes the whole scene.
         float         bloomThreshold         = 0.75f;
         float         bloomExtractScale      = 1.0f;
         float         bloomStrength          = 0.8f;
+
+        /// Fraction of the next coarser level mixed in at each step.
+        float bloomScatter = 0.8f;
 
         /// Motion blur: fraction of the frame interval blurred, and the clamp
         /// on the blur length in pixels (used with RenderFlags::MotionBlur).

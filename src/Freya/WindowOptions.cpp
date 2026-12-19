@@ -93,35 +93,11 @@ namespace FREYA_NAMESPACE
         }
 
         SetFlag(options.renderFlags, RenderFlags::Bloom, true);
-        switch (quality)
-        {
-            case BloomQuality::Low:
-                options.bloomResolutionDivisor = 4;
-                options.bloomThreshold         = 1.0f;
-                options.bloomExtractScale      = 0.8f;
-                options.bloomStrength          = 0.5f;
-                break;
-            case BloomQuality::Medium:
-                options.bloomResolutionDivisor = 2;
-                options.bloomThreshold         = 0.75f;
-                options.bloomExtractScale      = 1.0f;
-                options.bloomStrength          = 0.8f;
-                break;
-            case BloomQuality::High:
-                options.bloomResolutionDivisor = 2;
-                options.bloomThreshold         = 0.65f;
-                options.bloomExtractScale      = 1.1f;
-                options.bloomStrength          = 1.0f;
-                break;
-            case BloomQuality::Ultra:
-                options.bloomResolutionDivisor = 1;
-                options.bloomThreshold         = 0.55f;
-                options.bloomExtractScale      = 1.2f;
-                options.bloomStrength          = 1.2f;
-                break;
-            case BloomQuality::Off:
-                break;
-        }
+        options.bloomQuality = quality;
+        options.bloomResolutionDivisor =
+            quality == BloomQuality::Low     ? 4u
+            : quality == BloomQuality::Ultra ? 1u
+                                             : 2u;
     }
 
     void ApplyAnimationQuality(WindowOptions& options, AnimationQuality quality)

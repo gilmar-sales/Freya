@@ -17,15 +17,16 @@
 #include "Freya/Builders/RenderTargetBuilder.hpp"
 #include "Freya/Builders/ShadowPassBuilder.hpp"
 #include "Freya/Builders/SsaoPassBuilder.hpp"
+#include "Freya/Builders/VolumetricPassBuilder.hpp"
 #include "Freya/Core/Frame/RenderFrameContext.hpp"
 #include "Freya/Core/Gpu/IndirectDrawSystem.hpp"
-#include "Freya/Core/PostProcess.hpp"
 #include "Freya/Core/Lighting/IBLService.hpp"
 #include "Freya/Core/Passes/BloomPass.hpp"
 #include "Freya/Core/Passes/CompositePass.hpp"
 #include "Freya/Core/Passes/DeferredCompressedPass.hpp"
 #include "Freya/Core/Passes/ShadowPass.hpp"
 #include "Freya/Core/Passes/SsaoPass.hpp"
+#include "Freya/Core/PostProcess.hpp"
 #include "Freya/Core/Vulkan/CommandPool.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/Image.hpp"
@@ -123,9 +124,9 @@ namespace FREYA_NAMESPACE
         skr::Arc<IndirectDrawSystem>     indirect;
         skr::Arc<SsaoPass>               ssao;
         skr::Arc<BloomPass>              bloom;
+        skr::Arc<VolumetricPass>         fogFallback;
         skr::Arc<Image>                  ssaoFallback;
         skr::Arc<Image>                  bloomStub;
-        std::vector<skr::Arc<Image>>     bloomResults;
         vk::Sampler                      bloomSampler {};
         vk::Sampler                      depthSampler {};
 
@@ -285,13 +286,13 @@ namespace FREYA_NAMESPACE
                 device->Get().destroySampler(depthSampler);
                 depthSampler = nullptr;
             }
+            fogFallback.reset();
             deferred.reset();
             shadow.reset();
             composite.reset();
             indirect.reset();
             ssao.reset();
             bloom.reset();
-            bloomResults.clear();
             ssaoFallback.reset();
             bloomStub.reset();
             prevViewProjection = glm::mat4(1.f);
@@ -373,6 +374,13 @@ namespace FREYA_NAMESPACE
                     serviceProvider, lights, ibl, shadow, materials, bones)
                     .Build(sc, vk::Extent2D { extent.x, extent.y });
 
+            // Preview lighting shares the window shader. Its sampler3D
+            // needs a valid binding even when fog is disabled.
+            fogFallback =
+                serviceProvider->GetService<VolumetricPassBuilder>()->Build(
+                    deferred->GetLightingSetLayout());
+            fogFallback->Resize({ 1, 1 }, false);
+
             composite =
                 serviceProvider->GetService<CompositePassBuilder>()->Build(sc);
 
@@ -430,34 +438,13 @@ namespace FREYA_NAMESPACE
 
             if (useBloom())
             {
-                if (!bloom)
-                {
+                if (!bloom || !bloom->MatchesOptions())
                     bloom =
                         serviceProvider->GetService<BloomPassBuilder>()->Build(
-                            swapChain,
-                            deferred->GetSceneColorImage(0),
                             vkExtent);
-                    bloomResults.clear();
-                    bloomResults.resize(options->frameCount);
-                    for (std::uint32_t i = 0; i < options->frameCount; ++i)
-                    {
-                        bloomResults[i] =
-                            serviceProvider->GetService<ImageBuilder>()
-                                ->SetUsage(ImageUsage::Color)
-                                .SetFormat(vk::Format::eR16G16B16A16Sfloat)
-                                .SetWidth(extent.x)
-                                .SetHeight(extent.y)
-                                .SetSamples(vk::SampleCountFlagBits::e1)
-                                .Build();
-                    }
-                }
             }
-            else if (bloom)
-            {
-                device->WaitIdle();
+            else
                 bloom.reset();
-                bloomResults.clear();
-            }
         }
 
         UiModelPreviewOrbit updateOrbit(const float dt)
@@ -513,103 +500,6 @@ namespace FREYA_NAMESPACE
             const auto forward =
                 -glm::normalize(glm::vec3(glm::transpose(projection.view)[2]));
             lights->Update(0, camPos, forward);
-        }
-
-        void blitBloomToFullRes(const skr::Arc<CommandPool>& cmdPool,
-                                const std::uint32_t          frameIndex)
-        {
-            if (!bloom || frameIndex >= bloomResults.size() ||
-                !bloomResults[frameIndex])
-                return;
-
-            auto bloomUp     = bloom->GetBloomUpImage(frameIndex);
-            auto bloomResult = bloomResults[frameIndex];
-            if (!bloomUp || !bloomResult)
-                return;
-
-            auto       commandBuffer = cmdPool->GetCommandBuffer();
-            const auto vkExtent      = vk::Extent2D { extent.x, extent.y };
-            const auto bloomExtent =
-                ScaledExtent(vkExtent, options->bloomResolutionDivisor);
-            const auto srcW = static_cast<std::int32_t>(bloomExtent.width);
-            const auto srcH = static_cast<std::int32_t>(bloomExtent.height);
-
-            const auto range =
-                vk::ImageSubresourceRange()
-                    .setAspectMask(vk::ImageAspectFlagBits::eColor)
-                    .setBaseMipLevel(0)
-                    .setLevelCount(1)
-                    .setBaseArrayLayer(0)
-                    .setLayerCount(1);
-
-            auto srcBarrier =
-                vk::ImageMemoryBarrier()
-                    .setImage(bloomUp->GetImage())
-                    .setSrcAccessMask(vk::AccessFlagBits::eShaderRead)
-                    .setDstAccessMask(vk::AccessFlagBits::eTransferRead)
-                    .setOldLayout(vk::ImageLayout::eShaderReadOnlyOptimal)
-                    .setNewLayout(vk::ImageLayout::eTransferSrcOptimal)
-                    .setSubresourceRange(range);
-            commandBuffer.pipelineBarrier(
-                vk::PipelineStageFlagBits::eFragmentShader,
-                vk::PipelineStageFlagBits::eTransfer, {}, nullptr, nullptr,
-                srcBarrier);
-
-            auto dstBarrier =
-                vk::ImageMemoryBarrier()
-                    .setImage(bloomResult->GetImage())
-                    .setSrcAccessMask({})
-                    .setDstAccessMask(vk::AccessFlagBits::eTransferWrite)
-                    .setOldLayout(vk::ImageLayout::eUndefined)
-                    .setNewLayout(vk::ImageLayout::eTransferDstOptimal)
-                    .setSubresourceRange(range);
-            commandBuffer.pipelineBarrier(vk::PipelineStageFlagBits::eTopOfPipe,
-                                          vk::PipelineStageFlagBits::eTransfer,
-                                          {}, nullptr, nullptr, dstBarrier);
-
-            auto blit =
-                vk::ImageBlit {}
-                    .setSrcSubresource(
-                        vk::ImageSubresourceLayers {}
-                            .setAspectMask(vk::ImageAspectFlagBits::eColor)
-                            .setMipLevel(0)
-                            .setBaseArrayLayer(0)
-                            .setLayerCount(1))
-                    .setDstSubresource(
-                        vk::ImageSubresourceLayers {}
-                            .setAspectMask(vk::ImageAspectFlagBits::eColor)
-                            .setMipLevel(0)
-                            .setBaseArrayLayer(0)
-                            .setLayerCount(1));
-            blit.setSrcOffsets(
-                { vk::Offset3D { 0, 0, 0 }, vk::Offset3D { srcW, srcH, 1 } });
-            blit.setDstOffsets(
-                { vk::Offset3D { 0, 0, 0 },
-                  vk::Offset3D { static_cast<std::int32_t>(extent.x),
-                                 static_cast<std::int32_t>(extent.y), 1 } });
-
-            commandBuffer.blitImage(
-                bloomUp->GetImage(), vk::ImageLayout::eTransferSrcOptimal,
-                bloomResult->GetImage(), vk::ImageLayout::eTransferDstOptimal,
-                1, &blit, vk::Filter::eLinear);
-
-            srcBarrier.setOldLayout(vk::ImageLayout::eTransferSrcOptimal)
-                .setNewLayout(vk::ImageLayout::eShaderReadOnlyOptimal)
-                .setSrcAccessMask(vk::AccessFlagBits::eTransferRead)
-                .setDstAccessMask(vk::AccessFlagBits::eShaderRead);
-            commandBuffer.pipelineBarrier(
-                vk::PipelineStageFlagBits::eTransfer,
-                vk::PipelineStageFlagBits::eFragmentShader, {}, nullptr,
-                nullptr, srcBarrier);
-
-            dstBarrier.setOldLayout(vk::ImageLayout::eTransferDstOptimal)
-                .setNewLayout(vk::ImageLayout::eShaderReadOnlyOptimal)
-                .setSrcAccessMask(vk::AccessFlagBits::eTransferWrite)
-                .setDstAccessMask(vk::AccessFlagBits::eShaderRead);
-            commandBuffer.pipelineBarrier(
-                vk::PipelineStageFlagBits::eTransfer,
-                vk::PipelineStageFlagBits::eFragmentShader, {}, nullptr,
-                nullptr, dstBarrier);
         }
 
         void uploadScene(const std::uint32_t frameIndex)
@@ -774,6 +664,11 @@ namespace FREYA_NAMESPACE
             if (!maskImage)
                 maskImage = ssaoFallback;
 
+            fogFallback->Execute(cmdPool, frameIndex,
+                                 deferred->GetLightingSet(frameIndex), {});
+            deferred->SetVolumetricImage(frameIndex,
+                                         fogFallback->GetOutputView(frameIndex),
+                                         fogFallback->GetSampler());
             deferred->BeginLighting(cmdPool, ssaoImage, maskImage, frameIndex);
             SetFullViewport(cmdPool, vkExtent);
             deferred->DrawLighting(cmdPool, frameIndex, 0);
@@ -781,44 +676,11 @@ namespace FREYA_NAMESPACE
 
             runPostProcesses(cmdPool, sc, frameIndex);
 
+            auto sceneColor = deferred->GetSceneColorImage(frameIndex);
             if (bloom)
-            {
-                bloom->SetThresholdInput(
-                    frameIndex, deferred->GetSceneColorImage(frameIndex));
-                const auto bloomExtent =
-                    ScaledExtent(vkExtent, options->bloomResolutionDivisor);
-                auto commandBuffer = cmdPool->GetCommandBuffer();
-                auto bloomViewport =
-                    vk::Viewport()
-                        .setX(0)
-                        .setY(0)
-                        .setWidth(static_cast<float>(bloomExtent.width))
-                        .setHeight(static_cast<float>(bloomExtent.height))
-                        .setMinDepth(0.0f)
-                        .setMaxDepth(1.0f);
-                auto bloomScissor =
-                    vk::Rect2D().setOffset({ 0, 0 }).setExtent(bloomExtent);
-                commandBuffer.setViewport(0, 1, &bloomViewport);
-                commandBuffer.setScissor(0, 1, &bloomScissor);
-
-                bloom->Begin(cmdPool, frameIndex);
-                bloom->DrawFullscreenTriangle(cmdPool);
-                bloom->AdvanceSubpass(BloomDownsampleSubpass, cmdPool,
-                                      frameIndex);
-                bloom->DrawFullscreenTriangle(cmdPool);
-                bloom->AdvanceSubpass(BloomUpsampleSubpass, cmdPool,
-                                      frameIndex);
-                bloom->DrawFullscreenTriangle(cmdPool);
-                bloom->End(cmdPool);
-                blitBloomToFullRes(cmdPool, frameIndex);
-            }
-
-            skr::Arc<Image> sceneColor =
-                deferred->GetSceneColorImage(frameIndex);
-            skr::Arc<Image> bloomColor = bloomStub;
-            if (bloom && frameIndex < bloomResults.size() &&
-                bloomResults[frameIndex])
-                bloomColor = bloomResults[frameIndex];
+                bloom->Record(cmdPool, frameIndex, sceneColor);
+            auto bloomColor =
+                bloom ? bloom->GetBloomUpImage(frameIndex) : bloomStub;
 
             composite->UpdateDescriptorSet(
                 frameIndex, sceneColor, bloomColor, bloomSampler,

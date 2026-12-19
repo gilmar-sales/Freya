@@ -1,5 +1,6 @@
 #include "Freya/Builders/BloomPassBuilder.hpp"
 
+#include "Freya/Core/Passes/BloomPyramid.hpp"
 #include "Freya/Internal/VulkanCompat.hpp"
 
 #include "Freya/Builders/ImageBuilder.hpp"
@@ -10,22 +11,19 @@ namespace FREYA_NAMESPACE
 {
     BloomPassBuilder::BloomPassBuilder(
         const skr::Arc<Device>&               device,
-        const skr::Arc<PhysicalDevice>&       physicalDevice,
-        const skr::Arc<Surface>&              surface,
-        const skr::Arc<WindowOptions>&         freyaOptions,
-        const skr::Arc<EngineOptions>& engineOptions,
+        const skr::Arc<WindowOptions>&        freyaOptions,
+        const skr::Arc<EngineOptions>&        engineOptions,
         const skr::Arc<skr::ServiceProvider>& serviceProvider) :
-        mDevice(device), mPhysicalDevice(physicalDevice), mSurface(surface),
-        mWindowOptions(freyaOptions), mEngineOptions(engineOptions), mServiceProvider(serviceProvider)
+        mDevice(device), mWindowOptions(freyaOptions),
+        mEngineOptions(engineOptions), mServiceProvider(serviceProvider)
     {
     }
 
-    skr::Arc<BloomPass> BloomPassBuilder::Build(
-        const skr::Arc<SwapChain>& swapChain,
-        const skr::Arc<Image>&     emissiveImage,
-        vk::Extent2D               fullExtent)
+    skr::Arc<BloomPass> BloomPassBuilder::Build(vk::Extent2D fullExtent)
     {
-        auto renderPass = createRenderPass();
+        auto pass        = skr::MakeArc<BloomPass>(mDevice, mWindowOptions);
+        pass->mWritePass = createRenderPass(false);
+        pass->mBlendPass = createRenderPass(true);
 
         const auto& root       = mEngineOptions->shaderRoot;
         auto        loadShader = [&](const std::string& relative) {
@@ -61,31 +59,11 @@ namespace FREYA_NAMESPACE
                           makeStage(upFrag->Get(),
                                     vk::ShaderStageFlagBits::eFragment) };
 
-        if (fullExtent.width == 0 || fullExtent.height == 0)
-            fullExtent = mSurface->QueryExtent();
-        const auto halfExtent =
-            ScaledExtent(fullExtent, mWindowOptions->bloomResolutionDivisor);
-
-        auto createBloomImage = [&]() {
-            return mServiceProvider->GetService<ImageBuilder>()
-                ->SetUsage(ImageUsage::Color)
-                .SetFormat(vk::Format::eR16G16B16A16Sfloat)
-                .SetWidth(halfExtent.width)
-                .SetHeight(halfExtent.height)
-                .SetSamples(vk::SampleCountFlagBits::e1)
-                .Build();
-        };
-
-        const auto                   frameCount = mWindowOptions->frameCount;
-        std::vector<skr::Arc<Image>> bloomThresholdImages(frameCount);
-        std::vector<skr::Arc<Image>> bloomDownImages(frameCount);
-        std::vector<skr::Arc<Image>> bloomUpImages(frameCount);
-        for (std::uint32_t i = 0; i < frameCount; ++i)
-        {
-            bloomThresholdImages[i] = createBloomImage();
-            bloomDownImages[i]      = createBloomImage();
-            bloomUpImages[i]        = createBloomImage();
-        }
+        const auto sizes = BloomPyramidExtents(
+            { fullExtent.width, fullExtent.height }, *mWindowOptions);
+        const auto frameCount = mWindowOptions->frameCount;
+        const auto setCount =
+            frameCount * (1u + static_cast<std::uint32_t>(sizes.size()));
 
         auto samplerBinding =
             vk::DescriptorSetLayoutBinding()
@@ -97,31 +75,28 @@ namespace FREYA_NAMESPACE
 
         auto layoutInfo =
             vk::DescriptorSetLayoutCreateInfo().setBindings(samplerBinding);
-        auto descriptorSetLayout =
+        pass->mDescriptorSetLayout =
             mDevice->Get().createDescriptorSetLayout(layoutInfo);
 
         auto poolSize = vk::DescriptorPoolSize()
                             .setType(vk::DescriptorType::eCombinedImageSampler)
-                            .setDescriptorCount(3 * mWindowOptions->frameCount);
+                            .setDescriptorCount(setCount);
 
         auto poolInfo = vk::DescriptorPoolCreateInfo()
                             .setPoolSizeCount(1)
                             .setPPoolSizes(&poolSize)
-                            .setMaxSets(3 * mWindowOptions->frameCount);
+                            .setMaxSets(setCount);
 
-        auto descriptorPool = mDevice->Get().createDescriptorPool(poolInfo);
+        pass->mDescriptorPool = mDevice->Get().createDescriptorPool(poolInfo);
 
-        auto layouts = std::vector<vk::DescriptorSetLayout> {};
-        for (auto i = 0; i < 3 * mWindowOptions->frameCount; i++)
-            layouts.push_back(descriptorSetLayout);
-
+        const std::vector layouts(setCount, pass->mDescriptorSetLayout);
         auto allocInfo = vk::DescriptorSetAllocateInfo()
-                             .setDescriptorPool(descriptorPool)
+                             .setDescriptorPool(pass->mDescriptorPool)
                              .setSetLayouts(layouts);
 
         auto allSets = mDevice->Get().allocateDescriptorSets(allocInfo);
 
-        auto defaultSampler = mDevice->Get().createSampler(
+        pass->mSampler = mDevice->Get().createSampler(
             vk::SamplerCreateInfo()
                 .setMagFilter(vk::Filter::eLinear)
                 .setMinFilter(vk::Filter::eLinear)
@@ -130,69 +105,47 @@ namespace FREYA_NAMESPACE
                 .setAddressModeV(vk::SamplerAddressMode::eClampToEdge)
                 .setAddressModeW(vk::SamplerAddressMode::eClampToEdge));
 
-        for (std::uint32_t frame = 0; frame < frameCount; frame++)
+        auto nextSet = allSets.begin();
+        pass->mFrames.resize(frameCount);
+        for (auto& frame : pass->mFrames)
         {
-            auto baseIdx = frame * 3;
-
-            auto emissiveInfo =
-                vk::DescriptorImageInfo()
-                    .setImageLayout(vk::ImageLayout::eShaderReadOnlyOptimal)
-                    .setImageView(emissiveImage->GetImageView())
-                    .setSampler(defaultSampler);
-
-            mDevice->Get().updateDescriptorSets(
-                vk::WriteDescriptorSet()
-                    .setDstSet(allSets[baseIdx + BloomThresholdSubpass])
-                    .setDstBinding(0)
-                    .setDescriptorType(
-                        vk::DescriptorType::eCombinedImageSampler)
-                    .setDescriptorCount(1)
-                    .setImageInfo(emissiveInfo),
-                nullptr);
-
-            auto thresholdSamplerInfo =
-                vk::DescriptorImageInfo()
-                    .setImageLayout(vk::ImageLayout::eShaderReadOnlyOptimal)
-                    .setImageView(bloomThresholdImages[frame]->GetImageView())
-                    .setSampler(defaultSampler);
-
-            mDevice->Get().updateDescriptorSets(
-                vk::WriteDescriptorSet()
-                    .setDstSet(allSets[baseIdx + BloomDownsampleSubpass])
-                    .setDstBinding(0)
-                    .setDescriptorType(
-                        vk::DescriptorType::eCombinedImageSampler)
-                    .setDescriptorCount(1)
-                    .setImageInfo(thresholdSamplerInfo),
-                nullptr);
-
-            auto downSamplerInfo =
-                vk::DescriptorImageInfo()
-                    .setImageLayout(vk::ImageLayout::eShaderReadOnlyOptimal)
-                    .setImageView(bloomDownImages[frame]->GetImageView())
-                    .setSampler(defaultSampler);
-
-            mDevice->Get().updateDescriptorSets(
-                vk::WriteDescriptorSet()
-                    .setDstSet(allSets[baseIdx + BloomUpsampleSubpass])
-                    .setDstBinding(0)
-                    .setDescriptorType(
-                        vk::DescriptorType::eCombinedImageSampler)
-                    .setDescriptorCount(1)
-                    .setImageInfo(downSamplerInfo),
-                nullptr);
+            frame.scene = *nextSet++;
+            frame.levels.reserve(sizes.size());
+            for (const auto size : sizes)
+            {
+                auto& level  = frame.levels.emplace_back();
+                level.extent = ToVkExtent(size);
+                level.image =
+                    mServiceProvider->GetService<ImageBuilder>()
+                        ->SetUsage(ImageUsage::Color)
+                        .SetFormat(vk::Format::eR16G16B16A16Sfloat)
+                        .SetWidth(size.width)
+                        .SetHeight(size.height)
+                        .SetSamples(vk::SampleCountFlagBits::e1)
+                        .Build();
+                level.sampled   = *nextSet++;
+                const auto view = level.image->GetImageView();
+                pass->BindImage(level.sampled, view);
+                level.framebuffer = mDevice->Get().createFramebuffer(
+                    vk::FramebufferCreateInfo()
+                        .setRenderPass(pass->mWritePass)
+                        .setAttachments(view)
+                        .setWidth(size.width)
+                        .setHeight(size.height)
+                        .setLayers(1));
+            }
         }
 
         auto pushRange = vk::PushConstantRange()
                              .setStageFlags(vk::ShaderStageFlagBits::eFragment)
                              .setOffset(0)
-                             .setSize(sizeof(float) * 2);
+                             .setSize(sizeof(BloomPass::Push));
 
         auto pipelineLayoutInfo =
             vk::PipelineLayoutCreateInfo()
-                .setSetLayouts(descriptorSetLayout)
+                .setSetLayouts(pass->mDescriptorSetLayout)
                 .setPushConstantRanges(pushRange);
-        auto pipelineLayout =
+        pass->mPipelineLayout =
             mDevice->Get().createPipelineLayout(pipelineLayoutInfo);
 
         auto inputAssembly =
@@ -225,7 +178,7 @@ namespace FREYA_NAMESPACE
                 .setSampleShadingEnable(false)
                 .setRasterizationSamples(vk::SampleCountFlagBits::e1);
 
-        auto noBlendAttachment =
+        auto attachment =
             vk::PipelineColorBlendAttachmentState()
                 .setColorWriteMask(vk::ColorComponentFlagBits::eR |
                                    vk::ColorComponentFlagBits::eG |
@@ -244,14 +197,14 @@ namespace FREYA_NAMESPACE
                                     .setVertexBindingDescriptions({})
                                     .setVertexAttributeDescriptions({});
 
-        auto makePipeline = [&](const auto& stages, uint32_t subpass) {
+        auto makePipeline = [&](const auto& stages, vk::RenderPass renderPass) {
             auto blendState =
                 vk::PipelineColorBlendStateCreateInfo()
                     .setLogicOpEnable(false)
                     .setLogicOp(vk::LogicOp::eCopy)
                     .setBlendConstants({ 0.0f, 0.0f, 0.0f, 0.0f })
                     .setAttachmentCount(1)
-                    .setPAttachments(&noBlendAttachment);
+                    .setPAttachments(&attachment);
 
             return mDevice->Get()
                 .createGraphicsPipeline(
@@ -266,174 +219,77 @@ namespace FREYA_NAMESPACE
                         .setPMultisampleState(&multisampling)
                         .setPColorBlendState(&blendState)
                         .setPDynamicState(&dynamicState)
-                        .setLayout(pipelineLayout)
+                        .setLayout(pass->mPipelineLayout)
                         .setRenderPass(renderPass)
-                        .setSubpass(subpass)
+                        .setSubpass(0)
                         .setBasePipelineHandle(nullptr))
                 .value;
         };
 
-        auto thresholdPipeline =
-            makePipeline(threshStages, BloomThresholdSubpass);
-        auto downsamplePipeline =
-            makePipeline(downStages, BloomDownsampleSubpass);
-        auto upsamplePipeline = makePipeline(upStages, BloomUpsampleSubpass);
+        pass->mThreshold  = makePipeline(threshStages, pass->mWritePass);
+        pass->mDownsample = makePipeline(downStages, pass->mWritePass);
+
+        // Weighted additive reconstruction. The coefficients sum to one
+        // so adding more levels does not amplify constant radiance.
+        attachment.setBlendEnable(true)
+            .setSrcColorBlendFactor(vk::BlendFactor::eSrcAlpha)
+            .setDstColorBlendFactor(vk::BlendFactor::eOneMinusSrcAlpha)
+            .setColorBlendOp(vk::BlendOp::eAdd)
+            .setSrcAlphaBlendFactor(vk::BlendFactor::eZero)
+            .setDstAlphaBlendFactor(vk::BlendFactor::eOne)
+            .setAlphaBlendOp(vk::BlendOp::eAdd);
+        pass->mUpsample = makePipeline(upStages, pass->mBlendPass);
 
         mDevice->Get().destroyShaderModule(vertShader->Get());
         mDevice->Get().destroyShaderModule(threshFrag->Get());
         mDevice->Get().destroyShaderModule(downFrag->Get());
         mDevice->Get().destroyShaderModule(upFrag->Get());
 
-        auto framebuffers = std::vector<vk::Framebuffer>(frameCount);
-
-        for (std::uint32_t i = 0; i < frameCount; i++)
-        {
-            auto fbAttachments = std::vector<vk::ImageView> {
-                bloomThresholdImages[i]->GetImageView(),
-                bloomDownImages[i]->GetImageView(),
-                bloomUpImages[i]->GetImageView(),
-            };
-            auto fbInfo =
-                vk::FramebufferCreateInfo()
-                    .setRenderPass(renderPass)
-                    .setAttachments(fbAttachments)
-                    .setWidth(halfExtent.width)
-                    .setHeight(halfExtent.height)
-                    .setLayers(1);
-
-            framebuffers[i] = mDevice->Get().createFramebuffer(fbInfo);
-        }
-
-        auto finalSets = std::vector<vk::DescriptorSet>(allSets);
-
-        return skr::MakeArc<BloomPass>(
-            mDevice, mWindowOptions, mSurface, halfExtent, renderPass,
-            pipelineLayout, thresholdPipeline, downsamplePipeline,
-            upsamplePipeline, std::move(bloomThresholdImages),
-            std::move(bloomDownImages), std::move(bloomUpImages), framebuffers,
-            descriptorPool,
-            std::vector<vk::DescriptorSetLayout>(
-                layouts.size(), descriptorSetLayout),
-            finalSets, defaultSampler);
+        return pass;
     }
 
-    vk::RenderPass BloomPassBuilder::createRenderPass() const
+    vk::RenderPass BloomPassBuilder::createRenderPass(bool load) const
     {
-        auto attachments = std::vector<vk::AttachmentDescription> {
+        // Compatible passes share framebuffers. Only the upward sweep needs
+        // the previous contents of its target.
+        constexpr auto readable = vk::ImageLayout::eShaderReadOnlyOptimal;
+        const auto     attachment =
             vk::AttachmentDescription()
                 .setFormat(vk::Format::eR16G16B16A16Sfloat)
                 .setSamples(vk::SampleCountFlagBits::e1)
-                .setLoadOp(vk::AttachmentLoadOp::eClear)
-                .setStoreOp(vk::AttachmentStoreOp::eDontCare)
-                .setStencilLoadOp(vk::AttachmentLoadOp::eDontCare)
-                .setStencilStoreOp(vk::AttachmentStoreOp::eDontCare)
-                .setInitialLayout(vk::ImageLayout::eUndefined)
-                .setFinalLayout(vk::ImageLayout::eShaderReadOnlyOptimal),
-            vk::AttachmentDescription()
-                .setFormat(vk::Format::eR16G16B16A16Sfloat)
-                .setSamples(vk::SampleCountFlagBits::e1)
-                .setLoadOp(vk::AttachmentLoadOp::eDontCare)
-                .setStoreOp(vk::AttachmentStoreOp::eDontCare)
-                .setStencilLoadOp(vk::AttachmentLoadOp::eDontCare)
-                .setStencilStoreOp(vk::AttachmentStoreOp::eDontCare)
-                .setInitialLayout(vk::ImageLayout::eUndefined)
-                .setFinalLayout(vk::ImageLayout::eShaderReadOnlyOptimal),
-            vk::AttachmentDescription()
-                .setFormat(vk::Format::eR16G16B16A16Sfloat)
-                .setSamples(vk::SampleCountFlagBits::e1)
-                .setLoadOp(vk::AttachmentLoadOp::eClear)
+                .setLoadOp(load ? vk::AttachmentLoadOp::eLoad
+                                : vk::AttachmentLoadOp::eDontCare)
                 .setStoreOp(vk::AttachmentStoreOp::eStore)
                 .setStencilLoadOp(vk::AttachmentLoadOp::eDontCare)
                 .setStencilStoreOp(vk::AttachmentStoreOp::eDontCare)
-                .setInitialLayout(vk::ImageLayout::eUndefined)
-                .setFinalLayout(vk::ImageLayout::eShaderReadOnlyOptimal),
-        };
-
-        auto threshColorRef =
-            vk::AttachmentReference()
-                .setAttachment(BloomThresholdAttachment)
-                .setLayout(vk::ImageLayout::eColorAttachmentOptimal);
-
-        auto thresholdInputRef =
-            vk::AttachmentReference()
-                .setAttachment(BloomThresholdAttachment)
-                .setLayout(vk::ImageLayout::eShaderReadOnlyOptimal);
-
-        auto downColorRef =
-            vk::AttachmentReference()
-                .setAttachment(BloomDownAttachment)
-                .setLayout(vk::ImageLayout::eColorAttachmentOptimal);
-
-        auto downInputRef =
-            vk::AttachmentReference()
-                .setAttachment(BloomDownAttachment)
-                .setLayout(vk::ImageLayout::eShaderReadOnlyOptimal);
-
-        auto upColorRef =
-            vk::AttachmentReference()
-                .setAttachment(BloomUpAttachment)
-                .setLayout(vk::ImageLayout::eColorAttachmentOptimal);
-
-        auto subpasses = std::vector<vk::SubpassDescription> {
+                .setInitialLayout(load ? readable : vk::ImageLayout::eUndefined)
+                .setFinalLayout(readable);
+        const vk::AttachmentReference color(
+            0, vk::ImageLayout::eColorAttachmentOptimal);
+        const auto subpass =
             vk::SubpassDescription()
                 .setPipelineBindPoint(vk::PipelineBindPoint::eGraphics)
-                .setColorAttachments(threshColorRef),
-            vk::SubpassDescription()
-                .setPipelineBindPoint(vk::PipelineBindPoint::eGraphics)
-                .setInputAttachments(thresholdInputRef)
-                .setColorAttachments(downColorRef),
-            vk::SubpassDescription()
-                .setPipelineBindPoint(vk::PipelineBindPoint::eGraphics)
-                .setInputAttachments(downInputRef)
-                .setColorAttachments(upColorRef),
-        };
+                .setColorAttachments(color);
 
-        auto dependencies = std::vector<vk::SubpassDependency> {
-            vk::SubpassDependency()
-                .setSrcSubpass(vk::SubpassExternal)
-                .setDstSubpass(BloomThresholdSubpass)
-                .setSrcStageMask(
-                    vk::PipelineStageFlagBits::eColorAttachmentOutput)
-                .setDstStageMask(
-                    vk::PipelineStageFlagBits::eColorAttachmentOutput)
-                .setSrcAccessMask(vk::AccessFlagBits::eNone)
-                .setDstAccessMask(vk::AccessFlagBits::eColorAttachmentWrite),
-            vk::SubpassDependency()
-                .setSrcSubpass(BloomThresholdSubpass)
-                .setDstSubpass(BloomDownsampleSubpass)
-                .setSrcStageMask(
-                    vk::PipelineStageFlagBits::eColorAttachmentOutput)
-                .setDstStageMask(vk::PipelineStageFlagBits::eFragmentShader)
-                .setSrcAccessMask(vk::AccessFlagBits::eColorAttachmentWrite)
-                .setDstAccessMask(vk::AccessFlagBits::eInputAttachmentRead)
-                .setDependencyFlags(vk::DependencyFlagBits::eByRegion),
-            vk::SubpassDependency()
-                .setSrcSubpass(BloomDownsampleSubpass)
-                .setDstSubpass(BloomUpsampleSubpass)
-                .setSrcStageMask(
-                    vk::PipelineStageFlagBits::eColorAttachmentOutput)
-                .setDstStageMask(vk::PipelineStageFlagBits::eFragmentShader)
-                .setSrcAccessMask(vk::AccessFlagBits::eColorAttachmentWrite)
-                .setDstAccessMask(vk::AccessFlagBits::eInputAttachmentRead)
-                .setDependencyFlags(vk::DependencyFlagBits::eByRegion),
-            // Composite samples the up image directly (no full-res blit),
-            // so make its writes visible to later fragment-shader reads.
-            vk::SubpassDependency()
-                .setSrcSubpass(BloomUpsampleSubpass)
-                .setDstSubpass(vk::SubpassExternal)
-                .setSrcStageMask(
-                    vk::PipelineStageFlagBits::eColorAttachmentOutput)
-                .setDstStageMask(vk::PipelineStageFlagBits::eFragmentShader)
-                .setSrcAccessMask(vk::AccessFlagBits::eColorAttachmentWrite)
-                .setDstAccessMask(vk::AccessFlagBits::eShaderRead),
+        // Texture filters cross pixel boundaries. Synchronize the entire
+        // image, including reads before reusing a finer level for blending.
+        constexpr auto output =
+            vk::PipelineStageFlagBits::eColorAttachmentOutput;
+        constexpr auto   fragment = vk::PipelineStageFlagBits::eFragmentShader;
+        constexpr auto   write    = vk::AccessFlagBits::eColorAttachmentWrite;
+        constexpr auto   sample   = vk::AccessFlagBits::eShaderRead;
+        const std::array dependencies {
+            vk::SubpassDependency(
+                vk::SubpassExternal, 0, fragment | output, output,
+                sample | write,
+                vk::AccessFlagBits::eColorAttachmentRead | write),
+            vk::SubpassDependency(0, vk::SubpassExternal, output, fragment,
+                                  write, sample)
         };
-
-        auto renderPassInfo =
+        return mDevice->Get().createRenderPass(
             vk::RenderPassCreateInfo()
-                .setAttachments(attachments)
-                .setSubpasses(subpasses)
-                .setDependencies(dependencies);
-
-        return mDevice->Get().createRenderPass(renderPassInfo);
+                .setAttachments(attachment)
+                .setSubpasses(subpass)
+                .setDependencies(dependencies));
     }
 } // namespace FREYA_NAMESPACE

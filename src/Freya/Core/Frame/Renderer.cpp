@@ -79,8 +79,9 @@ namespace FREYA_NAMESPACE
 
         if (!HasFlag(freyaOptions->renderFlags, RenderFlags::Ssao))
             mSsaoQuality = SsaoQuality::Off;
-        if (!HasFlag(freyaOptions->renderFlags, RenderFlags::Bloom))
-            mBloomQuality = BloomQuality::Off;
+        mBloomQuality = HasFlag(freyaOptions->renderFlags, RenderFlags::Bloom)
+                            ? freyaOptions->bloomQuality
+                            : BloomQuality::Off;
 
         if (mLightService)
             mLightService->SetRenderFlags(
@@ -97,7 +98,7 @@ namespace FREYA_NAMESPACE
             });
         mUiContext.BindEvents(*mEventManager);
 
-        // Composite samples the half-res bloom output directly with this
+        // Composite samples the first bloom level directly with this
         // bilinear sampler (same filter the old full-res blit used); when
         // bloom is off it samples a 1x1 black texture instead of a cleared
         // full-res target.
@@ -557,6 +558,7 @@ namespace FREYA_NAMESPACE
         const std::uint32_t frameIndex) const
     {
         if (mBloomPass &&
+            !IsDeferredDebugActive(mWindowOptions->deferredDebugView) &&
             HasFlag(mWindowOptions->renderFlags, RenderFlags::Bloom))
         {
             if (auto up = mBloomPass->GetBloomUpImage(frameIndex))
@@ -732,19 +734,9 @@ namespace FREYA_NAMESPACE
         if (mBloomQuality == quality)
             return;
 
-        const bool wasEnabled =
-            HasFlag(mWindowOptions->renderFlags, RenderFlags::Bloom);
-        const auto previousDivisor = mWindowOptions->bloomResolutionDivisor;
+        // Medium and High share a divisor but have different level counts.
         ApplyBloomQuality(*mWindowOptions, quality);
         mBloomQuality = quality;
-
-        const bool isEnabled =
-            HasFlag(mWindowOptions->renderFlags, RenderFlags::Bloom);
-        const bool enabledChanged = wasEnabled != isEnabled;
-        const bool divisorChanged =
-            previousDivisor != mWindowOptions->bloomResolutionDivisor;
-        if (!enabledChanged && !divisorChanged)
-            return;
 
         mDevice->WaitIdle();
         rebuildSceneResources();

@@ -3,121 +3,80 @@
 #include "Freya/Core/Vulkan/CommandPool.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/Image.hpp"
-#include "Freya/Core/Vulkan/Surface.hpp"
-#include "Freya/Core/Vulkan/SwapChain.hpp"
 #include "Freya/WindowOptions.hpp"
 
-#include <vulkan/vulkan.hpp>
+#include <vector>
 
 namespace FREYA_NAMESPACE
 {
-    enum : std::uint32_t
-    {
-        BloomThresholdSubpass,
-        BloomDownsampleSubpass,
-        BloomUpsampleSubpass
-    };
-
-    enum : std::uint32_t
-    {
-        BloomThresholdAttachment,
-        BloomDownAttachment,
-        BloomUpAttachment
-    };
-
     class BloomPass
     {
       public:
-        BloomPass(
-            const skr::Arc<Device>&       device,
-            const skr::Arc<WindowOptions>& freyaOptions,
-            const skr::Arc<Surface>&      surface,
-            vk::Extent2D                  halfExtent,
-            vk::RenderPass                renderPass,
-            vk::PipelineLayout            pipelineLayout,
-            vk::Pipeline                  thresholdPipeline,
-            vk::Pipeline                  downsamplePipeline,
-            vk::Pipeline                  upsamplePipeline,
-            std::vector<skr::Arc<Image>>
-                bloomThresholdImages,
-            std::vector<skr::Arc<Image>>
-                bloomDownImages,
-            std::vector<skr::Arc<Image>>
-                                                        bloomUpImages,
-            const std::vector<vk::Framebuffer>&         framebuffers,
-            vk::DescriptorPool                          descriptorPool,
-            const std::vector<vk::DescriptorSetLayout>& descriptorSetLayouts,
-            const std::vector<vk::DescriptorSet>&       descriptorSets,
-            vk::Sampler                                 sampler);
-
+        BloomPass(const skr::Arc<Device>&        device,
+                  const skr::Arc<WindowOptions>& options) :
+            mDevice(device), mWindowOptions(options),
+            mQuality(options->bloomQuality),
+            mDivisor(options->bloomResolutionDivisor)
+        {
+        }
         ~BloomPass();
-
-        vk::RenderPass& GetRenderPass() { return mRenderPass; }
-
-        vk::Pipeline& GetPipeline(std::uint32_t subpass);
 
         [[nodiscard]] skr::Arc<Image> GetBloomUpImage(
             std::uint32_t frameIndex) const;
 
-        std::size_t GetFramebufferCount() const { return mFramebuffers.size(); }
-        vk::Framebuffer& GetFramebuffer(std::size_t index)
+        [[nodiscard]] bool MatchesOptions() const
         {
-            return mFramebuffers[index];
+            return mQuality == mWindowOptions->bloomQuality &&
+                   mDivisor == mWindowOptions->bloomResolutionDivisor;
         }
 
-        void Begin(const skr::Arc<CommandPool>& commandPool,
-                   std::uint32_t                frameIndex) const;
-
-        void NextSubpass(const skr::Arc<CommandPool>& commandPool) const;
-
-        void BindPipeline(std::uint32_t                subpass,
-                          const skr::Arc<CommandPool>& commandPool,
-                          std::uint32_t                frameIndex) const;
-
-        void AdvanceSubpass(std::uint32_t                subpass,
-                            const skr::Arc<CommandPool>& commandPool,
-                            std::uint32_t                frameIndex) const;
-
-        void DrawFullscreenTriangle(
-            const skr::Arc<CommandPool>& commandPool) const;
-
-        void End(const skr::Arc<CommandPool> commandPool) const;
-
-        /**
-         * @brief Point this frame's threshold pass at a HDR source image.
-         *
-         * Call only while the corresponding in-flight fence has been waited
-         * (e.g. from Rebuild after device idle, or after WaitNextFrame).
-         */
-        void SetThresholdInput(std::uint32_t          frameIndex,
-                               const skr::Arc<Image>& sourceImage);
+        /// Record after waiting for this frame's fence. The scene descriptor
+        /// belongs to this frame and may change when the HDR source changes.
+        void Record(const skr::Arc<CommandPool>& commandPool,
+                    std::uint32_t frameIndex, const skr::Arc<Image>& scene);
 
       private:
-        skr::Arc<Device>       mDevice;
+        friend class BloomPassBuilder;
+
+        struct Level
+        {
+            vk::Extent2D      extent;
+            skr::Arc<Image>   image;
+            vk::Framebuffer   framebuffer;
+            vk::DescriptorSet sampled;
+        };
+
+        struct Frame
+        {
+            vk::DescriptorSet  scene;
+            vk::ImageView      source;
+            std::vector<Level> levels;
+        };
+
+        struct Push
+        {
+            float threshold;
+            float extractScale;
+            float scatter;
+            float filterRadius;
+        };
+
+        void BindImage(vk::DescriptorSet set, vk::ImageView view) const;
+
+        skr::Arc<Device>        mDevice;
         skr::Arc<WindowOptions> mWindowOptions;
-        skr::Arc<Surface>      mSurface;
+        BloomQuality            mQuality;
+        std::uint32_t           mDivisor;
+        std::vector<Frame>      mFrames;
 
-        vk::Extent2D mHalfExtent; ///< Half-resolution extent for bloom
-
-        vk::RenderPass     mRenderPass;
-        vk::PipelineLayout mPipelineLayout;
-
-        std::array<vk::Pipeline, 3> mPipelines;
-
-        std::vector<skr::Arc<Image>> mBloomThresholdImages;
-        std::vector<skr::Arc<Image>> mBloomDownImages;
-        std::vector<skr::Arc<Image>> mBloomUpImages;
-
-        std::vector<vk::Framebuffer> mFramebuffers;
-
-        vk::DescriptorPool                   mDescriptorPool;
-        std::vector<vk::DescriptorSetLayout> mDescriptorSetLayouts;
-        std::vector<vk::DescriptorSet>       mDescriptorSets;
-        vk::Sampler                          mSampler {};
-
-        mutable bool mLabelActive = false;
-
-        static const char* GetSubpassLabel(std::uint32_t subpass);
-        static DebugRegion GetSubpassRegion(std::uint32_t subpass);
+        vk::RenderPass          mWritePass;
+        vk::RenderPass          mBlendPass;
+        vk::PipelineLayout      mPipelineLayout;
+        vk::Pipeline            mThreshold;
+        vk::Pipeline            mDownsample;
+        vk::Pipeline            mUpsample;
+        vk::DescriptorPool      mDescriptorPool;
+        vk::DescriptorSetLayout mDescriptorSetLayout;
+        vk::Sampler             mSampler;
     };
 } // namespace FREYA_NAMESPACE

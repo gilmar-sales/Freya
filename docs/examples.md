@@ -11,6 +11,10 @@ Deferred PBR reference: lamps, animated lights, shadow-caster modes
 (0–4), light gizmos (F3), and a secondary window (F10). Quality /
 deferred views live in the debug overlay (F1).
 
+The lamps use High bloom with scatter 0.90 and strength 0.55. Hide the
+light gizmos with **F3**, then use **F1 → Quality → Bloom** to compare
+with Off. Adjust scatter and strength under **Effects**.
+
 Auto exposure starts off. Set `FREYA_AUTO_EXPOSURE=1` to start with it on
 (`FreyaExamples::ConfigureAutoExposure`, shared in
 `Examples/Common/include/FreyaExamples/AutoExposure.hpp`). At runtime, the
@@ -220,7 +224,7 @@ windows, both hidden together with F1:
   frames).
 - **Rendering** — draw distance, ambient intensity, and (when a `LightService`
   is passed) exposure and IBL intensity.
-- **Post-processing** — bloom threshold / extract scale / strength, and motion
+- **Post-processing** — bloom threshold / extract scale / scatter / strength, and motion
   blur (toggle, shutter, max pixels). Toggling motion blur schedules a swapchain
   rebuild, since its pass is built in the stage's `Rebuild`.
 - **Animation** — Animation LOD toggle (`AnimFlags::Lod`). Only apps that

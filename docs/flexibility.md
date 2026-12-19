@@ -133,7 +133,7 @@ strength knobs.
 |-----|----------|
 | `SetShadowQuality` | `Off` skips shadows; the other levels are recorded and render alike |
 | `SetSsaoQuality` | resolution divisor (2 on Low/Medium/High, 1 on Ultra), radius, bias, power, intensity |
-| `SetBloomQuality` | resolution divisor, threshold, extract scale, composite strength |
+| `SetBloomQuality` | resolution divisor and number of bloom levels |
 
 Runtime (after build):
 
@@ -143,14 +143,30 @@ mRenderer->SetBloomQuality(fra::BloomQuality::High);
 mRenderer->SetShadowQuality(fra::ShadowQuality::Off);
 ```
 
-Resolution changes rebuild the related pass; bloom strength updates without
-a full rebuild when the divisor is unchanged. Toggling `Off` ↔ any quality
-rebuilds SSAO/Bloom as needed; shadow `Off` only gates the pass and clears
-`castShadows` in the light UBO.
+Changing the bloom preset rebuilds the pyramid. Low starts at quarter
+resolution with four levels. Medium and High start at half resolution with
+five and six levels respectively. Ultra starts at full resolution with six
+levels and wider filter taps. Each level halves both axes down to 1 × 1.
+Off uses a black texture in the composite.
 
-Defaults match the previous always-on post stack. Disabling SSAO still runs
-lighting with a white AO fallback. Disabling bloom clears the bloom tap so
-composite stays dark for that input.
+The following controls survive preset changes and can be adjusted every
+frame through the window's `WindowOptions` without rebuilding the pass.
+
+- `SetBloomThreshold` selects bright areas in linear HDR using a soft knee.
+  Set it to zero to include the entire scene.
+- `SetBloomExtractScale` scales the filtered highlights before reduction.
+- `SetBloomScatter` controls the halo width. Each reconstruction step mixes
+  the finer level with the filtered coarser level. Zero keeps only the
+  finest level and one gives all the weight to the coarsest level.
+- `SetBloomStrength` scales the reconstructed glow added before tone mapping.
+
+The first reduction applies a normalized Karis average to limit isolated
+bright pixels. Subsequent reductions use a 13-tap filter. A 9-tap tent
+filter reconstructs the pyramid with normalized weights so uniform regions
+retain their intensity as the number of levels changes.
+
+Disabling SSAO uses a white AO fallback. Shadow `Off` gates the pass and
+clears `castShadows` in the light UBO.
 
 Motion vectors use G-buffer velocity (current VP vs
 `prevViewProjection`, plus per-instance previous model matrices). Prefer

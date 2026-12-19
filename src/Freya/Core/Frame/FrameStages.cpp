@@ -760,9 +760,25 @@ namespace FREYA_NAMESPACE
 
     namespace
     {
-        // Defined with the other composite helpers further down.
-        skr::Arc<Image> UpscaledScene(const RenderFrameContext& ctx,
-                                      std::uint32_t             frame);
+        // Exposure, bloom and composite must agree on the current HDR source.
+        skr::Arc<Image> CompositeScene(const RenderFrameContext& ctx,
+                                       std::uint32_t             frame)
+        {
+            if (ctx.upscaler && *ctx.upscaler &&
+                !IsDeferredDebugActive(ctx.options->deferredDebugView))
+            {
+                auto image = ctx.sharpen && *ctx.sharpen
+                                 ? (*ctx.sharpen)->GetOutputImage(frame)
+                                 : (*ctx.upscaler)->GetOutputImage(frame);
+                if (image)
+                    return image;
+            }
+            if (ctx.translucent && *ctx.translucent)
+                return (*ctx.translucent)->GetSceneWithTranslucency(frame);
+            if (ctx.deferred && *ctx.deferred)
+                return (*ctx.deferred)->GetSceneColorImage(frame);
+            return {};
+        }
     } // namespace
 
     void AutoExposureFrameStage::Rebuild(StageContext&         stageCtx,
@@ -793,14 +809,7 @@ namespace FREYA_NAMESPACE
         if (IsDeferredDebugActive(ctx.options->deferredDebugView))
             return;
 
-        // Same scene the composite reads: upscaled when an upscaler runs,
-        // otherwise the (output-sized) lit scene.
-        skr::Arc<Image> scene = UpscaledScene(ctx, ctx.frameIndex);
-        if (!scene && ctx.translucent && *ctx.translucent)
-            scene =
-                (*ctx.translucent)->GetSceneWithTranslucency(ctx.frameIndex);
-        else if (!scene && ctx.deferred && *ctx.deferred)
-            scene = (*ctx.deferred)->GetSceneColorImage(ctx.frameIndex);
+        auto scene = CompositeScene(ctx, ctx.frameIndex);
         if (!scene || !ctx.compositeSampler || !*ctx.compositeSampler)
             return;
 
@@ -832,163 +841,20 @@ namespace FREYA_NAMESPACE
         if (!HasFlag(ctx.options->renderFlags, RenderFlags::Bloom))
             return;
 
-        skr::Arc<Image> bloomSource;
-        if (ctx.translucent && *ctx.translucent)
-            bloomSource = (*ctx.translucent)->GetSceneWithTranslucency(0);
-        else if (ctx.deferred && *ctx.deferred)
-            bloomSource = (*ctx.deferred)->GetSceneColorImage(0);
-        if (!bloomSource)
-            return;
-
         *ctx.bloom = sp.GetService<BloomPassBuilder>()->Build(
-            ctx.swapChain, bloomSource, ctx.VkExtent());
-
-        if (ctx.translucent && *ctx.translucent)
-        {
-            for (std::uint32_t frame = 0; frame < ctx.options->frameCount;
-                 ++frame)
-            {
-                if (auto src =
-                        (*ctx.translucent)->GetSceneWithTranslucency(frame))
-                    (*ctx.bloom)->SetThresholdInput(frame, src);
-            }
-        }
+            ToVkExtent(ctx.outputExtent));
     }
-
-    namespace
-    {
-        // Debug views skip bloom, but the composite still samples this frame's
-        // bloom-up target (with strength zero). The target was never written,
-        // so it holds garbage that may be NaN: clear it to black and leave it
-        // readable.
-        void ClearBloomUpForDebug(RenderFrameContext& ctx)
-        {
-            auto target = (*ctx.bloom)->GetBloomUpImage(ctx.frameIndex);
-            if (!target)
-                return;
-
-            const auto commandBuffer = ctx.commandPool->GetCommandBuffer();
-            const auto image         = target->GetImage();
-            const auto range =
-                vk::ImageSubresourceRange()
-                    .setAspectMask(vk::ImageAspectFlagBits::eColor)
-                    .setBaseMipLevel(0)
-                    .setLevelCount(vk::RemainingMipLevels)
-                    .setBaseArrayLayer(0)
-                    .setLayerCount(1);
-
-            const auto barrier =
-                [&](vk::ImageLayout from, vk::ImageLayout to,
-                    vk::PipelineStageFlags srcStage, vk::AccessFlags srcAccess,
-                    vk::PipelineStageFlags dstStage,
-                    vk::AccessFlags        dstAccess) {
-                    commandBuffer.pipelineBarrier(
-                        srcStage, dstStage, {}, {}, {},
-                        vk::ImageMemoryBarrier()
-                            .setImage(image)
-                            .setSubresourceRange(range)
-                            .setOldLayout(from)
-                            .setNewLayout(to)
-                            .setSrcAccessMask(srcAccess)
-                            .setDstAccessMask(dstAccess));
-                };
-
-            barrier(vk::ImageLayout::eUndefined,
-                    vk::ImageLayout::eTransferDstOptimal,
-                    vk::PipelineStageFlagBits::eTopOfPipe, {},
-                    vk::PipelineStageFlagBits::eTransfer,
-                    vk::AccessFlagBits::eTransferWrite);
-            commandBuffer.clearColorImage(
-                image, vk::ImageLayout::eTransferDstOptimal,
-                vk::ClearColorValue(
-                    std::array<float, 4> { 0.f, 0.f, 0.f, 0.f }),
-                range);
-            barrier(vk::ImageLayout::eTransferDstOptimal,
-                    vk::ImageLayout::eShaderReadOnlyOptimal,
-                    vk::PipelineStageFlagBits::eTransfer,
-                    vk::AccessFlagBits::eTransferWrite,
-                    vk::PipelineStageFlagBits::eFragmentShader,
-                    vk::AccessFlagBits::eShaderRead);
-        }
-    } // namespace
 
     void BloomFrameStage::Execute(StageContext& stageCtx)
     {
         auto& ctx = AsRenderFrameContext(stageCtx);
-        // Bloom off: the composite samples a 1x1 black texture, so there is
-        // no full-res target to clear here.
-        if (!ctx.bloom || !*ctx.bloom)
+        if (!ctx.bloom || !*ctx.bloom ||
+            IsDeferredDebugActive(ctx.options->deferredDebugView))
             return;
-        if (IsDeferredDebugActive(ctx.options->deferredDebugView))
-        {
-            if (ctx.commandPool)
-                ClearBloomUpForDebug(ctx);
-            return;
-        }
 
-        if ((!ctx.translucent || !*ctx.translucent) && ctx.deferred &&
-            *ctx.deferred)
-        {
-            (*ctx.bloom)
-                ->SetThresholdInput(
-                    ctx.frameIndex,
-                    (*ctx.deferred)->GetSceneColorImage(ctx.frameIndex));
-        }
-
-        const auto commandBuffer = ctx.commandPool->GetCommandBuffer();
-        const auto bloomExtent =
-            ScaledExtent(ctx.VkExtent(), ctx.options->bloomResolutionDivisor);
-        const auto halfW = bloomExtent.width;
-        const auto halfH = bloomExtent.height;
-
-        auto bloomViewport =
-            vk::Viewport()
-                .setX(0)
-                .setY(0)
-                .setWidth(static_cast<float>(halfW))
-                .setHeight(static_cast<float>(halfH))
-                .setMinDepth(0.0f)
-                .setMaxDepth(1.0f);
-
-        auto bloomScissor = vk::Rect2D().setOffset({ 0, 0 }).setExtent(
-            vk::Extent2D { halfW, halfH });
-
-        commandBuffer.setViewport(0, 1, &bloomViewport);
-        commandBuffer.setScissor(0, 1, &bloomScissor);
-
-        (*ctx.bloom)->Begin(ctx.commandPool, ctx.frameIndex);
-        (*ctx.bloom)->DrawFullscreenTriangle(ctx.commandPool);
-        (*ctx.bloom)
-            ->AdvanceSubpass(BloomDownsampleSubpass, ctx.commandPool,
-                             ctx.frameIndex);
-        (*ctx.bloom)->DrawFullscreenTriangle(ctx.commandPool);
-        (*ctx.bloom)
-            ->AdvanceSubpass(BloomUpsampleSubpass, ctx.commandPool,
-                             ctx.frameIndex);
-        (*ctx.bloom)->DrawFullscreenTriangle(ctx.commandPool);
-        (*ctx.bloom)->End(ctx.commandPool);
-        // The composite samples the half-res up image directly with a
-        // bilinear sampler — equivalent to the former linear blit to a
-        // full-res copy, without the extra full-res write + read.
+        if (auto scene = CompositeScene(ctx, ctx.frameIndex))
+            (*ctx.bloom)->Record(ctx.commandPool, ctx.frameIndex, scene);
     }
-
-    namespace
-    {
-        /// Output-sized scene from the upscaler, when it ran for this frame.
-        /// Null when no upscaler is active or the debug view bypasses it; the
-        /// caller then composites the render-resolution scene.
-        skr::Arc<Image> UpscaledScene(const RenderFrameContext& ctx,
-                                      const std::uint32_t       frame)
-        {
-            if (!ctx.upscaler || !*ctx.upscaler)
-                return {};
-            if (IsDeferredDebugActive(ctx.options->deferredDebugView))
-                return {};
-            if (ctx.sharpen && *ctx.sharpen)
-                return (*ctx.sharpen)->GetOutputImage(frame);
-            return (*ctx.upscaler)->GetOutputImage(frame);
-        }
-    } // namespace
 
     void CompositeFrameStage::Rebuild(StageContext&         stageCtx,
                                       skr::ServiceProvider& sp)
@@ -1022,11 +888,7 @@ namespace FREYA_NAMESPACE
             if (!bloom && ctx.bloomFallbackImage)
                 bloom = *ctx.bloomFallbackImage;
 
-            skr::Arc<Image> scene = UpscaledScene(ctx, frame);
-            if (!scene && ctx.translucent && *ctx.translucent)
-                scene = (*ctx.translucent)->GetSceneWithTranslucency(frame);
-            else if (!scene && ctx.deferred && *ctx.deferred)
-                scene = (*ctx.deferred)->GetSceneColorImage(frame);
+            auto scene = CompositeScene(ctx, frame);
             if (!scene || !bloom)
                 continue;
             (*ctx.composite)
@@ -1044,12 +906,7 @@ namespace FREYA_NAMESPACE
         // The composite writes the final image, which is output-sized.
         SetFullViewport(ctx.commandPool, ToVkExtent(ctx.outputExtent));
 
-        skr::Arc<Image> scene = UpscaledScene(ctx, ctx.frameIndex);
-        if (!scene && ctx.translucent && *ctx.translucent)
-            scene =
-                (*ctx.translucent)->GetSceneWithTranslucency(ctx.frameIndex);
-        else if (!scene && ctx.deferred && *ctx.deferred)
-            scene = (*ctx.deferred)->GetSceneColorImage(ctx.frameIndex);
+        auto scene = CompositeScene(ctx, ctx.frameIndex);
         if (!scene)
             return;
 

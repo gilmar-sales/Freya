@@ -50,8 +50,7 @@ namespace FREYA_NAMESPACE
         if (HasFlag(mWindowOptions->renderFlags, RenderFlags::Bloom))
         {
             bloomPass = mServiceProvider->GetService<BloomPassBuilder>()->Build(
-                mSwapChain,
-                deferredPass->GetSceneColorImage(0));
+                mSwapChain->GetExtent());
         }
 
         skr::Arc<SsaoPass> ssaoPass;
