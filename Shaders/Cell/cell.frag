@@ -84,18 +84,6 @@ void main() {
     }
     float lightSmooth = lightSum / max(weightSum, 1e-4);
 
-    float bands = max(push.bands, 1.0);
-    // Space bands over two exposure stops and repeat across the HDR range.
-    // Apply only the rounding correction to preserve local shadow contrast
-    // even when the filter straddles a silhouette.
-    float stops = log2(max(lightSmooth, 1e-4));
-    float stepEV = 2.0 / bands;
-    float snapped = floor(stops / stepEV + 0.5) * stepEV;
-    float gain = exp2(snapped - stops);
-    float lift = clamp(push.shadowLift, 0.0, 1.0);
-    gain *= 1.0 + lift * (1.0 - smoothstep(0.0, 1.0, lightSmooth));
-    vec3 cel = scene * gain;
-
     float widthPx =
         max(push.edgeWidth, 1.0) * max(float(size.y) / 1080.0, 1.0);
     vec2 step = texel * widthPx;
@@ -118,6 +106,24 @@ void main() {
     const float kNormalDeadzone = 0.08;
     float edgeNormal =
         max(nDiff - kNormalDeadzone, 0.0) * push.edgeNormalScale;
+
+    float bands = max(push.bands, 1.0);
+    // Space bands over two exposure stops and repeat across the HDR range.
+    // Apply only the rounding correction to preserve local shadow contrast
+    // even when the filter straddles a silhouette.
+    float stops = log2(max(lightSmooth, 1e-4));
+    float stepEV = 2.0 / bands;
+    // A hard threshold turns smooth, view-dependent lighting on a plane
+    // into a false shadow boundary. Widen the transition on flat surfaces
+    // and keep distinct bands where the normal changes across the kernel.
+    float band = stops / stepEV;
+    float halfWidth = mix(0.5, 0.02, smoothstep(0.0, 0.001, nDiff));
+    float blend = smoothstep(0.5 - halfWidth, 0.5 + halfWidth, fract(band));
+    float snapped = (floor(band) + blend) * stepEV;
+    float gain = exp2(snapped - stops);
+    float lift = clamp(push.shadowLift, 0.0, 1.0);
+    gain *= 1.0 + lift * (1.0 - smoothstep(0.0, 1.0, lightSmooth));
+    vec3 cel = scene * gain;
 
     // Prefer depth silhouettes; only keep strong normal creases.
     float edge =
