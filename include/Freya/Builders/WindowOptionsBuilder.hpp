@@ -145,11 +145,11 @@ namespace FREYA_NAMESPACE
         WindowOptionsBuilder& SetShadowMinVisibility(float minVisibility);
 
         /**
-         * @brief Enables or disables shadows and records the quality level
-         * reported by Renderer::GetShadowQuality. Off clears
-         * RenderFlags::Shadows.
+         * @brief Apply a shadow preset or disable shadow rendering.
          */
         WindowOptionsBuilder& SetShadowQuality(ShadowQuality quality);
+        /// Override the preset without toggling shadows.
+        WindowOptionsBuilder& SetVsmSettings(VsmSettings settings);
 
         WindowOptionsBuilder& SetSsaoQuality(SsaoQuality quality);
 

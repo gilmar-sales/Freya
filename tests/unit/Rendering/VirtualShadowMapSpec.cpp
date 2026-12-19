@@ -17,6 +17,7 @@ TEST(VirtualShadowMap, GpuLayoutsMatchGlsl)
     static_assert(offsetof(fra::VsmUniformBuffer, bias) == 192);
     static_assert(offsetof(fra::VsmUniformBuffer, control) == 208);
     static_assert(offsetof(fra::VsmUniformBuffer, lod) == 224);
+    static_assert(offsetof(fra::VsmUniformBuffer, limits) == 240);
     static_assert(sizeof(fra::VsmUniformBuffer) == 256);
 
     static_assert(offsetof(fra::VsmLevelGpu, viewProj) == 0);
@@ -56,4 +57,26 @@ TEST(VirtualShadowMap, PageLayoutConstants)
     EXPECT_GT(fra::kVsmFirstLevelWidth *
                   static_cast<float>(1u << (fra::kVsmLevelCount - 1)),
               10000.0f);
+}
+
+TEST(VirtualShadowMap, DispatchRangeIncludesAllMipsWithinBudget)
+{
+    EXPECT_EQ(fra::VsmEntryCount(0), fra::kVsmDirectionalEntries);
+    EXPECT_EQ(fra::VsmEntryCount(6), 57342u);
+    EXPECT_EQ(fra::VsmEntryCount(24), 81912u);
+    EXPECT_EQ(fra::VsmEntryCount(64), fra::kVsmTotalEntries);
+}
+
+TEST(VirtualShadowMap, PointLightsRequireSixContiguousSlots)
+{
+    fra::VsmViewSlots slots;
+    EXPECT_EQ(slots.Find(6, 5), fra::kVsmNoView);
+    EXPECT_EQ(slots.Find(6, 6), 0u);
+    slots.Reserve(3, 1);
+    EXPECT_EQ(slots.Find(6, 9), fra::kVsmNoView);
+    EXPECT_EQ(slots.Find(6, 10), 4u);
+    EXPECT_EQ(slots.Find(1, 9), 0u);
+    slots.Reserve(30, 6);
+    slots.Reserve(63, 1);
+    EXPECT_EQ(slots.occupied, (1ull << 63) | (63ull << 30) | 8ull);
 }

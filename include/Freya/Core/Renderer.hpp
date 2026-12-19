@@ -69,6 +69,11 @@ namespace FREYA_NAMESPACE
         void                        SetShadowQuality(ShadowQuality quality);
         [[nodiscard]] ShadowQuality GetShadowQuality() const;
 
+        /// Adjust the active preset without toggling shadows.
+        void                      SetVsmSettings(VsmSettings settings);
+        [[nodiscard]] VsmSettings GetVsmSettings() const;
+        [[nodiscard]] VsmStats    GetVsmStats() const;
+
         void                      SetSsaoQuality(SsaoQuality quality);
         [[nodiscard]] SsaoQuality GetSsaoQuality() const;
 

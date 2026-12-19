@@ -1,5 +1,5 @@
-#include "Freya/EngineOptions.hpp"
 #include "Freya/Core/Passes/VirtualShadowMap.hpp"
+#include "Freya/EngineOptions.hpp"
 
 #include "Freya/Asset/InstanceTransform.hpp"
 #include "Freya/Asset/Vertex.hpp"
@@ -13,6 +13,7 @@
 #include "Freya/Internal/VertexInput.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstring>
 
@@ -99,9 +100,6 @@ namespace FREYA_NAMESPACE
             return offset;
         }
 
-        /// Local-light texel size relative to the sun's (per pixel).
-        constexpr float kVsmLocalTexelScale = 2.0f;
-
         constexpr vk::DeviceSize kLevelsStride =
             sizeof(VsmLevelGpu) * kVsmMaxLevels;
         constexpr vk::DeviceSize kLightViewsStride =
@@ -112,15 +110,13 @@ namespace FREYA_NAMESPACE
 
     VirtualShadowMap::VirtualShadowMap(
         const skr::Arc<Device>&                      device,
-        const skr::Arc<WindowOptions>&                options,
+        const skr::Arc<WindowOptions>&               options,
         const skr::Arc<skr::ServiceProvider>&        serviceProvider,
         const skr::Arc<BoneMatrixResources>&         boneResources,
         const skr::Arc<MaterialDescriptorResources>& materials,
         const std::uint32_t                          physicalPages) :
         mDevice(device), mOptions(options), mBones(boneResources),
         mMaterials(materials), mFrameCount(std::max(1u, options->frameCount)),
-        mPoolPages(std::clamp(physicalPages, 64u, 4096u) / kVsmPoolPagesPerRow *
-                   kVsmPoolPagesPerRow),
         mMaxDraws(131072)
     {
         mLightViews.assign(kMaxLights, kVsmNoView);
@@ -138,7 +134,11 @@ namespace FREYA_NAMESPACE
             mLightViewTable->Copy(mLightViews.data(), kLightViewsStride,
                                   frame * kLightViewsStride);
         }
-        createPool();
+        mSettings = GetVsmSettings(*mOptions);
+        createPool(physicalPages);
+        mSettings.physicalPages = mPoolPages;
+        mFramePools.assign(mFrameCount, mPool);
+        mPendingStats.resize(mFrameCount);
         initPoolLayout(*serviceProvider);
         createDescriptors();
         createPipelines(*serviceProvider);
@@ -159,9 +159,14 @@ namespace FREYA_NAMESPACE
         dev.destroyDescriptorPool(mDescriptorPool);
         dev.destroyDescriptorSetLayout(mSetLayout);
         dev.destroySampler(mSampler);
-        dev.destroyImageView(mPoolView);
-        if (auto& allocator = mDevice->GetAllocator(); allocator && mPool)
-            allocator->DestroyImage(static_cast<VkImage>(mPool), mPoolMemory);
+    }
+
+    VirtualShadowMap::Pool::~Pool()
+    {
+        device->Get().destroyImageView(view);
+        if (image)
+            device->GetAllocator()->DestroyImage(
+                static_cast<VkImage>(image), memory);
     }
 
     void VirtualShadowMap::createBuffers()
@@ -195,10 +200,10 @@ namespace FREYA_NAMESPACE
         mPageAbs      = storage(entryBytes, BufferUsage::Storage);
         mPageLastUsed = storage(entryBytes, BufferUsage::Storage);
         mRequests     = storage(entryBytes, BufferUsage::Storage);
-        mFreeList =
-            storage(mPoolPages * sizeof(std::uint32_t), BufferUsage::Storage);
-        mDirtyList =
-            storage(mPoolPages * sizeof(std::uint32_t), BufferUsage::Storage);
+        // Keep both lists at their maximum (32 KiB together) across resizes.
+        constexpr auto listBytes = 4096u * sizeof(std::uint32_t);
+        mFreeList                = storage(listBytes, BufferUsage::Storage);
+        mDirtyList               = storage(listBytes, BufferUsage::Storage);
         mState         = storage(sizeof(VsmState), BufferUsage::Indirect);
         mDraws         = storage(vk::DeviceSize { mMaxDraws } *
                                      sizeof(vk::DrawIndexedIndirectCommand),
@@ -212,10 +217,39 @@ namespace FREYA_NAMESPACE
                     BufferUsage::Storage);
     }
 
-    void VirtualShadowMap::createPool()
+    void VirtualShadowMap::createPool(std::uint32_t pages)
     {
-        const auto width  = kVsmPoolPagesPerRow * kVsmPageSize;
-        const auto height = (mPoolPages / kVsmPoolPagesPerRow) * kVsmPageSize;
+        if (pages)
+            pages = std::clamp(pages, 64u, 4096u) / kVsmPoolPagesPerRow *
+                    kVsmPoolPagesPerRow;
+        // Keep all in-flight images intact. On allocation pressure retry
+        // with half as many rows, down to the disabled 1x1 image.
+        for (;;)
+        {
+            try
+            {
+                allocatePool(pages);
+                return;
+            }
+            catch (const vk::SystemError& error)
+            {
+                if (pages == 0 ||
+                    error.code() != vk::make_error_code(
+                                        vk::Result::eErrorOutOfDeviceMemory))
+                    throw;
+                pages =
+                    (pages / (2 * kVsmPoolPagesPerRow)) * kVsmPoolPagesPerRow;
+            }
+        }
+    }
+
+    void VirtualShadowMap::allocatePool(std::uint32_t pages)
+    {
+        auto pool        = skr::MakeArc<Pool>();
+        pool->device     = mDevice;
+        const auto width = pages ? kVsmPoolPagesPerRow * kVsmPageSize : 1u;
+        const auto height =
+            pages ? (pages / kVsmPoolPagesPerRow) * kVsmPageSize : 1u;
 
         const auto info =
             vk::ImageCreateInfo()
@@ -234,12 +268,12 @@ namespace FREYA_NAMESPACE
         auto&      allocator = mDevice->GetAllocator();
         const auto created =
             allocator->CreateImage(static_cast<VkImageCreateInfo>(info), 1.0f);
-        mPool       = vk::Image(static_cast<VkImage>(created.image));
-        mPoolMemory = created.allocation;
+        pool->image  = vk::Image(static_cast<VkImage>(created.image));
+        pool->memory = created.allocation;
 
-        mPoolView = mDevice->Get().createImageView(
+        pool->view = mDevice->Get().createImageView(
             vk::ImageViewCreateInfo()
-                .setImage(mPool)
+                .setImage(pool->image)
                 .setViewType(vk::ImageViewType::e2D)
                 .setFormat(vk::Format::eR32Uint)
                 .setSubresourceRange(
@@ -248,6 +282,10 @@ namespace FREYA_NAMESPACE
                         .setLevelCount(1)
                         .setLayerCount(1)));
 
+        mPool      = std::move(pool);
+        mPoolPages = pages;
+        if (mSampler)
+            return;
         mSampler = mDevice->Get().createSampler(
             vk::SamplerCreateInfo()
                 .setMagFilter(vk::Filter::eNearest)
@@ -267,6 +305,16 @@ namespace FREYA_NAMESPACE
         const auto cb = commandPool->CreateCommandBuffer();
         cb.begin(vk::CommandBufferBeginInfo().setFlags(
             vk::CommandBufferUsageFlagBits::eOneTimeSubmit));
+        transitionPool(cb);
+        cb.end();
+        mDevice->SubmitAndWait(
+            mDevice->GetTransferQueue(),
+            vk::SubmitInfo().setCommandBufferCount(1).setPCommandBuffers(&cb));
+        commandPool->FreeCommandBuffer(cb);
+    }
+
+    void VirtualShadowMap::transitionPool(vk::CommandBuffer cb)
+    {
         const auto toGeneral =
             vk::ImageMemoryBarrier()
                 .setSrcAccessMask({})
@@ -276,17 +324,79 @@ namespace FREYA_NAMESPACE
                 .setNewLayout(vk::ImageLayout::eGeneral)
                 .setSrcQueueFamilyIndex(vk::QueueFamilyIgnored)
                 .setDstQueueFamilyIndex(vk::QueueFamilyIgnored)
-                .setImage(mPool)
+                .setImage(mPool->image)
                 .setSubresourceRange(vk::ImageSubresourceRange(
                     vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1));
         cb.pipelineBarrier(vk::PipelineStageFlagBits::eTopOfPipe,
                            vk::PipelineStageFlagBits::eAllCommands, {}, {}, {},
                            toGeneral);
-        cb.end();
-        mDevice->SubmitAndWait(
-            mDevice->GetTransferQueue(),
-            vk::SubmitInfo().setCommandBufferCount(1).setPCommandBuffers(&cb));
-        commandPool->FreeCommandBuffer(cb);
+    }
+
+    void VirtualShadowMap::PrepareFrame(vk::CommandBuffer cb,
+                                        vk::DescriptorSet lighting,
+                                        std::uint32_t     frameIndex)
+    {
+        const auto slot = frameIndex % mFrameCount;
+        auto settings   = HasFlag(mOptions->renderFlags, RenderFlags::Shadows)
+                              ? GetVsmSettings(*mOptions)
+                              : ShadowSettingsFor(ShadowQuality::Off);
+        if (settings.physicalPages != mPoolPages)
+        {
+            createPool(settings.physicalPages);
+            if (mPoolPages != settings.physicalPages)
+            {
+                if (mPoolPages)
+                    settings.physicalPages = mOptions->vsmPhysicalPages =
+                        mPoolPages;
+                else
+                {
+                    ApplyShadowQuality(*mOptions, ShadowQuality::Off);
+                    settings = ShadowSettingsFor(ShadowQuality::Off);
+                }
+            }
+            transitionPool(cb);
+            InvalidateAll();
+        }
+        if (settings != mSettings)
+        {
+            if (settings.maxLocalViews != mSettings.maxLocalViews)
+                InvalidateAll();
+            mSettings            = settings;
+            mPoolLodBias         = 0.f;
+            mStats               = {};
+            mStats.physicalPages = mPoolPages;
+            std::ranges::fill(mPendingStats, VsmStats {});
+        }
+
+        if (mFramePools[slot] == mPool)
+            return;
+        const vk::DescriptorImageInfo storage(
+            {}, PoolView(), vk::ImageLayout::eGeneral);
+        const vk::DescriptorImageInfo sampled(
+            mSampler, PoolView(), vk::ImageLayout::eGeneral);
+        using T = vk::DescriptorType;
+        const std::array writes {
+            vk::WriteDescriptorSet(
+                mSets[slot], 8, 0, 1, T::eStorageImage, &storage),
+            vk::WriteDescriptorSet(
+                lighting, 23, 0, 1, T::eStorageImage, &storage),
+            vk::WriteDescriptorSet(
+                lighting, 24, 0, 1, T::eCombinedImageSampler, &sampled)
+        };
+        mDevice->Get().updateDescriptorSets(writes, nullptr);
+        mFramePools[slot] = mPool;
+        // A debug view can skip Render while a lighting consumer still
+        // binds this set. Never address a new image with the old UBO.
+        if (!mPoolPages ||
+            !DebugViewNeedsShadowData(mOptions->deferredDebugView))
+        {
+            const VsmUniformBuffer disabled {};
+            mUniforms->Copy(&disabled, sizeof(disabled),
+                            slot * sizeof(disabled));
+            std::fill(mLightViews.begin(), mLightViews.end(), kVsmNoView);
+            mLightViewTable->Copy(mLightViews.data(), kLightViewsStride,
+                                  slot * kLightViewsStride);
+        }
     }
 
     void VirtualShadowMap::createDescriptors()
@@ -367,7 +477,7 @@ namespace FREYA_NAMESPACE
             const auto levels  = LevelsInfo(frame);
             const auto views   = LightViewsInfo(frame);
             const auto pool    = vk::DescriptorImageInfo(
-                {}, mPoolView, vk::ImageLayout::eGeneral);
+                {}, PoolView(), vk::ImageLayout::eGeneral);
 
             const auto write = [&](const std::uint32_t index, const T type) {
                 return vk::WriteDescriptorSet()
@@ -560,10 +670,7 @@ namespace FREYA_NAMESPACE
 
     std::uint32_t VirtualShadowMap::ActiveLocalViews() const
     {
-        return static_cast<std::uint32_t>(
-            std::count_if(mViews.begin(), mViews.end(), [](const auto& view) {
-                return view.lightId != kVsmNoView;
-            }));
+        return std::popcount(mViewMask);
     }
 
     vk::DescriptorBufferInfo VirtualShadowMap::PageTableInfo() const
@@ -635,7 +742,7 @@ namespace FREYA_NAMESPACE
         {
             const std::uint32_t need =
                 c.light->type == LightType::Point ? 6u : 1u;
-            if (used + need > kVsmMaxLocalViews)
+            if (used + need > mSettings.maxLocalViews)
                 continue;
             used += need;
             selected.push_back(&c);
@@ -662,6 +769,7 @@ namespace FREYA_NAMESPACE
 
         // Keep the slots of lights still selected (their cache survives),
         // release the rest.
+        VsmViewSlots            slots;
         std::vector<LocalLight> next;
         std::vector<bool>       placed(selected.size(), false);
         for (const auto& old : mLocalLights)
@@ -672,8 +780,10 @@ namespace FREYA_NAMESPACE
                 const auto&         c = *selected[s];
                 const std::uint32_t views =
                     c.light->type == LightType::Point ? 6u : 1u;
-                if (placed[s] || c.id != old.lightId || views != old.views)
+                if (placed[s] || c.id != old.lightId || views != old.views ||
+                    old.base + views > mSettings.maxLocalViews)
                     continue;
+                slots.Reserve(old.base, views);
                 kept             = true;
                 placed[s]        = true;
                 auto       light = old;
@@ -697,26 +807,42 @@ namespace FREYA_NAMESPACE
             const auto&         c = *selected[s];
             const std::uint32_t views =
                 c.light->type == LightType::Point ? 6u : 1u;
-            for (std::uint32_t base = 0; base + views <= kVsmMaxLocalViews;
-                 ++base)
-            {
-                bool free = true;
-                for (std::uint32_t v = 0; v < views && free; ++v)
-                    free = mViews[base + v].lightId == kVsmNoView;
-                if (!free)
-                    continue;
-                for (std::uint32_t v = 0; v < views; ++v)
-                    mViews[base + v] = LocalView { c.id, v, true };
-                LocalLight light {};
-                light.lightId = c.id;
-                light.base    = base;
-                light.views   = views;
-                store(light, c, true);
-                next.push_back(light);
+            const auto base = slots.Find(views, mSettings.maxLocalViews);
+            if (base == kVsmNoView)
                 break;
+            slots.Reserve(base, views);
+            for (std::uint32_t v = 0; v < views; ++v)
+                mViews[base + v] = LocalView { c.id, v, true };
+            LocalLight light {};
+            light.lightId = c.id;
+            light.base    = base;
+            light.views   = views;
+            store(light, c, true);
+            next.push_back(light);
+        }
+        // A point light may fit the budget with no contiguous six-slot gap.
+        // Only repack when first fit failed, preserving cache on normal frames.
+        if (next.size() != selected.size())
+        {
+            next.clear();
+            mViews.fill({});
+            slots              = {};
+            std::uint32_t base = 0;
+            for (const auto* c : selected)
+            {
+                LocalLight light {};
+                light.lightId = c->id;
+                light.base    = base;
+                light.views   = c->light->type == LightType::Point ? 6u : 1u;
+                store(light, *c, true);
+                slots.Reserve(base, light.views);
+                for (std::uint32_t face = 0; face < light.views; ++face)
+                    mViews[base++] = LocalView { c->id, face, true };
+                next.push_back(light);
             }
         }
         mLocalLights = std::move(next);
+        mViewMask    = slots.occupied;
 
         std::fill(mLightViews.begin(), mLightViews.end(), kVsmNoView);
         for (const auto& light : mLocalLights)
@@ -727,7 +853,8 @@ namespace FREYA_NAMESPACE
                                        const glm::mat4&    lightView,
                                        const std::uint32_t frameIndex)
     {
-        std::vector<VsmLevelGpu> levels(kVsmMaxLevels);
+        std::vector<VsmLevelGpu> levels(
+            kVsmLevelCount + mSettings.maxLocalViews * kVsmLocalMips);
 
         // Sun clipmap levels: an orthographic window snapped to pages.
         for (std::uint32_t level = 0; level < kVsmLevelCount; ++level)
@@ -751,7 +878,7 @@ namespace FREYA_NAMESPACE
         }
 
         // Spot / point views: a perspective view per spot / cube face.
-        for (std::uint32_t view = 0; view < kVsmMaxLocalViews; ++view)
+        for (std::uint32_t view = 0; view < mSettings.maxLocalViews; ++view)
         {
             auto&             slot  = mViews[view];
             const LocalLight* owner = nullptr;
@@ -809,7 +936,8 @@ namespace FREYA_NAMESPACE
         }
 
         const auto frame = frameIndex % mFrameCount;
-        mLevels->Copy(levels.data(), kLevelsStride, frame * kLevelsStride);
+        mLevels->Copy(levels.data(), levels.size() * sizeof(VsmLevelGpu),
+                      frame * kLevelsStride);
         mLightViewTable->Copy(mLightViews.data(), kLightViewsStride,
                               frame * kLightViewsStride);
     }
@@ -890,7 +1018,7 @@ namespace FREYA_NAMESPACE
         const bool                   reverseZ,
         const std::uint32_t          frameIndex)
     {
-        if (!depthImage || !normalImage || extent.width == 0 ||
+        if (!mPoolPages || !depthImage || !normalImage || extent.width == 0 ||
             extent.height == 0)
             return;
 
@@ -901,13 +1029,22 @@ namespace FREYA_NAMESPACE
         // fence has been waited on): allocations that failed mean the
         // requested resolution does not fit, so coarsen everything a bit;
         // with plenty of free pages, slowly refine again.
+        auto& pending = mPendingStats[frameIndex % mFrameCount];
+        if (pending.valid)
         {
             mStatsReadback->InvalidateForHostRead();
             const auto* stats = reinterpret_cast<const std::int32_t*>(
                 static_cast<const std::uint8_t*>(mStatsReadback->GetMapped()) +
                 (frameIndex % mFrameCount) * 32);
-            const auto freePages = stats[0];
-            const auto failed    = stats[4];
+            const auto freePages        = stats[0];
+            const auto failed           = stats[4];
+            mStats                      = pending;
+            mStats.freePages            = freePages;
+            mStats.requestedAllocations = stats[1];
+            mStats.dirtyPages           = stats[2];
+            mStats.requestedDraws       = stats[3];
+            mStats.emittedDraws = std::min(mStats.requestedDraws, mMaxDraws);
+            mStats.failedAllocations = failed;
             if (failed > 0)
                 mPoolLodBias = std::min(mPoolLodBias + 0.25f, 4.0f);
             else if (freePages > static_cast<std::int32_t>(mPoolPages / 4))
@@ -936,12 +1073,14 @@ namespace FREYA_NAMESPACE
         const float pixelPerMeter =
             2.0f /
             (std::abs(projection[1][1]) * static_cast<float>(extent.height));
-        ubo.cameraPos = glm::vec4(
-            cameraPos,
-            pixelPerMeter * std::max(mOptions->vsmResolutionScale, 0.05f) *
-                std::exp2(mPoolLodBias));
-        // Spot / point shadows are soft enough at one texel per 2 pixels.
-        ubo.lod  = glm::vec4(kVsmLocalTexelScale, 0.0f, 0.0f, 0.0f);
+        ubo.cameraPos = glm::vec4(cameraPos,
+                                  pixelPerMeter * mSettings.resolutionScale *
+                                      std::exp2(mPoolLodBias));
+        ubo.lod       = glm::vec4(mSettings.localTexelScale, 0.f, 0.f, 0.f);
+        ubo.limits    = glm::uvec4(VsmEntryCount(mSettings.maxLocalViews),
+                                   static_cast<std::uint32_t>(mViewMask),
+                                   static_cast<std::uint32_t>(mViewMask >> 32),
+                                   mSettings.maxLocalViews);
         ubo.info = glm::uvec4(++mFrameCounter, kVsmPoolPagesPerRow, mLightId,
                               reverseZ ? 1u : 0u);
         ubo.extent =
@@ -950,7 +1089,8 @@ namespace FREYA_NAMESPACE
             glm::vec4(1.5f, 1.0f, 1.0f,
                       std::clamp(mOptions->shadowMinVisibility, 0.0f, 0.95f));
         ubo.control = glm::uvec4(
-            mResetPending ? 1u : 0u, mPoolPages, lightInputs.tileCountX, 0u);
+            mResetPending ? 1u : 0u, mPoolPages, lightInputs.tileCountX,
+            static_cast<std::uint32_t>(mSettings.filter));
         writeLevels(cameraLight, lightView, frameIndex);
         mUniforms->Copy(&ubo, sizeof(ubo),
                         vk::DeviceSize { frameIndex % mFrameCount } *
@@ -972,11 +1112,13 @@ namespace FREYA_NAMESPACE
         cb.pipelineBarrier(
             vk::PipelineStageFlagBits::eFragmentShader |
                 vk::PipelineStageFlagBits::eDrawIndirect |
+                vk::PipelineStageFlagBits::eComputeShader |
+                vk::PipelineStageFlagBits::eTransfer |
                 vk::PipelineStageFlagBits::eVertexShader,
             vk::PipelineStageFlagBits::eComputeShader, {}, prior, {}, {});
 
         // --- GPU: page management ---
-        const auto entries = std::max(kVsmTotalEntries, mPoolPages);
+        const auto entries = ubo.limits.x;
         dispatch(cb, kModeBegin, Groups(entries), 1, frameIndex);
         ComputeBarrier(cb);
         if (mHasLight || !mLocalLights.empty())
@@ -985,11 +1127,11 @@ namespace FREYA_NAMESPACE
                      (extent.height + 7) / 8, frameIndex);
             ComputeBarrier(cb);
         }
-        dispatch(cb, kModeUpdate, Groups(kVsmTotalEntries), 1, frameIndex);
+        dispatch(cb, kModeUpdate, Groups(entries), 1, frameIndex);
         ComputeBarrier(cb);
         dispatch(cb, kModeInvalidate, Groups(instanceCount), 1, frameIndex);
         ComputeBarrier(cb);
-        dispatch(cb, kModeAlloc, Groups(kVsmTotalEntries), 1, frameIndex);
+        dispatch(cb, kModeAlloc, Groups(entries), 1, frameIndex);
         ComputeBarrier(cb);
         dispatch(cb, kModeFinalize, 1, 1, frameIndex);
         ComputeBarrier(cb);
@@ -1051,6 +1193,12 @@ namespace FREYA_NAMESPACE
                 mState->Get(), mStatsReadback->Get(),
                 vk::BufferCopy(0, (frameIndex % mFrameCount) * 32, 32));
         }
+
+        pending                  = {};
+        pending.valid            = true;
+        pending.physicalPages    = mPoolPages;
+        pending.activeLocalViews = ActiveLocalViews();
+        pending.lodBias          = mPoolLodBias;
 
         // Lighting samples the pool and page table.
         const auto toLighting =

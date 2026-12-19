@@ -28,9 +28,6 @@ namespace FREYA_NAMESPACE
         ShadowPass(const ShadowPass&)            = delete;
         ShadowPass& operator=(const ShadowPass&) = delete;
 
-        /// Takes over another pass's resources (swapchain rebuilds).
-        void StealResourcesFrom(ShadowPass& other);
-
         /// Picks this frame's shadowed lights.
         void Update(const LightService& lights, const glm::vec3& cameraPos);
 

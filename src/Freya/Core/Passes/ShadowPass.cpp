@@ -11,13 +11,6 @@ namespace FREYA_NAMESPACE
     {
     }
 
-    void ShadowPass::StealResourcesFrom(ShadowPass& other)
-    {
-        if (this == &other)
-            return;
-        mVsm = std::move(other.mVsm);
-    }
-
     void ShadowPass::Update(const LightService& lights,
                             const glm::vec3&    cameraPos)
     {

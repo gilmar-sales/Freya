@@ -18,8 +18,7 @@ namespace FREYA_NAMESPACE
      * @brief Shadow quality level, set via
      * WindowOptionsBuilder::SetShadowQuality.
      *
-     * Off disables shadows. The other levels are recorded and reported but
-     * currently render the same virtual shadow map.
+     * Active presets replace the VSM settings. Off preserves them.
      */
     enum class ShadowQuality
     {
@@ -28,6 +27,57 @@ namespace FREYA_NAMESPACE
         High,
         Ultra,
         Off ///< skip shadow maps; lighting ignores castShadows
+    };
+
+    enum class VsmFilter : std::uint32_t
+    {
+        Hard,
+        Pcf2x2,
+        Pcf4x4
+    };
+
+    struct VsmSettings
+    {
+        std::uint32_t physicalPages   = 2048;
+        float         resolutionScale = 1.f;
+        float         localTexelScale = 2.f;
+        std::uint32_t maxLocalViews   = 64;
+        VsmFilter     filter          = VsmFilter::Pcf4x4;
+
+        bool operator==(const VsmSettings&) const = default;
+    };
+
+    [[nodiscard]] constexpr VsmSettings ShadowSettingsFor(ShadowQuality quality)
+    {
+        switch (quality)
+        {
+            case ShadowQuality::Low:
+                return { 512, 2.f, 2.f, 6, VsmFilter::Hard };
+            case ShadowQuality::Medium:
+                return { 1024, 1.5f, 2.f, 24, VsmFilter::Pcf2x2 };
+            case ShadowQuality::Ultra:
+                return { 4096, .75f, 1.5f, 64, VsmFilter::Pcf4x4 };
+            case ShadowQuality::Off:
+                return { 0, 1.f, 2.f, 0, VsmFilter::Hard };
+            case ShadowQuality::High:
+                return {};
+        }
+        return {};
+    }
+
+    /// Most recent completed GPU sample for this window.
+    struct VsmStats
+    {
+        bool          valid                = false;
+        std::uint32_t physicalPages        = 0;
+        std::uint32_t freePages            = 0;
+        std::uint32_t requestedAllocations = 0;
+        std::uint32_t failedAllocations    = 0;
+        std::uint32_t dirtyPages           = 0;
+        std::uint32_t requestedDraws       = 0;
+        std::uint32_t emittedDraws         = 0;
+        std::uint32_t activeLocalViews     = 0;
+        float         lodBias              = 0.f;
     };
 
     /**
@@ -343,20 +393,22 @@ namespace FREYA_NAMESPACE
         float     ambientIntensity = 0.03f;
 
         // --- Shadow maps (prefer SetShadowQuality) ---
-        /// Level reported by Renderer::GetShadowQuality. Shadows on/off is
-        /// RenderFlags::Shadows; the levels currently render identically.
+        /// Last active preset. RenderFlags::Shadows controls enablement.
         ShadowQuality shadowQuality = ShadowQuality::High;
         /// Lower bound of the shadow visibility (0 = fully dark allowed).
         float       shadowMinVisibility = 0.0f;
         RenderFlags renderFlags =
             RenderFlags::Shadows | RenderFlags::Ssao | RenderFlags::Bloom;
-        /// Physical 128x128 pages of the sun's virtual shadow map
+        /// Physical 128x128 pages shared by the sun and local lights
         /// (64 KiB each; 2048 = 128 MiB). Clamped to [64, 4096].
-        std::uint32_t vsmPhysicalPages = 2048;
+        std::uint32_t vsmPhysicalPages = VsmSettings {}.physicalPages;
         /// Virtual shadow map texel size relative to a screen pixel: 1 =
         /// about one texel per pixel, 2 = half the resolution (fewer
         /// pages, softer), 0.5 = sharper.
-        float vsmResolutionScale = 1.0f;
+        float         vsmResolutionScale = VsmSettings {}.resolutionScale;
+        float         vsmLocalTexelScale = VsmSettings {}.localTexelScale;
+        std::uint32_t vsmMaxLocalViews   = VsmSettings {}.maxLocalViews;
+        VsmFilter     vsmFilter          = VsmSettings {}.filter;
         /// Depth buffer precision.
         DepthPrecision depthPrecision = DepthPrecision::Standard;
 
@@ -424,6 +476,11 @@ namespace FREYA_NAMESPACE
         /// Default 3 MiB: 65536 float or 196608 quantized samples.
         std::uint64_t gpuAnimBakeBytes = 3ull * 1024ull * 1024ull;
     };
+
+    /// Validated active settings, independent of the enable flag.
+    [[nodiscard]] FRA_API VsmSettings
+                 GetVsmSettings(const WindowOptions& options);
+    FRA_API void ApplyVsmSettings(WindowOptions& options, VsmSettings settings);
 
     FRA_API void ApplyShadowQuality(WindowOptions& options,
                                     ShadowQuality  quality);

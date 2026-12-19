@@ -11,7 +11,6 @@
 #include "Freya/Builders/GpuAnimPassBuilder.hpp"
 #include "Freya/Builders/ImageBuilder.hpp"
 #include "Freya/Builders/RenderTargetBuilder.hpp"
-#include "Freya/Builders/ShadowPassBuilder.hpp"
 #include "Freya/Builders/SwapChainBuilder.hpp"
 #include "Freya/Core/Frame/FrameStages.hpp"
 #include "Freya/Core/Gpu/IndirectDrawSystem.hpp"
@@ -72,11 +71,6 @@ namespace FREYA_NAMESPACE
         mMeshPool(serviceProvider->GetService<MeshPool>()),
         mIndirectDraw(serviceProvider->GetService<IndirectDrawSystem>())
     {
-        mShadowQuality =
-            HasFlag(freyaOptions->renderFlags, RenderFlags::Shadows)
-                ? freyaOptions->shadowQuality
-                : ShadowQuality::Off;
-
         if (!HasFlag(freyaOptions->renderFlags, RenderFlags::Ssao))
             mSsaoQuality = SsaoQuality::Off;
         mBloomQuality = HasFlag(freyaOptions->renderFlags, RenderFlags::Bloom)
@@ -338,6 +332,7 @@ namespace FREYA_NAMESPACE
             skr::MakeArc<PickFrameStage>(),
             skr::MakeArc<DeferredGeometryFrameStage>(),
             skr::MakeArc<SsaoFrameStage>(),
+            skr::MakeArc<LightCullFrameStage>(),
             skr::MakeArc<VirtualShadowFrameStage>(),
             skr::MakeArc<VolumetricFrameStage>(),
             skr::MakeArc<LightingFrameStage>(),
@@ -648,37 +643,10 @@ namespace FREYA_NAMESPACE
 
     void Renderer::Impl::SetShadowQuality(const ShadowQuality quality)
     {
-        if (mShadowQuality == quality)
-            return;
-
         ApplyShadowQuality(*mWindowOptions, quality);
-        mShadowQuality = quality;
-
         if (mLightService)
             mLightService->SetRenderFlags(
                 LightServiceRenderFlags(*mWindowOptions));
-
-        if (quality == ShadowQuality::Off)
-            return;
-
-        mDevice->WaitIdle();
-
-        if (mShadowPass)
-        {
-            auto rebuilt =
-                mServiceProvider->GetService<ShadowPassBuilder>()->Build();
-            mShadowPass->StealResourcesFrom(*rebuilt);
-        }
-
-        rebuildSceneResources();
-
-        for (std::uint32_t frameIndex = 0;
-             frameIndex < mWindowOptions->frameCount;
-             ++frameIndex)
-        {
-            mDeferredPass->UpdateProjection(
-                prepareDeferredProjection(mCurrentProjection), frameIndex);
-        }
     }
 
     void Renderer::Impl::SetSsaoQuality(const SsaoQuality quality)

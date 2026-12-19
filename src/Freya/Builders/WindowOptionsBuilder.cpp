@@ -144,6 +144,13 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
+    WindowOptionsBuilder& WindowOptionsBuilder::SetVsmSettings(
+        VsmSettings settings)
+    {
+        ApplyVsmSettings(*mWindowOptions, settings);
+        return *this;
+    }
+
     WindowOptionsBuilder& WindowOptionsBuilder::SetShadowQuality(
         ShadowQuality quality)
     {

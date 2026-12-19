@@ -33,6 +33,7 @@
 //              smaller, closer lights)
 //              FREYA_STRESS_SHADOWS=1 (virtual shadow maps for the lights
 //              nearest the camera)
+//              FREYA_STRESS_MOTION=1 (fixed animation step during capture)
 // See GpuTimingCapture.hpp for the FREYA_BENCH_* variables.
 
 namespace
@@ -208,7 +209,10 @@ class MainApp final : public fra::AbstractApplication
             }
 
         if (mCapture.Active())
-            mAnimateLights = false;
+        {
+            const char* motion = std::getenv("FREYA_STRESS_MOTION");
+            mAnimateLights     = motion && *motion == '1';
+        }
 
         mWindowOptions->title = "LightStressShowcase";
         std::cout << "LightStressShowcase\n"
@@ -221,7 +225,7 @@ class MainApp final : public fra::AbstractApplication
     {
         if (mCapture.Tick(*mRenderer,
                           "lights=" + std::to_string(mLightHandles.size()) +
-                              " shadows=" + (StressShadows() ? "on" : "off")))
+                              " motion=" + (mAnimateLights ? "on" : "off")))
         {
             mWindow->Close();
             return;
@@ -229,7 +233,7 @@ class MainApp final : public fra::AbstractApplication
         mOverlay.MarkUpdateStart();
         mOverlay.BeginFrame();
         const float dt = mWindow->GetDeltaTime();
-        mTime += dt;
+        mTime += mCapture.Active() ? 1.f / 60.f : dt;
         mCam.Update(dt);
 
         if (mAnimateLights)

@@ -30,9 +30,14 @@ namespace FREYA_NAMESPACE
         void Execute(StageContext& ctx) override;
     };
 
-    /// Shadows of every light: picks the shadowed lights, culls the light
-    /// tiles, then updates and renders the virtual shadow maps. Needs the
-    /// frame's depth, so it runs after the geometry pass.
+    /// Build the light tiles once for VSM and lighting (also with shadows off).
+    class LightCullFrameStage : public IFrameStage
+    {
+      public:
+        [[nodiscard]] const char* Name() const override { return "LightCull"; }
+        void                      Execute(StageContext& ctx) override;
+    };
+
     class VirtualShadowFrameStage : public IFrameStage
     {
       public:

@@ -29,7 +29,7 @@ float GetShadowFactor(int i, float lightType, vec3 worldPos, vec3 N, vec3 L,
         uint view = VsmLocalView(id, lightType,
                                  lightData.items[i].positionType.xyz,
                                  worldPos);
-        if (view < kVsmMaxLocalViews)
+        if (view < vsm.limits.w)
             shadow = SampleVsmLocalShadow(view, worldPos, N, dir);
     }
     return mix(vsm.bias.w, 1.0, shadow);

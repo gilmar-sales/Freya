@@ -53,7 +53,27 @@ namespace FREYA_NAMESPACE
 
     ShadowQuality Renderer::GetShadowQuality() const
     {
-        return mImpl->mShadowQuality;
+        const auto& options = *mImpl->mWindowOptions;
+        return HasFlag(options.renderFlags, RenderFlags::Shadows)
+                   ? options.shadowQuality
+                   : ShadowQuality::Off;
+    }
+
+    void Renderer::SetVsmSettings(VsmSettings settings)
+    {
+        ApplyVsmSettings(*mImpl->mWindowOptions, settings);
+    }
+
+    VsmSettings Renderer::GetVsmSettings() const
+    {
+        return GetShadowQuality() == ShadowQuality::Off
+                   ? ShadowSettingsFor(ShadowQuality::Off)
+                   : FREYA_NAMESPACE::GetVsmSettings(*mImpl->mWindowOptions);
+    }
+
+    VsmStats Renderer::GetVsmStats() const
+    {
+        return mImpl->mShadowPass->GetVirtualShadowMap()->Stats();
     }
 
     void Renderer::SetSsaoQuality(const SsaoQuality quality)

@@ -401,6 +401,27 @@ namespace FreyaExamples
                     renderer.SetShadowQuality(
                         static_cast<fra::ShadowQuality>(shadow));
 
+                const auto stats = renderer.GetVsmStats();
+                if (stats.valid &&
+                    ui.CollapsingHeader("vsm_stats", "Shadow cache", false))
+                {
+                    ui.Label(
+                        Format("%u / %u pages free   %u MiB", stats.freePages,
+                               stats.physicalPages, stats.physicalPages / 16),
+                        14);
+                    ui.Label(
+                        Format("%u dirty   %u requests   %u failed",
+                               stats.dirtyPages, stats.requestedAllocations,
+                               stats.failedAllocations),
+                        14);
+                    ui.Label(Format("%u local views   LOD bias %.2f",
+                                    stats.activeLocalViews, stats.lodBias),
+                             14);
+                    ui.Label(Format("Draws %u / %u requested",
+                                    stats.emittedDraws, stats.requestedDraws),
+                             14);
+                }
+
                 int ssao = static_cast<int>(renderer.GetSsaoQuality());
                 if (Choice(ui, "SSAO", kQualityItems, &ssao))
                     renderer.SetSsaoQuality(

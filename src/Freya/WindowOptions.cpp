@@ -1,6 +1,7 @@
 #include "Freya/WindowOptions.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 namespace FREYA_NAMESPACE
 {
@@ -32,9 +33,50 @@ namespace FREYA_NAMESPACE
                           std::max(1u, full.height / divisor) };
     }
 
+    namespace
+    {
+        VsmSettings ValidateVsm(VsmSettings s)
+        {
+            s.physicalPages = std::clamp(s.physicalPages, 64u, 4096u) / 64 * 64;
+            s.maxLocalViews = std::min(s.maxLocalViews, 64u);
+            const auto scale = [](float value, float fallback) {
+                return std::isfinite(value) && value > 0.f
+                           ? std::clamp(value, .05f, 64.f)
+                           : fallback;
+            };
+            s.resolutionScale = scale(s.resolutionScale, 1.f);
+            s.localTexelScale = scale(s.localTexelScale, 2.f);
+            if (s.filter > VsmFilter::Pcf4x4)
+                s.filter = VsmFilter::Pcf4x4;
+            return s;
+        }
+    } // namespace
+
+    VsmSettings GetVsmSettings(const WindowOptions& options)
+    {
+        return ValidateVsm(
+            { options.vsmPhysicalPages, options.vsmResolutionScale,
+              options.vsmLocalTexelScale, options.vsmMaxLocalViews,
+              options.vsmFilter });
+    }
+
+    void ApplyVsmSettings(WindowOptions& options, VsmSettings settings)
+    {
+        const auto s               = ValidateVsm(settings);
+        options.vsmPhysicalPages   = s.physicalPages;
+        options.vsmResolutionScale = s.resolutionScale;
+        options.vsmLocalTexelScale = s.localTexelScale;
+        options.vsmMaxLocalViews   = s.maxLocalViews;
+        options.vsmFilter          = s.filter;
+    }
+
     void ApplyShadowQuality(WindowOptions& options, ShadowQuality quality)
     {
-        options.shadowQuality = quality;
+        if (quality != ShadowQuality::Off)
+        {
+            options.shadowQuality = quality;
+            ApplyVsmSettings(options, ShadowSettingsFor(quality));
+        }
         SetFlag(options.renderFlags, RenderFlags::Shadows,
                 quality != ShadowQuality::Off);
     }

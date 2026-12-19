@@ -163,10 +163,13 @@ cd build/Examples/TranslucencyShowcase
 
 Location: `Examples/LightStressShowcase/`
 
-Deliberately dense analytical-light scene (8x8 animated point-light field)
-for profiling deferred lighting. **Space** toggles the light animation.
-Also supports a headless baseline capture that prints per-stage GPU timings
-and exits.
+The animated point-light grid defaults to 16×16. Set `FREYA_STRESS_GRID=8`
+for 64 lights and `FREYA_STRESS_SHADOWS=1` to start with shadows enabled.
+**Space** toggles animation. Timing captures freeze the lights unless
+`FREYA_STRESS_MOTION=1` selects a fixed 1/60 second step. Use
+`FREYA_BENCH_SHADOWS` to override the preset during a
+[GPU timing capture](core.md#choosing-a-shadow-preset). The same override
+works with SponzaShowcase and SkinnedFox.
 
 ```bash
 cd build/Examples/LightStressShowcase
@@ -220,8 +223,9 @@ windows, both hidden together with F1:
 
 **Freya Settings** (top-left):
 
-- **Quality** — Shadow / SSAO / Bloom presets, FXAA, VSync (applied between
-  frames).
+- **Quality** — Shadow / SSAO / Bloom presets, FXAA and VSync. Expand
+  **Shadow cache** for the page budget, allocation failures, dirty pages,
+  local views, LOD bias and draw counts.
 - **Rendering** — draw distance, ambient intensity, and (when a `LightService`
   is passed) exposure and IBL intensity.
 - **Post-processing** — bloom threshold / extract scale / scatter / strength, and motion

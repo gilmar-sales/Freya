@@ -15,6 +15,7 @@ namespace FreyaExamples
      *  - @c FREYA_BENCH_FRAMES  measured frames (enables the capture)
      *  - @c FREYA_BENCH_WARMUP  frames discarded first (default 120)
      *  - @c FREYA_BENCH_OUT     CSV file to append rows to (optional)
+     *  - @c FREYA_BENCH_SHADOWS  Low, Medium, High, Ultra or Off
      *  - @c FREYA_BENCH_LABEL   free-form tag stored in every row (optional)
      *
      * Usage: call Tick() at the start of Update(); when it returns true the
@@ -51,5 +52,8 @@ namespace FreyaExamples
         std::string              mLabel;
         std::vector<StageSeries> mStages;
         std::vector<float>       mTotals;
+        std::vector<float>       mShadowLighting;
+        std::uint64_t            mFailures   = 0;
+        bool                     mConfigured = false;
     };
 } // namespace FreyaExamples

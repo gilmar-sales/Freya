@@ -130,9 +130,9 @@ namespace FREYA_NAMESPACE
         const VkResult  result = vmaCreateImage(
             mImpl->allocator, &createInfo, &allocInfo, &out.image,
             reinterpret_cast<VmaAllocation*>(&out.allocation.mHandle), nullptr);
-        assert(result == VK_SUCCESS && "vmaCreateImage failed.");
+        // A resizable shadow pool can retry with a smaller allocation.
         if (result != VK_SUCCESS)
-            throw vk::SystemError(vk::Result::eErrorOutOfDeviceMemory,
+            throw vk::SystemError(static_cast<vk::Result>(result),
                                   "VMA failed to create image.");
         return out;
     }

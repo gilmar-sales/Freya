@@ -7,6 +7,7 @@
 #include <FreyaExamples/ExampleLogging.hpp>
 #include <FreyaExamples/FlyCam.hpp>
 #include <FreyaExamples/Fog.hpp>
+#include <FreyaExamples/GpuTimingCapture.hpp>
 #include <FreyaExamples/GroundMesh.hpp>
 #include <FreyaExamples/QualityCycle.hpp>
 
@@ -342,10 +343,16 @@ class MainApp final : public fra::AbstractApplication
 
     void Update() override
     {
+        if (mCapture.Tick(*mRenderer))
+        {
+            mWindow->Close();
+            return;
+        }
         mOverlay.MarkUpdateStart();
         mOverlay.BeginFrame();
 
-        const float dt = mWindow->GetDeltaTime();
+        const float dt =
+            mCapture.Active() ? 1.f / 60.f : mWindow->GetDeltaTime();
         mAnimClock += dt;
         syncStrafeFromKeys();
         mCam.Update(dt);
@@ -1637,6 +1644,7 @@ class MainApp final : public fra::AbstractApplication
 
     FreyaExamples::FlyCam       mCam;
     FreyaExamples::DebugOverlay mOverlay;
+    FreyaExamples::GpuTimingCapture mCapture;
 };
 
 int main(int, const char**)

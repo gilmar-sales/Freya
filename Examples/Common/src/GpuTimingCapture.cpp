@@ -1,9 +1,11 @@
 #include <FreyaExamples/GpuTimingCapture.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <numeric>
+#include <string_view>
 
 namespace FreyaExamples
 {
@@ -67,6 +69,19 @@ namespace FreyaExamples
         if (!Active())
             return false;
 
+        static constexpr std::array<std::string_view, 5> presets {
+            "Low", "Medium", "High", "Ultra", "Off"
+        };
+        if (!mConfigured)
+        {
+            const auto requested = EnvString("FREYA_BENCH_SHADOWS");
+            for (std::size_t i = 0; i < presets.size(); ++i)
+                if (requested == presets[i])
+                    renderer.SetShadowQuality(
+                        static_cast<fra::ShadowQuality>(i));
+            mConfigured = true;
+        }
+
         fra::FrameGpuTimingSample sample {};
         if (!renderer.PollFrameGpuTiming(sample) || !sample.enabled ||
             sample.stageCount == 0)
@@ -87,14 +102,31 @@ namespace FreyaExamples
         if (sample.stageCount != mStages.size())
             return false;
 
+        float combined = 0.f;
         for (std::uint32_t i = 0; i < sample.stageCount; ++i)
+        {
             mStages[i].samples.push_back(sample.stages[i].gpuMs);
+            if (mStages[i].name == "VirtualShadow" ||
+                mStages[i].name == "Lighting")
+                combined += sample.stages[i].gpuMs;
+        }
+        mShadowLighting.push_back(combined);
+        const auto stats = renderer.GetVsmStats();
+        if (stats.valid)
+            mFailures += stats.failedAllocations;
         mTotals.push_back(sample.totalGpuMs);
 
         if (mTotals.size() < mFrames)
             return false;
 
-        Report(extra);
+        const auto quality =
+            static_cast<std::size_t>(renderer.GetShadowQuality());
+        const auto settings = renderer.GetVsmSettings();
+        Report(extra + (extra.empty() ? "" : " ") +
+               "shadows=" + std::string(presets.at(quality)) +
+               " pages=" + std::to_string(settings.physicalPages) +
+               " views=" + std::to_string(stats.activeLocalViews) +
+               " failures=" + std::to_string(mFailures));
         return true;
     }
 
@@ -137,6 +169,7 @@ namespace FreyaExamples
 
         for (const auto& stage : mStages)
             emit(stage.name, stage.samples);
+        emit("VirtualShadow+Lighting", mShadowLighting);
         emit("TOTAL", mTotals);
         std::fflush(stdout);
 

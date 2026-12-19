@@ -55,11 +55,38 @@ namespace FREYA_NAMESPACE
     constexpr std::uint32_t kVsmTotalEntries =
         kVsmDirectionalEntries + kVsmMaxLocalViews * kVsmLocalViewEntries;
 
+    [[nodiscard]] constexpr std::uint32_t VsmEntryCount(std::uint32_t views)
+    {
+        return kVsmDirectionalEntries + views * kVsmLocalViewEntries;
+    }
+
     /// Physical pages per row of the pool texture.
     constexpr std::uint32_t kVsmPoolPagesPerRow = 64;
 
     /// No local views for a light (vsmLightViews entry).
     constexpr std::uint32_t kVsmNoView = 0xFFFFFFFFu;
+
+    /// One bit per slot. A point light must occupy six consecutive slots.
+    struct VsmViewSlots
+    {
+        std::uint64_t occupied = 0;
+
+        [[nodiscard]] constexpr std::uint32_t Find(std::uint32_t count,
+                                                   std::uint32_t limit) const
+        {
+            const auto mask = (std::uint64_t { 1 } << count) - 1;
+            for (std::uint32_t base = 0; base + count <= limit; ++base)
+                if ((occupied & (mask << base)) == 0)
+                    return base;
+            return kVsmNoView;
+        }
+
+        constexpr void Reserve(std::uint32_t base, std::uint32_t count)
+        {
+            occupied |= ((std::uint64_t { 1 } << count) - 1) << base;
+        }
+    };
+    static_assert(kVsmMaxLocalViews == 64);
 
     /// Level types (VsmLevelGpu::info.z).
     constexpr std::int32_t kVsmLevelDirectional = 0;
@@ -99,11 +126,14 @@ namespace FREYA_NAMESPACE
         glm::uvec4 control {};   ///< reset, pool pages, tiles per row, filter
         /// x local-light texel scale vs. the sun's (2 = half resolution)
         glm::vec4 lod {};
+        /// Entries, occupied slots (low/high), view limit.
+        glm::uvec4 limits {};
     };
 
     static_assert(offsetof(VsmUniformBuffer, lightDir) == 128);
     static_assert(offsetof(VsmUniformBuffer, control) == 208);
     static_assert(offsetof(VsmUniformBuffer, lod) == 224);
+    static_assert(offsetof(VsmUniformBuffer, limits) == 240);
     static_assert(sizeof(VsmUniformBuffer) == 256);
 
 } // namespace FREYA_NAMESPACE

@@ -158,10 +158,13 @@ freya.WithOptions([](fra::WindowOptionsBuilder& freyaOptions) {
 | `ambientColor` | `glm::vec3` | `{1,1,1}` | Flat ambient tint |
 | `ambientIntensity` | `float` | `0.03f` | Flat ambient fill |
 | `renderFlags` | `RenderFlags` | `Shadows \| Ssao \| Bloom` | Pipeline features (`SetEnableShadows/Ssao/Bloom()` / `WithReverseZ()`) |
-| `shadowQuality` | `ShadowQuality` | `High` | Level set by `SetShadowQuality` and reported by `GetShadowQuality`; on/off is `RenderFlags::Shadows`. All on-levels currently render alike |
+| `shadowQuality` | `ShadowQuality` | `High` | Last active [shadow preset](core.md#shadows). The renderer reports `Off` when `RenderFlags::Shadows` is clear. |
 | `shadowMinVisibility` | `float` | `0.0f` | Minimum shadow visibility floor |
 | `vsmPhysicalPages` | `std::uint32_t` | `2048` | Virtual shadow map page pool, shared by all lights (64 KiB/page, 64–4096) |
 | `vsmResolutionScale` | `float` | `1.0f` | VSM texel size vs. screen pixel (2 = half res) |
+| `vsmLocalTexelScale` | `float` | `2.0f` | Local texel size relative to the sun |
+| `vsmMaxLocalViews` | `std::uint32_t` | `64` | Local shadow views (0–64, six per point light) |
+| `vsmFilter` | `VsmFilter` | `Pcf4x4` | `Hard`, `Pcf2x2` or `Pcf4x4` |
 | `depthPrecision` | `DepthPrecision` | `Standard` | D24 default; `Low` for D16, `High` for D32F via `SetDepthPrecision()` / `SetHighPrecisionDepth()` |
 | `shaderRoot` | `std::string` | `./Resources/Shaders` | SPIR-V directory root |
 | `shaderSourceRoot` | `std::string` | `""` | GLSL tree compiled at runtime in place of matching `.spv` ([Shaders](shaders.md)) |

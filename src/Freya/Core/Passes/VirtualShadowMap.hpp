@@ -64,6 +64,11 @@ namespace FREYA_NAMESPACE
         void SetLights(const LightService& lights, const glm::vec3& cameraPos,
                        bool shadowsEnabled);
 
+        /// Rebind just the retired frame slot before any lighting consumer.
+        void PrepareFrame(vk::CommandBuffer cb, vk::DescriptorSet lighting,
+                          std::uint32_t frameIndex);
+        [[nodiscard]] VsmStats Stats() const { return mStats; }
+
         /// Drops every cached page (next Render re-renders what it needs).
         void InvalidateAll() { mResetPending = true; }
 
@@ -90,7 +95,7 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] vk::DescriptorBufferInfo LightViewsInfo(
             std::uint32_t frameIndex) const;
         [[nodiscard]] vk::DescriptorBufferInfo PageTableInfo() const;
-        [[nodiscard]] vk::ImageView PoolView() const { return mPoolView; }
+        [[nodiscard]] vk::ImageView PoolView() const { return mPool->view; }
         /// Nearest sampler for gathering the pool (layout GENERAL).
         [[nodiscard]] vk::Sampler PoolSampler() const { return mSampler; }
 
@@ -121,7 +126,17 @@ namespace FREYA_NAMESPACE
         };
 
         void createBuffers();
-        void createPool();
+        struct Pool
+        {
+            skr::Arc<Device> device;
+            vk::Image        image;
+            MemoryAllocation memory {};
+            vk::ImageView    view;
+            ~Pool();
+        };
+        void createPool(std::uint32_t pages);
+        void allocatePool(std::uint32_t pages);
+        void transitionPool(vk::CommandBuffer cb);
         void initPoolLayout(skr::ServiceProvider& serviceProvider);
         void createDescriptors();
         void createPipelines(skr::ServiceProvider& serviceProvider);
@@ -152,6 +167,7 @@ namespace FREYA_NAMESPACE
         std::uint32_t mLightId = 0;
 
         // Spot / point views.
+        std::uint64_t                            mViewMask = 0;
         std::array<LocalView, kVsmMaxLocalViews> mViews {};
         std::vector<LocalLight>                  mLocalLights;
         std::vector<std::uint32_t>               mLightViews; ///< by id
@@ -177,10 +193,13 @@ namespace FREYA_NAMESPACE
         skr::Arc<Buffer> mDrawRecords;
         skr::Arc<Buffer> mStatsReadback; ///< VsmState head per frame
 
-        vk::Image        mPool;
-        MemoryAllocation mPoolMemory {};
-        vk::ImageView    mPoolView;
-        vk::Sampler      mSampler;
+        skr::Arc<Pool> mPool;
+        // An old image lives until every frame referencing it has retired.
+        std::vector<skr::Arc<Pool>> mFramePools;
+        VsmSettings                 mSettings {};
+        VsmStats                    mStats {};
+        std::vector<VsmStats>       mPendingStats;
+        vk::Sampler                 mSampler;
 
         vk::DescriptorSetLayout        mSetLayout;
         vk::DescriptorPool             mDescriptorPool;

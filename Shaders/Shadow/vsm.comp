@@ -199,8 +199,15 @@ const uint kFlagSkinned     = 4u;
 
 // Pages unused for this many frames go back to the free list.
 const uint kEvictAge = 60u;
-// Below this many free pages, every unrequested page is evicted.
-const int kLowFreePages = 64;
+
+// Iterate occupied slots, including sparse slots above 31.
+uint NextView(inout uvec2 mask)
+{
+    uint halfIndex = mask.x != 0u ? 0u : 1u;
+    uint bits = mask[halfIndex];
+    mask[halfIndex] = bits & (bits - 1u);
+    return halfIndex * 32u + uint(findLSB(bits));
+}
 
 // Level and page of a page-table entry. Sun pages report the page the slot
 // holds for the current window position.
@@ -260,7 +267,7 @@ void MarkEntry(uint entry)
         requests[entry] = 1u;
 }
 
-// Requests the pages the 4x4 filter footprint around texel t reads (it can
+// Requests the pages the selected filter footprint around texel t reads (it can
 // straddle a page edge or corner). `margin` also covers the receiver's
 // normal offset, so callers can project the unbiased point.
 void MarkTexelFootprint(uint level, vec2 t, float margin)
@@ -411,7 +418,7 @@ void EmitDraw(uint instance, MeshLodInfo lod, uint level, ivec4 rect)
 void ModeBegin(uint id)
 {
     bool reset = vsm.control.x != 0u;
-    if (id < kVsmTotalEntries)
+    if (id < vsm.limits.x)
     {
         requests[id] = 0u;
         if (reset)
@@ -458,10 +465,12 @@ void ModeMark()
     {
         uint level = VsmSelectLevel(p);
         MarkTexelFootprint(level, VsmLevelTexel(level, p),
-                           2.5 + vsm.bias.x);
+                           VsmMarkMargin());
     }
 
     // Shadowed spot / point lights of this pixel's light tile.
+    if ((vsm.limits.y | vsm.limits.z) == 0u)
+        return;
     uint  tileBase   = LightTileBase(uvec2(pixel), vsm.control.z);
     uint  count      = min(lightTiles.data[tileBase], kMaxLightsPerTile);
     float pixelWorld = VsmPixelWorld(p) * vsm.lod.x;
@@ -471,15 +480,17 @@ void ModeMark()
         uint index = (k & 1u) == 0u ? (pair & 0xFFFFu) : (pair >> 16u);
         if (lightData.items[index].outerIntensity.w < 0.5)
             continue; // does not cast shadows
+        uint lightId = uint(lightData.items[index].idPad.x);
+        if (vsmLightViews[lightId] == kVsmNoView)
+            continue;
         vec4  posType = lightData.items[index].positionType;
         vec3  toLight = posType.xyz - p;
         float range   = lightData.items[index].tangentRange.w;
         if ((range > 0.0 && dot(toLight, toLight) >= range * range) ||
             dot(N, toLight) <= 0.0)
             continue;
-        uint view = VsmLocalView(uint(lightData.items[index].idPad.x),
-                                 posType.w, posType.xyz, p);
-        if (view >= kVsmMaxLocalViews)
+        uint view = VsmLocalView(lightId, posType.w, posType.xyz, p);
+        if (view >= vsm.limits.w)
             continue;
         uint level0 = VsmLocalLevel(view, 0u);
         if ((vsmLevels[level0].info.w & kVsmLevelInactive) != 0)
@@ -497,13 +508,13 @@ void ModeMark()
         vec2  uv     = clip.xy / clip.w * 0.5 + 0.5;
         MarkTexelFootprint(VsmLocalLevel(view, mip),
                            uv * (size0 / float(1u << mip)),
-                           2.5 + vsm.bias.x);
+                           VsmMarkMargin());
     }
 }
 
 void ModeUpdate(uint id)
 {
-    if (id >= kVsmTotalEntries)
+    if (id >= vsm.limits.x)
         return;
     uint entry = vsmPages[id];
     if ((entry & kVsmValid) == 0u)
@@ -521,7 +532,7 @@ void ModeUpdate(uint id)
         if (requests[id] != 0u)
             pageLastUsed[id] = vsm.info.x;
         else if (vsm.info.x - pageLastUsed[id] > kEvictAge ||
-                 state.freeTop < kLowFreePages)
+                 state.freeTop < int(vsm.control.y / 32u))
             keep = false;
     }
 
@@ -562,8 +573,10 @@ void ModeInvalidate(uint id)
         }
     }
 
-    for (uint view = 0u; view < kVsmMaxLocalViews; ++view)
+    uvec2 mask = vsm.limits.yz;
+    while ((mask.x | mask.y) != 0u)
     {
+        uint view = NextView(mask);
         ivec4 rect;
         float uvExtent;
         if (!LocalPageRect(view, t.model, t.prevModel, true, mesh, rect,
@@ -576,7 +589,7 @@ void ModeInvalidate(uint id)
 
 void ModeAlloc(uint id)
 {
-    if (id >= kVsmTotalEntries || requests[id] == 0u ||
+    if (id >= vsm.limits.x || requests[id] == 0u ||
         (vsmPages[id] & kVsmValid) != 0u)
         return;
 
@@ -654,8 +667,18 @@ void ModeCull(uint id)
         }
     }
 
-    for (uint view = 0u; view < kVsmMaxLocalViews; ++view)
+    uvec2 mask = vsm.limits.yz;
+    while ((mask.x | mask.y) != 0u)
     {
+        uint view = NextView(mask);
+        bool dirty = false;
+        for (uint m = 0u; m < kVsmLocalMips; ++m)
+        {
+            ivec4 bounds = state.dirtyRect[VsmLocalLevel(view, m)];
+            dirty = dirty || bounds.x <= bounds.z;
+        }
+        if (!dirty)
+            continue;
         ivec4 rect;
         float uvExtent;
         if (!LocalPageRect(view, inst.model, inst.model, false, mesh, rect,

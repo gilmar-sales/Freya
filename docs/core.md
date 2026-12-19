@@ -132,7 +132,7 @@ light and bone upload windows.
 
 Default order:
 
-`GpuAnim → Pick → DeferredGeometry → Ssao → VirtualShadow → Lighting → Translucent → BillboardVfx → AutoExposure → Bloom → Composite → BillboardUi → ModelPreview → ScreenUi → DebugDraw`
+`GpuAnim → Pick → DeferredGeometry → Ssao → LightCull → VirtualShadow → Volumetric → Lighting → Ssr → MotionBlur → Translucent → BillboardVfx → Upscale → AutoExposure → Bloom → Composite → BillboardUi → ModelPreview → ScreenUi → DebugDraw`
 
 ```cpp
 #include <Freya/Advanced.hpp>
@@ -468,15 +468,55 @@ How it works:
   depth into the physical page.
 - If the pool runs out of pages, every shadow's resolution is lowered a
   little (feedback from the failed allocations) and raised again slowly
-  once the pool has room, so pages do not stay missing. Spot / point views
-  use one texel per two pixels; the sun one per pixel.
-- Lighting filters with a 4×4 tent PCF; a page that is not resident falls
-  back to a coarser level or mip.
+  once the pool has room.
+- If a page is missing, lighting tries a coarser level or mip.
 
-Configure via `WindowOptionsBuilder` (`SetShadowQuality`,
-`SetShadowMinVisibility`) and `WindowOptions` (`vsmPhysicalPages`,
-`vsmResolutionScale`). `Off` clears `RenderFlags::Shadows`; lighting then
-ignores `castShadows`.
+### Choosing a shadow preset
+
+| Preset | Pages | Pool per window | Sun texel scale | Local multiplier | Local views | Filter |
+|---|---:|---:|---:|---:|---:|---|
+| Off | 0 | Disabled | — | — | 0 | Disabled |
+| Low | 512 | 32 MiB | 2 | 2 | 6 | Hard |
+| Medium | 1024 | 64 MiB | 1.5 | 2 | 24 | 2×2 PCF |
+| High (default) | 2048 | 128 MiB | 1 | 2 | 64 | 4×4 tent PCF |
+| Ultra | 4096 | 256 MiB | 0.75 | 1.5 | 64 | 4×4 tent PCF |
+
+The sun scale targets screen pixels per texel. Local lights multiply this
+value by the local multiplier. Larger values request coarser shadows.
+Lights outside the view budget still illuminate surfaces. Zero local views
+keeps directional shadows only. `SetShadowMinVisibility` is independent.
+
+```cpp
+renderer.SetShadowQuality(fra::ShadowQuality::Low);
+auto settings = renderer.GetVsmSettings();
+settings.filter = fra::VsmFilter::Pcf2x2;
+renderer.SetVsmSettings(settings);
+```
+
+Active pools are clamped to 64–4096 pages and rounded down to rows of 64.
+Scales are clamped to 0.05–64. Invalid or nonpositive scales use the High
+defaults. `GetShadowQuality()` reports the base preset or Off.
+`GetVsmSettings()` includes overrides. Changing the pool size can briefly
+keep both images alive until earlier frames retire. Under device memory
+pressure Freya retries with fewer rows, then disables shadows if needed.
+Off uses a 1×1 placeholder and retains the management buffers and pipelines.
+
+`GetVsmStats()` returns a delayed GPU sample. Check `valid` before reading
+allocations, failures, free and dirty pages, views, LOD bias and draw counts.
+The examples show these under **Rendering quality → Shadow cache**.
+The GPU timer reports tile culling separately as `LightCull`. For a
+repeatable comparison run from the LightStressShowcase binary directory.
+
+```sh
+FREYA_BENCH_SHADOWS=Medium FREYA_STRESS_GRID=8 FREYA_STRESS_MOTION=1 \
+  FREYA_BENCH_WARMUP=120 FREYA_BENCH_FRAMES=240 FREYA_BENCH_OUT=bench.csv \
+  ./LightStressShowcase
+```
+
+`VirtualShadow+Lighting` sums the two times per frame before computing
+percentiles. The capture records the active profile and total allocation
+failures across measured samples. To compare against Off with volumetric
+fog enabled, also check the Volumetric stage.
 
 Lighting binds the virtual shadow map's uniforms, page table, pool,
 levels and light-to-view table (21–26).

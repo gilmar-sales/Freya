@@ -24,7 +24,8 @@ set(FREYA_EXPORT_EXPECT
         AdvanceBlend2DPhase AdvanceBlend2DTimes AnimCondition AnimEventRing
         AnimGraph AnimGraphBuilder AnimLodHz AnimLodMinHz
         ApplyAnimationQuality ApplyBloomQuality ApplyLookAt ApplyShadowQuality
-        ApplySsaoQuality BakeClip BillboardDraw BlendAdditive BlendLocalPoses
+        ApplySsaoQuality ApplyVsmSettings GetVsmSettings BakeClip BillboardDraw
+        BlendAdditive BlendLocalPoses
         BlendMasked BoneMask BuildMeshLodIndexSets Camera
         CancelRootTranslationXZ CapturePoseWorldDebug CaptureSkeletonDebug
         CollectClipEvents CollectFiredClipEvents ConsumeAnimLodTick DebugDraw

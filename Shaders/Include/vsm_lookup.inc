@@ -91,7 +91,7 @@ uint VsmSelectLevel(vec3 worldPos)
 uint VsmLocalView(uint lightId, float lightType, vec3 lightPos, vec3 worldPos)
 {
     uint base = vsmLightViews[lightId];
-    if (base == kVsmNoView || lightType >= 1.5)
+    if (base >= vsm.limits.w || lightType >= 1.5)
         return base; // spot: one view
     vec3 d = worldPos - lightPos;
     vec3 a = abs(d);
@@ -119,6 +119,14 @@ uint VsmSelectLocalMip(uint view, vec3 worldPos)
     int   mip    = int(floor(
         log2(max(VsmPixelWorld(worldPos) * vsm.lod.x / texel0, 1e-6))));
     return uint(clamp(mip, 0, int(kVsmLocalMips) - 1));
+}
+
+// Conservative footprint before the receiver normal offset. Keep the
+// existing extra texel of slack for projection near the edge of local views.
+float VsmMarkMargin()
+{
+    return vsm.bias.x + (vsm.control.w == kVsmHard ? 1.0 :
+                         vsm.control.w == kVsmPcf2 ? 1.5 : 2.5);
 }
 
 #ifdef VSM_SAMPLING
@@ -158,15 +166,52 @@ bool VsmResidentEntry(uint level, ivec4 info, ivec2 page, out uint entry)
     return (entry & kVsmValid) != 0u;
 }
 
-// PCF around texel coordinate t: a 4x4-texel tent (sum of 3x3 bilinear
-// taps, four gathers). False when a needed page is not resident.
+// One depth comparison, bilinear PCF, or a 4x4 tent. Physical pages are
+// unrelated at virtual boundaries, so only gather within a single page.
 bool VsmFilter(uint level, vec2 t, uint receiverCode, out float visibility)
 {
     visibility = 1.0;
+    if (vsm.control.w == kVsmHard)
+    {
+        uint occ;
+        if (!VsmFetch(level, ivec2(floor(t)), occ))
+            return false;
+        visibility = float(receiverCode <= occ);
+        return true;
+    }
     ivec4 info = vsmLevels[level].info;
     t -= 0.5;
     vec2 f       = fract(t);
     vec2 invPool = 1.0 / vec2(textureSize(vsmPoolTex, 0));
+
+    if (vsm.control.w == kVsmPcf2)
+    {
+        ivec2 origin = ivec2(floor(t));
+        ivec2 page = origin >> int(kVsmPageShift);
+        vec4 taps;
+        if (all(equal(page, (origin + 1) >> int(kVsmPageShift))))
+        {
+            uint entry;
+            if (!VsmResidentEntry(level, info, page, entry))
+                return false;
+            vec2 uv = (vec2(VsmPhysicalTexel(entry, origin)) + 1.0) * invPool;
+            taps = vec4(lessThanEqual(uvec4(receiverCode),
+                                     textureGather(vsmPoolTex, uv).wzxy));
+        }
+        else
+        {
+            for (int i = 0; i < 4; ++i)
+            {
+                uint occ;
+                if (!VsmFetch(level, origin + ivec2(i % 2, i / 2), occ))
+                    return false;
+                taps[i] = float(receiverCode <= occ);
+            }
+        }
+        visibility = mix(mix(taps.x, taps.y, f.x),
+                         mix(taps.z, taps.w, f.x), f.y);
+        return true;
+    }
 
     // Encoding is monotonic and "empty" is the max value, so the test runs
     // on encoded depths: lit when receiver <= occluder.

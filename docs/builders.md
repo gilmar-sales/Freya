@@ -46,9 +46,18 @@ freya.WithOptions([](fra::WindowOptionsBuilder& freyaOptions) {
 });
 ```
 
-`SetShadowQuality` takes Low / Medium / High / Ultra / `Off`. `Off` skips
-shadows; the other levels are recorded and reported by `GetShadowQuality`,
-and all of them render the same 4×4 tent PCF.
+`SetShadowQuality` applies a [shadow preset](core.md#shadows) to this window.
+Use `SetVsmSettings` after the preset to override its settings. Selecting
+an active preset again replaces the overrides. `SetEnableShadows(false)`
+and `SetShadowQuality(Off)` preserve the last settings for
+`SetEnableShadows(true)`.
+
+```cpp
+auto settings = fra::ShadowSettingsFor(fra::ShadowQuality::Medium);
+settings.maxLocalViews = 12; // Up to two points or twelve spots.
+options.SetShadowQuality(fra::ShadowQuality::Medium)
+       .SetVsmSettings(settings);
+```
 
 ## PostProcessBuilder
 

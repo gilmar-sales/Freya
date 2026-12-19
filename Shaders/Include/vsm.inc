@@ -74,8 +74,13 @@ struct VsmLevel
     vec4  bias;        /* x normal bias (texels), y depth bias (texels),   \
                           z slope bias, w min visibility */                 \
     uvec4 control;     /* x reset cache, y pool page count, z light tiles  \
-                          per row, w reserved (0) */                       \
-    vec4  lod;         /* x local-light texel scale vs. the sun's */
+                          per row, w filter */                             \
+    vec4  lod;         /* x local texel scale relative to sun */          \
+    uvec4 limits;      /* entries, occupied slots (low/high), view limit */
+
+const uint kVsmHard = 0u;
+const uint kVsmPcf2 = 1u;
+const uint kVsmPcf4 = 2u;
 
 // Order-preserving float -> uint so atomicMin keeps the nearest caster.
 uint VsmEncodeDepth(float d)

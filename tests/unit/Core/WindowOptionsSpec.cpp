@@ -2,6 +2,8 @@
 
 #include <gtest/gtest.h>
 
+#include <limits>
+
 TEST(WindowOptions, ScaledExtentNeverReturnsZeroAxis)
 {
     const auto e = fra::ScaledExtent({ 1920, 1080 }, 2);
@@ -55,4 +57,61 @@ TEST(WindowOptions, UpscalerDefaultsToNone)
 {
     fra::WindowOptions o;
     EXPECT_EQ(o.upscaler, fra::UpscalerKind::None);
+}
+
+TEST(WindowOptions, ShadowPresetsControlIndependentBudgets)
+{
+    using Q = fra::ShadowQuality;
+    using F = fra::VsmFilter;
+    fra::WindowOptions options;
+    EXPECT_EQ(fra::GetVsmSettings(options), fra::ShadowSettingsFor(Q::High));
+    options.shadowMinVisibility = .25f;
+    const auto check            = [&](Q quality, fra::VsmSettings expected) {
+        fra::ApplyShadowQuality(options, quality);
+        EXPECT_EQ(fra::GetVsmSettings(options), expected);
+        EXPECT_EQ(options.shadowQuality, quality);
+        EXPECT_TRUE(
+            fra::HasFlag(options.renderFlags, fra::RenderFlags::Shadows));
+        EXPECT_EQ(options.shadowMinVisibility, .25f);
+    };
+    check(Q::Low, { 512, 2.f, 2.f, 6, F::Hard });
+    check(Q::Medium, { 1024, 1.5f, 2.f, 24, F::Pcf2x2 });
+    check(Q::High, { 2048, 1.f, 2.f, 64, F::Pcf4x4 });
+    check(Q::Ultra, { 4096, .75f, 1.5f, 64, F::Pcf4x4 });
+    EXPECT_EQ(fra::ShadowSettingsFor(Q::Off).physicalPages, 0u);
+}
+
+TEST(WindowOptions, ShadowSwitchPreservesCustomSettingsUntilPresetApplied)
+{
+    fra::WindowOptions o;
+    using Q = fra::ShadowQuality;
+    fra::ApplyShadowQuality(o, Q::Medium);
+    auto custom          = fra::GetVsmSettings(o);
+    custom.maxLocalViews = 0;
+    custom.physicalPages = 768;
+    fra::ApplyVsmSettings(o, custom);
+    fra::ApplyShadowQuality(o, Q::Off);
+    EXPECT_EQ(o.shadowQuality, Q::Medium);
+    EXPECT_EQ(fra::GetVsmSettings(o), custom);
+    fra::SetFlag(o.renderFlags, fra::RenderFlags::Shadows, true);
+    EXPECT_EQ(fra::GetVsmSettings(o), custom);
+    fra::ApplyShadowQuality(o, Q::Medium);
+    EXPECT_EQ(fra::GetVsmSettings(o), fra::ShadowSettingsFor(Q::Medium));
+}
+
+TEST(WindowOptions, ShadowSettingsClampAndRejectInvalidScales)
+{
+    fra::WindowOptions o;
+    fra::ApplyVsmSettings(
+        o, { 513, -1.f, std::numeric_limits<float>::infinity(), 65,
+             static_cast<fra::VsmFilter>(100) });
+    EXPECT_EQ(o.vsmPhysicalPages, 512u);
+    EXPECT_EQ(o.vsmMaxLocalViews, 64u);
+    EXPECT_EQ(o.vsmResolutionScale, 1.f);
+    EXPECT_EQ(o.vsmLocalTexelScale, 2.f);
+    EXPECT_EQ(o.vsmFilter, fra::VsmFilter::Pcf4x4);
+    o.vsmPhysicalPages = 0;
+    EXPECT_EQ(fra::GetVsmSettings(o).physicalPages, 64u);
+    o.vsmPhysicalPages = 5000;
+    EXPECT_EQ(fra::GetVsmSettings(o).physicalPages, 4096u);
 }

@@ -226,19 +226,28 @@ namespace FREYA_NAMESPACE
                        ctx.options->ssaoIntensity);
     }
 
+    void LightCullFrameStage::Execute(StageContext& stageCtx)
+    {
+        auto& ctx = AsRenderFrameContext(stageCtx);
+        if (ctx.deferred && *ctx.deferred &&
+            DebugViewNeedsShadowData(ctx.options->deferredDebugView))
+            (*ctx.deferred)->CullLights(ctx.commandPool, ctx.frameIndex);
+    }
+
     void VirtualShadowFrameStage::Execute(StageContext& stageCtx)
     {
         auto& ctx = AsRenderFrameContext(stageCtx);
-        if (!HasFlag(ctx.options->renderFlags, RenderFlags::Shadows))
-            return;
-        // Update and Render stay paired: skip both when no view reads them.
-        if (!DebugViewNeedsShadowData(ctx.options->deferredDebugView))
-            return;
-        if (!ctx.shadow || !*ctx.shadow || !ctx.deferred || !*ctx.deferred ||
-            !ctx.indirectDraw || !ctx.projection || !ctx.lights || !*ctx.lights)
+        if (!ctx.shadow || !*ctx.shadow || !ctx.deferred || !*ctx.deferred)
             return;
         const auto& vsm = (*ctx.shadow)->GetVirtualShadowMap();
         if (!vsm)
+            return;
+        vsm->PrepareFrame(ctx.commandPool->GetCommandBuffer(),
+                          (*ctx.deferred)->GetLightingSet(ctx.frameIndex),
+                          ctx.frameIndex);
+        if (!HasFlag(ctx.options->renderFlags, RenderFlags::Shadows) ||
+            !DebugViewNeedsShadowData(ctx.options->deferredDebugView) ||
+            !ctx.indirectDraw || !ctx.projection || !ctx.lights || !*ctx.lights)
             return;
 
         const auto& deferred = *ctx.deferred;
@@ -246,7 +255,6 @@ namespace FREYA_NAMESPACE
         (*ctx.shadow)->Update(**ctx.lights, cameraPos);
 
         // Local lights mark their pages through the light tiles.
-        deferred->CullLights(ctx.commandPool, ctx.frameIndex);
         const VirtualShadowMap::LightInputs lightInputs {
             LightServiceGpu::LightDataInfo(**ctx.lights, ctx.frameIndex),
             deferred->GetLightTileBuffer(),

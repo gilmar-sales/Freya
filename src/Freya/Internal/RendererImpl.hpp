@@ -376,7 +376,6 @@ namespace FREYA_NAMESPACE
         skr::Arc<EventManager>           mEventManager;
         skr::Arc<WindowOptions>           mWindowOptions;
         vk::Extent2D                     mRenderExtent {};
-        ShadowQuality                    mShadowQuality = ShadowQuality::High;
         SsaoQuality                      mSsaoQuality   = SsaoQuality::Medium;
         BloomQuality                     mBloomQuality  = BloomQuality::Medium;
         skr::Arc<RenderTarget>           mOutputTarget;

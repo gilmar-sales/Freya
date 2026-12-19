@@ -131,7 +131,7 @@ strength knobs.
 
 | API | Controls |
 |-----|----------|
-| `SetShadowQuality` | `Off` skips shadows; the other levels are recorded and render alike |
+| `SetShadowQuality` | Choose a [VSM preset](core.md#shadows) or disable shadows with `Off` |
 | `SetSsaoQuality` | resolution divisor (2 on Low/Medium/High, 1 on Ultra), radius, bias, power, intensity |
 | `SetBloomQuality` | resolution divisor and number of bloom levels |
 
@@ -220,9 +220,9 @@ window. Secondary windows use `GetWindowServices(*window)` /
 ## Frame stages
 
 `Renderer::EndScene` runs an ordered list of `IFrameStage` adapters
-(16 stages):
+(20 stages).
 
-`GpuAnim → Pick → DeferredGeometry → Ssao → VirtualShadow → Lighting → Translucent → BillboardVfx → AutoExposure → Bloom → Composite → BillboardUi → ModelPreview → ScreenUi → DebugDraw`
+`GpuAnim → Pick → DeferredGeometry → Ssao → LightCull → VirtualShadow → Volumetric → Lighting → Ssr → MotionBlur → Translucent → BillboardVfx → Upscale → AutoExposure → Bloom → Composite → BillboardUi → ModelPreview → ScreenUi → DebugDraw`
 
 ```cpp
 #include <Freya/Advanced.hpp>
