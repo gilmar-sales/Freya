@@ -66,6 +66,13 @@ namespace FREYA_NAMESPACE
                 .setDescriptorCount(1)
                 .setStageFlags(vk::ShaderStageFlagBits::eFragment)
                 .setPImmutableSamplers(nullptr),
+            // Scene depth: only read by the model preview (coverage alpha).
+            vk::DescriptorSetLayoutBinding()
+                .setBinding(3)
+                .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
+                .setDescriptorCount(1)
+                .setStageFlags(vk::ShaderStageFlagBits::eFragment)
+                .setPImmutableSamplers(nullptr),
         };
 
         auto layoutInfo =
@@ -77,7 +84,7 @@ namespace FREYA_NAMESPACE
         auto poolSizes = std::array {
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eCombinedImageSampler)
-                .setDescriptorCount(2 * mWindowOptions->frameCount),
+                .setDescriptorCount(3 * mWindowOptions->frameCount),
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eStorageBuffer)
                 .setDescriptorCount(mWindowOptions->frameCount),
@@ -102,7 +109,7 @@ namespace FREYA_NAMESPACE
         auto pushRange = vk::PushConstantRange()
                              .setStageFlags(vk::ShaderStageFlagBits::eFragment)
                              .setOffset(0)
-                             .setSize(sizeof(float) * 4);
+                             .setSize(sizeof(float) * 9);
 
         auto pipelineLayoutInfo =
             vk::PipelineLayoutCreateInfo()

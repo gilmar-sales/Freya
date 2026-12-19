@@ -473,6 +473,11 @@ class MainApp final : public fra::AbstractApplication
         orbit.target      = { 0.f, 0.8f, 0.f };
         mDollPreview->SetOrbit(orbit);
 
+        // Transparent background: the inventory panel shows through.
+        auto look       = mDollPreview->Look();
+        look.background = glm::vec4(0.f, 0.f, 0.f, 0.f);
+        mDollPreview->SetLook(look);
+
         rebuildDollScene();
         mRenderer->AddModelPreview(mDollPreview.get());
         mPortraitPending = true;
@@ -917,7 +922,7 @@ class MainApp final : public fra::AbstractApplication
         ui.BeginAnchor(fra::UiAnchor::TopLeft, { 89, 150 });
         if (mDollPreview)
             ui.ModelPreview("paper_doll", mDollPreview->Texture(), { 288, 288 },
-                            mDollPreview.get());
+                            mDollPreview.get(), false);
         else
             ui.Label("Preview unavailable", 20);
         ui.EndAnchor();

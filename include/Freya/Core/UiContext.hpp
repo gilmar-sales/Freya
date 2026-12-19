@@ -134,10 +134,13 @@ namespace FREYA_NAMESPACE
          *
          * When @p orbitTarget is non-null and Orbit().enabled, drag on the
          * widget drives FeedMouse*; SetFrameDelta(mDt) is applied each call.
+         * @p drawFrame false skips the FrameBg rect and border, so a
+         * transparent preview (alpha 0 background) shows what is behind it.
          */
         void ModelPreview(std::string_view id, TextureHandle texture,
                           glm::vec2       size,
-                          UiModelPreview* orbitTarget = nullptr);
+                          UiModelPreview* orbitTarget = nullptr,
+                          bool            drawFrame   = true);
 
         bool BeginPanel(std::string_view id, glm::vec2 size,
                         const UiPanelOpts& opts = {});

@@ -127,6 +127,7 @@ namespace FREYA_NAMESPACE
         skr::Arc<Image>                  bloomStub;
         std::vector<skr::Arc<Image>>     bloomResults;
         vk::Sampler                      bloomSampler {};
+        vk::Sampler                      depthSampler {};
 
         struct OrbitState
         {
@@ -279,6 +280,11 @@ namespace FREYA_NAMESPACE
                 device->Get().destroySampler(bloomSampler);
                 bloomSampler = nullptr;
             }
+            if (device && depthSampler)
+            {
+                device->Get().destroySampler(depthSampler);
+                depthSampler = nullptr;
+            }
             deferred.reset();
             shadow.reset();
             composite.reset();
@@ -386,6 +392,15 @@ namespace FREYA_NAMESPACE
                     .setMagFilter(vk::Filter::eLinear)
                     .setMinFilter(vk::Filter::eLinear)
                     .setMipmapMode(vk::SamplerMipmapMode::eLinear)
+                    .setAddressModeU(vk::SamplerAddressMode::eClampToEdge)
+                    .setAddressModeV(vk::SamplerAddressMode::eClampToEdge)
+                    .setAddressModeW(vk::SamplerAddressMode::eClampToEdge));
+
+            depthSampler = device->Get().createSampler(
+                vk::SamplerCreateInfo()
+                    .setMagFilter(vk::Filter::eNearest)
+                    .setMinFilter(vk::Filter::eNearest)
+                    .setMipmapMode(vk::SamplerMipmapMode::eNearest)
                     .setAddressModeU(vk::SamplerAddressMode::eClampToEdge)
                     .setAddressModeV(vk::SamplerAddressMode::eClampToEdge)
                     .setAddressModeW(vk::SamplerAddressMode::eClampToEdge));
@@ -806,14 +821,19 @@ namespace FREYA_NAMESPACE
                 bloomColor = bloomResults[frameIndex];
 
             composite->UpdateDescriptorSet(
-                frameIndex, sceneColor, bloomColor, bloomSampler);
+                frameIndex, sceneColor, bloomColor, bloomSampler,
+                deferred->GetDepthImage(frameIndex), depthSampler);
             SetFullViewport(cmdPool, vkExtent);
+            const glm::vec4 background =
+                look.background.value_or(options->clearColor);
             composite->Begin(
                 renderTarget->GetRenderPass(), renderTarget->GetFramebuffer(),
                 renderTarget->GetExtent(), cmdPool,
-                ToVkClearValue(look.background.value_or(options->clearColor)));
+                ToVkClearValue(background));
             composite->BindPipeline(cmdPool, frameIndex);
-            composite->DrawFullscreenTriangle(cmdPool, 1.0f);
+            // Scene coverage over the background: alpha 0 stays transparent.
+            composite->DrawFullscreenTriangle(cmdPool, 1.0f, 0.f, &background,
+                                              reverseZ);
             composite->End(cmdPool);
 
             prevViewProjection = projection.projection * projection.view;

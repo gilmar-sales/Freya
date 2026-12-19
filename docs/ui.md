@@ -43,6 +43,8 @@ Embed a deferred + shadows (+ skinned) panel without
    **before** `ScreenUi`. Call `renderer->RemoveModelPreview(preview)`
    to detach it (e.g. on shutdown), before destroying the preview.
 4. Live sample: `ui.ModelPreview(id, preview->Texture(), size, preview)`.
+   Pass `drawFrame = false` as a fifth argument to skip the `FrameBg` rect
+   and border, so a transparent preview shows the panel behind it.
 5. Static HUD photo: `preview->CaptureSnapshot(*pool, {96,96})` →
    owned `TextureHandle` (survives after removing the preview).
 

@@ -8,11 +8,17 @@ layout(std430, binding = 2) readonly buffer ExposureBuffer {
     float factor;
 } exposure;
 
+// Scene depth (model preview only; the window composite binds a placeholder).
+layout(binding = 3) uniform sampler2D inDepth;
+
 layout(push_constant) uniform PushConstants {
+    // vec4 first: it needs 16-byte alignment, the floats pack after it.
+    vec4  background;    // straight RGBA, used when useCoverage > 0.5
     float tonemapHdr;    // 1 = ACES+gamma, 0 = LDR passthrough
     float bloomStrength;
     float fxaaEnabled;
     float sceneBlur;     // UI backdrop blur radius in pixels, 0 = off
+    float useCoverage;   // 1 = coverage alpha over `background`, 2 = same, reverse-Z
 } pc;
 
 layout(location = 0) in vec2 inTexCoord;
@@ -57,14 +63,39 @@ vec3 blurredColor(vec2 uv, float radiusPx) {
     return sum / weight;
 }
 
+// Opaque window path: alpha 1. Preview path: scene coverage "over" the
+// background color (alpha 0 background = transparent panel).
+vec4 finish(vec3 color, vec2 uv) {
+    if (pc.useCoverage < 0.5)
+        return vec4(color, 1.0);
+    // The scene color format has no alpha: coverage is "not sky" in depth.
+    float depth = texelFetch(inDepth, ivec2(gl_FragCoord.xy), 0).r;
+    bool  sky   = pc.useCoverage > 1.5 ? depth <= 1e-6 : depth >= 0.999999;
+    float geo   = sky ? 0.0 : 1.0;
+    // Bloom is additive light with no geometry behind it: give the halo
+    // its own coverage so it survives over a transparent background.
+    vec3  glow = textureLod(inBloom, uv, 0.0).rgb * pc.bloomStrength;
+    glow       = pow(ACESFilm(glow * exposure.factor), vec3(1.0 / 2.2));
+    float halo = clamp(max(glow.r, max(glow.g, glow.b)), 0.0, 1.0);
+    float cov  = max(geo, pc.tonemapHdr > 0.5 ? halo : 0.0);
+    // Outside the geometry the color is pure glow: un-premultiply it.
+    vec3 rgb = halo > geo ? min(color / max(halo, 1e-4), vec3(1.0)) : color;
+
+    float bgA  = pc.background.a * (1.0 - cov);
+    float outA = cov + bgA;
+    vec3  outRgb = outA > 1e-5 ? (rgb * cov + pc.background.rgb * bgA) / outA
+                               : pc.background.rgb;
+    return vec4(outRgb, outA);
+}
+
 void main() {
     if (pc.sceneBlur > 0.5) {
-        outColor = vec4(blurredColor(inTexCoord, pc.sceneBlur), 1.0);
+        outColor = finish(blurredColor(inTexCoord, pc.sceneBlur), inTexCoord);
         return;
     }
     vec3 center = compositeColor(inTexCoord);
     if (pc.fxaaEnabled < 0.5) {
-        outColor = vec4(center, 1.0);
+        outColor = finish(center, inTexCoord);
         return;
     }
 
@@ -77,7 +108,7 @@ void main() {
     float minLuma = min(m, min(min(nw, ne), min(sw, se)));
     float maxLuma = max(m, max(max(nw, ne), max(sw, se)));
     if (maxLuma - minLuma < max(0.0312, maxLuma * 0.125)) {
-        outColor = vec4(center, 1.0);
+        outColor = finish(center, inTexCoord);
         return;
     }
 
@@ -91,5 +122,5 @@ void main() {
     vec3 b = a * 0.5 + 0.25 * (compositeColor(inTexCoord - direction * 0.5) +
                                 compositeColor(inTexCoord + direction * 0.5));
     float bLuma = luma(b);
-    outColor = vec4(bLuma < minLuma || bLuma > maxLuma ? a : b, 1.0);
+    outColor = finish(bLuma < minLuma || bLuma > maxLuma ? a : b, inTexCoord);
 }

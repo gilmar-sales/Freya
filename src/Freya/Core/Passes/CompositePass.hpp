@@ -63,16 +63,24 @@ namespace FREYA_NAMESPACE
         /**
          * @param tonemapHdr 1.0 applies ACES+gamma (deferred HDR Scene Color);
          *                   0.0 leaves LDR inputs untouched (forward).
+         * @param coverageBackground When set, alpha comes from the scene
+         *                   coverage composited over this straight RGBA
+         *                   color (model preview); null = opaque output.
          */
         void DrawFullscreenTriangle(const skr::Arc<CommandPool>& commandPool,
-                                    float tonemapHdr = 0.0f, float blur = 0.f) const;
+                                    float tonemapHdr = 0.0f, float blur = 0.f,
+                                    const glm::vec4* coverageBackground =
+                                        nullptr,
+                                    bool reverseZ = false) const;
 
         void End(const skr::Arc<CommandPool> commandPool) const;
 
         void UpdateDescriptorSet(std::uint32_t          frameIndex,
                                  const skr::Arc<Image>& sceneImage,
                                  const skr::Arc<Image>& bloomImage,
-                                 vk::Sampler            sampler);
+                                 vk::Sampler            sampler,
+                                 const skr::Arc<Image>& depthImage = {},
+                                 vk::Sampler            depthSampler = {});
 
         /**
          * @brief Binds the auto exposure multiplier (one float) of a frame.
@@ -88,7 +96,9 @@ namespace FREYA_NAMESPACE
         {
             vk::ImageView scene {};
             vk::ImageView bloom {};
+            vk::ImageView depth {};
             vk::Sampler   sampler {};
+            vk::Sampler   depthSampler {};
         };
 
         skr::Arc<Device>       mDevice;

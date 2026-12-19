@@ -102,16 +102,24 @@ namespace FREYA_NAMESPACE
     }
 
     void CompositePass::DrawFullscreenTriangle(
-        const skr::Arc<CommandPool>& commandPool, const float tonemapHdr, float blur) const
+        const skr::Arc<CommandPool>& commandPool, const float tonemapHdr, float blur,
+        const glm::vec4* coverageBackground, const bool reverseZ) const
     {
         auto commandBuffer = commandPool->GetCommandBuffer();
+        // Mirrors composing.frag: the vec4 comes first (16-byte aligned).
         struct Push
         {
+            float background[4];
             float tonemapHdr;
             float bloomStrength;
             float fxaaEnabled;
             float sceneBlur;
-        } push { tonemapHdr,
+            float useCoverage;
+        } push { { coverageBackground ? coverageBackground->r : 0.f,
+                   coverageBackground ? coverageBackground->g : 0.f,
+                   coverageBackground ? coverageBackground->b : 0.f,
+                   coverageBackground ? coverageBackground->a : 0.f },
+                 tonemapHdr,
                  // Debug output has no bloom; bloom stage is skipped too.
                  IsDeferredDebugActive(mWindowOptions->deferredDebugView)
                      ? 0.f
@@ -119,7 +127,9 @@ namespace FREYA_NAMESPACE
                  HasFlag(mWindowOptions->renderFlags, RenderFlags::Fxaa) &&
                          tonemapHdr > 0.5f
                      ? 1.0f
-                     : 0.0f, blur };
+                     : 0.0f,
+                 blur,
+                 coverageBackground ? (reverseZ ? 2.0f : 1.0f) : 0.0f };
         commandBuffer.pushConstants(
             mPipelineLayout, vk::ShaderStageFlagBits::eFragment, 0,
             sizeof(Push), &push);
@@ -135,24 +145,43 @@ namespace FREYA_NAMESPACE
 
     void CompositePass::UpdateDescriptorSet(
         const std::uint32_t frameIndex, const skr::Arc<Image>& sceneImage,
-        const skr::Arc<Image>& bloomImage, vk::Sampler sampler)
+        const skr::Arc<Image>& bloomImage, vk::Sampler sampler,
+        const skr::Arc<Image>& depthImage, vk::Sampler depthSampler)
     {
         if (frameIndex >= mBoundImages.size())
             return;
 
         const auto sceneView = sceneImage->GetImageView();
         const auto bloomView = bloomImage->GetImageView();
+        // Callers that never read depth (the window composite) get the scene
+        // image as a valid placeholder: every statically used binding must
+        // hold a descriptor.
+        const bool hasDepth  = depthImage != nullptr;
+        const auto depthView =
+            hasDepth ? depthImage->GetImageView() : sceneView;
+        const auto depthSmp  = hasDepth && depthSampler ? depthSampler : sampler;
 
         auto& bound = mBoundImages[frameIndex];
         if (bound.scene == sceneView && bound.bloom == bloomView &&
-            bound.sampler == sampler)
+            bound.depth == depthView && bound.sampler == sampler &&
+            bound.depthSampler == depthSmp)
         {
             return;
         }
 
-        bound.scene   = sceneView;
-        bound.bloom   = bloomView;
-        bound.sampler = sampler;
+        bound.scene        = sceneView;
+        bound.bloom        = bloomView;
+        bound.depth        = depthView;
+        bound.sampler      = sampler;
+        bound.depthSampler = depthSmp;
+
+        auto depthInfo =
+            vk::DescriptorImageInfo()
+                .setImageLayout(
+                    hasDepth ? vk::ImageLayout::eDepthStencilReadOnlyOptimal
+                             : vk::ImageLayout::eShaderReadOnlyOptimal)
+                .setImageView(depthView)
+                .setSampler(depthSmp);
 
         auto sceneInfo =
             vk::DescriptorImageInfo()
@@ -179,6 +208,12 @@ namespace FREYA_NAMESPACE
                 .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
                 .setDescriptorCount(1)
                 .setImageInfo(bloomInfo),
+            vk::WriteDescriptorSet()
+                .setDstSet(mDescriptorSets[frameIndex])
+                .setDstBinding(3)
+                .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
+                .setDescriptorCount(1)
+                .setImageInfo(depthInfo),
         };
 
         mDevice->Get().updateDescriptorSets(

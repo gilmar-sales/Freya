@@ -685,7 +685,8 @@ namespace FREYA_NAMESPACE
     }
 
     void UiContext::ModelPreview(std::string_view id, TextureHandle texture,
-                                 glm::vec2 size, UiModelPreview* orbitTarget)
+                                 glm::vec2 size, UiModelPreview* orbitTarget,
+                                 const bool drawFrame)
     {
         const UiId   sid   = HashId(id);
         const UiRect r     = Place(size);
@@ -739,12 +740,14 @@ namespace FREYA_NAMESPACE
 
         if (mDraw)
         {
-            mDraw->Rect(
-                r, mStyle.Color(UiCol::FrameBg), mStyle.Var(UiVar::Rounding),
-                mStyle.Var(UiVar::BorderWidth), mStyle.Color(UiCol::Border));
+            if (drawFrame)
+                mDraw->Rect(r, mStyle.Color(UiCol::FrameBg),
+                            mStyle.Var(UiVar::Rounding),
+                            mStyle.Var(UiVar::BorderWidth),
+                            mStyle.Color(UiCol::Border));
             if (texture.IsValid())
             {
-                const float pad = 2.f;
+                const float pad = drawFrame ? 2.f : 0.f;
                 UiImageOpts opts {};
                 opts.rounding = mStyle.Var(UiVar::Rounding);
                 mDraw->Image(
