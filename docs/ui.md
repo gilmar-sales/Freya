@@ -76,6 +76,24 @@ look.background = glm::vec4(0.1f, 0.1f, 0.12f, 1.f);
 preview->SetLook(look);
 ```
 
+Custom post-processing (`PostProcess` from `PostProcessBuilder`, see
+`docs/builders.md`): `AddPostProcess(effect)`, `RemovePostProcess(effect)`
+and `ClearPostProcesses()`. Effects run in insertion order on the
+preview's HDR scene color, after lighting and before bloom, and
+`BindMaterial` masks match the preview's own G-buffer. Create a dedicated
+`PostProcess` per preview (do not share it with the main renderer: both
+extents would force a rebuild every frame). Add/Remove are
+coordinator-only, between frames, like `Resize`.
+
+```cpp
+auto cell = serviceProvider->GetService<fra::PostProcessBuilder>()
+                ->SetName("Cell")
+                .SetFragment("Cell/cell.frag.spv")
+                .Build();
+cell->BindMaterial(materialId);
+preview->AddPostProcess(cell);
+```
+
 Not overridable per preview: bloom resolution/strength, exposure /
 tonemap and the IBL environment (shared with the window).
 

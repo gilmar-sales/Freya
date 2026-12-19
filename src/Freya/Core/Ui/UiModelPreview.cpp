@@ -17,7 +17,9 @@
 #include "Freya/Builders/RenderTargetBuilder.hpp"
 #include "Freya/Builders/ShadowPassBuilder.hpp"
 #include "Freya/Builders/SsaoPassBuilder.hpp"
+#include "Freya/Core/Frame/RenderFrameContext.hpp"
 #include "Freya/Core/Gpu/IndirectDrawSystem.hpp"
+#include "Freya/Core/PostProcess.hpp"
 #include "Freya/Core/Lighting/IBLService.hpp"
 #include "Freya/Core/Passes/BloomPass.hpp"
 #include "Freya/Core/Passes/CompositePass.hpp"
@@ -169,6 +171,44 @@ namespace FREYA_NAMESPACE
                 look.ambientIntensity.value_or(options->ambientIntensity));
         }
 
+        struct PostEntry
+        {
+            skr::Arc<PostProcess> effect;
+            bool                  built = false;
+        };
+        std::vector<PostEntry> postProcesses; // protected by renderMutex
+
+        void runPostProcesses(const skr::Arc<CommandPool>& cmdPool,
+                              const skr::Arc<SwapChain>&   sc,
+                              const std::uint32_t          frameIndex)
+        {
+            if (postProcesses.empty())
+                return;
+
+            RenderFrameContext ctx;
+            ctx.commandPool  = cmdPool;
+            ctx.swapChain    = sc;
+            ctx.options      = options;
+            ctx.renderExtent = Extent2D { extent.x, extent.y };
+            ctx.outputExtent = ctx.renderExtent;
+            ctx.frameIndex   = frameIndex;
+            ctx.cameraNear   = cameraNear;
+            ctx.projection   = &projection;
+            ctx.deferred     = &deferred;
+
+            for (auto& entry : postProcesses)
+            {
+                if (!entry.effect || !entry.effect->Enabled())
+                    continue;
+                if (!entry.built)
+                {
+                    entry.effect->Rebuild(ctx, *serviceProvider);
+                    entry.built = true;
+                }
+                entry.effect->Execute(ctx);
+            }
+        }
+
         void unregisterLive()
         {
             if (texturePool && liveTexture.IsValid())
@@ -268,6 +308,8 @@ namespace FREYA_NAMESPACE
             unregisterLive();
             destroyPasses();
             renderTarget.reset();
+            for (auto& entry : postProcesses)
+                entry.built = false; // extent changed: rebuild lazily
 
             renderTarget = serviceProvider->GetService<RenderTargetBuilder>()
                                ->SetWidth(extent.x)
@@ -722,6 +764,8 @@ namespace FREYA_NAMESPACE
             deferred->DrawLighting(cmdPool, frameIndex, 0);
             deferred->EndLighting(cmdPool);
 
+            runPostProcesses(cmdPool, sc, frameIndex);
+
             if (bloom)
             {
                 bloom->SetThresholdInput(
@@ -845,6 +889,28 @@ namespace FREYA_NAMESPACE
         mImpl->lookState.WithLock([&](UiModelPreviewLook& state) {
             state = look;
         });
+    }
+
+    void UiModelPreview::AddPostProcess(skr::Arc<PostProcess> effect)
+    {
+        if (!effect)
+            return;
+        std::lock_guard lock(mImpl->renderMutex);
+        mImpl->postProcesses.push_back({ std::move(effect), false });
+    }
+
+    bool UiModelPreview::RemovePostProcess(const skr::Arc<PostProcess>& effect)
+    {
+        std::lock_guard lock(mImpl->renderMutex);
+        return std::erase_if(mImpl->postProcesses, [&](const auto& entry) {
+                   return entry.effect == effect;
+               }) > 0;
+    }
+
+    void UiModelPreview::ClearPostProcesses()
+    {
+        std::lock_guard lock(mImpl->renderMutex);
+        mImpl->postProcesses.clear();
     }
 
     Scene& UiModelPreview::PreviewScene()

@@ -18,6 +18,7 @@
 namespace FREYA_NAMESPACE
 {
     class CommandPool;
+    class PostProcess;
     class SwapChain;
     class TexturePool;
 
@@ -133,6 +134,20 @@ namespace FREYA_NAMESPACE
         // post passes are created/destroyed on the next Record.
         [[nodiscard]] UiModelPreviewLook Look() const;
         void SetLook(const UiModelPreviewLook& look);
+
+        /**
+         * @brief Run a custom PostProcess (PostProcessBuilder) on this
+         * preview's HDR scene color, after lighting and before bloom.
+         *
+         * Effects run in insertion order, and their material masks
+         * (BindMaterial) match the preview's own G-buffer. Use a dedicated
+         * PostProcess instance per preview: sharing one with the main
+         * renderer (or another preview) makes it rebuild on every extent
+         * switch. Coordinator-only, between frames, like Resize.
+         */
+        void AddPostProcess(skr::Arc<PostProcess> effect);
+        bool RemovePostProcess(const skr::Arc<PostProcess>& effect);
+        void ClearPostProcesses();
 
         Scene&                     PreviewScene();
         [[nodiscard]] const Scene& PreviewScene() const;
