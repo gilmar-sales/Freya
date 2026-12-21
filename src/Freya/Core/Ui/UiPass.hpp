@@ -12,7 +12,7 @@
 #include <cstdint>
 #include <vector>
 
-#include <glm/glm.hpp>
+#include "Freya/Math/Math.hpp"
 #include <vulkan/vulkan.hpp>
 
 namespace FREYA_NAMESPACE
@@ -28,7 +28,7 @@ namespace FREYA_NAMESPACE
     {
       public:
         UiPass(const skr::Arc<Device>&                      device,
-               const skr::Arc<WindowOptions>&                freyaOptions,
+               const skr::Arc<WindowOptions>&               freyaOptions,
                const skr::Arc<MaterialDescriptorResources>& materials,
                vk::RenderPass                               swapchainRenderPass,
                vk::RenderPass                               offscreenRenderPass,
@@ -68,7 +68,7 @@ namespace FREYA_NAMESPACE
         void destroyFramebuffers();
 
         skr::Arc<Device>                      mDevice;
-        skr::Arc<WindowOptions>                mWindowOptions;
+        skr::Arc<WindowOptions>               mWindowOptions;
         skr::Arc<MaterialDescriptorResources> mMaterials;
 
         vk::RenderPass                 mSwapchainRenderPass {};

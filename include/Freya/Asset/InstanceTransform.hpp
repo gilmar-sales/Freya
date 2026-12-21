@@ -6,8 +6,7 @@
 
 #include <cstdint>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     /**
@@ -20,8 +19,8 @@ namespace FREYA_NAMESPACE
      */
     struct InstanceTransform
     {
-        glm::mat4          model      = glm::mat4(1.0f);
-        glm::mat4          prevModel  = glm::mat4(1.0f);
+        Mat4               model      = Mat4(1.0f);
+        Mat4               prevModel  = Mat4(1.0f);
         std::uint32_t      materialId = 0;
         std::uint32_t      entityId   = 0;
         SceneInstanceFlags flags      = SceneInstanceFlags::None;

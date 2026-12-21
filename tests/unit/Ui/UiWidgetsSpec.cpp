@@ -4,6 +4,7 @@
 #include <Freya/Events/EventManager.hpp>
 #include <Freya/Events/Keyboard.hpp>
 #include <Freya/Events/Mouse.hpp>
+#include <Freya/Math/Math.hpp>
 
 #include <gtest/gtest.h>
 
@@ -146,21 +147,21 @@ TEST(UiBaseWidgets, SpinBoxButtonsStep)
 TEST(UiBaseWidgets, VectorIconsScaleAndCenterWithoutFont)
 {
     fra::UiDraw draw;
-    draw.Icon(fra::UiIcon::ChevronDown, { 0, 0, 40, 20 }, glm::vec4(1));
-    draw.Icon(fra::UiIcon::ChevronUp, { 0, 0, 80, 40 }, glm::vec4(1));
-    draw.Icon(fra::UiIcon::Close, { 0, 0, 0, 20 }, glm::vec4(1));
-    draw.Icon(fra::UiIcon::None, { 0, 0, 20, 20 }, glm::vec4(1));
+    draw.Icon(fra::UiIcon::ChevronDown, { 0, 0, 40, 20 }, fra::Vec4(1));
+    draw.Icon(fra::UiIcon::ChevronUp, { 0, 0, 80, 40 }, fra::Vec4(1));
+    draw.Icon(fra::UiIcon::Close, { 0, 0, 0, 20 }, fra::Vec4(1));
+    draw.Icon(fra::UiIcon::None, { 0, 0, 20, 20 }, fra::Vec4(1));
     std::vector<fra::UiQuad> quads;
     draw.Snapshot(quads);
     ASSERT_EQ(quads.size(), 4u);
     for (const auto& q : quads)
         EXPECT_EQ(q.flags, fra::UiFlags::Line);
     const auto tip = [](const fra::UiQuad& q) {
-        return glm::vec2(q.rect) + glm::vec2(q.rect.z, q.rect.w) *
-                                       glm::vec2(q.uvRect.z, q.uvRect.w);
+        return fra::Vec2(q.rect) + fra::Vec2(q.rect.z, q.rect.w) *
+                                       fra::Vec2(q.uvRect.z, q.uvRect.w);
     };
-    EXPECT_EQ(tip(quads[0]), glm::vec2(20, 12.5f));
-    EXPECT_EQ(tip(quads[2]), glm::vec2(40, 15));
+    EXPECT_EQ(tip(quads[0]), fra::Vec2(20, 12.5f));
+    EXPECT_EQ(tip(quads[2]), fra::Vec2(40, 15));
     EXPECT_FLOAT_EQ(quads[2].rounding, 2 * quads[0].rounding);
 }
 
@@ -286,7 +287,7 @@ TEST(UiBaseWidgets, ColorEditDragRedChannel)
     fra::EventManager events;
     ui.BindEvents(events);
 
-    glm::vec3 rgb { 0.2f, 0.5f, 0.8f };
+    fra::Vec3 rgb { 0.2f, 0.5f, 0.8f };
     ui.Begin(0.016f, { 1920, 1080 });
     EXPECT_FALSE(ui.ColorEdit("tint", &rgb));
     ui.End();
@@ -836,7 +837,7 @@ TEST(UiBaseWidgets, ColorEditShowsChannelNames)
                                "stub");
     ui.Style().font = &font;
 
-    glm::vec3 rgb { 0.2f, 0.5f, 0.8f };
+    fra::Vec3 rgb { 0.2f, 0.5f, 0.8f };
     ui.Begin(0.016f, { 1920, 1080 });
     EXPECT_FALSE(ui.ColorEdit("tint", &rgb));
     ui.End();
@@ -1126,7 +1127,7 @@ TEST(UiBaseWidgets, DisplayWidgetsEmitQuads)
     ui.ProgressBar(1.5f, { 200.f, 16.f });
     ui.ProgressBar(-0.5f, { 200.f, 16.f });
     ui.Spinner("sp", { 24.f, 24.f });
-    ui.Image(fra::TextureHandle {}, glm::vec2 { 64.f, 64.f });
+    ui.Image(fra::TextureHandle {}, fra::Vec2 { 64.f, 64.f });
     EXPECT_NEAR(ui.LastItemRect().w, 64.f, 1e-3f);
     EXPECT_NEAR(ui.LastItemRect().h, 64.f, 1e-3f);
     ui.Background({}, fra::UiImageFit::Cover, { 1.f, 1.f, 1.f, 1.f });
@@ -1221,7 +1222,7 @@ TEST(UiTheme, BrushesRespectClipsAndSkipDegenerateGeometry)
     draw.PushClip({ 1, 2, 100, 80 });
     draw.Fill({ 0, 0, 50, 50 },
               { { 1, 0, 0, 1 },
-                glm::vec4 { 0, 0, 1, 1 },
+                fra::Vec4 { 0, 0, 1, 1 },
                 fra::UiGradient::Radial,
                 4 });
     draw.Shadow({ 0, 0, 50, 50 }, 4, 10, { 0, 0, 0, 1 });

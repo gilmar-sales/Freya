@@ -1,5 +1,6 @@
 #include <Freya/Advanced.hpp>
 #include <Freya/Freya.hpp>
+#include <Freya/Math/Math.hpp>
 
 #include "Freya/Builders/BufferBuilder.hpp"
 #include "Freya/Core/Frame/RenderFrameContext.hpp"
@@ -252,8 +253,8 @@ namespace
             // Every application sets the camera each frame. That also writes
             // the frame's light header, which the volume compute reads.
             mRenderer->UpdateCamera(
-                glm::vec3(0.0f, 0.0f, 5.0f), glm::vec3(0.0f),
-                glm::vec3(0.0f, 1.0f, 0.0f));
+                fra::Vec3(0.0f, 0.0f, 5.0f), fra::Vec3(0.0f),
+                fra::Vec3(0.0f, 1.0f, 0.0f));
             mRenderer->BeginFrame();
             mScene.Upload(*mRenderer);
             mRenderer->EndFrame();
@@ -292,7 +293,7 @@ TEST(VolumetricFog, ConstantDensityMatchesExponentialTransmittance)
                                 settings.anisotropy      = 0.0f;
                                 settings.sunStrength     = 0.0f;
                                 settings.ambientStrength = 1.0f;
-                                settings.ambientColor    = glm::vec3(1.0f);
+                                settings.ambientColor    = fra::Vec3(1.0f);
 
                                 options.SetTitle("Freya volumetric fog")
                                     .SetWidth(256)

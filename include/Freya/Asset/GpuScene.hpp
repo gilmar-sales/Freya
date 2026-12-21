@@ -8,8 +8,7 @@
 #include <cstdint>
 #include <limits>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     constexpr std::uint32_t kMaxBindlessTextures = 1024;
@@ -73,8 +72,8 @@ namespace FREYA_NAMESPACE
         std::uint32_t _pad3    = 0;
         std::uint32_t _pad4    = 0;
         std::uint32_t _pad5    = 0;
-        glm::vec4     aabbMin  = glm::vec4(0.0f); ///< xyz = min
-        glm::vec4     aabbMax  = glm::vec4(0.0f); ///< xyz = max
+        Vec4          aabbMin  = Vec4(0.0f); ///< xyz = min
+        Vec4          aabbMax  = Vec4(0.0f); ///< xyz = max
     };
 
     static_assert(sizeof(MeshInfo) == 64, "MeshInfo must match GLSL std430");
@@ -88,7 +87,7 @@ namespace FREYA_NAMESPACE
      */
     struct SceneInstance
     {
-        glm::mat4          model       = glm::mat4(1.0f);
+        Mat4               model       = Mat4(1.0f);
         std::uint32_t      meshId      = 0;
         std::uint32_t      materialId  = 0;
         std::uint32_t      entityId    = 0;
@@ -116,9 +115,9 @@ namespace FREYA_NAMESPACE
         std::uint32_t alphaMode          = 0; ///< AlphaMode as uint
         float         clearcoat          = 0.f;
         float         clearcoatRoughness = 0.03f;
-        glm::vec4     albedoFactor       = glm::vec4(1.0f);
-        glm::vec4     emissiveFactor     = glm::vec4(1.0f); ///< w = ao
-        glm::vec2     roughMetal         = glm::vec2(1.0f);
+        Vec4          albedoFactor       = Vec4(1.0f);
+        Vec4          emissiveFactor     = Vec4(1.0f); ///< w = ao
+        Vec2          roughMetal         = Vec2(1.0f);
         float materialId  = 0.0f; ///< CPU id; G-buffer albedo.a is 8-bit id
         float alphaCutoff = 0.0f;
         std::uint32_t occlusionIndex =
@@ -135,9 +134,9 @@ namespace FREYA_NAMESPACE
      */
     struct CullPushConstants
     {
-        glm::mat4     viewProj { 1.0f };
-        glm::vec4     cameraPos     = glm::vec4(0.0f); ///< xyz
-        glm::vec2     screenSize    = glm::vec2(1.0f);
+        Mat4          viewProj { 1.0f };
+        Vec4          cameraPos     = Vec4(0.0f); ///< xyz
+        Vec2          screenSize    = Vec2(1.0f);
         std::uint32_t instanceCount = 0;
         std::uint32_t cullMode      = 0;
         CullFlags     reverseZ      = CullFlags::None;

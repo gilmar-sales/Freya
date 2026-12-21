@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <vector>
 
-#include <glm/glm.hpp>
+#include "Freya/Math/Math.hpp"
 #include <vulkan/vulkan.hpp>
 
 namespace FREYA_NAMESPACE
@@ -27,15 +27,15 @@ namespace FREYA_NAMESPACE
     /// Medium and slice settings for one frame, read from LightService.
     struct VolumetricParams
     {
-        bool      enabled         = false;
-        float     farZ            = 120.0f;
-        float     density         = 0.03f;
-        float     heightFalloff   = 0.1f;
-        float     baseHeight      = 0.0f;
-        float     anisotropy      = 0.6f;
-        float     sunStrength     = 1.0f;
-        float     ambientStrength = 0.15f;
-        glm::vec3 ambientColor    = glm::vec3(0.62f, 0.70f, 0.80f);
+        bool  enabled         = false;
+        float farZ            = 120.0f;
+        float density         = 0.03f;
+        float heightFalloff   = 0.1f;
+        float baseHeight      = 0.0f;
+        float anisotropy      = 0.6f;
+        float sunStrength     = 1.0f;
+        float ambientStrength = 0.15f;
+        Vec3  ambientColor    = Vec3(0.62f, 0.70f, 0.80f);
     };
 
     /**
@@ -87,17 +87,17 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] vk::Sampler GetSampler() const { return mSampler; }
 
         /// Grid of the current volumes: x columns, y rows, z slices.
-        [[nodiscard]] glm::uvec3 GetGridSize() const { return mSize; }
+        [[nodiscard]] UVec3 GetGridSize() const { return mSize; }
 
       private:
-        void createVolumes(glm::uvec3 size);
+        void createVolumes(UVec3 size);
         void destroyVolumes();
 
         skr::Arc<Device>             mDevice;
         VolumetricResources          mResources;
         std::uint32_t                mFrameCount = 0;
         vk::Sampler                  mSampler {};
-        glm::uvec3                   mSize {};
+        UVec3                        mSize {};
         std::vector<skr::Arc<Image>> mVolumes;
         /// False until the frame's volume has been moved to GENERAL.
         std::vector<bool> mInitialized;

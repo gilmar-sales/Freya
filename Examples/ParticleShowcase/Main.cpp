@@ -1,3 +1,4 @@
+#include "Freya/Math/Math.hpp"
 #include <Freya/Freya.hpp>
 
 #include <FreyaExamples/AutoExposure.hpp>
@@ -36,11 +37,11 @@ class MainApp final : public fra::AbstractApplication
     explicit MainApp(const fra::Ref<fra::ServiceProvider>& sp) :
         AbstractApplication(sp)
     {
-        auto ws       = GetMainServiceProvider();
-        mMeshPool     = sp->GetService<fra::MeshPool>();
-        mTexturePool  = sp->GetService<fra::TexturePool>();
-        mMaterialPool = sp->GetService<fra::MaterialPool>();
-        mLightService = ws->GetService<fra::LightService>();
+        auto ws        = GetMainServiceProvider();
+        mMeshPool      = sp->GetService<fra::MeshPool>();
+        mTexturePool   = sp->GetService<fra::TexturePool>();
+        mMaterialPool  = sp->GetService<fra::MaterialPool>();
+        mLightService  = ws->GetService<fra::LightService>();
         mWindowOptions = ws->GetService<fra::WindowOptions>();
     }
 
@@ -68,7 +69,7 @@ class MainApp final : public fra::AbstractApplication
 
         // Ground plane
         mGroundMesh = FreyaExamples::CreateGroundPlane(
-            *mMeshPool, 18.f, glm::vec3(0.15f));
+            *mMeshPool, 18.f, fra::Vec3(0.15f));
         mGroundMat = GetMainServiceProvider()
                          ->GetService<fra::MaterialBuilder>()
                          ->SetAlbedoFactor({ 0.18f, 0.18f, 0.18f, 1.f })
@@ -76,7 +77,7 @@ class MainApp final : public fra::AbstractApplication
                          .Build();
         {
             fra::Scene::Instance g {};
-            g.transform = fra::SceneTransform::FromMatrix(glm::mat4(1.f));
+            g.transform = fra::SceneTransform::FromMatrix(fra::Mat4(1.f));
             g.mesh      = mGroundMesh;
             g.material  = mGroundMat;
             g.entityId  = 1;
@@ -86,10 +87,10 @@ class MainApp final : public fra::AbstractApplication
         }
 
         mLightService->AddLight(fra::MakeDirectionalLight(
-            glm::vec3(-0.3f, -1.f, -0.4f), glm::vec3(1.f, 0.95f, 0.85f), 0.8f));
+            fra::Vec3(-0.3f, -1.f, -0.4f), fra::Vec3(1.f, 0.95f, 0.85f), 0.8f));
 
         // ── [1] Campfire ──────────────────────────────────────────────────
-        const glm::vec3 firePos { -3.5f, 0.05f, 0.f };
+        const fra::Vec3 firePos { -3.5f, 0.05f, 0.f };
 
         mFireFlames.origin             = firePos;
         mFireFlames.velocity           = { 0.f, 1.8f, 0.f };
@@ -107,7 +108,7 @@ class MainApp final : public fra::AbstractApplication
         mFireFlames.turbulenceStrength = 0.9f;
         mFireFlames.turbulenceScale    = 2.5f;
 
-        mFireSmoke.origin                = firePos + glm::vec3(0.f, 0.3f, 0.f);
+        mFireSmoke.origin                = firePos + fra::Vec3(0.f, 0.3f, 0.f);
         mFireSmoke.velocity              = { 0.f, 0.5f, 0.f };
         mFireSmoke.velocityJitter        = { 0.15f, 0.1f, 0.15f };
         mFireSmoke.spawnRate             = 8.f;
@@ -126,7 +127,7 @@ class MainApp final : public fra::AbstractApplication
         mFireSmoke.turbulenceScale       = 1.2f;
 
         mLightService->AddLight(fra::MakePointLight(
-            firePos + glm::vec3(0.f, 0.5f, 0.f), glm::vec3(1.f, 0.4f, 0.1f),
+            firePos + fra::Vec3(0.f, 0.5f, 0.f), fra::Vec3(1.f, 0.4f, 0.1f),
             5.f, 6.f));
 
         // ── [2] Magic Portal ──────────────────────────────────────────────
@@ -147,7 +148,7 @@ class MainApp final : public fra::AbstractApplication
         mPortal.turbulenceScale       = 3.f;
 
         mLightService->AddLight(fra::MakePointLight(
-            glm::vec3(0.f, 1.2f, 0.f), glm::vec3(0.3f, 0.6f, 1.f), 4.f, 5.f));
+            fra::Vec3(0.f, 1.2f, 0.f), fra::Vec3(0.3f, 0.6f, 1.f), 4.f, 5.f));
 
         // ── [3] Fountain ──────────────────────────────────────────────────
         mFountain.origin       = { 3.5f, 0.05f, 0.f };
@@ -227,8 +228,8 @@ class MainApp final : public fra::AbstractApplication
         mSparks.drag           = 0.12f;
 
         mLightService->AddLight(
-            fra::MakePointLight(mSparks.origin + glm::vec3(0.f, 0.4f, 0.f),
-                                glm::vec3(1.f, 0.6f, 0.2f), 2.f, 4.f));
+            fra::MakePointLight(mSparks.origin + fra::Vec3(0.f, 0.4f, 0.f),
+                                fra::Vec3(1.f, 0.6f, 0.2f), 2.f, 4.f));
 
         // ── [8] Bullet traces ─────────────────────────────────────────────
         for (auto& b : mBullets)
@@ -284,11 +285,11 @@ class MainApp final : public fra::AbstractApplication
 
         auto& bb = mRenderer->GetBillboardDraw();
 
-        const glm::vec3 forward  = mCam.Forward();
-        const glm::vec3 worldUp  = glm::vec3(0.f, 1.f, 0.f);
-        const glm::vec3 camRight = glm::normalize(glm::cross(forward, worldUp));
-        const glm::vec3 camUp    = glm::cross(camRight, forward);
-        const glm::vec3 camPos   = mCam.cameraPos;
+        const fra::Vec3 forward  = mCam.Forward();
+        const fra::Vec3 worldUp  = fra::Vec3(0.f, 1.f, 0.f);
+        const fra::Vec3 camRight = fra::Normalize(fra::Cross(forward, worldUp));
+        const fra::Vec3 camUp    = fra::Cross(camRight, forward);
+        const fra::Vec3 camPos   = mCam.cameraPos;
 
         // [1] Campfire
         mFireFlames.Tick(dt, bb, camPos);
@@ -307,7 +308,7 @@ class MainApp final : public fra::AbstractApplication
         mBurstEmitter.Tick(dt, bb, camPos);
 
         // [6] Ribbon — follows a sine-wave path in XZ plane
-        mRibbon.origin = glm::vec3(3.5f * std::sin(mTime * 0.8f),
+        mRibbon.origin = fra::Vec3(3.5f * std::sin(mTime * 0.8f),
                                    1.5f + 0.6f * std::sin(mTime * 2.1f),
                                    -3.5f + 3.5f * std::cos(mTime * 0.6f));
         mRibbon.Tick(dt, bb, camRight, camUp);
@@ -357,7 +358,7 @@ class MainApp final : public fra::AbstractApplication
         {
             std::uniform_real_distribution<float> dXZ { -7.f, 7.f };
             constexpr float                       kSpeed = 9.f;
-            const glm::vec3                       rainVel { 0.f, -kSpeed, 0.f };
+            const fra::Vec3                       rainVel { 0.f, -kSpeed, 0.f };
             for (auto& d : mRain)
             {
                 d.pos.y -= kSpeed * dt;
@@ -390,10 +391,10 @@ class MainApp final : public fra::AbstractApplication
     }
 
   private:
-    fra::Ref<fra::MeshPool>     mMeshPool;
-    fra::Ref<fra::TexturePool>  mTexturePool;
-    fra::Ref<fra::MaterialPool> mMaterialPool;
-    fra::Ref<fra::LightService> mLightService;
+    fra::Ref<fra::MeshPool>      mMeshPool;
+    fra::Ref<fra::TexturePool>   mTexturePool;
+    fra::Ref<fra::MaterialPool>  mMaterialPool;
+    fra::Ref<fra::LightService>  mLightService;
     fra::Ref<fra::WindowOptions> mWindowOptions;
 
     fra::MeshHandle     mGroundMesh {};
@@ -418,8 +419,8 @@ class MainApp final : public fra::AbstractApplication
     // [8] Bullet traces
     struct Bullet
     {
-        glm::vec3          pos {};
-        glm::vec3          vel {};
+        fra::Vec3          pos {};
+        fra::Vec3          vel {};
         float              timeAlive = 0.f;
         bool               active    = false;
         fra::RibbonEmitter ribbon;
@@ -434,7 +435,7 @@ class MainApp final : public fra::AbstractApplication
     // [9] Rain
     struct RainDrop
     {
-        glm::vec3 pos;
+        fra::Vec3 pos;
         float     t;
     };
     static constexpr int   kRainCount = 320;

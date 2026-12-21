@@ -10,6 +10,7 @@
 #include "Freya/Core/Vulkan/Surface.hpp"
 #include "Freya/Core/Vulkan/SwapChain.hpp"
 #include "Freya/Core/Vulkan/UniformBuffer.hpp"
+#include "Freya/Math/Math.hpp"
 #include "Freya/WindowOptions.hpp"
 
 #include <functional>
@@ -84,13 +85,13 @@ namespace FREYA_NAMESPACE
     {
       public:
         DeferredCompressedPass(
-            const skr::Arc<Device>&       device,
+            const skr::Arc<Device>&        device,
             const skr::Arc<WindowOptions>& freyaOptions,
-            const skr::Arc<Surface>&      surface,
-            const vk::RenderPass          renderPass,
-            const vk::PipelineLayout      vertexPipelineLayout,
-            const vk::PipelineLayout      fullscreenPipelineLayout,
-            const vk::Pipeline            depthPrepassPipeline,
+            const skr::Arc<Surface>&       surface,
+            const vk::RenderPass           renderPass,
+            const vk::PipelineLayout       vertexPipelineLayout,
+            const vk::PipelineLayout       fullscreenPipelineLayout,
+            const vk::Pipeline             depthPrepassPipeline,
             std::vector<vk::Pipeline>
                                                          gbufferTechniques,
             const vk::Pipeline                           lightingPipeline,
@@ -260,9 +261,9 @@ namespace FREYA_NAMESPACE
 
         std::uint32_t GetCurrentSubpass() const { return mCurrentSubpass; }
 
-        skr::Arc<Device>       mDevice;
+        skr::Arc<Device>        mDevice;
         skr::Arc<WindowOptions> mWindowOptions;
-        skr::Arc<Surface>      mSurface;
+        skr::Arc<Surface>       mSurface;
 
         vk::RenderPass mRenderPass;
         vk::RenderPass mLightingRenderPass;
@@ -325,9 +326,9 @@ namespace FREYA_NAMESPACE
         LightCullResources mLightCull;
         /// Per flight slot: inverse projection + perspective flag recorded
         /// by UpdateProjection, consumed by the light culling dispatch.
-        mutable std::vector<glm::mat4> mCullInvProjection;
-        mutable std::vector<bool>      mCullPerspective;
-        mutable bool                   mLightsCulled = false;
+        mutable std::vector<Mat4> mCullInvProjection;
+        mutable std::vector<bool> mCullPerspective;
+        mutable bool              mLightsCulled = false;
 
         static const char* GetSubpassLabel(std::uint32_t subpass);
         static DebugRegion GetSubpassRegion(std::uint32_t subpass);

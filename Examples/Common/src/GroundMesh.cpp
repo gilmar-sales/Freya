@@ -1,3 +1,4 @@
+#include "Freya/Math/Math.hpp"
 #include <FreyaExamples/GroundMesh.hpp>
 
 #include <vector>
@@ -6,11 +7,11 @@ namespace FreyaExamples
 {
     fra::MeshHandle CreateGroundPlane(fra::MeshPool&  meshPool,
                                       const float     halfExtent,
-                                      const glm::vec3 tint,
+                                      const fra::Vec3 tint,
                                       const bool      windingCCW)
     {
-        const auto up  = glm::vec3(0.0f, 1.0f, 0.0f);
-        const auto tan = glm::vec3(1.0f, 0.0f, 0.0f);
+        const auto up  = fra::Vec3(0.0f, 1.0f, 0.0f);
+        const auto tan = fra::Vec3(1.0f, 0.0f, 0.0f);
 
         const std::vector<fra::Vertex> vertices = {
             { { -halfExtent, 0.0f, -halfExtent },

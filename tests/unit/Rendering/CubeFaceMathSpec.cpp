@@ -3,9 +3,8 @@
 #include <cmath>
 #include <cstdint>
 
-#include <glm/glm.hpp>
-
 #include "Freya/Internal/CubeFaceMath.hpp"
+#include <Freya/Math/Math.hpp>
 
 namespace
 {
@@ -17,15 +16,15 @@ namespace
 
     constexpr float kEps = 1e-4f;
 
-    bool Near(const glm::vec3& a, const glm::vec3& b, float eps = kEps)
+    bool Near(const fra::Vec3& a, const fra::Vec3& b, float eps = kEps)
     {
-        return glm::length(a - b) < eps;
+        return fra::Length(a - b) < eps;
     }
 } // namespace
 
 TEST(CubeFaceMathSpec, FaceCentresPointAlongTheAxes)
 {
-    const glm::vec3 expected[kCubeFaceCount] = {
+    const fra::Vec3 expected[kCubeFaceCount] = {
         { 1, 0, 0 },  { -1, 0, 0 }, { 0, 1, 0 },
         { 0, -1, 0 }, { 0, 0, 1 },  { 0, 0, -1 },
     };
@@ -44,7 +43,7 @@ TEST(CubeFaceMathSpec, DirectionsAreUnit)
         {
             for (float v : { 0.0f, 0.3f, 1.0f })
             {
-                EXPECT_NEAR(glm::length(CubeFaceDirection(face, u, v)), 1.0f,
+                EXPECT_NEAR(fra::Length(CubeFaceDirection(face, u, v)), 1.0f,
                             kEps);
             }
         }
@@ -71,17 +70,17 @@ TEST(CubeFaceMathSpec, TexelRoundTripsThroughDirection)
 
 TEST(CubeFaceMathSpec, DirectionRoundTripsIgnoringLength)
 {
-    const glm::vec3 dirs[] = {
+    const fra::Vec3 dirs[] = {
         { 0.3f, -0.7f, 0.64f },
         { -0.9f, 0.1f, -0.2f },
         { 0.05f, 0.99f, -0.1f },
         { -0.4f, -0.4f, -0.8f },
     };
-    for (const glm::vec3& d : dirs)
+    for (const fra::Vec3& d : dirs)
     {
         const CubeTexel t = DirectionToCubeTexel(d * 7.5f);
         EXPECT_TRUE(
-            Near(CubeFaceDirection(t.face, t.u, t.v), glm::normalize(d)));
+            Near(CubeFaceDirection(t.face, t.u, t.v), fra::Normalize(d)));
     }
 }
 

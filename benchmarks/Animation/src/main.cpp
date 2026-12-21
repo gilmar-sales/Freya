@@ -13,9 +13,7 @@
 #include <string>
 #include <vector>
 
-#include <glm/glm.hpp>
-#include <glm/gtc/quaternion.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace
 {
     constexpr float kDuration = 2.f;
@@ -26,9 +24,9 @@ namespace
         fra::Skeleton sk;
         sk.names.reserve(jointCount);
         sk.parents.reserve(jointCount);
-        sk.inverseBind.resize(jointCount, glm::mat4(1.f));
-        sk.restLocal.resize(jointCount, glm::mat4(1.f));
-        sk.nonBoneParent.resize(jointCount, glm::mat4(1.f));
+        sk.inverseBind.resize(jointCount, fra::Mat4(1.f));
+        sk.restLocal.resize(jointCount, fra::Mat4(1.f));
+        sk.nonBoneParent.resize(jointCount, fra::Mat4(1.f));
 
         sk.names.push_back("root");
         sk.parents.push_back(-1);
@@ -41,7 +39,7 @@ namespace
                              : static_cast<std::int32_t>(i - 1);
             sk.parents.push_back(parent < 0 ? 0 : parent);
 
-            glm::mat4 local(1.f);
+            fra::Mat4 local(1.f);
             local[3][1]     = 0.1f * static_cast<float>(i);
             sk.restLocal[i] = local;
         }
@@ -77,7 +75,7 @@ namespace
                     { t, { 0.f, std::sin(ang) * 0.05f, 0.f } });
                 ch.rotations.push_back(
                     { t,
-                      glm::angleAxis(ang * 0.1f, glm::vec3(0.f, 1.f, 0.f)) });
+                      fra::AngleAxis(ang * 0.1f, fra::Vec3(0.f, 1.f, 0.f)) });
                 ch.scales.push_back({ t, { 1.f, 1.f, 1.f } });
             }
             clip.channels.push_back(std::move(ch));
@@ -280,7 +278,7 @@ static void BM_LocalToGlobal(benchmark::State& state)
     const auto baked = fra::BakeClip(sk, clip);
     const auto pose  = fra::SampleBaked(sk, baked, 0.5f);
 
-    std::vector<glm::mat4> out(jointCount);
+    std::vector<fra::Mat4> out(jointCount);
 
     for (auto _ : state)
     {
@@ -308,7 +306,7 @@ static void BM_PoseToSkinMatrices(benchmark::State& state)
     const auto baked = fra::BakeClip(sk, clip);
     const auto pose  = fra::SampleBaked(sk, baked, 0.5f);
 
-    std::vector<glm::mat4> out(jointCount);
+    std::vector<fra::Mat4> out(jointCount);
 
     for (auto _ : state)
     {
@@ -409,7 +407,7 @@ static void BM_EvaluateBlend2D(benchmark::State& state)
     }
     std::vector<float> times(sampleCount, 0.f);
 
-    glm::vec2 param { 0.f };
+    fra::Vec2 param { 0.f };
     for (auto _ : state)
     {
         auto result = fra::EvaluateBlend2D(
@@ -493,7 +491,7 @@ static void BM_FullAnimPipeline(benchmark::State& state)
     const auto clip  = MakeClip(sk, 30);
     const auto baked = fra::BakeClip(sk, clip, 60.f);
 
-    std::vector<glm::mat4> skinOut(jointCount);
+    std::vector<fra::Mat4> skinOut(jointCount);
     float                  time = 0.f;
 
     for (auto _ : state)

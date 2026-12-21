@@ -1,6 +1,7 @@
 #include <Freya/Core/BillboardDraw.hpp>
 #include <Freya/Core/RibbonEmitter.hpp>
 #include <Freya/Core/SplineRope.hpp>
+#include <Freya/Math/Math.hpp>
 
 #include <gtest/gtest.h>
 
@@ -67,8 +68,8 @@ TEST(BillboardDraw, HealthBarIsAtomicUnderSnapshot)
     std::thread producer([&] {
         for (int i = 0; i < kBars; ++i)
         {
-            draw.HealthBar(glm::vec3(static_cast<float>(i), 0.f, 0.f), 1.f,
-                           0.1f, 0.5f, glm::vec4(0.f), glm::vec4(1.f));
+            draw.HealthBar(fra::Vec3(static_cast<float>(i), 0.f, 0.f), 1.f,
+                           0.1f, 0.5f, fra::Vec4(0.f), fra::Vec4(1.f));
         }
     });
 
@@ -94,14 +95,14 @@ namespace
         return s;
     }
 
-    const glm::vec3 kRight { 1.f, 0.f, 0.f };
-    const glm::vec3 kUp { 0.f, 1.f, 0.f };
+    const fra::Vec3 kRight { 1.f, 0.f, 0.f };
+    const fra::Vec3 kUp { 0.f, 1.f, 0.f };
 
     fra::StripPoint pt(float x, float y, float z, float width = 0.5f,
                        float u = 0.f)
     {
         fra::StripPoint p {};
-        p.pos   = glm::vec3(x, y, z);
+        p.pos   = fra::Vec3(x, y, z);
         p.width = width;
         p.u     = u;
         return p;
@@ -139,13 +140,13 @@ TEST(BillboardDraw, StripStraightSharesEdgesExactly)
     EXPECT_EQ(snap[0].c3, snap[1].c1);
 
     // Constant width: straight ribbon keeps the full half-width.
-    EXPECT_FLOAT_EQ(glm::distance(snap[0].c0, snap[0].c1), 0.5f);
+    EXPECT_FLOAT_EQ(fra::Distance(snap[0].c0, snap[0].c1), 0.5f);
     EXPECT_FLOAT_EQ(snap[0].c0.y, 0.25f);
     EXPECT_FLOAT_EQ(snap[0].c1.y, -0.25f);
 
     // U runs along the strip, V across.
-    EXPECT_EQ(snap[0].uvRect, glm::vec4(0.f, 0.f, 0.5f, 1.f));
-    EXPECT_EQ(snap[1].uvRect, glm::vec4(0.5f, 0.f, 1.f, 1.f));
+    EXPECT_EQ(snap[0].uvRect, fra::Vec4(0.f, 0.f, 0.5f, 1.f));
+    EXPECT_EQ(snap[1].uvRect, fra::Vec4(0.5f, 0.f, 1.f, 1.f));
 }
 
 TEST(BillboardDraw, StripCornerSharesMiteredEdge)
@@ -163,7 +164,7 @@ TEST(BillboardDraw, StripCornerSharesMiteredEdge)
     EXPECT_EQ(snap[0].c3, snap[1].c1);
 
     // 90-degree joint: miter extends by 1/cos(45deg) = sqrt(2).
-    const float jointHalf = glm::distance(snap[1].c0, glm::vec3(1.f, 0.f, 0.f));
+    const float jointHalf = fra::Distance(snap[1].c0, fra::Vec3(1.f, 0.f, 0.f));
     EXPECT_NEAR(jointHalf, 0.25f * std::sqrt(2.f), 1e-5f);
 }
 
@@ -181,7 +182,7 @@ TEST(BillboardDraw, StripSkipsDegenerateRuns)
     ASSERT_EQ(snap.size(), 2u);
     for (const auto& q : snap)
     {
-        for (const glm::vec3* c : { &q.c0, &q.c1, &q.c2, &q.c3 })
+        for (const fra::Vec3* c : { &q.c0, &q.c1, &q.c2, &q.c3 })
             EXPECT_TRUE(std::isfinite(c->x) && std::isfinite(c->y) &&
                         std::isfinite(c->z));
     }
@@ -214,11 +215,11 @@ TEST(BillboardDraw, StripHairpinStaysBounded)
     EXPECT_EQ(snap[0].c2, snap[1].c0);
     for (const auto& q : snap)
     {
-        for (const glm::vec3* c : { &q.c0, &q.c1, &q.c2, &q.c3 })
+        for (const fra::Vec3* c : { &q.c0, &q.c1, &q.c2, &q.c3 })
         {
             EXPECT_TRUE(std::isfinite(c->x) && std::isfinite(c->y) &&
                         std::isfinite(c->z));
-            EXPECT_LE(glm::distance(*c, glm::vec3(0.5f, 0.f, 0.f)), 1.0f);
+            EXPECT_LE(fra::Distance(*c, fra::Vec3(0.5f, 0.f, 0.f)), 1.0f);
         }
     }
 }
@@ -241,12 +242,12 @@ TEST(BillboardDraw, ConnectedQuadRoundTrip)
 {
     fra::BillboardDraw      draw;
     fra::ConnectedBillboard q {};
-    q.c0           = glm::vec3(0.f, 0.25f, 0.f);
-    q.c1           = glm::vec3(0.f, -0.25f, 0.f);
-    q.c2           = glm::vec3(1.f, 0.25f, 0.f);
-    q.c3           = glm::vec3(1.f, -0.25f, 0.f);
-    q.color0       = glm::vec4(1.f, 0.f, 0.f, 1.f);
-    q.color1       = glm::vec4(0.f, 1.f, 0.f, 1.f);
+    q.c0           = fra::Vec3(0.f, 0.25f, 0.f);
+    q.c1           = fra::Vec3(0.f, -0.25f, 0.f);
+    q.c2           = fra::Vec3(1.f, 0.25f, 0.f);
+    q.c3           = fra::Vec3(1.f, -0.25f, 0.f);
+    q.color0       = fra::Vec4(1.f, 0.f, 0.f, 1.f);
+    q.color1       = fra::Vec4(0.f, 1.f, 0.f, 1.f);
     q.blend        = fra::BillboardBlend::Additive;
     q.textureIndex = 7;
     draw.ConnectedQuad(q);
@@ -273,9 +274,9 @@ TEST(BillboardDraw, ConnectedQuadRoundTrip)
 TEST(BillboardDraw, SplineRopeSubmitsSeamlessStrip)
 {
     fra::SplineRope rope;
-    rope.controlPoints = { glm::vec3(0.f, 0.f, 0.f), glm::vec3(1.f, 0.f, 0.f),
-                           glm::vec3(2.f, 0.5f, 0.f),
-                           glm::vec3(3.f, 0.5f, 0.f) };
+    rope.controlPoints = { fra::Vec3(0.f, 0.f, 0.f), fra::Vec3(1.f, 0.f, 0.f),
+                           fra::Vec3(2.f, 0.5f, 0.f),
+                           fra::Vec3(3.f, 0.5f, 0.f) };
     rope.baseRadius    = 0.06f;
     rope.tipRadius     = 0.02f;
     rope.segments      = 8;
@@ -300,16 +301,16 @@ TEST(BillboardDraw, SplineRopeSubmitsSeamlessStrip)
     }
 
     // Root width matches the base diameter, tip the tip diameter.
-    EXPECT_NEAR(glm::distance(snap.front().c0, snap.front().c1),
+    EXPECT_NEAR(fra::Distance(snap.front().c0, snap.front().c1),
                 2.0f * rope.baseRadius, 1e-5f);
-    EXPECT_NEAR(glm::distance(snap.back().c2, snap.back().c3),
+    EXPECT_NEAR(fra::Distance(snap.back().c2, snap.back().c3),
                 2.0f * rope.tipRadius, 1e-5f);
 }
 
 TEST(BillboardDraw, SplineRopeGrowthTrimsTip)
 {
     fra::SplineRope rope;
-    rope.controlPoints = { glm::vec3(0.f, 0.f, 0.f), glm::vec3(1.f, 0.f, 0.f) };
+    rope.controlPoints = { fra::Vec3(0.f, 0.f, 0.f), fra::Vec3(1.f, 0.f, 0.f) };
     rope.segments      = 8;
 
     fra::BillboardDraw draw;
@@ -328,13 +329,13 @@ TEST(BillboardDraw, RibbonEmitterSubmitsConnectedStrip)
 {
     fra::RibbonEmitter ribbon;
     ribbon.width  = 0.2f;
-    ribbon.origin = glm::vec3(0.f);
+    ribbon.origin = fra::Vec3(0.f);
 
     fra::BillboardDraw draw;
     ribbon.Tick(1.0f / 60.0f, draw, kRight, kUp);
-    ribbon.origin = glm::vec3(1.f, 0.f, 0.f);
+    ribbon.origin = fra::Vec3(1.f, 0.f, 0.f);
     ribbon.Tick(1.0f / 60.0f, draw, kRight, kUp);
-    ribbon.origin = glm::vec3(1.f, 1.f, 0.f);
+    ribbon.origin = fra::Vec3(1.f, 1.f, 0.f);
     draw.Clear();
     ribbon.Tick(1.0f / 60.0f, draw, kRight, kUp);
 
@@ -345,7 +346,7 @@ TEST(BillboardDraw, RibbonEmitterSubmitsConnectedStrip)
     EXPECT_EQ(snap[0].c3, snap[1].c1);
 
     // Legacy UV orientation preserved: U across, V along the trail.
-    EXPECT_EQ(snap[0].uvRect, glm::vec4(0.f, 0.f, 1.f, 0.5f));
+    EXPECT_EQ(snap[0].uvRect, fra::Vec4(0.f, 0.f, 1.f, 0.5f));
 }
 
 TEST(BillboardDraw, ConcurrentStripAndSnapshot)

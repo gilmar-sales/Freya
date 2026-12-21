@@ -373,13 +373,13 @@ Loss during `StartUp` is not recovered. Use
 ```cpp
 struct Vertex
 {
-    glm::vec3  position;
-    glm::vec3  color;
-    glm::vec3  normal;
-    glm::vec3  tangent;
-    glm::vec2  texCoord;
-    glm::uvec4 joints { 0 };                 // bone indices (static: all 0)
-    glm::vec4  weights { 1.f, 0.f, 0.f, 0.f }; // skin weights (static: 1,0,0,0)
+    fra::Vec3  position;
+    fra::Vec3  color;
+    fra::Vec3  normal;
+    fra::Vec3  tangent;
+    fra::Vec2  texCoord;
+    fra::UVec4 joints { 0 };                 // bone indices (static: all 0)
+    fra::Vec4  weights { 1.f, 0.f, 0.f, 0.f }; // skin weights (static: 1,0,0,0)
 };
 ```
 

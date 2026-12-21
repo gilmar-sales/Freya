@@ -9,8 +9,7 @@
 
 #include <cstdint>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     /**
@@ -18,19 +17,19 @@ namespace FREYA_NAMESPACE
      */
     struct BillboardGpuInstance
     {
-        glm::vec3      worldPos { 0.f };
+        Vec3           worldPos { 0.f };
         float          clipMax = 1.f;
-        glm::vec2      size { 1.f };
+        Vec2           size { 1.f };
         std::uint32_t  textureIndex = 0;
         BillboardFlags flags        = BillboardFlags::None;
-        glm::vec4      color { 1.f };
-        glm::vec4      uvRect { 0.f, 0.f, 1.f, 1.f };
-        glm::vec2      localOffset { 0.f };
+        Vec4           color { 1.f };
+        Vec4           uvRect { 0.f, 0.f, 1.f, 1.f };
+        Vec2           localOffset { 0.f };
         float          outlineWidth = 0.f;
-        float     rotation = 0.f; ///< Screen-space rotation radians (ex _pad)
-        glm::vec4 outlineColor { 0.f, 0.f, 0.f, 1.f };
+        float rotation = 0.f; ///< Screen-space rotation radians (ex _pad)
+        Vec4  outlineColor { 0.f, 0.f, 0.f, 1.f };
         /// FixedAxis/Planar: (axisUp, 0).  VelocityStretch: (vel, scale).
-        glm::vec4 aux { 0.f };
+        Vec4 aux { 0.f };
     };
 
     static_assert(sizeof(BillboardGpuInstance) == 112,
@@ -71,12 +70,12 @@ namespace FREYA_NAMESPACE
         if (HasFlag(b.flags, BillboardFlags::VelocityStretch))
         {
             g.flags |= BillboardFlags::VelocityStretch;
-            g.aux = glm::vec4(b.velocity, b.velocityStretchScale);
+            g.aux = Vec4(b.velocity, b.velocityStretchScale);
         }
         else if (b.align == BillboardAlign::FixedAxis ||
                  b.align == BillboardAlign::Planar)
         {
-            g.aux = glm::vec4(b.axisUp, 0.f);
+            g.aux = Vec4(b.axisUp, 0.f);
         }
 
         g.color        = b.color;
@@ -95,13 +94,13 @@ namespace FREYA_NAMESPACE
      */
     struct ConnectedBillboardGpuInstance
     {
-        glm::vec4      c0 { 0.f };
-        glm::vec4      c1 { 0.f };
-        glm::vec4      c2 { 0.f };
-        glm::vec4      c3 { 0.f };
-        glm::vec4      color0 { 1.f };
-        glm::vec4      color1 { 1.f };
-        glm::vec4      uvRect { 0.f, 0.f, 1.f, 1.f };
+        Vec4           c0 { 0.f };
+        Vec4           c1 { 0.f };
+        Vec4           c2 { 0.f };
+        Vec4           c3 { 0.f };
+        Vec4           color0 { 1.f };
+        Vec4           color1 { 1.f };
+        Vec4           uvRect { 0.f, 0.f, 1.f, 1.f };
         std::uint32_t  textureIndex = 0;
         BillboardFlags flags        = BillboardFlags::None;
         float          clipMax      = 1.f;
@@ -116,10 +115,10 @@ namespace FREYA_NAMESPACE
         const ConnectedBillboard& b)
     {
         ConnectedBillboardGpuInstance g {};
-        g.c0           = glm::vec4(b.c0, 0.f);
-        g.c1           = glm::vec4(b.c1, 0.f);
-        g.c2           = glm::vec4(b.c2, 0.f);
-        g.c3           = glm::vec4(b.c3, 0.f);
+        g.c0           = Vec4(b.c0, 0.f);
+        g.c1           = Vec4(b.c1, 0.f);
+        g.c2           = Vec4(b.c2, 0.f);
+        g.c3           = Vec4(b.c3, 0.f);
         g.color0       = b.color0;
         g.color1       = b.color1;
         g.uvRect       = b.uvRect;

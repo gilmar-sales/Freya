@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Freya/Core/Renderer.hpp"
+#include "Freya/Math/Math.hpp"
 
 #include "Freya/Asset/BoneMatrixResources.hpp"
 #include "Freya/Asset/MeshPool.hpp"
@@ -90,7 +91,7 @@ namespace FREYA_NAMESPACE
              const skr::Arc<ShadowPass>&             shadowPass,
              const skr::Arc<PickPass>&               pickPass,
              const skr::Arc<skr::ServiceProvider>&   serviceProvider,
-             const skr::Arc<WindowOptions>&           freyaOptions,
+             const skr::Arc<WindowOptions>&          freyaOptions,
              const skr::Arc<EventManager>&           eventManager);
 
         ~Impl();
@@ -144,17 +145,17 @@ namespace FREYA_NAMESPACE
         void EndSceneInstances();
         void CommitSceneFrame();
 
-        void UploadBoneMatrices(std::span<const glm::mat4> bones);
+        void UploadBoneMatrices(std::span<const Mat4> bones);
         // clang-format off
         void UploadBoneMatrices(std::uint32_t              boneOffset,
-                                std::span<const glm::mat4> bones);
+                                std::span<const Mat4> bones);
         // clang-format on
         void BeginBoneMatrixUploads();
         void ReserveBoneMatrixUploads(std::uint32_t uploadCount,
                                       std::uint32_t totalMatrices);
         // clang-format off
         void UploadBoneMatrixUploads(std::uint32_t              boneOffset,
-                                     std::span<const glm::mat4> bones);
+                                     std::span<const Mat4> bones);
         // clang-format on
         void EndBoneMatrixUploads();
 
@@ -162,7 +163,7 @@ namespace FREYA_NAMESPACE
             bool          bindMaterials   = true,
             std::uint32_t techniqueFilter = kTechniqueFilterAll);
         void ExecutePickDrawCommands();
-        void DispatchCull(const glm::mat4& viewProj, CullMode mode,
+        void DispatchCull(const Mat4& viewProj, CullMode mode,
                           std::uint32_t techniqueFilter = kTechniqueFilterAll);
         void DispatchCullBatch(std::span<const CullRequest> requests);
 
@@ -175,26 +176,26 @@ namespace FREYA_NAMESPACE
         bool InsertFrameStage(const char* beforeName, FrameStagePtr stage);
         bool ReplaceFrameStage(const char* name, FrameStagePtr stage);
 
-        glm::mat4 MakeProjection(float fovRadians, float aspect, float near,
-                                 float far) const;
+        Mat4 MakeProjection(float fovRadians, float aspect, float near,
+                            float far) const;
 
-        void      ClearProjections();
-        glm::mat4 CalculateProjectionMatrix(float near, float far) const;
+        void ClearProjections();
+        Mat4 CalculateProjectionMatrix(float near, float far) const;
 
         void UpdateProjection(ProjectionUniformBuffer& projectionUniformBuffer);
 
-        void UpdateCamera(const glm::vec3& position,
-                          const glm::vec3& target,
-                          const glm::vec3& up);
+        void UpdateCamera(const Vec3& position,
+                          const Vec3& target,
+                          const Vec3& up);
 
-        void UpdateCamera(const glm::vec3& position,
-                          const glm::vec3& target,
-                          const glm::vec3& up,
-                          float            fovRadians,
-                          float            nearPlane,
-                          float            farPlane);
+        void UpdateCamera(const Vec3& position,
+                          const Vec3& target,
+                          const Vec3& up,
+                          float       fovRadians,
+                          float       nearPlane,
+                          float       farPlane);
 
-        void SetAmbient(const glm::vec3& color, float intensity);
+        void SetAmbient(const Vec3& color, float intensity);
 
         void AddModelPreview(UiModelPreview* preview);
         void RemoveModelPreview(UiModelPreview* preview);
@@ -203,7 +204,7 @@ namespace FREYA_NAMESPACE
 
         bool ReadbackGpuAnimBones(std::uint32_t frameIndex,
                                   std::uint32_t boneOffset,
-                                  std::span<glm::mat4>
+                                  std::span<Mat4>
                                       out);
 
         bool DispatchGpuAnimImmediate(
@@ -260,13 +261,12 @@ namespace FREYA_NAMESPACE
         void UploadGpuAnimRestJoints(std::uint32_t skeletonSlot,
                                      std::span<const GpuQuantJoint> joints);
         // clang-format on
-        void SetGpuAnimRigIndices(std::uint32_t lookJoint, std::uint32_t ikRoot,
-                                  std::uint32_t ikMid, std::uint32_t ikTip,
-                                  std::uint32_t rootJoint,
-                                  glm::vec3     lookLocalForward,
-                                  float lookMaxYawRad, float lookMaxPitchRad);
+        void SetGpuAnimRigIndices(
+            std::uint32_t lookJoint, std::uint32_t ikRoot, std::uint32_t ikMid,
+            std::uint32_t ikTip, std::uint32_t rootJoint, Vec3 lookLocalForward,
+            float lookMaxYawRad, float lookMaxPitchRad);
 
-        void UpdateModel(const glm::mat4& model) const;
+        void UpdateModel(const Mat4& model) const;
 
         [[nodiscard]] BufferBuilder       GetBufferBuilder() const;
         [[nodiscard]] RenderTargetBuilder GetRenderTargetBuilder() const;
@@ -296,7 +296,7 @@ namespace FREYA_NAMESPACE
 
         /// Jitter for the next frame: a Halton phase when the active upscaler
         /// wants jitter, zero otherwise.
-        [[nodiscard]] glm::vec2 currentJitter() const;
+        [[nodiscard]] Vec2 currentJitter() const;
 
         /// True when the active upscaler wants velocity with jitter (FSR).
         [[nodiscard]] bool velocityIncludesJitter() const;
@@ -374,10 +374,10 @@ namespace FREYA_NAMESPACE
         skr::Arc<PickPass>               mPickPass;
         float                            mCameraNear = 1.0f;
         skr::Arc<EventManager>           mEventManager;
-        skr::Arc<WindowOptions>           mWindowOptions;
+        skr::Arc<WindowOptions>          mWindowOptions;
         vk::Extent2D                     mRenderExtent {};
-        SsaoQuality                      mSsaoQuality   = SsaoQuality::Medium;
-        BloomQuality                     mBloomQuality  = BloomQuality::Medium;
+        SsaoQuality                      mSsaoQuality  = SsaoQuality::Medium;
+        BloomQuality                     mBloomQuality = BloomQuality::Medium;
         skr::Arc<RenderTarget>           mOutputTarget;
         skr::Arc<RenderTarget>           mViewportTarget;
         bool                             mUIPassOpen = false;
@@ -395,11 +395,11 @@ namespace FREYA_NAMESPACE
         /// so the jitter never accumulates.
         ProjectionUniformBuffer mUnjitteredProjection;
         ProjectionUniformBuffer mCurrentProjection;
-        glm::mat4               mPrevViewProjection { 1.0f };
+        Mat4                    mPrevViewProjection { 1.0f };
         /// Previous frame's view-projection without jitter (XeSS motion).
-        glm::mat4 mPrevUnjitteredViewProjection { 1.0f };
+        Mat4 mPrevUnjitteredViewProjection { 1.0f };
         /// Sub-pixel jitter of the frame being recorded, in render pixels.
-        glm::vec2     mJitterPixels { 0.0f, 0.0f };
+        Vec2          mJitterPixels { 0.0f, 0.0f };
         std::uint32_t mJitterIndex = 0;
 
         /// Frame timing for the upscaler's temporal filter.
@@ -408,11 +408,11 @@ namespace FREYA_NAMESPACE
         float                                 mFrameTimeDeltaMs  = 16.7f;
 
         /// Camera position of the last projection, to detect camera cuts.
-        glm::vec3 mLastCameraPosition { 0.0f };
-        bool      mHasLastCameraPosition = false;
-        glm::vec3 mLastCameraForward { 0.0f, 0.0f, -1.0f };
+        Vec3 mLastCameraPosition { 0.0f };
+        bool mHasLastCameraPosition = false;
+        Vec3 mLastCameraForward { 0.0f, 0.0f, -1.0f };
         /// Jitter of the projection committed as the previous one.
-        glm::vec2   mPrevJitterPixels { 0.0f, 0.0f };
+        Vec2        mPrevJitterPixels { 0.0f, 0.0f };
         bool        mResetUpscalerHistory = false;
         vk::Sampler mCompositeSampler;
 

@@ -1,4 +1,5 @@
 #include "Freya/Core/Lighting/IBLService.hpp"
+#include "Freya/Math/Math.hpp"
 
 #include "Freya/Builders/BufferBuilder.hpp"
 #include "Freya/Builders/ImageBuilder.hpp"
@@ -23,48 +24,48 @@ namespace FREYA_NAMESPACE
     {
         constexpr float kPi = std::numbers::pi_v<float>;
 
-        glm::vec3 DirectionFromEquirect(float u, float v)
+        Vec3 DirectionFromEquirect(float u, float v)
         {
             const float phi   = u * 2.0f * kPi;
             const float theta = v * kPi;
             const float sinT  = std::sin(theta);
-            return glm::normalize(glm::vec3(sinT * std::cos(phi),
-                                            std::cos(theta),
-                                            sinT * std::sin(phi)));
+            return Normalize(Vec3(sinT * std::cos(phi),
+                                  std::cos(theta),
+                                  sinT * std::sin(phi)));
         }
 
-        glm::vec2 EquirectFromDirection(const glm::vec3& dir)
+        Vec2 EquirectFromDirection(const Vec3& dir)
         {
-            const glm::vec3 n = glm::normalize(dir);
-            float           u = std::atan2(n.z, n.x) / (2.0f * kPi) + 0.5f;
-            float           v = std::acos(std::clamp(n.y, -1.0f, 1.0f)) / kPi;
+            const Vec3 n = Normalize(dir);
+            float      u = std::atan2(n.z, n.x) / (2.0f * kPi) + 0.5f;
+            float      v = std::acos(std::clamp(n.y, -1.0f, 1.0f)) / kPi;
             return { u, v };
         }
 
-        glm::vec3 SampleEquirect(const std::vector<float>& data, int width,
-                                 int height, const glm::vec3& dir)
+        Vec3 SampleEquirect(const std::vector<float>& data, int width,
+                            int height, const Vec3& dir)
         {
-            const glm::vec2 uv = EquirectFromDirection(dir);
-            const float     x  = uv.x * static_cast<float>(width - 1);
-            const float     y  = uv.y * static_cast<float>(height - 1);
-            const int       x0 = static_cast<int>(x);
-            const int       y0 = static_cast<int>(y);
-            const int       x1 = std::min(x0 + 1, width - 1);
-            const int       y1 = std::min(y0 + 1, height - 1);
-            const float     fx = x - static_cast<float>(x0);
-            const float     fy = y - static_cast<float>(y0);
+            const Vec2  uv = EquirectFromDirection(dir);
+            const float x  = uv.x * static_cast<float>(width - 1);
+            const float y  = uv.y * static_cast<float>(height - 1);
+            const int   x0 = static_cast<int>(x);
+            const int   y0 = static_cast<int>(y);
+            const int   x1 = std::min(x0 + 1, width - 1);
+            const int   y1 = std::min(y0 + 1, height - 1);
+            const float fx = x - static_cast<float>(x0);
+            const float fy = y - static_cast<float>(y0);
 
             auto fetch = [&](int px, int py) {
                 const std::size_t i =
                     (static_cast<std::size_t>(py) * width + px) * 4;
-                return glm::vec3(data[i], data[i + 1], data[i + 2]);
+                return Vec3(data[i], data[i + 1], data[i + 2]);
             };
 
-            const glm::vec3 c00 = fetch(x0, y0);
-            const glm::vec3 c10 = fetch(x1, y0);
-            const glm::vec3 c01 = fetch(x0, y1);
-            const glm::vec3 c11 = fetch(x1, y1);
-            return glm::mix(glm::mix(c00, c10, fx), glm::mix(c01, c11, fx), fy);
+            const Vec3 c00 = fetch(x0, y0);
+            const Vec3 c10 = fetch(x1, y0);
+            const Vec3 c01 = fetch(x0, y1);
+            const Vec3 c11 = fetch(x1, y1);
+            return Mix(Mix(c00, c10, fx), Mix(c01, c11, fx), fy);
         }
 
         float RadicalInverseVanDerCorput(std::uint32_t bits)
@@ -77,14 +78,13 @@ namespace FREYA_NAMESPACE
             return static_cast<float>(bits) * 2.3283064365386963e-10f;
         }
 
-        glm::vec2 Hammersley(std::uint32_t i, std::uint32_t n)
+        Vec2 Hammersley(std::uint32_t i, std::uint32_t n)
         {
             return { static_cast<float>(i) / static_cast<float>(n),
                      RadicalInverseVanDerCorput(i) };
         }
 
-        glm::vec3 ImportanceSampleGGX(glm::vec2 Xi, glm::vec3 N,
-                                      float roughness)
+        Vec3 ImportanceSampleGGX(Vec2 Xi, Vec3 N, float roughness)
         {
             const float a   = roughness * roughness;
             const float phi = 2.0f * kPi * Xi.x;
@@ -92,14 +92,14 @@ namespace FREYA_NAMESPACE
                 std::sqrt((1.0f - Xi.y) / (1.0f + (a * a - 1.0f) * Xi.y));
             const float sinTheta = std::sqrt(1.0f - cosTheta * cosTheta);
 
-            const glm::vec3 H(std::cos(phi) * sinTheta,
-                              std::sin(phi) * sinTheta, cosTheta);
+            const Vec3 H(std::cos(phi) * sinTheta, std::sin(phi) * sinTheta,
+                         cosTheta);
 
-            const glm::vec3 up = std::abs(N.z) < 0.999f ? glm::vec3(0, 0, 1)
-                                                        : glm::vec3(1, 0, 0);
-            const glm::vec3 tangent   = glm::normalize(glm::cross(up, N));
-            const glm::vec3 bitangent = glm::cross(N, tangent);
-            return glm::normalize(tangent * H.x + bitangent * H.y + N * H.z);
+            const Vec3 up =
+                std::abs(N.z) < 0.999f ? Vec3(0, 0, 1) : Vec3(1, 0, 0);
+            const Vec3 tangent   = Normalize(Cross(up, N));
+            const Vec3 bitangent = Cross(N, tangent);
+            return Normalize(tangent * H.x + bitangent * H.y + N * H.z);
         }
 
         float GeometrySchlickGGX(float NdotV, float roughness)
@@ -523,21 +523,21 @@ namespace FREYA_NAMESPACE
                                            int height) const
     {
         out.resize(static_cast<std::size_t>(width) * height * 4);
-        const glm::vec3 sunDir = glm::normalize(glm::vec3(0.3f, 0.85f, 0.25f));
-        const glm::vec3 sunColor(12.0f, 10.5f, 8.0f);
-        const glm::vec3 zenith(0.15f, 0.35f, 0.85f);
-        const glm::vec3 horizon(0.85f, 0.75f, 0.65f);
-        const glm::vec3 ground(0.08f, 0.07f, 0.06f);
+        const Vec3 sunDir = Normalize(Vec3(0.3f, 0.85f, 0.25f));
+        const Vec3 sunColor(12.0f, 10.5f, 8.0f);
+        const Vec3 zenith(0.15f, 0.35f, 0.85f);
+        const Vec3 horizon(0.85f, 0.75f, 0.65f);
+        const Vec3 ground(0.08f, 0.07f, 0.06f);
 
         for (int y = 0; y < height; ++y)
         {
             for (int x = 0; x < width; ++x)
             {
-                const float     u   = (x + 0.5f) / width;
-                const float     v   = (y + 0.5f) / height;
-                const glm::vec3 dir = DirectionFromEquirect(u, v);
+                const float u   = (x + 0.5f) / width;
+                const float v   = (y + 0.5f) / height;
+                const Vec3  dir = DirectionFromEquirect(u, v);
 
-                glm::vec3 color;
+                Vec3 color;
                 if (dir.y < 0.0f)
                 {
                     color = ground * (0.4f - 0.3f * dir.y);
@@ -545,17 +545,17 @@ namespace FREYA_NAMESPACE
                 else
                 {
                     const float t = std::pow(1.0f - dir.y, 1.5f);
-                    color         = glm::mix(zenith, horizon, t);
+                    color         = Mix(zenith, horizon, t);
                     const float sun =
-                        std::pow(std::max(glm::dot(dir, sunDir), 0.0f), 256.0f);
+                        std::pow(std::max(Dot(dir, sunDir), 0.0f), 256.0f);
                     color += sunColor * sun;
                 }
 
                 const std::size_t i =
                     (static_cast<std::size_t>(y) * width + x) * 4;
-                out[i]     = color.r;
-                out[i + 1] = color.g;
-                out[i + 2] = color.b;
+                out[i]     = color.x;
+                out[i + 1] = color.y;
+                out[i + 2] = color.z;
                 out[i + 3] = 1.0f;
             }
         }
@@ -609,20 +609,18 @@ namespace FREYA_NAMESPACE
                 auto fetch = [&](int px, int py) {
                     const std::size_t i =
                         (static_cast<std::size_t>(py) * width + px) * 4;
-                    return glm::vec4(data[i], data[i + 1], data[i + 2],
-                                     data[i + 3]);
+                    return Vec4(data[i], data[i + 1], data[i + 2], data[i + 3]);
                 };
 
-                const glm::vec4 c =
-                    glm::mix(glm::mix(fetch(x0, y0), fetch(x1, y0), fx),
-                             glm::mix(fetch(x0, y1), fetch(x1, y1), fx),
-                             fy);
+                const Vec4        c = Mix(Mix(fetch(x0, y0), fetch(x1, y0), fx),
+                                          Mix(fetch(x0, y1), fetch(x1, y1), fx),
+                                          fy);
                 const std::size_t i =
                     (static_cast<std::size_t>(y) * dstW + x) * 4;
-                dst[i]     = c.r;
-                dst[i + 1] = c.g;
-                dst[i + 2] = c.b;
-                dst[i + 3] = c.a;
+                dst[i]     = c.x;
+                dst[i + 1] = c.y;
+                dst[i + 2] = c.z;
+                dst[i + 3] = c.w;
             }
         }
 
@@ -644,17 +642,17 @@ namespace FREYA_NAMESPACE
         {
             for (int x = 0; x < dstW; ++x)
             {
-                const float     u = (x + 0.5f) / dstW;
-                const float     v = (y + 0.5f) / dstH;
-                const glm::vec3 N = DirectionFromEquirect(u, v);
+                const float u = (x + 0.5f) / dstW;
+                const float v = (y + 0.5f) / dstH;
+                const Vec3  N = DirectionFromEquirect(u, v);
 
-                glm::vec3 up = std::abs(N.z) < 0.999f ? glm::vec3(0, 0, 1)
-                                                      : glm::vec3(1, 0, 0);
-                const glm::vec3 tangent   = glm::normalize(glm::cross(up, N));
-                const glm::vec3 bitangent = glm::cross(N, tangent);
+                Vec3 up =
+                    std::abs(N.z) < 0.999f ? Vec3(0, 0, 1) : Vec3(1, 0, 0);
+                const Vec3 tangent   = Normalize(Cross(up, N));
+                const Vec3 bitangent = Cross(N, tangent);
 
-                glm::vec3 irradiance(0.0f);
-                float     weightSum = 0.0f;
+                Vec3  irradiance(0.0f);
+                float weightSum = 0.0f;
 
                 for (int phiI = 0; phiI < kPhiSamples; ++phiI)
                 {
@@ -666,13 +664,13 @@ namespace FREYA_NAMESPACE
                         const float sinT = std::sin(theta);
                         const float cosT = std::cos(theta);
 
-                        const glm::vec3 tangentSample(
+                        const Vec3 tangentSample(
                             std::sin(phi) * cosT, std::cos(phi) * cosT, sinT);
-                        const glm::vec3 sampleDir = glm::normalize(
+                        const Vec3 sampleDir = Normalize(
                             tangent * tangentSample.x +
                             bitangent * tangentSample.y + N * tangentSample.z);
 
-                        const glm::vec3 Li =
+                        const Vec3 Li =
                             SampleEquirect(src, srcW, srcH, sampleDir);
                         // solid angle weight ~ cos(theta) * sin(theta)
                         const float w = cosT * sinT;
@@ -685,9 +683,9 @@ namespace FREYA_NAMESPACE
 
                 const std::size_t i =
                     (static_cast<std::size_t>(y) * dstW + x) * 4;
-                dst[i]     = irradiance.r;
-                dst[i + 1] = irradiance.g;
-                dst[i + 2] = irradiance.b;
+                dst[i]     = irradiance.x;
+                dst[i + 1] = irradiance.y;
+                dst[i + 2] = irradiance.z;
                 dst[i + 3] = 1.0f;
             }
         }
@@ -705,22 +703,21 @@ namespace FREYA_NAMESPACE
                 const float NdotV     = std::max((x + 0.5f) / size, 1e-3f);
                 const float roughness = std::max((y + 0.5f) / size, 0.045f);
 
-                const glm::vec3 V(std::sqrt(1.0f - NdotV * NdotV), 0.0f, NdotV);
-                const glm::vec3 N(0.0f, 0.0f, 1.0f);
+                const Vec3 V(std::sqrt(1.0f - NdotV * NdotV), 0.0f, NdotV);
+                const Vec3 N(0.0f, 0.0f, 1.0f);
 
                 float A = 0.0f;
                 float B = 0.0f;
 
                 for (std::uint32_t i = 0; i < kSampleCount; ++i)
                 {
-                    const glm::vec2 Xi = Hammersley(i, kSampleCount);
-                    const glm::vec3 H  = ImportanceSampleGGX(Xi, N, roughness);
-                    const glm::vec3 L =
-                        glm::normalize(2.0f * glm::dot(V, H) * H - V);
+                    const Vec2 Xi = Hammersley(i, kSampleCount);
+                    const Vec3 H  = ImportanceSampleGGX(Xi, N, roughness);
+                    const Vec3 L  = Normalize(2.0f * Dot(V, H) * H - V);
 
                     const float NdotL = std::max(L.z, 0.0f);
                     const float NdotH = std::max(H.z, 0.0f);
-                    const float VdotH = std::max(glm::dot(V, H), 0.0f);
+                    const float VdotH = std::max(Dot(V, H), 0.0f);
 
                     if (NdotL > 0.0f)
                     {
@@ -779,10 +776,10 @@ namespace FREYA_NAMESPACE
                         const float u = (x + 0.5f) / static_cast<float>(side);
                         const float v = (y + 0.5f) / static_cast<float>(side);
                         // Split-sum: R = N = V for the prefilter lobe.
-                        const glm::vec3 N = CubeFaceDirection(face, u, v);
-                        const glm::vec3 V = N;
+                        const Vec3 N = CubeFaceDirection(face, u, v);
+                        const Vec3 V = N;
 
-                        glm::vec3 color(0.0f);
+                        Vec3 color(0.0f);
                         if (mip == 0)
                         {
                             // Sharp specular: direct lookup of the source.
@@ -793,14 +790,12 @@ namespace FREYA_NAMESPACE
                             float weightSum = 0.0f;
                             for (std::uint32_t i = 0; i < kSampleCount; ++i)
                             {
-                                const glm::vec2 Xi =
-                                    Hammersley(i, kSampleCount);
-                                const glm::vec3 H =
+                                const Vec2 Xi = Hammersley(i, kSampleCount);
+                                const Vec3 H =
                                     ImportanceSampleGGX(Xi, N, roughness);
-                                const glm::vec3 L = glm::normalize(
-                                    2.0f * glm::dot(V, H) * H - V);
-                                const float NdotL =
-                                    std::max(glm::dot(N, L), 0.0f);
+                                const Vec3 L =
+                                    Normalize(2.0f * Dot(V, H) * H - V);
+                                const float NdotL = std::max(Dot(N, L), 0.0f);
                                 if (NdotL <= 0.0f)
                                 {
                                     continue;
@@ -817,9 +812,9 @@ namespace FREYA_NAMESPACE
                             }
                         }
 
-                        packed[writeOffset++] = color.r;
-                        packed[writeOffset++] = color.g;
-                        packed[writeOffset++] = color.b;
+                        packed[writeOffset++] = color.x;
+                        packed[writeOffset++] = color.y;
+                        packed[writeOffset++] = color.z;
                         packed[writeOffset++] = 1.0f;
                     }
                 }

@@ -1,4 +1,5 @@
 #include "Freya/Builders/DebugDrawPassBuilder.hpp"
+#include "Freya/Math/Math.hpp"
 
 #include "Freya/Builders/BufferBuilder.hpp"
 #include "Freya/Builders/ShaderModuleBuilder.hpp"
@@ -11,11 +12,12 @@ namespace FREYA_NAMESPACE
         const skr::Arc<Device>&               device,
         const skr::Arc<PhysicalDevice>&       physicalDevice,
         const skr::Arc<Surface>&              surface,
-        const skr::Arc<WindowOptions>&         freyaOptions,
-        const skr::Arc<EngineOptions>& engineOptions,
+        const skr::Arc<WindowOptions>&        freyaOptions,
+        const skr::Arc<EngineOptions>&        engineOptions,
         const skr::Arc<skr::ServiceProvider>& serviceProvider) :
         mDevice(device), mPhysicalDevice(physicalDevice), mSurface(surface),
-        mWindowOptions(freyaOptions), mEngineOptions(engineOptions), mServiceProvider(serviceProvider)
+        mWindowOptions(freyaOptions), mEngineOptions(engineOptions),
+        mServiceProvider(serviceProvider)
     {
     }
 
@@ -146,7 +148,7 @@ namespace FREYA_NAMESPACE
         auto pushRange = vk::PushConstantRange()
                              .setStageFlags(vk::ShaderStageFlagBits::eVertex)
                              .setOffset(0)
-                             .setSize(sizeof(glm::mat4));
+                             .setSize(sizeof(Mat4));
 
         auto pipelineLayout = mDevice->Get().createPipelineLayout(
             vk::PipelineLayoutCreateInfo().setPushConstantRanges(pushRange));

@@ -1,4 +1,5 @@
 #include "Freya/Builders/GpuAnimPassBuilder.hpp"
+#include "Freya/Math/Math.hpp"
 
 #include "Freya/Internal/GpuAnimPassImpl.hpp"
 
@@ -29,7 +30,8 @@ namespace FREYA_NAMESPACE
                 .getProperties()
                 .limits.maxStorageBufferRange);
         auto layoutOrError = ResolveGpuAnimCacheLayout(
-            mWindowOptions->gpuAnimClipCapacity, mWindowOptions->gpuAnimBakeBytes,
+            mWindowOptions->gpuAnimClipCapacity,
+            mWindowOptions->gpuAnimBakeBytes,
             static_cast<std::uint32_t>(jointStride),
             static_cast<std::uint32_t>(sizeof(GpuClipHeader)), maxStorageRange);
         if (!layoutOrError)
@@ -50,7 +52,7 @@ namespace FREYA_NAMESPACE
         const auto parentsBytes = static_cast<std::uint32_t>(
             GpuAnimPass::kMaxAtlasJoints * sizeof(std::int32_t));
         const auto invBindBytes = static_cast<std::uint32_t>(
-            GpuAnimPass::kMaxAtlasJoints * sizeof(glm::mat4));
+            GpuAnimPass::kMaxAtlasJoints * sizeof(Mat4));
         const auto skelHdrBytes = static_cast<std::uint32_t>(
             GpuAnimPass::kMaxSkeletons * sizeof(GpuSkeletonHeader));
         const auto clipHdrBytes =
@@ -67,9 +69,9 @@ namespace FREYA_NAMESPACE
         const auto localScratchBytes =
             static_cast<std::uint32_t>(scratchCount * sizeof(GpuScratchJoint));
         const auto globalScratchBytes =
-            static_cast<std::uint32_t>(scratchCount * sizeof(glm::mat4));
-        const auto readbackBytes = static_cast<std::uint32_t>(
-            GpuAnimPass::kMaxJoints * sizeof(glm::mat4));
+            static_cast<std::uint32_t>(scratchCount * sizeof(Mat4));
+        const auto readbackBytes =
+            static_cast<std::uint32_t>(GpuAnimPass::kMaxJoints * sizeof(Mat4));
         const auto frameCount =
             std::max(1u, mBoneResources ? mBoneResources->GetFrameCount()
                                         : mWindowOptions->frameCount);
@@ -80,7 +82,7 @@ namespace FREYA_NAMESPACE
                 .getProperties()
                 .limits.minStorageBufferOffsetAlignment);
         const auto extractRingBytes = static_cast<std::uint32_t>(
-            frameCount * GpuAnimPass::kMaxExtractJoints * sizeof(glm::mat4));
+            frameCount * GpuAnimPass::kMaxExtractJoints * sizeof(Mat4));
 
         auto parentsBuf =
             BufferBuilder(mDevice)

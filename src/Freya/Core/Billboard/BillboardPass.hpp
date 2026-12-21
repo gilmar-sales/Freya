@@ -12,8 +12,7 @@
 #include <span>
 #include <vector>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     enum class BillboardTarget : std::uint32_t
@@ -45,7 +44,7 @@ namespace FREYA_NAMESPACE
 
         BillboardPass(
             const skr::Arc<Device>&                      device,
-            const skr::Arc<WindowOptions>&                freyaOptions,
+            const skr::Arc<WindowOptions>&               freyaOptions,
             const skr::Arc<MaterialDescriptorResources>& materials,
             vk::RenderPass hdrRenderPass, vk::RenderPass ldrRenderPass,
             vk::RenderPass                        offscreenLdrRenderPass,
@@ -93,7 +92,7 @@ namespace FREYA_NAMESPACE
         void Draw(const skr::Arc<CommandPool>& commandPool,
                   const skr::Arc<SwapChain>& swapChain, BillboardTarget target,
                   BillboardLayer layer, const BillboardDraw& source,
-                  const glm::mat4& view, const glm::mat4& proj) const;
+                  const Mat4& view, const Mat4& proj) const;
 
       private:
         void destroyHdrFramebuffers();
@@ -106,7 +105,7 @@ namespace FREYA_NAMESPACE
             BillboardTarget target, BillboardBlend blend, bool depthTest) const;
 
         skr::Arc<Device>                      mDevice;
-        skr::Arc<WindowOptions>                mWindowOptions;
+        skr::Arc<WindowOptions>               mWindowOptions;
         skr::Arc<MaterialDescriptorResources> mMaterials;
 
         vk::RenderPass                 mHdrRenderPass {};

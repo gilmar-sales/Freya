@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Freya/Math/Math.hpp"
 #include <Freya/Freya.hpp>
 
 #include <algorithm>
@@ -32,7 +33,7 @@ namespace
                             std::span<const char* const> labels, int& index)
         {
             int       n = static_cast<int>(labels.size());
-            glm::vec2 size { (650.f - 8.f * (n - 1)) / n, 56 };
+            fra::Vec2 size { (650.f - 8.f * (n - 1)) / n, 56 };
             ui.BeginGrid(id, n, size, 8);
             for (int i = 0; i < n; ++i)
             {
@@ -53,13 +54,13 @@ namespace
             for (int y = 0; y < side; ++y)
                 for (int x = 0; x < side; ++x)
                 {
-                    glm::vec2 v =
-                        glm::vec2(x + .5f, y + .5f) * (2.f / side) - 1.f;
+                    fra::Vec2 v =
+                        fra::Vec2(x + .5f, y + .5f) * (2.f / side) - 1.f;
                     float edge =
                         .9f + .09f * std::cos(8 * std::atan2(v.y, v.x));
                     pixels[4 * (y * side + x) + 3] = static_cast<std::uint8_t>(
                         255 *
-                        std::clamp((edge - glm::length(v)) * side * .5f + .5f,
+                        std::clamp((edge - fra::Length(v)) * side * .5f + .5f,
                                    0.f, 1.f));
                 }
             seal =
@@ -87,7 +88,7 @@ namespace
                 return true;
             auto&             d      = *ui.GetDraw();
             auto              center = ui.LogicalSize() * .5f;
-            auto              p      = center + glm::vec2(-364, 0);
+            auto              p      = center + fra::Vec2(-364, 0);
             auto              gold   = style.Color(Col::FocusRing);
             auto              line   = style.Color(Col::Border);
             auto              dark   = style.Color(Col::WindowBg);
@@ -98,9 +99,9 @@ namespace
             d.Shadow(bounds, 16, 72, { 0, 0, 0, .8f });
             d.Fill(bounds, { style.Color(Col::PanelBg), dark,
                              fra::UiGradient::Horizontal, 16 });
-            d.Rect(bounds, glm::vec4(0), 16, 2, line);
-            d.Line(center + glm::vec2 { -80, -284 },
-                   center + glm::vec2 { -80, 284 }, 1, line);
+            d.Rect(bounds, fra::Vec4(0), 16, 2, line);
+            d.Line(center + fra::Vec2 { -80, -284 },
+                   center + fra::Vec2 { -80, 284 }, 1, line);
             if (playing)
                 clock = std::fmod(clock + dt, period);
             auto at = [&](float y) {
@@ -158,11 +159,11 @@ namespace
             const float t = clock / period;
             for (float radius : { 176.f, 192.f, 236.f })
                 d.Rect({ p.x - radius, p.y - radius, 2 * radius, 2 * radius },
-                       glm::vec4(0), radius, 1, line);
+                       fra::Vec4(0), radius, 1, line);
             for (int i = 0; i < 64; ++i)
             {
                 float     a = (i + t * 4.f) * .09817477f;
-                glm::vec2 v { std::cos(a), std::sin(a) };
+                fra::Vec2 v { std::cos(a), std::sin(a) };
                 d.Line(p + v * 196.f, p + v * (i % 4 ? 202.f : 220.f),
                        i % 4 ? 1 : 2, i % 4 ? line : gold);
                 if (i % 8 == 0)

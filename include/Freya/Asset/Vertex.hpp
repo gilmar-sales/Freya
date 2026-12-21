@@ -2,8 +2,7 @@
 
 #include "Freya/Config.hpp"
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     /**
@@ -14,13 +13,13 @@ namespace FREYA_NAMESPACE
      */
     struct Vertex
     {
-        glm::vec3  position; ///< Position in 3D space
-        glm::vec3  color;    ///< RGB color
-        glm::vec3  normal;   ///< Normal vector
-        glm::vec3  tangent;  ///< Tangent vector
-        glm::vec2  texCoord; ///< UV coordinates
-        glm::uvec4 joints { 0 };
-        glm::vec4  weights { 1.f, 0.f, 0.f, 0.f };
+        Vec3  position; ///< Position in 3D space
+        Vec3  color;    ///< RGB color
+        Vec3  normal;   ///< Normal vector
+        Vec3  tangent;  ///< Tangent vector
+        Vec2  texCoord; ///< UV coordinates
+        UVec4 joints { 0 };
+        Vec4  weights { 1.f, 0.f, 0.f, 0.f };
     };
 
 } // namespace FREYA_NAMESPACE

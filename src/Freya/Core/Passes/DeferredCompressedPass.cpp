@@ -3,18 +3,17 @@
 #include <algorithm>
 #include <cmath>
 
-#include <glm/gtc/matrix_inverse.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     DeferredCompressedPass::DeferredCompressedPass(
-        const skr::Arc<Device>&       device,
+        const skr::Arc<Device>&        device,
         const skr::Arc<WindowOptions>& freyaOptions,
-        const skr::Arc<Surface>&      surface,
-        const vk::RenderPass          renderPass,
-        const vk::PipelineLayout      vertexPipelineLayout,
-        const vk::PipelineLayout      fullscreenPipelineLayout,
-        const vk::Pipeline            depthPrepassPipeline,
+        const skr::Arc<Surface>&       surface,
+        const vk::RenderPass           renderPass,
+        const vk::PipelineLayout       vertexPipelineLayout,
+        const vk::PipelineLayout       fullscreenPipelineLayout,
+        const vk::Pipeline             depthPrepassPipeline,
         std::vector<vk::Pipeline>
                                                      gbufferTechniques,
         const vk::Pipeline                           lightingPipeline,
@@ -51,7 +50,7 @@ namespace FREYA_NAMESPACE
         mBoundSsaoViews(lightingSets.size()),
         mGBufferTechniques(std::move(gbufferTechniques)),
         mLightCull(std::move(lightCull)),
-        mCullInvProjection(lightingSets.size(), glm::mat4(1.0f)),
+        mCullInvProjection(lightingSets.size(), Mat4(1.0f)),
         mCullPerspective(lightingSets.size(), true)
     {
         mEmissiveFactory            = std::move(emissiveFactory);
@@ -595,7 +594,7 @@ namespace FREYA_NAMESPACE
 
         struct CullPush
         {
-            glm::mat4     invProjection;
+            Mat4          invProjection;
             std::uint32_t extentX;
             std::uint32_t extentY;
             std::uint32_t tileCountX;
@@ -606,7 +605,7 @@ namespace FREYA_NAMESPACE
             mExtent.height,
             mLightCull.tileCountX,
             (HasFlag(mWindowOptions->renderFlags, RenderFlags::ReverseZ) ? 1u
-                                                                        : 0u) |
+                                                                         : 0u) |
                 (mCullPerspective[frameIndex] ? 2u : 0u),
         };
 
@@ -665,13 +664,12 @@ namespace FREYA_NAMESPACE
         const ProjectionUniformBuffer& buffer,
         const std::uint32_t            frameIndex) const
     {
-        auto upload = buffer;
-        upload.invViewProjection =
-            glm::inverse(buffer.projection * buffer.view);
+        auto upload              = buffer;
+        upload.invViewProjection = Inverse(buffer.projection * buffer.view);
 
         if (frameIndex < mCullInvProjection.size())
         {
-            mCullInvProjection[frameIndex] = glm::inverse(buffer.projection);
+            mCullInvProjection[frameIndex] = Inverse(buffer.projection);
             // Perspective projections carry -z (or +z) into w.
             mCullPerspective[frameIndex] =
                 std::abs(buffer.projection[2][3]) > 1e-6f;
@@ -681,7 +679,8 @@ namespace FREYA_NAMESPACE
         mUniformBuffer->Copy(&upload, sizeof(ProjectionUniformBuffer), offset);
     }
 
-    const GBufferSlotImages& DeferredCompressedPass::Slot(const std::uint32_t frameIndex) const
+    const GBufferSlotImages& DeferredCompressedPass::Slot(
+        const std::uint32_t frameIndex) const
     {
         static const GBufferSlotImages kEmpty {};
         if (mSlotImages.empty())

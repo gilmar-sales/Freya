@@ -1,4 +1,5 @@
 #include "Freya/Internal/GpuAnimPassImpl.hpp"
+#include "Freya/Math/Math.hpp"
 
 #include <algorithm>
 #include <array>
@@ -174,7 +175,7 @@ namespace FREYA_NAMESPACE
         if (!mapped)
             return false;
 
-        const auto* mats = reinterpret_cast<const glm::mat4*>(
+        const auto* mats = reinterpret_cast<const Mat4*>(
             static_cast<const std::uint8_t*>(mapped) +
             static_cast<std::size_t>(prev) * extractSlotBytes());
 
@@ -231,7 +232,7 @@ namespace FREYA_NAMESPACE
     void GpuAnimPass::Impl::SetRigIndices(
         const std::uint32_t lookJoint, const std::uint32_t ikRoot,
         const std::uint32_t ikMid, const std::uint32_t ikTip,
-        const std::uint32_t rootJoint, const glm::vec3 lookLocalForward,
+        const std::uint32_t rootJoint, const Vec3 lookLocalForward,
         const float lookMaxYawRad, const float lookMaxPitchRad)
     {
         mLookJoint        = lookJoint;
@@ -332,7 +333,7 @@ namespace FREYA_NAMESPACE
             static_cast<std::uint32_t>(parents.size() * sizeof(std::int32_t)),
             static_cast<std::uint64_t>(skelBase) * sizeof(std::int32_t));
 
-        std::vector<glm::mat4> inv(GpuAnimPass::kMaxJoints, glm::mat4(1.f));
+        std::vector<Mat4> inv(GpuAnimPass::kMaxJoints, Mat4(1.f));
         for (std::uint32_t i = 0; i < jc; ++i)
         {
             if (i < skeleton.inverseBind.size())
@@ -340,8 +341,8 @@ namespace FREYA_NAMESPACE
         }
         mInvBindBuffer->Copy(
             inv.data(),
-            static_cast<std::uint32_t>(inv.size() * sizeof(glm::mat4)),
-            static_cast<std::uint64_t>(skelBase) * sizeof(glm::mat4));
+            static_cast<std::uint32_t>(inv.size() * sizeof(Mat4)),
+            static_cast<std::uint64_t>(skelBase) * sizeof(Mat4));
 
         WriteSkeletonHeaderUnlocked(slot, jc, resolvedRoot);
 
@@ -1273,7 +1274,7 @@ namespace FREYA_NAMESPACE
         const auto bonesBase = mBoneResources->BonesByteOffset(frameIndex);
         const auto dstBase =
             static_cast<vk::DeviceSize>(slot) * extractSlotBytes();
-        const auto matBytes = static_cast<vk::DeviceSize>(sizeof(glm::mat4));
+        const auto matBytes = static_cast<vk::DeviceSize>(sizeof(Mat4));
 
         // Compute → transfer; vertex still uses bones via prior barrier.
         std::vector<vk::BufferCopy> regions;
@@ -1335,7 +1336,7 @@ namespace FREYA_NAMESPACE
         const std::uint32_t          frameIndex,
         const std::uint32_t          boneOffset,
         const std::uint32_t          count,
-        const std::span<glm::mat4>
+        const std::span<Mat4>
             out) const
     {
         if (!mBoneResources || !mReadbackBuffer || count == 0 ||
@@ -1344,11 +1345,10 @@ namespace FREYA_NAMESPACE
 
         const auto n = std::min({ count, mJointCount, GpuAnimPass::kMaxJoints,
                                   static_cast<std::uint32_t>(out.size()) });
-        const auto byteCount =
-            static_cast<vk::DeviceSize>(n) * sizeof(glm::mat4);
+        const auto byteCount = static_cast<vk::DeviceSize>(n) * sizeof(Mat4);
         const auto srcOff =
             mBoneResources->BonesByteOffset(frameIndex) +
-            static_cast<vk::DeviceSize>(boneOffset) * sizeof(glm::mat4);
+            static_cast<vk::DeviceSize>(boneOffset) * sizeof(Mat4);
 
         mDevice->WaitIdle();
 

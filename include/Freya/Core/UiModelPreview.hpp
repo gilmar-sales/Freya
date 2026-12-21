@@ -13,8 +13,7 @@
 #include <memory>
 #include <optional>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     class CommandPool;
@@ -41,13 +40,13 @@ namespace FREYA_NAMESPACE
         float       distance    = 2.5f;
         bool        autoRotate  = false;
         float       autoSpeed   = 25.f; ///< deg/s
-        glm::vec3   target { 0.f, 0.75f, 0.f };
+        Vec3        target { 0.f, 0.75f, 0.f };
         float       fovDegrees = 45.f;
         float       nearPlane  = 0.1f;
         float       farPlane   = 50.f;
 
         /// Orbit camera up vector (must not be parallel to the view dir).
-        glm::vec3 up { 0.f, 1.f, 0.f };
+        Vec3 up { 0.f, 1.f, 0.f };
         /// Orthographic projection instead of perspective. orthoHeight is
         /// the visible world-space height; width follows the aspect ratio.
         bool  orthographic = false;
@@ -57,8 +56,8 @@ namespace FREYA_NAMESPACE
         /// already follow the Vulkan convention (depth 0..1, Y flipped) and
         /// the window's ReverseZ setting. Either may be set on its own: the
         /// other one still comes from the orbit parameters.
-        std::optional<glm::mat4> customView;
-        std::optional<glm::mat4> customProjection;
+        std::optional<Mat4> customView;
+        std::optional<Mat4> customProjection;
 
         [[nodiscard]] float ClampPitch(float pitch) const
         {
@@ -77,17 +76,17 @@ namespace FREYA_NAMESPACE
      */
     struct UiModelPreviewLook
     {
-        std::optional<bool>      ssao;  ///< RenderFlags::Ssao override
-        std::optional<bool>      bloom; ///< RenderFlags::Bloom override
-        std::optional<bool>      shadows; ///< RenderFlags::Shadows override
-        std::optional<float>     ssaoRadius;
-        std::optional<float>     ssaoBias;
-        std::optional<float>     ssaoPower;
-        std::optional<float>     ssaoIntensity;
-        std::optional<glm::vec3> ambientColor;
-        std::optional<float>     ambientIntensity;
+        std::optional<bool>  ssao;    ///< RenderFlags::Ssao override
+        std::optional<bool>  bloom;   ///< RenderFlags::Bloom override
+        std::optional<bool>  shadows; ///< RenderFlags::Shadows override
+        std::optional<float> ssaoRadius;
+        std::optional<float> ssaoBias;
+        std::optional<float> ssaoPower;
+        std::optional<float> ssaoIntensity;
+        std::optional<Vec3>  ambientColor;
+        std::optional<float> ambientIntensity;
         /// Composite clear color (RGBA). Alpha 0 keeps the panel transparent.
-        std::optional<glm::vec4> background;
+        std::optional<Vec4> background;
     };
 
     /**
@@ -113,7 +112,7 @@ namespace FREYA_NAMESPACE
       public:
         UiModelPreview(const skr::Arc<skr::ServiceProvider>& serviceProvider,
                        TexturePool&                          texturePool,
-                       glm::uvec2 extent = { 512, 512 });
+                       UVec2 extent = { 512, 512 });
 
         ~UiModelPreview();
 
@@ -121,10 +120,10 @@ namespace FREYA_NAMESPACE
         UiModelPreview& operator=(const UiModelPreview&) = delete;
 
         // Coordinator-only, between frames (no unsubmitted Record commands).
-        void Resize(glm::uvec2 extent);
+        void Resize(UVec2 extent);
 
         [[nodiscard]] TextureHandle Texture() const;
-        [[nodiscard]] glm::uvec2    Extent() const;
+        [[nodiscard]] UVec2         Extent() const;
 
         // Snapshot by value: modify a copy, then publish with SetOrbit.
         [[nodiscard]] UiModelPreviewOrbit Orbit() const;
@@ -179,7 +178,7 @@ namespace FREYA_NAMESPACE
          * @brief GPU readback of the LDR RT into a static TextureHandle.
          * @param size Optional downscale (0 = full RT extent).
          */
-        TextureHandle CaptureSnapshot(TexturePool& pool, glm::uvec2 size = {});
+        TextureHandle CaptureSnapshot(TexturePool& pool, UVec2 size = {});
 
       private:
         struct Impl;

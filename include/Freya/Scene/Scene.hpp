@@ -10,9 +10,8 @@
 #include <cstdint>
 #include <vector>
 
-#include <glm/glm.hpp>
-
 #include "Freya/Asset/GpuScene.hpp"
+#include "Freya/Math/Math.hpp"
 
 namespace FREYA_NAMESPACE
 {
@@ -61,7 +60,7 @@ namespace FREYA_NAMESPACE
         void Remove(InstanceId id);
 
         void SetTransform(InstanceId id, const SceneTransform& transform);
-        void SetTransform(InstanceId id, const glm::mat4& model);
+        void SetTransform(InstanceId id, const Mat4& model);
 
         /**
          * @brief Mutable access. Marks content dirty (callers may edit mesh,

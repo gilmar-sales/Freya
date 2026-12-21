@@ -13,7 +13,8 @@ Public headers live under `include/Freya/` and compile without `vk::` or
 `src/Freya/` (CMake `PRIVATE`). Implementation `.cpp` files and vendored
 `stb_image.h` stay in `src/Freya/`.
 
-glm and Skirnir remain on the public surface (`skr::Arc`,
+Skirnir and Freya's own math module (`Freya/Math/`, `fra::Vec3`, `fra::Mat4`,
+`fra::Quat`, header-only) remain on the public surface (`skr::Arc`,
 `skr::ApplicationBuilder`, `GetService`).
 
 ## Stability guidance
@@ -83,7 +84,7 @@ target_include_directories(Freya
     PRIVATE src ${Vulkan_INCLUDE_DIRS})
 
 target_link_libraries(Freya
-    PUBLIC  glm skirnir::skirnir
+    PUBLIC  skirnir::skirnir
     PRIVATE SDL3::SDL3 assimp meshoptimizer ${Vulkan_LIBRARIES})
 
 target_precompile_headers(Freya PRIVATE

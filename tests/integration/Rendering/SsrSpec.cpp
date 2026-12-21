@@ -1,5 +1,6 @@
 #include <Freya/Advanced.hpp>
 #include <Freya/Freya.hpp>
+#include <Freya/Math/Math.hpp>
 
 #include "Freya/Builders/BufferBuilder.hpp"
 #include "Freya/Core/Frame/RenderFrameContext.hpp"
@@ -239,9 +240,9 @@ namespace
     }
 
     fra::MeshHandle CreateQuad(fra::MeshPool& pool, float halfSize, float y,
-                               glm::vec3 normal)
+                               fra::Vec3 normal)
     {
-        const glm::vec3 corners[4] = {
+        const fra::Vec3 corners[4] = {
             { -halfSize, y, -halfSize },
             { halfSize, y, -halfSize },
             { halfSize, y, halfSize },
@@ -251,9 +252,9 @@ namespace
         for (int i = 0; i < 4; ++i)
         {
             verts[i].position = corners[i];
-            verts[i].color    = glm::vec3(1.0f);
+            verts[i].color    = fra::Vec3(1.0f);
             verts[i].normal   = normal;
-            verts[i].tangent  = glm::vec3(1.0f, 0.0f, 0.0f);
+            verts[i].tangent  = fra::Vec3(1.0f, 0.0f, 0.0f);
         }
         return pool.CreateMesh(verts, TwoSidedQuad());
     }
@@ -302,7 +303,7 @@ namespace
                     .SetRoughnessFactor(1.0f)
                     .SetMetalnessFactor(0.0f)
                     .SetEmissive(whiteTexture)
-                    .SetEmissiveFactor(glm::vec3(10.0f))
+                    .SetEmissiveFactor(fra::Vec3(10.0f))
                     .Build();
 
             // Floor faces +Y at y = 0. The emitter sits above it at y = 2,
@@ -310,14 +311,14 @@ namespace
             fra::Scene::Instance floor {};
             floor.mesh      = CreateQuad(*meshPool, 20.0f, 0.0f, { 0, 1, 0 });
             floor.material  = mirror;
-            floor.transform = fra::SceneTransform::FromMatrix(glm::mat4(1.0f));
+            floor.transform = fra::SceneTransform::FromMatrix(fra::Mat4(1.0f));
             floor.entityId  = 1;
             mScene.Add(floor);
 
             fra::Scene::Instance light {};
             light.mesh      = CreateQuad(*meshPool, 4.0f, 2.0f, { 0, -1, 0 });
             light.material  = emitter;
-            light.transform = fra::SceneTransform::FromMatrix(glm::mat4(1.0f));
+            light.transform = fra::SceneTransform::FromMatrix(fra::Mat4(1.0f));
             light.entityId  = 2;
             mScene.Add(light);
 
@@ -342,9 +343,9 @@ namespace
 
             // Camera above the floor, looking down at the mirror where the
             // emitter's reflection falls.
-            mRenderer->UpdateCamera(glm::vec3(0.0f, 1.0f, 6.0f),
-                                    glm::vec3(0.0f, 0.0f, 0.0f),
-                                    glm::vec3(0.0f, 1.0f, 0.0f));
+            mRenderer->UpdateCamera(fra::Vec3(0.0f, 1.0f, 6.0f),
+                                    fra::Vec3(0.0f, 0.0f, 0.0f),
+                                    fra::Vec3(0.0f, 1.0f, 0.0f));
             mRenderer->BeginFrame();
             mScene.Upload(*mRenderer);
             mRenderer->EndFrame();
@@ -370,7 +371,8 @@ namespace
                     .WithExtension<fra::FreyaExtension>(
                         [ssr, view](fra::FreyaExtension freya) {
                             freya.WithOptions(
-                                [ssr, view](fra::EngineOptionsBuilder& options) {
+                                [ssr,
+                                 view](fra::EngineOptionsBuilder& options) {
                                     options.SetShaderRoot(FREYA_SHADER_ROOT);
                                     options.SetTitle("Freya SSR")
                                         .SetWidth(kSize)
@@ -382,7 +384,7 @@ namespace
                                         // No IBL and no ambient: the mirror is
                                         // black unless SSR adds the emitter.
                                         .SetIblIntensity(0.0f)
-                                        .SetAmbient(glm::vec3(0.0f), 0.0f)
+                                        .SetAmbient(fra::Vec3(0.0f), 0.0f)
                                         .SetEnableSsr(ssr)
                                         .SetDeferredDebugView(view);
                                 });

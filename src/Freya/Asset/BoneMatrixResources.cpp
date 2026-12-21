@@ -1,4 +1,5 @@
 #include "Freya/Asset/BoneMatrixResources.hpp"
+#include "Freya/Math/Math.hpp"
 
 #include "Freya/Builders/BufferBuilder.hpp"
 
@@ -12,7 +13,7 @@ namespace FREYA_NAMESPACE
                                              const std::uint32_t     frameCount,
                                              const std::uint32_t     capacity) :
         mDevice(device), mFrameCount(std::max(1u, frameCount)),
-        mCapacity(std::max(1u, capacity)), mCpuPrev(mCapacity, glm::mat4(1.f))
+        mCapacity(std::max(1u, capacity)), mCpuPrev(mCapacity, Mat4(1.f))
     {
         const auto totalSize = frameBytes() * mFrameCount;
         mBuffer = BufferBuilder(mDevice)
@@ -21,11 +22,9 @@ namespace FREYA_NAMESPACE
                       .Build();
 
         {
-            std::vector<glm::mat4> id(mCapacity * 2u * mFrameCount,
-                                      glm::mat4(1.f));
-            mBuffer->Copy(
-                id.data(),
-                static_cast<std::uint32_t>(id.size() * sizeof(glm::mat4)));
+            std::vector<Mat4> id(mCapacity * 2u * mFrameCount, Mat4(1.f));
+            mBuffer->Copy(id.data(),
+                          static_cast<std::uint32_t>(id.size() * sizeof(Mat4)));
         }
 
         const auto stageFlags = vk::ShaderStageFlagBits::eVertex |
@@ -191,9 +190,10 @@ namespace FREYA_NAMESPACE
         mGpuOwned.clear();
     }
 
-    void BoneMatrixResources::uploadUnlocked(
-        const std::uint32_t frameIndex, const std::span<const glm::mat4> bones,
-        const std::uint32_t boneOffset)
+    void BoneMatrixResources::uploadUnlocked(const std::uint32_t frameIndex,
+                                             const std::span<const Mat4>
+                                                                 bones,
+                                             const std::uint32_t boneOffset)
     {
         if (bones.empty() || boneOffset >= mCapacity)
             return;
@@ -208,7 +208,7 @@ namespace FREYA_NAMESPACE
 
         const auto fi       = frameIndex % mFrameCount;
         const auto base     = static_cast<std::uint64_t>(BonesByteOffset(fi));
-        const auto matBytes = static_cast<std::uint64_t>(sizeof(glm::mat4));
+        const auto matBytes = static_cast<std::uint64_t>(sizeof(Mat4));
         const auto byteOff  = static_cast<std::uint64_t>(boneOffset) * matBytes;
         const auto byteCount    = static_cast<std::uint64_t>(count) * matBytes;
         const auto paletteBytes = static_cast<std::uint64_t>(PaletteBytes());
@@ -229,7 +229,7 @@ namespace FREYA_NAMESPACE
     }
 
     void BoneMatrixResources::Upload(const std::uint32_t frameIndex,
-                                     const std::span<const glm::mat4>
+                                     const std::span<const Mat4>
                                                          bones,
                                      const std::uint32_t boneOffset)
     {
@@ -255,7 +255,7 @@ namespace FREYA_NAMESPACE
     }
 
     void BoneMatrixResources::UploadBoneUploads(
-        const std::uint32_t boneOffset, const std::span<const glm::mat4> bones)
+        const std::uint32_t boneOffset, const std::span<const Mat4> bones)
     {
         const auto n = static_cast<std::uint32_t>(bones.size());
         if (n == 0)
@@ -304,8 +304,8 @@ namespace FREYA_NAMESPACE
                 continue;
             uploadUnlocked(
                 frameIndex,
-                std::span<const glm::mat4>(mStagingMats.data() + job.matBase,
-                                           job.boneCount),
+                std::span<const Mat4>(mStagingMats.data() + job.matBase,
+                                      job.boneCount),
                 job.boneOffset);
         }
         mStagingJobCount.store(0, std::memory_order_relaxed);
@@ -324,7 +324,7 @@ namespace FREYA_NAMESPACE
         if (mGpuOwned.empty() || barrierSize == 0)
             return;
 
-        const auto matBytes = static_cast<vk::DeviceSize>(sizeof(glm::mat4));
+        const auto matBytes = static_cast<vk::DeviceSize>(sizeof(Mat4));
 
         commandBuffer.pipelineBarrier(
             vk::PipelineStageFlagBits::eVertexShader |

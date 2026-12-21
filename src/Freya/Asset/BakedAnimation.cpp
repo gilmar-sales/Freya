@@ -21,9 +21,9 @@ namespace FREYA_NAMESPACE
         JointTRS lerpJoint(const JointTRS& a, const JointTRS& b, const float u)
         {
             JointTRS o;
-            o.translation = glm::mix(a.translation, b.translation, u);
-            o.rotation = glm::normalize(glm::slerp(a.rotation, b.rotation, u));
-            o.scale    = glm::mix(a.scale, b.scale, u);
+            o.translation = Mix(a.translation, b.translation, u);
+            o.rotation    = Normalize(Slerp(a.rotation, b.rotation, u));
+            o.scale       = Mix(a.scale, b.scale, u);
             return o;
         }
     } // namespace

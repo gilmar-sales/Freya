@@ -1,5 +1,6 @@
 #include "Freya/Asset/AnimationClip.hpp"
 #include "Freya/Asset/Pose.hpp"
+#include "Freya/Math/Math.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -85,7 +86,7 @@ namespace FREYA_NAMESPACE
             AnimationEvent { "Footstep.R", clip.duration * 0.65f });
     }
 
-    std::vector<glm::mat4> EvaluateSkeletonPose(
+    std::vector<Mat4> EvaluateSkeletonPose(
         const Skeleton& skeleton, const AnimationClip& clip, float timeSec)
     {
         return PoseToSkinMatrices(skeleton,

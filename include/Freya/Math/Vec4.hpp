@@ -26,6 +26,10 @@ namespace FREYA_NAMESPACE
             x(v.x), y(v.y), z(v.z), w(w)
         {
         }
+        constexpr TVec4(const TVec2<T>& xy, const TVec2<T>& zw) noexcept :
+            x(xy.x), y(xy.y), z(zw.x), w(zw.y)
+        {
+        }
         constexpr TVec4(const TVec2<T>& v, T z, T w) noexcept :
             x(v.x), y(v.y), z(z), w(w)
         {

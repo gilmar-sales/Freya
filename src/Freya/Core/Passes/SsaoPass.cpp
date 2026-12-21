@@ -1,10 +1,11 @@
 #include "Freya/Core/Passes/SsaoPass.hpp"
+#include "Freya/Math/Math.hpp"
 
 namespace FREYA_NAMESPACE
 {
     SsaoPass::SsaoPass(
         const skr::Arc<Device>&               device,
-        const skr::Arc<WindowOptions>&         freyaOptions,
+        const skr::Arc<WindowOptions>&        freyaOptions,
         const vk::PipelineLayout              ssaoPipelineLayout,
         const vk::Pipeline                    ssaoPipeline,
         const vk::PipelineLayout              blurPipelineLayout,
@@ -242,8 +243,8 @@ namespace FREYA_NAMESPACE
         const skr::Arc<CommandPool>& commandPool,
         const skr::Arc<Image>&       depthImage,
         const skr::Arc<Image>&       normalImage,
-        const glm::mat4&             view,
-        const glm::mat4&             projection,
+        const Mat4&                  view,
+        const Mat4&                  projection,
         const bool                   reverseZ,
         const float                  radius,
         const float                  bias,
@@ -254,14 +255,14 @@ namespace FREYA_NAMESPACE
         mDevice->BeginDebugLabel(commandBuffer, DebugLabel::Ssao);
 
         SsaoCameraBuffer cam {};
-        cam.invProjection = glm::inverse(projection);
+        cam.invProjection = Inverse(projection);
         cam.view          = view;
         cam.projection    = projection;
-        cam.params        = glm::vec4(radius, bias, power, intensity);
-        cam.res = glm::vec4(1.0f / static_cast<float>(mSsaoExtent.width),
-                            1.0f / static_cast<float>(mSsaoExtent.height),
-                            reverseZ ? 1.0f : 0.0f,
-                            0.0f);
+        cam.params        = Vec4(radius, bias, power, intensity);
+        cam.res           = Vec4(1.0f / static_cast<float>(mSsaoExtent.width),
+                                 1.0f / static_cast<float>(mSsaoExtent.height),
+                                 reverseZ ? 1.0f : 0.0f,
+                                 0.0f);
         mCameraBuffer->Copy(&cam, sizeof(SsaoCameraBuffer), 0);
 
         ensureDescriptors(depthImage, normalImage);
@@ -298,13 +299,13 @@ namespace FREYA_NAMESPACE
 
         struct BlurPush
         {
-            float     invResolution[2];
-            float     direction[2];
-            float     depthSigma;
-            float     normalSigma;
-            float     reverseZ;
-            float     pad;
-            glm::mat4 invProjection;
+            float invResolution[2];
+            float direction[2];
+            float depthSigma;
+            float normalSigma;
+            float reverseZ;
+            float pad;
+            Mat4  invProjection;
         };
 
         auto runBlur = [&](const vk::DescriptorSet      set,

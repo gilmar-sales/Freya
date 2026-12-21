@@ -18,8 +18,7 @@
 #include <unordered_map>
 #include <vector>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     class UiModelPreview;
@@ -40,7 +39,7 @@ namespace FREYA_NAMESPACE
         const UiStyle& Style() const { return mStyle; }
         void           SetStyle(const UiStyle& style) { mStyle = style; }
 
-        void PushStyleColor(UiCol col, const glm::vec4& color);
+        void PushStyleColor(UiCol col, const Vec4& color);
         void PopStyleColor(int count = 1);
         void PushStyleVar(UiVar var, float value);
         void PopStyleVar(int count = 1);
@@ -49,18 +48,18 @@ namespace FREYA_NAMESPACE
          * @brief Call once per frame after PumpEvents, before widgets.
          * @param fbExtent Swapchain/framebuffer size in pixels.
          */
-        void Begin(float dt, glm::uvec2 fbExtent);
+        void Begin(float dt, UVec2 fbExtent);
         void End();
 
-        void SetReferenceSize(glm::vec2 logical) { mRefSize = logical; }
-        [[nodiscard]] glm::vec2 ReferenceSize() const { return mRefSize; }
+        void SetReferenceSize(Vec2 logical) { mRefSize = logical; }
+        [[nodiscard]] Vec2 ReferenceSize() const { return mRefSize; }
 
         /**
          * @brief UI scale (logical px -> framebuffer px) for a framebuffer
          * size: the smaller axis ratio against the reference size, so the UI
          * grows with resolution (4K shows the same layout as 1080p).
          */
-        [[nodiscard]] float ScaleForExtent(glm::uvec2 fbExtent) const
+        [[nodiscard]] float ScaleForExtent(UVec2 fbExtent) const
         {
             const float sx =
                 fbExtent.x > 0 ? static_cast<float>(fbExtent.x) / mRefSize.x
@@ -76,8 +75,8 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] bool HasBegun() const { return mHasBegun; }
         void               SetSafeArea(UiRect insets) { mSafeArea = insets; }
 
-        [[nodiscard]] float     Scale() const { return mScale; }
-        [[nodiscard]] glm::vec2 LogicalSize() const { return mLogicalSize; }
+        [[nodiscard]] float Scale() const { return mScale; }
+        [[nodiscard]] Vec2  LogicalSize() const { return mLogicalSize; }
 
         [[nodiscard]] bool WantCaptureMouse() const { return mWantMouse; }
         [[nodiscard]] bool WantCaptureKeyboard() const { return mWantKeyboard; }
@@ -100,11 +99,10 @@ namespace FREYA_NAMESPACE
         /// Fit as many equal cells as possible into the current parent.
         int  BeginResponsiveGrid(std::string_view id, float minWidth,
                                  float height, float gap = 8, int maxCols = 64);
-        int  RadialMenu(std::span<const std::string_view> labels,
-                        glm::vec2 center, float radius, int selected = -1,
-                        glm::vec2 cell = { 160.f, 50.f });
-        void SegmentedBar(float fill, int segments, glm::vec2 size,
-                          float gap = 4);
+        int  RadialMenu(std::span<const std::string_view> labels, Vec2 center,
+                        float radius, int selected = -1,
+                        Vec2 cell = { 160.f, 50.f });
+        void SegmentedBar(float fill, int segments, Vec2 size, float gap = 4);
 
         void SetEventsEnabled(bool enabled);
         void SetNextEventTag(std::string_view tag) { mEventTag = tag; }
@@ -115,16 +113,16 @@ namespace FREYA_NAMESPACE
                              float previous, float current);
 
         // --- Layout ---
-        void BeginAnchor(UiAnchor anchor, glm::vec2 offset = { 0.f, 0.f });
+        void BeginAnchor(UiAnchor anchor, Vec2 offset = { 0.f, 0.f });
         void EndAnchor();
         void PushParent(const UiRect& rect);
         void PopParent();
         [[nodiscard]] UiRect CurrentParent() const;
 
-        void Background(TextureHandle    texture,
-                        UiImageFit       fit  = UiImageFit::Cover,
-                        const glm::vec4& tint = { 1.f, 1.f, 1.f, 1.f });
-        void Image(TextureHandle texture, glm::vec2 size,
+        void Background(TextureHandle texture,
+                        UiImageFit    fit  = UiImageFit::Cover,
+                        const Vec4&   tint = { 1.f, 1.f, 1.f, 1.f });
+        void Image(TextureHandle texture, Vec2 size,
                    const UiImageOpts& opts = {});
         void Image(TextureHandle texture, const UiRect& rect,
                    const UiImageOpts& opts = {});
@@ -137,39 +135,38 @@ namespace FREYA_NAMESPACE
          * @p drawFrame false skips the FrameBg rect and border, so a
          * transparent preview (alpha 0 background) shows what is behind it.
          */
-        void ModelPreview(std::string_view id, TextureHandle texture,
-                          glm::vec2       size,
+        void ModelPreview(std::string_view id, TextureHandle texture, Vec2 size,
                           UiModelPreview* orbitTarget = nullptr,
                           bool            drawFrame   = true);
 
-        bool BeginPanel(std::string_view id, glm::vec2 size,
+        bool BeginPanel(std::string_view id, Vec2 size,
                         const UiPanelOpts& opts = {});
         void EndPanel();
 
-        bool BeginModal(std::string_view id, glm::vec2 size = { 480.f, 360.f },
+        bool BeginModal(std::string_view id, Vec2 size = { 480.f, 360.f },
                         const UiPanelOpts& opts = {});
         void EndModal();
 
-        bool BeginWindow(std::string_view id, std::string_view title,
-                         glm::vec2 size, const UiWindowOpts& opts = {});
+        bool BeginWindow(std::string_view id, std::string_view title, Vec2 size,
+                         const UiWindowOpts& opts = {});
         void EndWindow();
         [[nodiscard]] UiRect WindowRect(std::string_view id) const;
         [[nodiscard]] bool   IsWindowOpen(std::string_view id) const;
         void                 SetWindowOpen(std::string_view id, bool open);
 
-        bool BeginSwitcher(std::string_view id, glm::vec2 size);
+        bool BeginSwitcher(std::string_view id, Vec2 size);
         void EndSwitcher();
 
         bool BeginWizard(std::string_view                  id,
                          std::span<const std::string_view> steps, int current,
-                         glm::vec2 size);
+                         Vec2 size);
         void EndWizard();
         /**
          * @brief Back / Next-or-Finish row. @return -1 back, +1 next/finish,
          * 0 none.
          */
         int WizardNav(std::string_view id, int current, int stepCount,
-                      glm::vec2 size = { 0.f, 36.f });
+                      Vec2 size = { 0.f, 36.f });
 
         bool BeginDrawer(std::string_view id, UiAnchor side, float width);
         void EndDrawer();
@@ -188,28 +185,28 @@ namespace FREYA_NAMESPACE
         void OpenFileDialog(std::string_view id, std::string directory);
         bool FileDialog(std::string_view id, std::string_view title,
                         const UiFileDialogOpts& opts, std::string* outPath,
-                        glm::vec2 size = { 560.f, 420.f });
+                        Vec2 size = { 560.f, 420.f });
 
         void Label(std::string_view text, float fontSize = 0.f,
-                   const glm::vec4* color = nullptr);
+                   const Vec4* color = nullptr);
         void TextWrapped(std::string_view text, float maxWidth,
                          float fontSize = 0.f);
         // --- Group 2: display widgets ---
         void Heading(std::string_view text);
         void Bullet(std::string_view text, float fontSize = 0.f);
-        void LabelColored(std::string_view text, const glm::vec4& color,
+        void LabelColored(std::string_view text, const Vec4& color,
                           float fontSize = 0.f);
         bool CollapsingHeader(std::string_view id, std::string_view label,
                               bool defaultOpen = true);
-        void Spinner(std::string_view id, glm::vec2 size = { 24.f, 24.f });
+        void Spinner(std::string_view id, Vec2 size = { 24.f, 24.f });
         void ShowToast(std::string text, float duration = 2.5f);
 
-        void ProgressBar(float fill01, glm::vec2 size);
+        void ProgressBar(float fill01, Vec2 size);
         void Separator();
 
-        bool Button(std::string_view label, glm::vec2 size = { 160.f, 40.f });
+        bool Button(std::string_view label, Vec2 size = { 160.f, 40.f });
         bool Checkbox(std::string_view label, bool* value);
-        bool Checkbox(std::string_view label, bool* value, glm::vec2 size);
+        bool Checkbox(std::string_view label, bool* value, Vec2 size);
         void SetNextVariant(std::string_view variant) { mVariant = variant; }
         [[nodiscard]] bool IsItemFocused() const
         {
@@ -217,36 +214,36 @@ namespace FREYA_NAMESPACE
         }
         void FocusNextItem() { mFocusNext = true; }
         bool SliderFloat(std::string_view label, float* value, float vMin,
-                         float vMax, glm::vec2 size = { 200.f, 24.f });
+                         float vMax, Vec2 size = { 200.f, 24.f });
         // --- Group 1: input widgets ---
         bool RadioButton(std::string_view label, bool active,
-                         glm::vec2 size = { 200.f, 24.f });
+                         Vec2 size = { 200.f, 24.f });
         bool ToggleSwitch(std::string_view label, bool* value,
-                          glm::vec2 size = { 52.f, 28.f });
+                          Vec2 size = { 52.f, 28.f });
         bool SliderInt(std::string_view label, int* value, int vMin, int vMax,
-                       glm::vec2 size = { 200.f, 24.f });
+                       Vec2 size = { 200.f, 24.f });
         bool SpinBox(std::string_view id, int* value, int vMin, int vMax,
-                     int step = 1, glm::vec2 size = { 200.f, 32.f });
+                     int step = 1, Vec2 size = { 200.f, 32.f });
         bool ComboBox(std::string_view                  id,
                       std::span<const std::string_view> items, int* selected,
-                      glm::vec2 size = { 220.f, 32.f });
-        bool ColorEdit(std::string_view id, glm::vec3* rgb);
+                      Vec2 size = { 220.f, 32.f });
+        bool ColorEdit(std::string_view id, Vec3* rgb);
         bool SearchBox(std::string_view id, std::string& buffer,
-                       std::size_t maxLen, glm::vec2 size = { 220.f, 32.f });
+                       std::size_t maxLen, Vec2 size = { 220.f, 32.f });
         bool Selectable(std::string_view label, bool selected,
-                        glm::vec2 size = { 0.f, 32.f });
+                        Vec2 size = { 0.f, 32.f });
 
-        bool BeginScrollView(std::string_view id, glm::vec2 size,
+        bool BeginScrollView(std::string_view id, Vec2 size,
                              float contentHeight);
         void EndScrollView();
         void SetScrollHereY(float ratio = 1.f);
 
-        bool BeginList(std::string_view id, glm::vec2 size, int itemCount,
+        bool BeginList(std::string_view id, Vec2 size, int itemCount,
                        float itemHeight, int* scrollIndex = nullptr);
         bool ListItem(int index, std::string_view label, bool selected);
         void EndList();
 
-        bool BeginGrid(std::string_view id, int cols, glm::vec2 cellSize,
+        bool BeginGrid(std::string_view id, int cols, Vec2 cellSize,
                        float gap = 4.f);
         void EndGrid();
 
@@ -255,7 +252,7 @@ namespace FREYA_NAMESPACE
         void EndTabBar();
 
         bool ItemSlot(std::string_view id, UiSprite icon, int stackCount,
-                      bool selected, glm::vec2 size = { 64.f, 64.f });
+                      bool selected, Vec2 size = { 64.f, 64.f });
         void IconBadge(std::string_view text, const UiRect& slot);
 
         /**
@@ -265,7 +262,7 @@ namespace FREYA_NAMESPACE
          */
         bool AbilitySlot(std::string_view id, UiSprite icon,
                          std::string_view hotkey, float cooldownRemaining01,
-                         glm::vec2 size = { 64.f, 64.f });
+                         Vec2 size = { 64.f, 64.f });
 
         bool BeginTooltip(std::string_view id, float delay = 0.35f);
         void EndTooltip();
@@ -280,7 +277,7 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] bool IsDragDropActive() const { return mDrag.active; }
 
         bool TextInput(std::string_view id, std::string& buffer,
-                       std::size_t maxLen, glm::vec2 size = { 320.f, 32.f });
+                       std::size_t maxLen, Vec2 size = { 320.f, 32.f });
 
         /** Focus a TextInput on the next Begin/widget pass (IME on). */
         void FocusTextInput(std::string_view id, std::string_view text = {});
@@ -296,7 +293,7 @@ namespace FREYA_NAMESPACE
         void EndRow();
         bool BeginMargin(std::string_view id, float pad);
         void EndMargin();
-        bool BeginCenter(std::string_view id, glm::vec2 size);
+        bool BeginCenter(std::string_view id, Vec2 size);
         void EndCenter();
         bool BeginVStack(std::string_view id, float gap = 8.f);
         void EndVStack();
@@ -322,11 +319,11 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] UiRect LastItemRect() const { return mLastRect; }
 
       private:
-        bool ButtonImpl(std::string_view label, glm::vec2 size, UiIcon icon);
+        bool ButtonImpl(std::string_view label, Vec2 size, UiIcon icon);
         struct StyleColorMod
         {
-            UiCol     col;
-            glm::vec4 backup;
+            UiCol col;
+            Vec4  backup;
         };
         struct StyleVarMod
         {
@@ -342,24 +339,24 @@ namespace FREYA_NAMESPACE
         };
         struct WidgetState
         {
-            bool      open       = false;
-            float     scrollY    = 0.f;
-            float     hoverTime  = 0.f;
-            float     hoverT     = 0.f;
-            int       activeTab  = 0;
-            int       focusIndex = 0;
-            bool      dragging   = false;
-            glm::vec2 popupPos { 0.f, 0.f };
-            UiRect    popupRect {};
+            bool   open       = false;
+            float  scrollY    = 0.f;
+            float  hoverTime  = 0.f;
+            float  hoverT     = 0.f;
+            int    activeTab  = 0;
+            int    focusIndex = 0;
+            bool   dragging   = false;
+            Vec2   popupPos { 0.f, 0.f };
+            UiRect popupRect {};
             // Group 4: floating windows / dialogs
-            glm::vec2   winPos { 0.f, 0.f };
-            glm::vec2   winSize { 0.f, 0.f };
+            Vec2        winPos { 0.f, 0.f };
+            Vec2        winSize { 0.f, 0.f };
             bool        announced   = false;
             bool        winInit     = false;
             bool        collapsed   = false;
             bool        winDragging = false;
             bool        winResizing = false;
-            glm::vec2   grabOffset { 0.f, 0.f };
+            Vec2        grabOffset { 0.f, 0.f };
             std::string dialogDir;
             std::string dialogSel;
         };
@@ -384,12 +381,12 @@ namespace FREYA_NAMESPACE
         // public Slider* keeps label==id, internals pass explicit ids with
         // their own display text (or empty to skip the label row).
         bool SliderFloatImpl(UiId id, std::string_view label, float* value,
-                             float vMin, float vMax, glm::vec2 size,
+                             float vMin, float vMax, Vec2 size,
                              bool integral = false);
         bool SliderIntImpl(UiId id, std::string_view label, int* value,
-                           int vMin, int vMax, glm::vec2 size);
-        void AdvanceCursor(glm::vec2 size);
-        [[nodiscard]] UiRect Place(glm::vec2 size);
+                           int vMin, int vMax, Vec2 size);
+        void AdvanceCursor(Vec2 size);
+        [[nodiscard]] UiRect Place(Vec2 size);
         bool Paint(UiWidget widget, UiId id, UiRect rect,
                    std::string_view label, bool hovered, bool selected = false,
                    float progress = 0.f, UiSlotPaint slot = {});
@@ -413,13 +410,13 @@ namespace FREYA_NAMESPACE
         std::vector<StyleVarMod>   mVarStack;
         std::vector<ParentFrame>   mParents;
 
-        glm::vec2  mRefSize { 1920.f, 1080.f };
-        glm::vec2  mLogicalSize { 1920.f, 1080.f };
-        glm::uvec2 mFbExtent { 1, 1 };
-        float      mScale    = 1.f;
-        bool       mHasBegun = false;
-        float      mDt       = 0.f;
-        UiRect     mSafeArea {};
+        Vec2   mRefSize { 1920.f, 1080.f };
+        Vec2   mLogicalSize { 1920.f, 1080.f };
+        UVec2  mFbExtent { 1, 1 };
+        float  mScale    = 1.f;
+        bool   mHasBegun = false;
+        float  mDt       = 0.f;
+        UiRect mSafeArea {};
 
         float mMouseX        = 0.f;
         float mMouseY        = 0.f;
@@ -478,11 +475,11 @@ namespace FREYA_NAMESPACE
         // Grid / list / columns / tabs transient
         struct GridCtx
         {
-            int       cols = 1;
-            glm::vec2 cell { 64.f };
-            float     gap   = 4.f;
-            int       index = 0;
-            UiRect    area {};
+            int    cols = 1;
+            Vec2   cell { 64.f };
+            float  gap   = 4.f;
+            int    index = 0;
+            UiRect area {};
         };
         std::vector<GridCtx> mGrids;
 
@@ -551,15 +548,14 @@ namespace FREYA_NAMESPACE
         };
         std::vector<Toast> mToasts;
 
-        [[nodiscard]] glm::vec4 AnimMix(const glm::vec4& a, const glm::vec4& b,
-                                        float t) const
+        [[nodiscard]] Vec4 AnimMix(const Vec4& a, const Vec4& b, float t) const
         {
-            return { a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t,
-                     a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t };
+            return { a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t,
+                     a.z + (b.z - a.z) * t, a.w + (b.w - a.w) * t };
         }
         void                             TrackClick(UiId id, const UiRect& r);
         void                             DrawToasts();
-        [[nodiscard]] glm::vec4          ApplyDisabled(glm::vec4 c) const;
+        [[nodiscard]] Vec4               ApplyDisabled(Vec4 c) const;
         [[nodiscard]] WidgetState*       FindState(UiId id);
         [[nodiscard]] const WidgetState* FindState(UiId id) const;
 

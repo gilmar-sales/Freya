@@ -5,15 +5,14 @@
 #include <cstdint>
 #include <vector>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
 
     namespace
     {
-        glm::vec3 catmullRom(const glm::vec3& p0, const glm::vec3& p1,
-                             const glm::vec3& p2, const glm::vec3& p3, float t)
+        Vec3 catmullRom(const Vec3& p0, const Vec3& p1, const Vec3& p2,
+                        const Vec3& p3, float t)
         {
             const float t2 = t * t;
             const float t3 = t2 * t;
@@ -22,23 +21,23 @@ namespace FREYA_NAMESPACE
                            (-p0 + 3.0f * p1 - 3.0f * p2 + p3) * t3);
         }
 
-        glm::vec3 sampleSpline(const std::vector<glm::vec3>& cp, float t)
+        Vec3 sampleSpline(const std::vector<Vec3>& cp, float t)
         {
-            const int n        = static_cast<int>(cp.size());
-            t                  = std::clamp(t, 0.0f, static_cast<float>(n - 1));
-            const int        i = std::min(static_cast<int>(t), n - 2);
-            const float      f = t - static_cast<float>(i);
-            const glm::vec3& p1 = cp[i];
-            const glm::vec3& p2 = cp[i + 1];
-            const glm::vec3  p0 = i > 0 ? cp[i - 1] : 2.0f * p1 - p2;
-            const glm::vec3  p3 = i + 2 < n ? cp[i + 2] : 2.0f * p2 - p1;
+            const int n    = static_cast<int>(cp.size());
+            t              = std::clamp(t, 0.0f, static_cast<float>(n - 1));
+            const int   i  = std::min(static_cast<int>(t), n - 2);
+            const float f  = t - static_cast<float>(i);
+            const Vec3& p1 = cp[i];
+            const Vec3& p2 = cp[i + 1];
+            const Vec3  p0 = i > 0 ? cp[i - 1] : 2.0f * p1 - p2;
+            const Vec3  p3 = i + 2 < n ? cp[i + 2] : 2.0f * p2 - p1;
             return catmullRom(p0, p1, p2, p3, f);
         }
     } // namespace
 
-    void SplineRope::Submit(BillboardDraw&   draw,
-                            const glm::vec3& camRight,
-                            const glm::vec3& camUp) const
+    void SplineRope::Submit(BillboardDraw& draw,
+                            const Vec3&    camRight,
+                            const Vec3&    camUp) const
     {
         if (controlPoints.size() < 2 || growT <= 0.0f || segments == 0)
             return;
@@ -56,8 +55,8 @@ namespace FREYA_NAMESPACE
             const float t = std::min(static_cast<float>(i) * step, growClamped);
             StripPoint  p {};
             p.pos   = sampleSpline(controlPoints, t * tScale);
-            p.width = 2.0f * glm::mix(baseRadius, tipRadius, t);
-            p.color = glm::mix(color0, color1, t);
+            p.width = 2.0f * Mix(baseRadius, tipRadius, t);
+            p.color = Mix(color0, color1, t);
             p.u     = t * uvRepeat;
             points.push_back(p);
         }

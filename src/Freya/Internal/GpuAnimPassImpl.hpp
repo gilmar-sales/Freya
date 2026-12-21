@@ -2,6 +2,7 @@
 
 #include "Freya/Core/Gpu/GpuAnimCacheLayout.hpp"
 #include "Freya/Core/Gpu/GpuAnimPass.hpp"
+#include "Freya/Math/Math.hpp"
 
 #include "Freya/Asset/BoneMatrixResources.hpp"
 #include "Freya/Core/SpinLock.hpp"
@@ -69,7 +70,7 @@ namespace FREYA_NAMESPACE
         void SetRigIndices(
             const std::uint32_t lookJoint, const std::uint32_t ikRoot,
             const std::uint32_t ikMid, const std::uint32_t ikTip,
-            const std::uint32_t rootJoint, const glm::vec3 lookLocalForward,
+            const std::uint32_t rootJoint, const Vec3 lookLocalForward,
             const float lookMaxYawRad, const float lookMaxPitchRad);
 
         void SetLookClamp(const float maxYawRad, const float maxPitchRad)
@@ -85,7 +86,7 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] std::uint32_t GetDefaultIkRoot() const { return mIkRoot; }
         [[nodiscard]] std::uint32_t GetDefaultIkMid() const { return mIkMid; }
         [[nodiscard]] std::uint32_t GetDefaultIkTip() const { return mIkTip; }
-        [[nodiscard]] glm::vec3     GetDefaultLookLocalForward() const
+        [[nodiscard]] Vec3          GetDefaultLookLocalForward() const
         {
             return mLookLocalForward;
         }
@@ -191,7 +192,7 @@ namespace FREYA_NAMESPACE
                            std::uint32_t                frameIndex,
                            std::uint32_t                boneOffset,
                            std::uint32_t                count,
-                           std::span<glm::mat4>
+                           std::span<Mat4>
                                out) const;
 
         void recordCompute(vk::CommandBuffer commandBuffer,
@@ -218,7 +219,7 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] vk::DeviceSize extractSlotBytes() const
         {
             return static_cast<vk::DeviceSize>(GpuAnimPass::kMaxExtractJoints) *
-                   sizeof(glm::mat4);
+                   sizeof(Mat4);
         }
 
         struct PushConstants
@@ -262,7 +263,7 @@ namespace FREYA_NAMESPACE
         std::uint32_t mIkMid            = 0;
         std::uint32_t mIkTip            = 0;
         std::uint32_t mRootJoint        = 0xffffffffu;
-        glm::vec3     mLookLocalForward = { 0.f, 0.f, 1.f };
+        Vec3          mLookLocalForward = { 0.f, 0.f, 1.f };
         float         mLookMaxYawRad    = 1.2f;
         float         mLookMaxPitchRad  = 0.8f;
 

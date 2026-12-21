@@ -6,17 +6,16 @@
 #include "Freya/Core/Vulkan/Image.hpp"
 #include "Freya/WindowOptions.hpp"
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     struct alignas(256) SsaoCameraBuffer
     {
-        alignas(64) glm::mat4 invProjection {};
-        alignas(64) glm::mat4 view {};
-        alignas(64) glm::mat4 projection {};
-        alignas(16) glm::vec4 params {}; ///< radius, bias, power, intensity
-        alignas(16) glm::vec4 res {};    ///< invRes.xy, reverseZ, unused
+        alignas(64) Mat4 invProjection {};
+        alignas(64) Mat4 view {};
+        alignas(64) Mat4 projection {};
+        alignas(16) Vec4 params {}; ///< radius, bias, power, intensity
+        alignas(16) Vec4 res {};    ///< invRes.xy, reverseZ, unused
     };
 
     /**
@@ -27,7 +26,7 @@ namespace FREYA_NAMESPACE
     {
       public:
         SsaoPass(const skr::Arc<Device>&               device,
-                 const skr::Arc<WindowOptions>&         freyaOptions,
+                 const skr::Arc<WindowOptions>&        freyaOptions,
                  vk::PipelineLayout                    ssaoPipelineLayout,
                  vk::Pipeline                          ssaoPipeline,
                  vk::PipelineLayout                    blurPipelineLayout,
@@ -59,8 +58,8 @@ namespace FREYA_NAMESPACE
         void Dispatch(const skr::Arc<CommandPool>& commandPool,
                       const skr::Arc<Image>&       depthImage,
                       const skr::Arc<Image>&       normalImage,
-                      const glm::mat4&             view,
-                      const glm::mat4&             projection,
+                      const Mat4&                  view,
+                      const Mat4&                  projection,
                       bool                         reverseZ,
                       float                        radius    = 0.5f,
                       float                        bias      = 0.025f,
@@ -80,7 +79,7 @@ namespace FREYA_NAMESPACE
                           vk::PipelineStageFlags       srcStage,
                           vk::PipelineStageFlags       dstStage) const;
 
-        skr::Arc<Device>       mDevice;
+        skr::Arc<Device>        mDevice;
         skr::Arc<WindowOptions> mWindowOptions;
 
         vk::PipelineLayout mSsaoPipelineLayout;

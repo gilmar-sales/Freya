@@ -6,8 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 // GPU layout of the virtual shadow map, free of Vulkan headers so unit
 // tests can check it against Shaders/Include/vsm.inc.
 
@@ -100,34 +99,34 @@ namespace FREYA_NAMESPACE
     struct VsmLevelGpu
     {
         /// World -> clip of the level's whole virtual area.
-        glm::mat4 viewProj { 1.0f };
+        Mat4 viewProj { 1.0f };
         /// Directional: xy window origin (light space), z texel size,
         /// w page size. Local: xyz light position, w range.
-        glm::vec4 origin {};
+        Vec4 origin {};
         /// Directional: xy absolute page of the window origin.
-        glm::ivec4 originPage {};
+        IVec4 originPage {};
         /// x pages per axis, y first page-table entry, z type, w flags.
-        glm::ivec4 info {};
+        IVec4 info {};
         /// Local: xyz view forward, w tan(half fov).
-        glm::vec4 axis {};
+        Vec4 axis {};
     };
 
     static_assert(sizeof(VsmLevelGpu) == 128);
 
     struct alignas(256) VsmUniformBuffer
     {
-        glm::mat4  lightView { 1.0f };
-        glm::mat4  invViewProj { 1.0f };
-        glm::vec4  lightDir {};  ///< xyz light travel direction, w enabled
-        glm::vec4  cameraPos {}; ///< xyz camera, w pixel size per meter
-        glm::uvec4 info {};      ///< frame, pages per row, sun id, reverseZ
-        glm::uvec4 extent {};    ///< render w/h, instance count, max draws
-        glm::vec4  bias {};      ///< normal, depth, slope bias; min vis
-        glm::uvec4 control {};   ///< reset, pool pages, tiles per row, filter
+        Mat4  lightView { 1.0f };
+        Mat4  invViewProj { 1.0f };
+        Vec4  lightDir {};  ///< xyz light travel direction, w enabled
+        Vec4  cameraPos {}; ///< xyz camera, w pixel size per meter
+        UVec4 info {};      ///< frame, pages per row, sun id, reverseZ
+        UVec4 extent {};    ///< render w/h, instance count, max draws
+        Vec4  bias {};      ///< normal, depth, slope bias; min vis
+        UVec4 control {};   ///< reset, pool pages, tiles per row, filter
         /// x local-light texel scale vs. the sun's (2 = half resolution)
-        glm::vec4 lod {};
+        Vec4 lod {};
         /// Entries, occupied slots (low/high), view limit.
-        glm::uvec4 limits {};
+        UVec4 limits {};
     };
 
     static_assert(offsetof(VsmUniformBuffer, lightDir) == 128);

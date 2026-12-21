@@ -1,3 +1,4 @@
+#include "Freya/Math/Math.hpp"
 #include <Freya/Freya.hpp>
 
 #include <FreyaExamples/AutoExposure.hpp>
@@ -40,14 +41,14 @@
 //   -Z  p0=(x1,y0,z) p1=(x0,y0,z) p2=(x0,y1,z) p3=(x1,y1,z)
 
 static void AppendFace(std::vector<fra::Vertex>& vs, std::vector<uint32_t>& is,
-                       glm::vec3 p0, glm::vec3 p1, glm::vec3 p2, glm::vec3 p3,
-                       glm::vec3 n)
+                       fra::Vec3 p0, fra::Vec3 p1, fra::Vec3 p2, fra::Vec3 p3,
+                       fra::Vec3 n)
 {
     const auto      base = static_cast<uint32_t>(vs.size());
-    const glm::vec3 white { 1.f };
-    const glm::vec3 tang =
-        glm::length(p1 - p0) > 1e-6f ? glm::normalize(p1 - p0)
-                                     : glm::vec3(1.f, 0.f, 0.f);
+    const fra::Vec3 white { 1.f };
+    const fra::Vec3 tang =
+        fra::Length(p1 - p0) > 1e-6f ? fra::Normalize(p1 - p0)
+                                     : fra::Vec3(1.f, 0.f, 0.f);
     vs.push_back({ p0, white, n, tang, { 0.f, 0.f } });
     vs.push_back({ p1, white, n, tang, { 1.f, 0.f } });
     vs.push_back({ p2, white, n, tang, { 1.f, 1.f } });
@@ -60,9 +61,9 @@ static void AppendFace(std::vector<fra::Vertex>& vs, std::vector<uint32_t>& is,
     is.push_back(base + 3);
 }
 
-static fra::MeshHandle BuildQuad(fra::MeshPool& pool, glm::vec3 p0,
-                                 glm::vec3 p1, glm::vec3 p2, glm::vec3 p3,
-                                 glm::vec3 n)
+static fra::MeshHandle BuildQuad(fra::MeshPool& pool, fra::Vec3 p0,
+                                 fra::Vec3 p1, fra::Vec3 p2, fra::Vec3 p3,
+                                 fra::Vec3 n)
 {
     std::vector<fra::Vertex> vs;
     std::vector<uint32_t>    is;
@@ -70,13 +71,13 @@ static fra::MeshHandle BuildQuad(fra::MeshPool& pool, glm::vec3 p0,
     return pool.CreateMesh(vs, is);
 }
 
-static fra::MeshHandle BuildBox(fra::MeshPool& pool, glm::vec3 mn, glm::vec3 mx)
+static fra::MeshHandle BuildBox(fra::MeshPool& pool, fra::Vec3 mn, fra::Vec3 mx)
 {
     std::vector<fra::Vertex> vs;
     std::vector<uint32_t>    is;
 
-    auto f = [&](glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 d,
-                 glm::vec3 n) { AppendFace(vs, is, a, b, c, d, n); };
+    auto f = [&](fra::Vec3 a, fra::Vec3 b, fra::Vec3 c, fra::Vec3 d,
+                 fra::Vec3 n) { AppendFace(vs, is, a, b, c, d, n); };
 
     // +Y top
     f({ mn.x, mx.y, mn.z }, { mn.x, mx.y, mx.z }, { mx.x, mx.y, mx.z },
@@ -115,13 +116,13 @@ static fra::MeshHandle BuildPillar(fra::MeshPool& pool, float radius,
         const float a1 = k2Pi * (i + 1) / N;
         const float am = (a0 + a1) * 0.5f;
 
-        const glm::vec3 b0 { radius * std::cos(a0), 0.f,
+        const fra::Vec3 b0 { radius * std::cos(a0), 0.f,
                              radius * std::sin(a0) };
-        const glm::vec3 b1 { radius * std::cos(a1), 0.f,
+        const fra::Vec3 b1 { radius * std::cos(a1), 0.f,
                              radius * std::sin(a1) };
-        const glm::vec3 t0 { b0.x, height, b0.z };
-        const glm::vec3 t1 { b1.x, height, b1.z };
-        const glm::vec3 n { std::cos(am), 0.f, std::sin(am) };
+        const fra::Vec3 t0 { b0.x, height, b0.z };
+        const fra::Vec3 t1 { b1.x, height, b1.z };
+        const fra::Vec3 n { std::cos(am), 0.f, std::sin(am) };
 
         AppendFace(vs, is, b0, t0, t1, b1, n);
     }
@@ -136,11 +137,11 @@ class MainApp final : public fra::AbstractApplication
     explicit MainApp(const fra::Ref<fra::ServiceProvider>& sp) :
         AbstractApplication(sp)
     {
-        auto ws       = GetMainServiceProvider();
-        mMeshPool     = sp->GetService<fra::MeshPool>();
-        mTexturePool  = sp->GetService<fra::TexturePool>();
-        mMaterialPool = sp->GetService<fra::MaterialPool>();
-        mLightService = ws->GetService<fra::LightService>();
+        auto ws        = GetMainServiceProvider();
+        mMeshPool      = sp->GetService<fra::MeshPool>();
+        mTexturePool   = sp->GetService<fra::TexturePool>();
+        mMaterialPool  = sp->GetService<fra::MaterialPool>();
+        mLightService  = ws->GetService<fra::LightService>();
         mWindowOptions = ws->GetService<fra::WindowOptions>();
     }
 
@@ -241,7 +242,7 @@ class MainApp final : public fra::AbstractApplication
                 .Build();
 
         // Amber / blue / crimson / emerald stained glass
-        const std::array<glm::vec4, 4> tints { {
+        const std::array<fra::Vec4, 4> tints { {
             { 1.00f, 0.65f, 0.10f, 0.18f },
             { 0.15f, 0.38f, 1.00f, 0.18f },
             { 0.85f, 0.08f, 0.10f, 0.18f },
@@ -255,7 +256,7 @@ class MainApp final : public fra::AbstractApplication
                     ->SetAlbedoFactor(tints[i])
                     .SetRoughnessFactor(0.03f)
                     .SetMetalnessFactor(0.f)
-                    .SetEmissiveFactor(glm::vec3(tints[i]) * 0.4f)
+                    .SetEmissiveFactor(fra::Vec3(tints[i]) * 0.4f)
                     .SetAlphaMode(fra::AlphaMode::Blend)
                     .SetTransmission(0.88f)
                     .SetIor(1.52f)
@@ -269,7 +270,7 @@ class MainApp final : public fra::AbstractApplication
     void addInst(
         fra::MeshHandle         mesh,
         fra::MaterialHandle     mat,
-        const glm::mat4&        xf,
+        const fra::Mat4&        xf,
         fra::SceneInstanceFlags flags = fra::SceneInstanceFlags::CastShadows,
         fra::Mobility           mob   = fra::Mobility::Static)
     {
@@ -287,22 +288,22 @@ class MainApp final : public fra::AbstractApplication
         addInst(
             BuildQuad(*mMeshPool, { -7.f, 0.f, 0.f }, { -7.f, 0.f, 24.f },
                       { 7.f, 0.f, 24.f }, { 7.f, 0.f, 0.f }, { 0.f, 1.f, 0.f }),
-            mStoneMat, glm::mat4(1.f));
+            mStoneMat, fra::Mat4(1.f));
 
         addInst(BuildQuad(*mMeshPool, { -6.f, 0.f, 0.f }, { -6.f, 10.f, 0.f },
                           { -6.f, 10.f, 24.f }, { -6.f, 0.f, 24.f },
                           { 1.f, 0.f, 0.f }),
-                mStoneMat, glm::mat4(1.f));
+                mStoneMat, fra::Mat4(1.f));
 
         addInst(BuildQuad(*mMeshPool, { -6.f, 0.f, 0.f }, { 6.f, 0.f, 0.f },
                           { 6.f, 10.f, 0.f }, { -6.f, 10.f, 0.f },
                           { 0.f, 0.f, 1.f }),
-                mStoneMat, glm::mat4(1.f));
+                mStoneMat, fra::Mat4(1.f));
 
         addInst(BuildQuad(*mMeshPool, { 6.f, 0.f, 24.f }, { -6.f, 0.f, 24.f },
                           { -6.f, 10.f, 24.f }, { 6.f, 10.f, 24.f },
                           { 0.f, 0.f, -1.f }),
-                mStoneMat, glm::mat4(1.f));
+                mStoneMat, fra::Mat4(1.f));
 
         // Right wall (x=+6) — built in strips with window openings
         buildRightWall();
@@ -315,7 +316,7 @@ class MainApp final : public fra::AbstractApplication
             for (float bz : { 4.f, 9.f, 14.f, 19.f })
             {
                 addInst(beam, mStoneMat,
-                        glm::translate(glm::mat4(1.f), { 0.f, 0.f, bz }));
+                        fra::Translate(fra::Mat4(1.f), { 0.f, 0.f, bz }));
             }
         }
 
@@ -327,17 +328,17 @@ class MainApp final : public fra::AbstractApplication
                 for (float px : { -3.5f, 3.5f })
                 {
                     addInst(pillar, mStoneMat,
-                            glm::translate(glm::mat4(1.f), { px, 0.f, pz }));
+                            fra::Translate(fra::Mat4(1.f), { px, 0.f, pz }));
                 }
             }
         }
 
         // Altar platform and step
         addInst(BuildBox(*mMeshPool, { -2.f, 0.f, 20.5f }, { 2.f, 0.7f, 23.f }),
-                mDarkStoneMat, glm::mat4(1.f));
+                mDarkStoneMat, fra::Mat4(1.f));
         addInst(
             BuildBox(*mMeshPool, { -1.5f, 0.7f, 21.f }, { 1.5f, 0.90f, 22.5f }),
-            mDarkStoneMat, glm::mat4(1.f));
+            mDarkStoneMat, fra::Mat4(1.f));
 
         // Candlestick bases on altar (decorative boxes)
         for (float cx : { -1.f, 1.f })
@@ -345,7 +346,7 @@ class MainApp final : public fra::AbstractApplication
             addInst(BuildBox(*mMeshPool,
                              { cx - 0.06f, 0.90f, 21.8f },
                              { cx + 0.06f, 1.25f, 21.92f }),
-                    mDarkStoneMat, glm::mat4(1.f));
+                    mDarkStoneMat, fra::Mat4(1.f));
         }
 
         // Stained glass windows — right wall (x=+6, normal -X)
@@ -362,7 +363,7 @@ class MainApp final : public fra::AbstractApplication
             addInst(BuildQuad(*mMeshPool, { 6.f, 3.f, z1 }, { 6.f, 6.f, z1 },
                               { 6.f, 6.f, z0 }, { 6.f, 3.f, z0 },
                               { -1.f, 0.f, 0.f }),
-                    mGlassMat[i], glm::mat4(1.f),
+                    mGlassMat[i], fra::Mat4(1.f),
                     fra::SceneInstanceFlags::Translucent);
         }
     }
@@ -373,7 +374,7 @@ class MainApp final : public fra::AbstractApplication
             addInst(
                 BuildQuad(*mMeshPool, { 6.f, y0, z1 }, { 6.f, y1, z1 },
                           { 6.f, y1, z0 }, { 6.f, y0, z0 }, { -1.f, 0.f, 0.f }),
-                mStoneMat, glm::mat4(1.f));
+                mStoneMat, fra::Mat4(1.f));
         };
 
         addPanel(0.f, 3.f, 0.f, 24.f);  // bottom strip
@@ -391,8 +392,8 @@ class MainApp final : public fra::AbstractApplication
         // Sun — enters from high angle on right (+x) side, downward
         {
             auto sun = fra::MakeDirectionalLight(
-                glm::normalize(glm::vec3(-1.f, -1.f, 0.12f)),
-                glm::vec3(1.f, 0.93f, 0.78f),
+                fra::Normalize(fra::Vec3(-1.f, -1.f, 0.12f)),
+                fra::Vec3(1.f, 0.93f, 0.78f),
                 1.8f);
             fra::SetFlag(sun.flags, fra::LightFlags::CastShadows, true);
             mSunHandle = mLightService->AddLight(sun);
@@ -402,8 +403,8 @@ class MainApp final : public fra::AbstractApplication
         for (float cz : { 4.f, 9.f, 14.f, 19.f })
         {
             auto candle =
-                fra::MakePointLight(glm::vec3(0.f, 1.8f, cz),
-                                    glm::vec3(1.f, 0.55f, 0.15f), 9.f, 3.5f);
+                fra::MakePointLight(fra::Vec3(0.f, 1.8f, cz),
+                                    fra::Vec3(1.f, 0.55f, 0.15f), 9.f, 3.5f);
             fra::SetFlag(candle.flags, fra::LightFlags::CastShadows, true);
             mCandleHandles.push_back(mLightService->AddLight(candle));
         }
@@ -411,12 +412,12 @@ class MainApp final : public fra::AbstractApplication
         // Altar spot — golden light from the ceiling
         {
             auto spot = fra::MakeSpotLight(
-                glm::vec3(0.f, 9.5f, 22.f),
-                glm::normalize(glm::vec3(0.f, -1.f, -0.12f)),
-                glm::vec3(1.f, 0.88f, 0.55f),
+                fra::Vec3(0.f, 9.5f, 22.f),
+                fra::Normalize(fra::Vec3(0.f, -1.f, -0.12f)),
+                fra::Vec3(1.f, 0.88f, 0.55f),
                 14.f,
-                glm::radians(18.f),
-                glm::radians(30.f),
+                fra::Radians(18.f),
+                fra::Radians(30.f),
                 5.5f);
             fra::SetFlag(spot.flags, fra::LightFlags::CastShadows, true);
             mAltarSpotHandle = mLightService->AddLight(spot);
@@ -425,8 +426,8 @@ class MainApp final : public fra::AbstractApplication
         // Cool skylight fill — very dim, no shadows
         {
             auto fill = fra::MakeDirectionalLight(
-                glm::vec3(0.f, -1.f, 0.f),
-                glm::vec3(0.50f, 0.60f, 0.80f),
+                fra::Vec3(0.f, -1.f, 0.f),
+                fra::Vec3(0.50f, 0.60f, 0.80f),
                 0.07f);
             fra::SetFlag(fill.flags, fra::LightFlags::CastShadows, false);
             mLightService->AddLight(fill);
@@ -446,11 +447,11 @@ class MainApp final : public fra::AbstractApplication
                      mode == 2 || mode == 3);
         mLightService->SetLightFlags(mAltarSpotHandle, altarFlags);
 
-        const char* label    = mode == 1   ? "sun only"
-                               : mode == 2 ? "altar spot only"
-                                           : "sun + altar";
+        const char* label     = mode == 1   ? "sun only"
+                                : mode == 2 ? "altar spot only"
+                                            : "sun + altar";
         mWindowOptions->title = std::string("Church Showcase | shadows: ") +
-                               label + " | F3 gizmos | 1/2/3";
+                                label + " | F3 gizmos | 1/2/3";
     }
 
     // ── Debug gizmos ──────────────────────────────────────────────────────
@@ -466,8 +467,8 @@ class MainApp final : public fra::AbstractApplication
                 continue;
 
             const float pk =
-                std::max({ l->color.r, l->color.g, l->color.b, 0.2f });
-            const glm::vec4 col {
+                std::max({ l->color.x, l->color.y, l->color.z, 0.2f });
+            const fra::Vec4 col {
                 l->color / pk,
                 fra::HasFlag(l->flags, fra::LightFlags::CastShadows) ? 1.f
                                                                      : 0.45f
@@ -475,8 +476,8 @@ class MainApp final : public fra::AbstractApplication
 
             if (l->type == fra::LightType::Directional)
             {
-                constexpr glm::vec3 kAnchor { 0.f, 14.f, 12.f };
-                const auto          dir = glm::normalize(l->direction);
+                constexpr fra::Vec3 kAnchor { 0.f, 14.f, 12.f };
+                const auto          dir = fra::Normalize(l->direction);
                 dd.Arrow(kAnchor - dir * 7.f, kAnchor + dir * 3.f, col);
             }
             else if (l->type == fra::LightType::Point)
@@ -495,10 +496,10 @@ class MainApp final : public fra::AbstractApplication
     }
 
     // ── Members ───────────────────────────────────────────────────────────
-    fra::Ref<fra::MeshPool>     mMeshPool;
-    fra::Ref<fra::TexturePool>  mTexturePool;
-    fra::Ref<fra::MaterialPool> mMaterialPool;
-    fra::Ref<fra::LightService> mLightService;
+    fra::Ref<fra::MeshPool>      mMeshPool;
+    fra::Ref<fra::TexturePool>   mTexturePool;
+    fra::Ref<fra::MaterialPool>  mMaterialPool;
+    fra::Ref<fra::LightService>  mLightService;
     fra::Ref<fra::WindowOptions> mWindowOptions;
 
     fra::Scene                      mScene;

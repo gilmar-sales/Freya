@@ -10,8 +10,7 @@
 #include <string_view>
 #include <vector>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     enum class BillboardAlign : std::uint32_t
@@ -61,25 +60,25 @@ namespace FREYA_NAMESPACE
      */
     struct Billboard
     {
-        glm::vec3      worldPos { 0.f };
-        glm::vec2      size { 1.f };
-        glm::vec4      color { 1.f };
-        glm::vec4      uvRect { 0.f, 0.f, 1.f, 1.f };
+        Vec3           worldPos { 0.f };
+        Vec2           size { 1.f };
+        Vec4           color { 1.f };
+        Vec4           uvRect { 0.f, 0.f, 1.f, 1.f };
         std::uint32_t  textureIndex = 0;
         BillboardAlign align        = BillboardAlign::Screen;
         BillboardBlend blend        = BillboardBlend::Alpha;
         BillboardLayer layer        = BillboardLayer::Vfx;
         BillboardFlags flags        = BillboardFlags::DepthTest;
         float          clipMax      = 1.f;
-        glm::vec2      localOffset { 0.f };
+        Vec2           localOffset { 0.f };
         float          outlineWidth = 0.f; ///< SDF units, 0 = no outline
-        glm::vec4      outlineColor { 0.f, 0.f, 0.f, 1.f };
+        Vec4           outlineColor { 0.f, 0.f, 0.f, 1.f };
         float          rotation = 0.f;    ///< Screen-space rotation in radians
         float softFadeRange     = 0.002f; ///< NDC depth range for soft fade
         /// Custom up axis for FixedAxis / surface normal for Planar.
-        glm::vec3 axisUp { 0.f, 1.f, 0.f };
-        glm::vec3 velocity { 0.f };
-        float     velocityStretchScale = 1.f;
+        Vec3  axisUp { 0.f, 1.f, 0.f };
+        Vec3  velocity { 0.f };
+        float velocityStretchScale = 1.f;
     };
 
     /**
@@ -97,13 +96,13 @@ namespace FREYA_NAMESPACE
      */
     struct ConnectedBillboard
     {
-        glm::vec3      c0 { 0.f };
-        glm::vec3      c1 { 0.f };
-        glm::vec3      c2 { 0.f };
-        glm::vec3      c3 { 0.f };
-        glm::vec4      color0 { 1.f };
-        glm::vec4      color1 { 1.f };
-        glm::vec4      uvRect { 0.f, 0.f, 1.f, 1.f };
+        Vec3           c0 { 0.f };
+        Vec3           c1 { 0.f };
+        Vec3           c2 { 0.f };
+        Vec3           c3 { 0.f };
+        Vec4           color0 { 1.f };
+        Vec4           color1 { 1.f };
+        Vec4           uvRect { 0.f, 0.f, 1.f, 1.f };
         std::uint32_t  textureIndex = 0;
         BillboardBlend blend        = BillboardBlend::Alpha;
         BillboardLayer layer        = BillboardLayer::Vfx;
@@ -119,10 +118,10 @@ namespace FREYA_NAMESPACE
      */
     struct StripPoint
     {
-        glm::vec3 pos { 0.f };
-        float     width = 1.f;
-        glm::vec4 color { 1.f };
-        float     u = 0.f;
+        Vec3  pos { 0.f };
+        float width = 1.f;
+        Vec4  color { 1.f };
+        float u = 0.f;
     };
 
     /**
@@ -205,7 +204,7 @@ namespace FREYA_NAMESPACE
          * when fewer than one segment survives.
          */
         void Strip(std::span<const StripPoint> points, const StripStyle& style,
-                   const glm::vec3& camRight, const glm::vec3& camUp);
+                   const Vec3& camRight, const Vec3& camUp);
 
         /**
          * @brief Nameplate: background + left-aligned fill.
@@ -213,8 +212,8 @@ namespace FREYA_NAMESPACE
          * Default align is Cylindrical (yaw-only). Pass Screen for full
          * camera-facing.
          */
-        void HealthBar(const glm::vec3& headPos, float width, float height,
-                       float fill01, const glm::vec4& bg, const glm::vec4& fg,
+        void HealthBar(const Vec3& headPos, float width, float height,
+                       float fill01, const Vec4& bg, const Vec4& fg,
                        BillboardAlign align = BillboardAlign::Cylindrical);
 
         /**
@@ -223,12 +222,12 @@ namespace FREYA_NAMESPACE
          * @param outlineWidthPx Outline in atlas pixels (SDF padding range).
          *                       2 with the default 8px pad is a typical halo.
          */
-        void Text(const glm::vec3& worldPos, std::string_view utf8,
+        void Text(const Vec3& worldPos, std::string_view utf8,
                   const class FontAtlas& font, float heightMeters,
-                  const glm::vec4& color, float outlineWidthPx = 0.f,
-                  const glm::vec4& outlineColor = { 0.f, 0.f, 0.f, 1.f },
-                  BillboardAlign   align        = BillboardAlign::Cylindrical,
-                  BillboardLayer   layer        = BillboardLayer::Ui);
+                  const Vec4& color, float outlineWidthPx = 0.f,
+                  const Vec4&    outlineColor = { 0.f, 0.f, 0.f, 1.f },
+                  BillboardAlign align        = BillboardAlign::Cylindrical,
+                  BillboardLayer layer        = BillboardLayer::Ui);
 
       private:
         void pushUnlocked(const Billboard& billboard);

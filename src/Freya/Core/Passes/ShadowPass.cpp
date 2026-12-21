@@ -1,4 +1,5 @@
 #include "Freya/Core/Passes/ShadowPass.hpp"
+#include "Freya/Math/Math.hpp"
 
 #include <utility>
 
@@ -11,8 +12,7 @@ namespace FREYA_NAMESPACE
     {
     }
 
-    void ShadowPass::Update(const LightService& lights,
-                            const glm::vec3&    cameraPos)
+    void ShadowPass::Update(const LightService& lights, const Vec3& cameraPos)
     {
         if (!mVsm)
             return;

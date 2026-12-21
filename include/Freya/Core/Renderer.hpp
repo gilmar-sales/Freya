@@ -18,8 +18,7 @@
 #include <span>
 #include <vector>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     struct SceneInstanceUpload;
@@ -148,10 +147,10 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] float GetDrawDistance() const;
         void                SetDrawDistance(float drawDistance);
 
-        void UploadBoneMatrices(std::span<const glm::mat4> bones);
+        void UploadBoneMatrices(std::span<const Mat4> bones);
         // clang-format off
         void UploadBoneMatrices(std::uint32_t              boneOffset,
-                                std::span<const glm::mat4> bones);
+                                std::span<const Mat4> bones);
         // clang-format on
 
         /**
@@ -169,31 +168,31 @@ namespace FREYA_NAMESPACE
                                       std::uint32_t totalMatrices);
         // clang-format off
         void UploadBoneMatrixUploads(std::uint32_t              boneOffset,
-                                     std::span<const glm::mat4> bones);
+                                     std::span<const Mat4> bones);
         // clang-format on
         void EndBoneMatrixUploads();
 
         void RequestPick(std::uint32_t x, std::uint32_t y);
         bool TryConsumePickResult(std::uint32_t& outEntityId);
 
-        glm::mat4 MakeProjection(float fovRadians, float aspect, float near,
-                                 float far) const;
+        Mat4 MakeProjection(float fovRadians, float aspect, float near,
+                            float far) const;
 
-        void      ClearProjections();
-        glm::mat4 CalculateProjectionMatrix(float near, float far) const;
+        void ClearProjections();
+        Mat4 CalculateProjectionMatrix(float near, float far) const;
 
-        void UpdateCamera(const glm::vec3& position,
-                          const glm::vec3& target,
-                          const glm::vec3& up);
+        void UpdateCamera(const Vec3& position,
+                          const Vec3& target,
+                          const Vec3& up);
 
-        void UpdateCamera(const glm::vec3& position,
-                          const glm::vec3& target,
-                          const glm::vec3& up,
-                          float            fovRadians,
-                          float            nearPlane,
-                          float            farPlane);
+        void UpdateCamera(const Vec3& position,
+                          const Vec3& target,
+                          const Vec3& up,
+                          float       fovRadians,
+                          float       nearPlane,
+                          float       farPlane);
 
-        void SetAmbient(const glm::vec3& color, float intensity);
+        void SetAmbient(const Vec3& color, float intensity);
 
         void                         SetDebugDrawFlags(DebugDrawFlags flags);
         [[nodiscard]] DebugDrawFlags GetDebugDrawFlags() const;

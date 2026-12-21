@@ -1,4 +1,5 @@
 #include <Freya/Core/UiContext.hpp>
+#include <Freya/Math/Math.hpp>
 
 #include <gtest/gtest.h>
 
@@ -188,8 +189,8 @@ TEST_F(UiEvents, ResponsiveGridAndRadialChoice)
 TEST(UiFeatures, ProjectionAndReversibleTransition)
 {
     fra::UiRect view { 10, 30, 200, 80 };
-    glm::mat4   vp { 1 };
-    EXPECT_EQ(fra::ProjectUiPoint({ 0, 0, .5f }, vp, view), glm::vec2(110, 70));
+    fra::Mat4   vp { 1 };
+    EXPECT_EQ(fra::ProjectUiPoint({ 0, 0, .5f }, vp, view), fra::Vec2(110, 70));
     EXPECT_FALSE(fra::ProjectUiPoint({ 0, 0, -1 }, vp, view));
     EXPECT_FALSE(fra::ProjectUiPoint({ 2, 0, 1 }, vp, view));
     fra::UiTransition t { 0, 1 };
@@ -214,7 +215,7 @@ TEST(UiFeatures, LayerVisibilityOrderingAndInlineIcon)
     std::vector<fra::UiQuad> out;
     draw.Snapshot(out);
     ASSERT_EQ(out.size(), 3u);
-    EXPECT_EQ(out[1].rect, glm::vec4(2, 4, 92, 48));
+    EXPECT_EQ(out[1].rect, fra::Vec4(2, 4, 92, 48));
     EXPECT_EQ(out[1].materialParams.y, 19);
     EXPECT_EQ(out[2].textureIndex, 9u);
 }

@@ -1,6 +1,7 @@
 #include <Freya/Core/UiDraw.hpp>
 #include <Freya/Core/UiModelPreview.hpp>
 #include <Freya/Core/UiTypes.hpp>
+#include <Freya/Math/Math.hpp>
 #include <Freya/Scene/AssetHandle.hpp>
 
 #include <gtest/gtest.h>
@@ -386,7 +387,7 @@ TEST(UiModelPreview, OrbitDefaultsKeepPerspectiveYUpCamera)
     const fra::UiModelPreviewOrbit orbit {};
     EXPECT_FALSE(orbit.orthographic);
     EXPECT_GT(orbit.orthoHeight, 0.f);
-    EXPECT_EQ(orbit.up, glm::vec3(0.f, 1.f, 0.f));
+    EXPECT_EQ(orbit.up, fra::Vec3(0.f, 1.f, 0.f));
     EXPECT_FALSE(orbit.customView.has_value());
     EXPECT_FALSE(orbit.customProjection.has_value());
 }
@@ -394,7 +395,7 @@ TEST(UiModelPreview, OrbitDefaultsKeepPerspectiveYUpCamera)
 TEST(UiModelPreview, OrbitCustomMatricesAreIndependent)
 {
     fra::UiModelPreviewOrbit orbit {};
-    orbit.customView = glm::mat4(2.f);
+    orbit.customView = fra::Mat4(2.f);
     EXPECT_TRUE(orbit.customView.has_value());
     EXPECT_FALSE(orbit.customProjection.has_value());
     EXPECT_EQ(orbit.customView->operator[](0)[0], 2.f);
@@ -419,10 +420,10 @@ TEST(UiModelPreview, LookOverridesCanDisableWindowEffects)
 {
     fra::UiModelPreviewLook look {};
     look.bloom      = false;
-    look.background = glm::vec4(0.f, 0.f, 0.f, 0.f);
+    look.background = fra::Vec4(0.f, 0.f, 0.f, 0.f);
     EXPECT_TRUE(look.bloom.has_value());
     EXPECT_FALSE(*look.bloom);
-    EXPECT_FLOAT_EQ(look.background->a, 0.f);
+    EXPECT_FLOAT_EQ(look.background->w, 0.f);
 }
 
 TEST(UiDraw, ImageTextureHandleConcurrentWithSnapshot)
@@ -475,14 +476,14 @@ TEST(UiDraw, SpriteKeepsAtlasUvsAndMaskIndependent)
     draw.Snapshot(quads);
     ASSERT_EQ(quads.size(), 1u);
     const auto& q = quads.front();
-    EXPECT_EQ(q.rect, glm::vec4(40, 42.5f, 50, 25));
+    EXPECT_EQ(q.rect, fra::Vec4(40, 42.5f, 50, 25));
     EXPECT_EQ(q.uvRect, sprite.uvRect);
     EXPECT_EQ(q.textureIndex, 6u);
     EXPECT_EQ(q.maskIndex, 11u);
-    EXPECT_EQ(q.materialParams, glm::vec4(3, 2, 1, .3f));
+    EXPECT_EQ(q.materialParams, fra::Vec4(3, 2, 1, .3f));
     EXPECT_FLOAT_EQ(q.outlineWidth, 0);
     EXPECT_FLOAT_EQ(q.rounding, 3);
-    EXPECT_FLOAT_EQ(q.color.a, .4f);
+    EXPECT_FLOAT_EQ(q.color.w, .4f);
     EXPECT_TRUE(fra::HasFlag(q.flags, fra::UiFlags::ClipRect));
     EXPECT_TRUE(fra::HasFlag(q.flags, fra::UiFlags::Material));
 }
@@ -497,7 +498,7 @@ TEST(UiDraw, AnimationHoldsEndpointsAndInterpolatesTracks)
     EXPECT_EQ(fra::SampleUiAnimation({}, 1).opacity, 1);
     EXPECT_EQ(fra::SampleUiAnimation(keys, -1).scale, 1);
     const auto pose = fra::SampleUiAnimation(keys, .5f);
-    EXPECT_EQ(pose.offset, glm::vec2(5, 10));
+    EXPECT_EQ(pose.offset, fra::Vec2(5, 10));
     EXPECT_FLOAT_EQ(pose.scale, 1.5f);
     EXPECT_FLOAT_EQ(pose.radians, .5f);
     EXPECT_FLOAT_EQ(pose.opacity, .75f);

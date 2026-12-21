@@ -1,4 +1,5 @@
 #include "Freya/Core/Passes/DebugDrawPass.hpp"
+#include "Freya/Math/Math.hpp"
 
 #include "Freya/Core/Vulkan/DebugLabels.hpp"
 
@@ -9,13 +10,13 @@
 namespace FREYA_NAMESPACE
 {
     DebugDrawPass::DebugDrawPass(
-        const skr::Arc<Device>&       device,
+        const skr::Arc<Device>&        device,
         const skr::Arc<WindowOptions>& freyaOptions,
-        const vk::RenderPass          swapchainRenderPass,
-        const vk::RenderPass          offscreenRenderPass,
-        const vk::PipelineLayout      pipelineLayout,
-        const vk::Pipeline            swapchainPipeline,
-        const vk::Pipeline            offscreenPipeline,
+        const vk::RenderPass           swapchainRenderPass,
+        const vk::RenderPass           offscreenRenderPass,
+        const vk::PipelineLayout       pipelineLayout,
+        const vk::Pipeline             swapchainPipeline,
+        const vk::Pipeline             offscreenPipeline,
         std::vector<vk::Framebuffer>
             framebuffers,
         std::vector<skr::Arc<Buffer>>
@@ -111,8 +112,8 @@ namespace FREYA_NAMESPACE
     void DebugDrawPass::Draw(const skr::Arc<SwapChain>&   swapChain,
                              const skr::Arc<CommandPool>& commandPool,
                              const std::span<const DebugDrawVertex>
-                                              verts,
-                             const glm::mat4& viewProj) const
+                                         verts,
+                             const Mat4& viewProj) const
     {
         if (verts.empty() || verts.size() < 2 || !swapChain || !commandPool)
             return;
@@ -165,7 +166,7 @@ namespace FREYA_NAMESPACE
 
         cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, pipeline);
         cmd.pushConstants(mPipelineLayout, vk::ShaderStageFlagBits::eVertex, 0,
-                          sizeof(glm::mat4), &viewProj);
+                          sizeof(Mat4), &viewProj);
         mVertexBuffers[frameIndex]->Bind(commandPool);
         cmd.draw(count, 1, 0, 0);
 

@@ -12,7 +12,7 @@
   | Dependency | Version / Tag | Declared in |
   |---|---|---|
   | SDL3 | `release-3.4.16` | root `CMakeLists.txt` |
-  | glm | `1.0.3` | root `CMakeLists.txt` |
+  | glm (tests/benchmarks only, parity oracle) | `1.0.3` | root `CMakeLists.txt` |
   | assimp | `v6.0.5` | root `CMakeLists.txt` |
   | skirnir | `v0.25.0` | root `CMakeLists.txt` |
   | meshoptimizer | `v0.25` | root `CMakeLists.txt` |
@@ -127,10 +127,13 @@
 
 ## Key Conventions
 
-- Namespace: `FREYA_NAMESPACE` expands to `fra` (`include/Freya/Config.hpp`, lines 8–20,
-  together with the GLM defines `GLM_FORCE_RADIANS`, `GLM_FORCE_DEPTH_ZERO_TO_ONE`
-  and `GLM_ENABLE_EXPERIMENTAL`). `src/Freya/Pch.hpp` only includes it and adds the
-  validation-layer flag.
+- Namespace: `FREYA_NAMESPACE` expands to `fra` (`include/Freya/Config.hpp`).
+  `src/Freya/Pch.hpp` includes it, the math umbrella and the validation-layer flag.
+- Math: use `Freya/Math/Math.hpp` (`fra::Vec2/3/4`, `Mat3/4`, `Quat`, `Translate`,
+  `Perspective`, ...), never glm. Column-major, right-handed, radians, depth 0..1.
+  `Quat` is stored `(x, y, z, w)`: its 4-argument constructor is x-first, unlike
+  `glm::quat(w, x, y, z)`. glm exists only for `tests/unit/Math` parity tests
+  and `benchmarks/Math`.
 - Builder pattern for internal GPU objects (`src/Freya/Builders/`). The public builder
   surface is `WindowOptionsBuilder` and `PostProcessBuilder`.
 - Column limit: 80 (`.clang-format`, Microsoft base style, `NamespaceIndentation: All`).

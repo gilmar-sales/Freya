@@ -1,4 +1,5 @@
 #include "Freya/Asset/MaterialPool.hpp"
+#include "Freya/Math/Math.hpp"
 
 #include "Freya/Asset/GpuScene.hpp"
 #include "Freya/Asset/MaterialBuilder.hpp"
@@ -226,7 +227,7 @@ namespace FREYA_NAMESPACE
             gpu.occlusionIndex = gpu.roughnessIndex;
 
         gpu.albedoFactor       = info.albedoFactor;
-        gpu.emissiveFactor     = glm::vec4(info.emissiveFactor, info.aoFactor);
+        gpu.emissiveFactor     = Vec4(info.emissiveFactor, info.aoFactor);
         gpu.roughMetal         = { info.roughnessFactor, info.metalnessFactor };
         gpu.materialId         = static_cast<float>(index);
         gpu.alphaCutoff        = info.alphaCutoff;

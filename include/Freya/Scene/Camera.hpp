@@ -4,8 +4,7 @@
 
 #include "Freya/Config.hpp"
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     class Renderer;
@@ -15,13 +14,13 @@ namespace FREYA_NAMESPACE
      */
     struct FRA_API Camera
     {
-        glm::vec3 position   = glm::vec3(0.0f, 0.0f, 3.0f);
-        glm::vec3 target     = glm::vec3(0.0f);
-        glm::vec3 up         = glm::vec3(0.0f, 1.0f, 0.0f);
-        float     fovRadians = glm::radians(60.0f);
-        float     nearPlane  = 0.1f;
-        float     farPlane   = 1000.0f;
-        bool      useFov     = true;
+        Vec3  position   = Vec3(0.0f, 0.0f, 3.0f);
+        Vec3  target     = Vec3(0.0f);
+        Vec3  up         = Vec3(0.0f, 1.0f, 0.0f);
+        float fovRadians = Radians(60.0f);
+        float nearPlane  = 0.1f;
+        float farPlane   = 1000.0f;
+        bool  useFov     = true;
 
         void Apply(Renderer& renderer) const;
     };

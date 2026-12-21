@@ -18,8 +18,7 @@
 #include <utility>
 #include <vector>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace
 {
     // Matches Shaders/Cell/cell.frag push_constant layout.
@@ -29,7 +28,7 @@ namespace
         float     edgeDepthScale  = 80.0f;
         float     edgeNormalScale = 2.0f;
         float     strength        = 1.0f;
-        glm::vec4 edgeColor { 0.02f, 0.02f, 0.04f, 1.0f };
+        fra::Vec4 edgeColor { 0.02f, 0.02f, 0.04f, 1.0f };
         float     reverseZ   = 0.0f;
         float     shadowLift = 0.22f;
         float     edgeWidth  = 1.0f;
@@ -41,7 +40,7 @@ namespace
         float     edgeNormalScale = 2.0f;
         float     strength        = 1.0f;
         float     reverseZ        = 0.0f;
-        glm::vec4 edgeColor { 0.02f, 0.02f, 0.04f, 1.0f };
+        fra::Vec4 edgeColor { 0.02f, 0.02f, 0.04f, 1.0f };
         float     edgeWidth = 1.0f;
         float     _pad0 = 0.f, _pad1 = 0.f, _pad2 = 0.f;
     };
@@ -52,8 +51,8 @@ namespace
         float     saturation = 1.15f;
         float     exposure   = 0.0f;
         float     vignette   = 0.35f;
-        glm::vec4 lift { 0.0f };
-        glm::vec4 gain { 1.0f, 1.0f, 1.0f, 1.0f };
+        fra::Vec4 lift { 0.0f };
+        fra::Vec4 gain { 1.0f, 1.0f, 1.0f, 1.0f };
     };
 
     struct UnderwaterPush
@@ -62,7 +61,7 @@ namespace
         float     strength     = 1.0f;
         float     tintStrength = 0.55f;
         float     fogDensity   = 1.8f;
-        glm::vec4 tintColor { 0.15f, 0.45f, 0.55f, 1.0f };
+        fra::Vec4 tintColor { 0.15f, 0.45f, 0.55f, 1.0f };
         float     reverseZ = 0.0f;
         float     maxDepth = 0.85f;
         float     _pad0 = 0.f, _pad1 = 0.f;
@@ -82,7 +81,7 @@ namespace
         float     radius    = 8.0f;
         float     fill      = 0.25f;
         float     reverseZ  = 0.0f;
-        glm::vec4 color { 1.0f, 0.85f, 0.25f, 1.0f }; // item gold
+        fra::Vec4 color { 1.0f, 0.85f, 0.25f, 1.0f }; // item gold
     };
 
     // Mu Online upgrade glow (+0 … +13). Matches
@@ -121,7 +120,7 @@ class MainApp final : public fra::AbstractApplication
         mTexturePool        = serviceProvider->GetService<fra::TexturePool>();
         mMaterialPool       = serviceProvider->GetService<fra::MaterialPool>();
         mLightService       = windowServices->GetService<fra::LightService>();
-        mWindowOptions       = windowServices->GetService<fra::WindowOptions>();
+        mWindowOptions      = windowServices->GetService<fra::WindowOptions>();
         mServices           = windowServices;
     }
 
@@ -256,7 +255,8 @@ class MainApp final : public fra::AbstractApplication
         mRenderer->RebuildSwapChain();
 
         const auto revZ =
-            fra::HasFlag(mWindowOptions->renderFlags, fra::RenderFlags::ReverseZ)
+            fra::HasFlag(mWindowOptions->renderFlags,
+                         fra::RenderFlags::ReverseZ)
                 ? 1.0f
                 : 0.0f;
         auto insertPost = [&](skr::Arc<fra::PostProcess> effect) {
@@ -408,7 +408,7 @@ class MainApp final : public fra::AbstractApplication
             "./Resources/Textures/bodyA.png");
 
         mGroundMesh = FreyaExamples::CreateGroundPlane(
-            *mMeshPool, 8.0f, glm::vec3(0.72f, 0.78f, 0.55f));
+            *mMeshPool, 8.0f, fra::Vec3(0.72f, 0.78f, 0.55f));
         mGroundMaterial =
             GetMainServiceProvider()
                 ->GetService<fra::MaterialBuilder>()
@@ -513,63 +513,63 @@ class MainApp final : public fra::AbstractApplication
         }
 
         mLightService->AddLight(fra::MakeDirectionalLight(
-            glm::vec3(-0.4f, -1.0f, -0.35f), glm::vec3(1.0f, 0.98f, 0.92f),
+            fra::Vec3(-0.4f, -1.0f, -0.35f), fra::Vec3(1.0f, 0.98f, 0.92f),
             1.6f));
         mLightService->AddLight(fra::MakePointLight(
-            glm::vec3(2.2f, 2.4f, 2.0f), glm::vec3(0.85f, 0.95f, 0.7f), 6.0f,
+            fra::Vec3(2.2f, 2.4f, 2.0f), fra::Vec3(0.85f, 0.95f, 0.7f), 6.0f,
             8.0f));
 
-        mMagic.origin         = glm::vec3(-1.2f, 0.55f, 0.0f);
-        mMagic.velocity       = glm::vec3(0.0f, 1.4f, 0.0f);
-        mMagic.velocityJitter = glm::vec3(0.45f, 0.3f, 0.45f);
+        mMagic.origin         = fra::Vec3(-1.2f, 0.55f, 0.0f);
+        mMagic.velocity       = fra::Vec3(0.0f, 1.4f, 0.0f);
+        mMagic.velocityJitter = fra::Vec3(0.45f, 0.3f, 0.45f);
         mMagic.spawnRate      = 28.0f;
         mMagic.lifetime       = 0.85f;
         mMagic.size0          = 0.18f;
         mMagic.size1          = 0.04f;
-        mMagic.color0         = glm::vec4(0.45f, 1.0f, 0.55f, 1.0f);
-        mMagic.color1         = glm::vec4(0.1f, 0.4f, 0.2f, 0.0f);
+        mMagic.color0         = fra::Vec4(0.45f, 1.0f, 0.55f, 1.0f);
+        mMagic.color1         = fra::Vec4(0.1f, 0.4f, 0.2f, 0.0f);
         mMagic.blend          = fra::BillboardBlend::Additive;
 
-        const glm::vec3 firePos { 0.0f, 0.08f, 1.55f };
+        const fra::Vec3 firePos { 0.0f, 0.08f, 1.55f };
         mFire.origin         = firePos;
-        mFire.velocity       = glm::vec3(0.0f, 1.7f, 0.0f);
-        mFire.velocityJitter = glm::vec3(0.28f, 0.55f, 0.28f);
+        mFire.velocity       = fra::Vec3(0.0f, 1.7f, 0.0f);
+        mFire.velocityJitter = fra::Vec3(0.28f, 0.55f, 0.28f);
         mFire.spawnRate      = 55.0f;
         mFire.lifetime       = 0.5f;
         mFire.size0          = 0.28f;
         mFire.size1          = 0.06f;
-        mFire.color0         = glm::vec4(1.0f, 0.72f, 0.18f, 1.0f);
-        mFire.color1         = glm::vec4(0.55f, 0.06f, 0.0f, 0.0f);
+        mFire.color0         = fra::Vec4(1.0f, 0.72f, 0.18f, 1.0f);
+        mFire.color1         = fra::Vec4(0.55f, 0.06f, 0.0f, 0.0f);
         mFire.blend          = fra::BillboardBlend::Additive;
         mFire.maxParticles   = 128;
 
         mEmbers.origin         = firePos;
-        mEmbers.velocity       = glm::vec3(0.0f, 2.4f, 0.0f);
-        mEmbers.velocityJitter = glm::vec3(0.55f, 0.8f, 0.55f);
+        mEmbers.velocity       = fra::Vec3(0.0f, 2.4f, 0.0f);
+        mEmbers.velocityJitter = fra::Vec3(0.55f, 0.8f, 0.55f);
         mEmbers.spawnRate      = 14.0f;
         mEmbers.lifetime       = 0.9f;
         mEmbers.size0          = 0.05f;
         mEmbers.size1          = 0.01f;
-        mEmbers.color0         = glm::vec4(1.0f, 0.85f, 0.35f, 1.0f);
-        mEmbers.color1         = glm::vec4(1.0f, 0.2f, 0.0f, 0.0f);
+        mEmbers.color0         = fra::Vec4(1.0f, 0.85f, 0.35f, 1.0f);
+        mEmbers.color1         = fra::Vec4(1.0f, 0.2f, 0.0f, 0.0f);
         mEmbers.blend          = fra::BillboardBlend::Additive;
         mEmbers.maxParticles   = 64;
 
-        mSmoke.origin         = firePos + glm::vec3(0.0f, 0.25f, 0.0f);
-        mSmoke.velocity       = glm::vec3(0.0f, 0.7f, 0.0f);
-        mSmoke.velocityJitter = glm::vec3(0.2f, 0.15f, 0.2f);
+        mSmoke.origin         = firePos + fra::Vec3(0.0f, 0.25f, 0.0f);
+        mSmoke.velocity       = fra::Vec3(0.0f, 0.7f, 0.0f);
+        mSmoke.velocityJitter = fra::Vec3(0.2f, 0.15f, 0.2f);
         mSmoke.spawnRate      = 10.0f;
         mSmoke.lifetime       = 1.6f;
         mSmoke.size0          = 0.18f;
         mSmoke.size1          = 0.55f;
-        mSmoke.color0         = glm::vec4(0.12f, 0.11f, 0.1f, 0.35f);
-        mSmoke.color1         = glm::vec4(0.08f, 0.08f, 0.08f, 0.0f);
+        mSmoke.color0         = fra::Vec4(0.12f, 0.11f, 0.1f, 0.35f);
+        mSmoke.color1         = fra::Vec4(0.08f, 0.08f, 0.08f, 0.0f);
         mSmoke.blend          = fra::BillboardBlend::Alpha;
         mSmoke.maxParticles   = 48;
 
         mFireLight =
-            fra::MakePointLight(firePos + glm::vec3(0.0f, 0.35f, 0.0f),
-                                glm::vec3(1.0f, 0.45f, 0.12f), 6.0f, 7.0f);
+            fra::MakePointLight(firePos + fra::Vec3(0.0f, 0.35f, 0.0f),
+                                fra::Vec3(1.0f, 0.45f, 0.12f), 6.0f, 7.0f);
         mFireLightHandle = mLightService->AddLight(mFireLight);
 
         mFont = fra::FontAtlas::Create(
@@ -595,11 +595,11 @@ class MainApp final : public fra::AbstractApplication
 
         // ── Leech Seed helical roots (right / PBR Bulbasaur at x=+1.2)
         static constexpr float kTwoPi = 6.28318530f;
-        const glm::vec3        lc { 1.2f, 0.0f, 0.0f };
+        const fra::Vec3        lc { 1.2f, 0.0f, 0.0f };
 
-        auto makeHelix = [&](float startAngle) -> std::vector<glm::vec3> {
+        auto makeHelix = [&](float startAngle) -> std::vector<fra::Vec3> {
             constexpr int          kPts = 10;
-            std::vector<glm::vec3> pts;
+            std::vector<fra::Vec3> pts;
             pts.reserve(kPts);
             for (int j = 0; j < kPts; ++j)
             {
@@ -700,20 +700,20 @@ class MainApp final : public fra::AbstractApplication
         auto&       bb     = mRenderer->GetBillboardDraw();
         const float cellHp = 0.45f + 0.45f * std::sin(mHpPulse * 0.8f);
         const float pbrHp  = 0.70f + 0.20f * std::sin(mHpPulse * 0.5f + 1.2f);
-        bb.HealthBar(glm::vec3(-1.2f, 1.25f, 0.0f), 0.85f, 0.08f, cellHp,
-                     glm::vec4(0.08f, 0.08f, 0.08f, 0.85f),
-                     glm::vec4(0.25f, 0.85f, 0.35f, 1.0f),
+        bb.HealthBar(fra::Vec3(-1.2f, 1.25f, 0.0f), 0.85f, 0.08f, cellHp,
+                     fra::Vec4(0.08f, 0.08f, 0.08f, 0.85f),
+                     fra::Vec4(0.25f, 0.85f, 0.35f, 1.0f),
                      fra::BillboardAlign::Screen);
-        bb.HealthBar(glm::vec3(1.2f, 1.25f, 0.0f), 0.85f, 0.08f, pbrHp,
-                     glm::vec4(0.08f, 0.08f, 0.08f, 0.85f),
-                     glm::vec4(0.85f, 0.35f, 0.25f, 1.0f),
+        bb.HealthBar(fra::Vec3(1.2f, 1.25f, 0.0f), 0.85f, 0.08f, pbrHp,
+                     fra::Vec4(0.08f, 0.08f, 0.08f, 0.85f),
+                     fra::Vec4(0.85f, 0.35f, 0.25f, 1.0f),
                      fra::BillboardAlign::Cylindrical);
-        bb.Text(glm::vec3(-1.2f, 1.42f, 0.0f), "Cell", mFont, 0.16f,
-                glm::vec4(1.0f, 1.0f, 1.0f, 1.0f), 2.0f,
-                glm::vec4(0.0f, 0.0f, 0.0f, 1.0f), fra::BillboardAlign::Screen);
-        bb.Text(glm::vec3(1.2f, 1.42f, 0.0f), "PBR", mFont, 0.16f,
-                glm::vec4(1.0f, 1.0f, 1.0f, 1.0f), 2.0f,
-                glm::vec4(0.0f, 0.0f, 0.0f, 1.0f),
+        bb.Text(fra::Vec3(-1.2f, 1.42f, 0.0f), "Cell", mFont, 0.16f,
+                fra::Vec4(1.0f, 1.0f, 1.0f, 1.0f), 2.0f,
+                fra::Vec4(0.0f, 0.0f, 0.0f, 1.0f), fra::BillboardAlign::Screen);
+        bb.Text(fra::Vec3(1.2f, 1.42f, 0.0f), "PBR", mFont, 0.16f,
+                fra::Vec4(1.0f, 1.0f, 1.0f, 1.0f), 2.0f,
+                fra::Vec4(0.0f, 0.0f, 0.0f, 1.0f),
                 fra::BillboardAlign::Cylindrical);
         mMagic.Tick(dt, bb);
         mFire.Tick(dt, bb);
@@ -744,18 +744,18 @@ class MainApp final : public fra::AbstractApplication
             {
                 const float wt = mVineTime * 9.0f;
                 mVineWhip.controlPoints.back() +=
-                    glm::vec3(0.0f,
+                    fra::Vec3(0.0f,
                               0.10f * std::sin(wt),
                               0.07f * std::cos(wt * 0.7f));
             }
             // Camera vectors for seamless Screen-aligned rope quads
-            const float     yr = glm::radians(mCam.yaw);
-            const float     pr = glm::radians(mCam.pitch);
-            const glm::vec3 cf { std::cos(yr) * std::cos(pr), std::sin(pr),
+            const float     yr = fra::Radians(mCam.yaw);
+            const float     pr = fra::Radians(mCam.pitch);
+            const fra::Vec3 cf { std::cos(yr) * std::cos(pr), std::sin(pr),
                                  std::sin(yr) * std::cos(pr) };
-            const glm::vec3 cr =
-                glm::normalize(glm::cross(cf, glm::vec3(0.f, 1.f, 0.f)));
-            const glm::vec3 cu = glm::cross(cr, cf);
+            const fra::Vec3 cr =
+                fra::Normalize(fra::Cross(cf, fra::Vec3(0.f, 1.f, 0.f)));
+            const fra::Vec3 cu = fra::Cross(cr, cf);
             mVineWhip.Submit(bb, cr, cu);
         }
 
@@ -768,13 +768,13 @@ class MainApp final : public fra::AbstractApplication
 
             mLeechTime = std::fmod(mLeechTime + dt, kCycle);
 
-            const float     yr = glm::radians(mCam.yaw);
-            const float     pr = glm::radians(mCam.pitch);
-            const glm::vec3 cf { std::cos(yr) * std::cos(pr), std::sin(pr),
+            const float     yr = fra::Radians(mCam.yaw);
+            const float     pr = fra::Radians(mCam.pitch);
+            const fra::Vec3 cf { std::cos(yr) * std::cos(pr), std::sin(pr),
                                  std::sin(yr) * std::cos(pr) };
-            const glm::vec3 cr =
-                glm::normalize(glm::cross(cf, glm::vec3(0.f, 1.f, 0.f)));
-            const glm::vec3 cu = glm::cross(cr, cf);
+            const fra::Vec3 cr =
+                fra::Normalize(fra::Cross(cf, fra::Vec3(0.f, 1.f, 0.f)));
+            const fra::Vec3 cu = fra::Cross(cr, cf);
 
             for (int k = 0; k < 3; ++k)
             {
@@ -838,7 +838,7 @@ class MainApp final : public fra::AbstractApplication
         {
             fra::Scene::Instance ground {};
             ground.transform = fra::SceneTransform::FromMatrix(
-                glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 0.0f, 0.0f)));
+                fra::Translate(fra::Mat4(1.0f), fra::Vec3(0.0f, 0.0f, 0.0f)));
             ground.mesh     = mGroundMesh;
             ground.material = mGroundMaterial;
             ground.entityId = nextEntity++;
@@ -851,8 +851,8 @@ class MainApp final : public fra::AbstractApplication
         const auto joints       = mSkinned.skeleton.JointCount();
         auto       addBulbasaur = [&](float x, bool cellShaded) {
             auto model =
-                glm::translate(glm::mat4(1.0f), glm::vec3(x, 0.0f, 0.0f));
-            model = glm::scale(model, glm::vec3(kModelScale));
+                fra::Translate(fra::Mat4(1.0f), fra::Vec3(x, 0.0f, 0.0f));
+            model = fra::Scale(model, fra::Vec3(kModelScale));
             for (std::size_t i = 0; i < mSkinned.submeshes.size(); ++i)
             {
                 fra::Scene::Instance inst {};
@@ -902,8 +902,8 @@ class MainApp final : public fra::AbstractApplication
         mScene.ForEach([&](fra::Scene::InstanceId      id,
                            const fra::Scene::Instance& inst) {
             const bool      isEye = id < mIsEye.size() && mIsEye[id];
-            const glm::vec4 color = isEye ? glm::vec4(1.0f, 0.15f, 0.85f, 1.0f)
-                                          : glm::vec4(0.2f, 0.9f, 1.0f, 0.6f);
+            const fra::Vec4 color = isEye ? fra::Vec4(1.0f, 0.15f, 0.85f, 1.0f)
+                                          : fra::Vec4(0.2f, 0.9f, 1.0f, 0.6f);
             FreyaExamples::DrawCullAabb(
                 dd, *mMeshPool, inst.mesh, inst.transform.ToMatrix(), color);
         });
@@ -967,7 +967,7 @@ class MainApp final : public fra::AbstractApplication
     fra::Ref<fra::TexturePool>     mTexturePool;
     fra::Ref<fra::MaterialPool>    mMaterialPool;
     fra::Ref<fra::LightService>    mLightService;
-    fra::Ref<fra::WindowOptions>    mWindowOptions;
+    fra::Ref<fra::WindowOptions>   mWindowOptions;
 
     fra::MeshHandle           mGroundMesh {};
     fra::MaterialHandle       mGroundMaterial {};
@@ -993,7 +993,7 @@ class MainApp final : public fra::AbstractApplication
 
     // Vine Whip — left (Cell) Bulbasaur
     fra::SplineRope        mVineWhip;
-    std::vector<glm::vec3> mVineBase;
+    std::vector<fra::Vec3> mVineBase;
     float                  mVineTime = 0.0f;
 
     // Leech Seed — right (PBR) Bulbasaur

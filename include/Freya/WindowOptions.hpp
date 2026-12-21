@@ -10,8 +10,7 @@
 #include <string>
 #include <vector>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     /**
@@ -298,7 +297,7 @@ namespace FREYA_NAMESPACE
         /// Multiplier on directional-light forward scattering (0 disables it).
         float sunInScatter = 0.25f;
         /// Linear RGB of the ambient in-scatter.
-        glm::vec3 color = glm::vec3(0.62f, 0.70f, 0.80f);
+        Vec3 color = Vec3(0.62f, 0.70f, 0.80f);
     };
 
     /**
@@ -322,8 +321,8 @@ namespace FREYA_NAMESPACE
         /// Multiplier on directional-light in-scattering.
         float sunStrength = 1.0f;
         /// Multiplier on the ambient in-scattering (uses `ambientColor`).
-        float     ambientStrength = 0.15f;
-        glm::vec3 ambientColor    = glm::vec3(0.62f, 0.70f, 0.80f);
+        float ambientStrength = 0.15f;
+        Vec3  ambientColor    = Vec3(0.62f, 0.70f, 0.80f);
     };
 
     /**
@@ -359,7 +358,7 @@ namespace FREYA_NAMESPACE
         std::uint32_t height     = 600;
         WindowFlags windowFlags  = WindowFlags::VSync | WindowFlags::Fullscreen;
         std::uint32_t frameCount = 3;
-        glm::vec4     clearColor = { 0.0f, 0.0f, 0.0f, 0.0f };
+        Vec4          clearColor = { 0.0f, 0.0f, 0.0f, 0.0f };
         float         drawDistance = 1000.0f;
         std::uint32_t maxLights    = 1024;
         float         iblIntensity = 0.7f;
@@ -389,8 +388,8 @@ namespace FREYA_NAMESPACE
 
         std::string environmentMapPath =
             "./Resources/Environments/studio_small_09_4k.hdr";
-        glm::vec3 ambientColor     = glm::vec3(1.0f);
-        float     ambientIntensity = 0.03f;
+        Vec3  ambientColor     = Vec3(1.0f);
+        float ambientIntensity = 0.03f;
 
         // --- Shadow maps (prefer SetShadowQuality) ---
         /// Last active preset. RenderFlags::Shadows controls enablement.
@@ -432,9 +431,9 @@ namespace FREYA_NAMESPACE
         BloomQuality  bloomQuality           = BloomQuality::Medium;
         std::uint32_t bloomResolutionDivisor = 2;
         /// Linear HDR luminance. Zero includes the whole scene.
-        float         bloomThreshold         = 0.75f;
-        float         bloomExtractScale      = 1.0f;
-        float         bloomStrength          = 0.8f;
+        float bloomThreshold    = 0.75f;
+        float bloomExtractScale = 1.0f;
+        float bloomStrength     = 0.8f;
 
         /// Fraction of the next coarser level mixed in at each step.
         float bloomScatter = 0.8f;

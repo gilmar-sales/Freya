@@ -6,6 +6,7 @@
 #include "Freya/Core/Vulkan/Image.hpp"
 #include "Freya/Core/Vulkan/Surface.hpp"
 #include "Freya/Core/Vulkan/SwapChain.hpp"
+#include "Freya/Math/Math.hpp"
 #include "Freya/WindowOptions.hpp"
 
 #include <vulkan/vulkan.hpp>
@@ -16,7 +17,7 @@ namespace FREYA_NAMESPACE
     {
       public:
         CompositePass(const skr::Arc<Device>&               device,
-                      const skr::Arc<WindowOptions>&         freyaOptions,
+                      const skr::Arc<WindowOptions>&        freyaOptions,
                       const skr::Arc<Surface>&              surface,
                       vk::RenderPass                        renderPass,
                       vk::PipelineLayout                    pipelineLayout,
@@ -69,9 +70,8 @@ namespace FREYA_NAMESPACE
          */
         void DrawFullscreenTriangle(const skr::Arc<CommandPool>& commandPool,
                                     float tonemapHdr = 0.0f, float blur = 0.f,
-                                    const glm::vec4* coverageBackground =
-                                        nullptr,
-                                    bool reverseZ = false) const;
+                                    const Vec4* coverageBackground = nullptr,
+                                    bool        reverseZ = false) const;
 
         void End(const skr::Arc<CommandPool> commandPool) const;
 
@@ -79,7 +79,7 @@ namespace FREYA_NAMESPACE
                                  const skr::Arc<Image>& sceneImage,
                                  const skr::Arc<Image>& bloomImage,
                                  vk::Sampler            sampler,
-                                 const skr::Arc<Image>& depthImage = {},
+                                 const skr::Arc<Image>& depthImage   = {},
                                  vk::Sampler            depthSampler = {});
 
         /**
@@ -101,9 +101,9 @@ namespace FREYA_NAMESPACE
             vk::Sampler   depthSampler {};
         };
 
-        skr::Arc<Device>       mDevice;
+        skr::Arc<Device>        mDevice;
         skr::Arc<WindowOptions> mWindowOptions;
-        skr::Arc<Surface>      mSurface;
+        skr::Arc<Surface>       mSurface;
 
         vk::RenderPass     mRenderPass;
         vk::PipelineLayout mPipelineLayout;

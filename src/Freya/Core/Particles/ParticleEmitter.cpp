@@ -5,8 +5,7 @@
 #include <numbers>
 #include <vector>
 
-#include <glm/gtc/constants.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     thread_local std::mt19937 ParticlesRandomEngine { 0xC0FFEEu };
@@ -17,19 +16,19 @@ namespace FREYA_NAMESPACE
     {
         // Three independent trig-based "smooth noise" functions used as a
         // potential field ψ = (n1, n2, n3). Their curl is divergence-free.
-        float N1(glm::vec3 p)
+        float N1(Vec3 p)
         {
             return std::sin(p.x * 1.7f + p.y * 2.3f) *
                    std::cos(p.y * 1.3f + p.z * 1.9f) *
                    std::sin(p.z * 2.1f + p.x * 0.8f);
         }
-        float N2(glm::vec3 p)
+        float N2(Vec3 p)
         {
             return std::sin(p.y * 1.5f + p.z * 0.9f) *
                    std::cos(p.z * 2.0f + p.x * 1.6f) *
                    std::sin(p.x * 1.2f + p.y * 2.7f);
         }
-        float N3(glm::vec3 p)
+        float N3(Vec3 p)
         {
             return std::sin(p.z * 1.3f + p.x * 2.1f) *
                    std::cos(p.x * 0.7f + p.y * 1.4f) *
@@ -37,7 +36,7 @@ namespace FREYA_NAMESPACE
         }
 
         // Returns curl(ψ) = divergence-free velocity perturbation.
-        glm::vec3 CurlNoise(glm::vec3 p, float t, float scale)
+        Vec3 CurlNoise(Vec3 p, float t, float scale)
         {
             p *= scale;
             p.x += t * 0.15f;
@@ -47,31 +46,25 @@ namespace FREYA_NAMESPACE
             const float inv2e = 0.5f / e;
 
             float dn3dy =
-                (N3(p + glm::vec3(0, e, 0)) - N3(p - glm::vec3(0, e, 0))) *
-                inv2e;
+                (N3(p + Vec3(0, e, 0)) - N3(p - Vec3(0, e, 0))) * inv2e;
             float dn2dz =
-                (N2(p + glm::vec3(0, 0, e)) - N2(p - glm::vec3(0, 0, e))) *
-                inv2e;
+                (N2(p + Vec3(0, 0, e)) - N2(p - Vec3(0, 0, e))) * inv2e;
             float dn1dz =
-                (N1(p + glm::vec3(0, 0, e)) - N1(p - glm::vec3(0, 0, e))) *
-                inv2e;
+                (N1(p + Vec3(0, 0, e)) - N1(p - Vec3(0, 0, e))) * inv2e;
             float dn3dx =
-                (N3(p + glm::vec3(e, 0, 0)) - N3(p - glm::vec3(e, 0, 0))) *
-                inv2e;
+                (N3(p + Vec3(e, 0, 0)) - N3(p - Vec3(e, 0, 0))) * inv2e;
             float dn2dx =
-                (N2(p + glm::vec3(e, 0, 0)) - N2(p - glm::vec3(e, 0, 0))) *
-                inv2e;
+                (N2(p + Vec3(e, 0, 0)) - N2(p - Vec3(e, 0, 0))) * inv2e;
             float dn1dy =
-                (N1(p + glm::vec3(0, e, 0)) - N1(p - glm::vec3(0, e, 0))) *
-                inv2e;
+                (N1(p + Vec3(0, e, 0)) - N1(p - Vec3(0, e, 0))) * inv2e;
 
-            return glm::vec3(dn3dy - dn2dz, dn1dz - dn3dx, dn2dx - dn1dy);
+            return Vec3(dn3dy - dn2dz, dn1dz - dn3dx, dn2dx - dn1dy);
         }
     } // namespace
 
     // ── Shape sampling ────────────────────────────────────────────────────
 
-    glm::vec3 ParticleEmitter::SampleSpawnOffset(std::mt19937& rng) const
+    Vec3 ParticleEmitter::SampleSpawnOffset(std::mt19937& rng) const
     {
         std::uniform_real_distribution<float> u01(0.f, 1.f);
         std::uniform_real_distribution<float> neg1to1(-1.f, 1.f);
@@ -79,37 +72,37 @@ namespace FREYA_NAMESPACE
         switch (shape)
         {
             case EmitterShape::Sphere: {
-                glm::vec3 v;
-                float     sq;
+                Vec3  v;
+                float sq;
                 do
                 {
-                    v  = glm::vec3(neg1to1(rng), neg1to1(rng), neg1to1(rng));
-                    sq = glm::dot(v, v);
+                    v  = Vec3(neg1to1(rng), neg1to1(rng), neg1to1(rng));
+                    sq = Dot(v, v);
                 } while (sq > 1.f || sq < 1e-12f);
                 const float r = shapeRadius * std::cbrt(u01(rng));
-                return glm::normalize(v) * r;
+                return Normalize(v) * r;
             }
             case EmitterShape::Box: {
-                return glm::vec3(neg1to1(rng), neg1to1(rng), neg1to1(rng)) *
+                return Vec3(neg1to1(rng), neg1to1(rng), neg1to1(rng)) *
                        shapeExtents;
             }
             case EmitterShape::Cone: {
                 // Random point on a disk perpendicular to velocity.
-                const glm::vec3 vDir =
-                    glm::length(velocity) > 1e-6f ? glm::normalize(velocity)
-                                                  : glm::vec3(0.f, 1.f, 0.f);
-                const glm::vec3 tmp =
-                    (std::abs(vDir.x) < 0.9f) ? glm::vec3(1.f, 0.f, 0.f)
-                                              : glm::vec3(0.f, 1.f, 0.f);
-                const glm::vec3 right = glm::normalize(glm::cross(vDir, tmp));
-                const glm::vec3 up    = glm::cross(vDir, right);
+                const Vec3 vDir  = Length(velocity) > 1e-6f
+                                       ? Normalize(velocity)
+                                       : Vec3(0.f, 1.f, 0.f);
+                const Vec3 tmp   = (std::abs(vDir.x) < 0.9f)
+                                       ? Vec3(1.f, 0.f, 0.f)
+                                       : Vec3(0.f, 1.f, 0.f);
+                const Vec3 right = Normalize(Cross(vDir, tmp));
+                const Vec3 up    = Cross(vDir, right);
 
-                const float phi = u01(rng) * glm::two_pi<float>();
+                const float phi = u01(rng) * TwoPi;
                 const float r   = shapeRadius * std::sqrt(u01(rng));
                 return right * (r * std::cos(phi)) + up * (r * std::sin(phi));
             }
             default: // Point
-                return glm::vec3(0.f);
+                return Vec3(0.f);
         }
     }
 
@@ -120,9 +113,9 @@ namespace FREYA_NAMESPACE
         mBurstPending += count;
     }
 
-    void ParticleEmitter::Tick(const float     dt,
-                               BillboardDraw&  draw,
-                               const glm::vec3 cameraPos)
+    void ParticleEmitter::Tick(const float    dt,
+                               BillboardDraw& draw,
+                               const Vec3     cameraPos)
     {
         if (dt <= 0.f)
             return;
@@ -146,9 +139,9 @@ namespace FREYA_NAMESPACE
                 break;
             ParticleDesc p {};
             p.pos        = origin + SampleSpawnOffset(ParticlesRandomEngine);
-            p.vel        = velocity + glm::vec3(jitter(ParticlesRandomEngine),
-                                                jitter(ParticlesRandomEngine),
-                                                jitter(ParticlesRandomEngine)) *
+            p.vel        = velocity + Vec3(jitter(ParticlesRandomEngine),
+                                           jitter(ParticlesRandomEngine),
+                                           jitter(ParticlesRandomEngine)) *
                                           velocityJitter;
             p.lifetime   = lifetime;
             p.size0      = size0;
@@ -193,12 +186,12 @@ namespace FREYA_NAMESPACE
         for (const auto& p : mLive)
         {
             const float t  = std::clamp(p.age / p.lifetime, 0.f, 1.f);
-            const float sz = glm::mix(p.size0, p.size1, t);
+            const float sz = Mix(p.size0, p.size1, t);
 
             Billboard b {};
             b.worldPos     = p.pos;
             b.size         = { sz, sz };
-            b.color        = glm::mix(p.color0, p.color1, t);
+            b.color        = Mix(p.color0, p.color1, t);
             b.textureIndex = textureIndex;
             b.align        = BillboardAlign::Screen;
             b.blend        = blend;
@@ -226,9 +219,9 @@ namespace FREYA_NAMESPACE
         {
             std::sort(batch.begin(), batch.end(),
                       [&cameraPos](const Billboard& a, const Billboard& b) {
-                          const glm::vec3 da = a.worldPos - cameraPos;
-                          const glm::vec3 db = b.worldPos - cameraPos;
-                          return glm::dot(da, da) > glm::dot(db, db);
+                          const Vec3 da = a.worldPos - cameraPos;
+                          const Vec3 db = b.worldPos - cameraPos;
+                          return Dot(da, da) > Dot(db, db);
                       });
         }
 

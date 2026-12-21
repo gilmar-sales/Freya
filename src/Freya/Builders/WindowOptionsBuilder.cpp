@@ -1,4 +1,5 @@
 #include "Freya/Builders/WindowOptionsBuilder.hpp"
+#include "Freya/Math/Math.hpp"
 
 #include <algorithm>
 
@@ -9,7 +10,8 @@ namespace FREYA_NAMESPACE
     {
     }
 
-    WindowOptionsBuilder& WindowOptionsBuilder::SetTitle(const std::string& title)
+    WindowOptionsBuilder& WindowOptionsBuilder::SetTitle(
+        const std::string& title)
     {
         mWindowOptions->title = title;
         return *this;
@@ -27,7 +29,8 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
-    WindowOptionsBuilder& WindowOptionsBuilder::SetWindowFlags(WindowFlags flags)
+    WindowOptionsBuilder& WindowOptionsBuilder::SetWindowFlags(
+        WindowFlags flags)
     {
         mWindowOptions->windowFlags = flags;
         return *this;
@@ -61,7 +64,7 @@ namespace FREYA_NAMESPACE
     }
 
     WindowOptionsBuilder& WindowOptionsBuilder::SetClearColor(
-        const glm::vec4& clearColor)
+        const Vec4& clearColor)
     {
         mWindowOptions->clearColor = clearColor;
         return *this;
@@ -99,8 +102,8 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
-    WindowOptionsBuilder& WindowOptionsBuilder::SetAutoExposureRange(float minEv,
-                                                                   float maxEv)
+    WindowOptionsBuilder& WindowOptionsBuilder::SetAutoExposureRange(
+        float minEv, float maxEv)
     {
         mWindowOptions->autoExposureMinEv = minEv;
         mWindowOptions->autoExposureMaxEv = maxEv;
@@ -122,8 +125,8 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
-    WindowOptionsBuilder& WindowOptionsBuilder::SetAmbient(const glm::vec3& color,
-                                                         float intensity)
+    WindowOptionsBuilder& WindowOptionsBuilder::SetAmbient(const Vec3& color,
+                                                           float intensity)
     {
         mWindowOptions->ambientColor     = color;
         mWindowOptions->ambientIntensity = intensity;
@@ -218,7 +221,8 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
-    WindowOptionsBuilder& WindowOptionsBuilder::SetRenderFlags(RenderFlags flags)
+    WindowOptionsBuilder& WindowOptionsBuilder::SetRenderFlags(
+        RenderFlags flags)
     {
         mWindowOptions->renderFlags = flags;
         return *this;
@@ -256,7 +260,8 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
-    WindowOptionsBuilder& WindowOptionsBuilder::SetSsaoIntensity(float intensity)
+    WindowOptionsBuilder& WindowOptionsBuilder::SetSsaoIntensity(
+        float intensity)
     {
         mWindowOptions->ssaoIntensity = intensity;
         return *this;
@@ -269,13 +274,15 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
-    WindowOptionsBuilder& WindowOptionsBuilder::SetBloomThreshold(float threshold)
+    WindowOptionsBuilder& WindowOptionsBuilder::SetBloomThreshold(
+        float threshold)
     {
         mWindowOptions->bloomThreshold = std::max(0.f, threshold);
         return *this;
     }
 
-    WindowOptionsBuilder& WindowOptionsBuilder::SetBloomExtractScale(float scale)
+    WindowOptionsBuilder& WindowOptionsBuilder::SetBloomExtractScale(
+        float scale)
     {
         mWindowOptions->bloomExtractScale = scale;
         return *this;
@@ -371,7 +378,8 @@ namespace FREYA_NAMESPACE
     WindowOptionsBuilder& WindowOptionsBuilder::SetEnableVolumetricFog(
         bool enable)
     {
-        SetFlag(mWindowOptions->renderFlags, RenderFlags::VolumetricFog, enable);
+        SetFlag(mWindowOptions->renderFlags, RenderFlags::VolumetricFog,
+                enable);
         return *this;
     }
 

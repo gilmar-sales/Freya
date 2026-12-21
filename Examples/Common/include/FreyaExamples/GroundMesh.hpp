@@ -2,8 +2,7 @@
 
 #include <Freya/Freya.hpp>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FreyaExamples
 {
     /**
@@ -14,6 +13,6 @@ namespace FreyaExamples
      */
     [[nodiscard]] fra::MeshHandle CreateGroundPlane(fra::MeshPool& meshPool,
                                                     float          halfExtent,
-                                                    glm::vec3      tint,
+                                                    fra::Vec3      tint,
                                                     bool windingCCW = true);
 } // namespace FreyaExamples

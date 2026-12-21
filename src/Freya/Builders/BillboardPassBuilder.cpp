@@ -7,17 +7,16 @@
 #include "Freya/Core/Vulkan/ShaderModule.hpp"
 #include "Freya/Internal/RenderFormats.hpp"
 
+#include "Freya/Math/Math.hpp"
 #include <array>
-#include <glm/glm.hpp>
-
 namespace FREYA_NAMESPACE
 {
     namespace
     {
         struct BillboardPush
         {
-            glm::mat4 view { 1.f };
-            glm::mat4 proj { 1.f };
+            Mat4 view { 1.f };
+            Mat4 proj { 1.f };
         };
     } // namespace
 
@@ -25,13 +24,13 @@ namespace FREYA_NAMESPACE
         const skr::Arc<Device>&                      device,
         const skr::Arc<PhysicalDevice>&              physicalDevice,
         const skr::Arc<Surface>&                     surface,
-        const skr::Arc<WindowOptions>&                freyaOptions,
-        const skr::Arc<EngineOptions>& engineOptions,
+        const skr::Arc<WindowOptions>&               freyaOptions,
+        const skr::Arc<EngineOptions>&               engineOptions,
         const skr::Arc<MaterialDescriptorResources>& materials,
         const skr::Arc<skr::ServiceProvider>&        serviceProvider) :
         mDevice(device), mPhysicalDevice(physicalDevice), mSurface(surface),
-        mWindowOptions(freyaOptions), mEngineOptions(engineOptions), mMaterials(materials),
-        mServiceProvider(serviceProvider)
+        mWindowOptions(freyaOptions), mEngineOptions(engineOptions),
+        mMaterials(materials), mServiceProvider(serviceProvider)
     {
     }
 

@@ -7,9 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 
-#include <glm/glm.hpp>
-#include <glm/gtc/quaternion.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     /**
@@ -20,12 +18,12 @@ namespace FREYA_NAMESPACE
      */
     struct FRA_API SceneTransform
     {
-        glm::vec3 position {};
-        glm::vec3 scale { 1.f, 1.f, 1.f };
-        glm::quat rotation { 1.f, 0.f, 0.f, 0.f };
+        Vec3 position {};
+        Vec3 scale { 1.f, 1.f, 1.f };
+        Quat rotation = Quat::Identity();
 
-        [[nodiscard]] glm::mat4             ToMatrix() const;
-        [[nodiscard]] static SceneTransform FromMatrix(const glm::mat4& m);
+        [[nodiscard]] Mat4                  ToMatrix() const;
+        [[nodiscard]] static SceneTransform FromMatrix(const Mat4& m);
     };
 
     static_assert(sizeof(SceneTransform) == 40,

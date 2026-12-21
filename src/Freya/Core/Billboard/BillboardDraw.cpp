@@ -4,8 +4,7 @@
 #include <cmath>
 #include <vector>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     BillboardDraw::BillboardDraw(const std::uint32_t maxQuads) :
@@ -91,24 +90,23 @@ namespace FREYA_NAMESPACE
     {
         /// 2D screen-space normal of a world delta, or zero when the
         /// projection degenerates (segment pointing at the camera).
-        glm::vec2 screenNormal(const glm::vec3& delta,
-                               const glm::vec3& camRight,
-                               const glm::vec3& camUp)
+        Vec2 screenNormal(const Vec3& delta,
+                          const Vec3& camRight,
+                          const Vec3& camUp)
         {
-            const glm::vec2 t(glm::dot(delta, camRight),
-                              glm::dot(delta, camUp));
-            const float     len = glm::length(t);
+            const Vec2  t(Dot(delta, camRight), Dot(delta, camUp));
+            const float len = Length(t);
             if (!(len > 1e-9f))
-                return glm::vec2(0.f);
-            const glm::vec2 dir = t / len;
-            return glm::vec2(-dir.y, dir.x);
+                return Vec2(0.f);
+            const Vec2 dir = t / len;
+            return Vec2(-dir.y, dir.x);
         }
     } // namespace
 
     void BillboardDraw::Strip(const std::span<const StripPoint> points,
                               const StripStyle&                 style,
-                              const glm::vec3&                  camRight,
-                              const glm::vec3&                  camUp)
+                              const Vec3&                       camRight,
+                              const Vec3&                       camUp)
     {
         const std::size_t count = points.size();
         if (count < 2)
@@ -116,21 +114,21 @@ namespace FREYA_NAMESPACE
 
         // Per-segment screen-space normals; degenerate segments borrow
         // the nearest valid neighbour so joints stay well-defined.
-        std::vector<glm::vec2> segNormals(count - 1, glm::vec2(0.f));
-        std::vector<bool>      segValid(count - 1, false);
+        std::vector<Vec2> segNormals(count - 1, Vec2(0.f));
+        std::vector<bool> segValid(count - 1, false);
         for (std::size_t i = 0; i + 1 < count; ++i)
         {
-            const glm::vec2 n = screenNormal(
+            const Vec2 n = screenNormal(
                 points[i + 1].pos - points[i].pos, camRight, camUp);
-            if (glm::dot(n, n) > 0.5f)
+            if (Dot(n, n) > 0.5f)
             {
                 segNormals[i] = n;
                 segValid[i]   = true;
             }
         }
         // Forward fill, then backward fill for leading runs.
-        glm::vec2 fallback(0.f);
-        bool      haveFallback = false;
+        Vec2 fallback(0.f);
+        bool haveFallback = false;
         for (std::size_t i = 0; i + 1 < count; ++i)
         {
             if (segValid[i])
@@ -163,23 +161,23 @@ namespace FREYA_NAMESPACE
         const float miterLimit = std::max(style.miterLimit, 1.0f);
 
         // Miter direction + extension scale per point.
-        std::vector<glm::vec2> miters(count);
-        std::vector<float>     scales(count, 1.0f);
+        std::vector<Vec2>  miters(count);
+        std::vector<float> scales(count, 1.0f);
         for (std::size_t i = 0; i < count; ++i)
         {
-            const glm::vec2 n0  = segNormals[i > 0 ? i - 1 : 0];
-            const glm::vec2 n1  = segNormals[i + 1 < count ? i : count - 2];
-            const glm::vec2 sum = n0 + n1;
-            if (glm::dot(sum, sum) < 1e-8f)
+            const Vec2 n0  = segNormals[i > 0 ? i - 1 : 0];
+            const Vec2 n1  = segNormals[i + 1 < count ? i : count - 2];
+            const Vec2 sum = n0 + n1;
+            if (Dot(sum, sum) < 1e-8f)
             {
                 // Hairpin reversal: bevel instead of an infinite miter.
                 miters[i] = n1;
                 scales[i] = 1.0f;
                 continue;
             }
-            const glm::vec2 miter   = sum * (1.0f / glm::length(sum));
-            const float     cosHalf = glm::dot(miter, n1);
-            miters[i]               = miter;
+            const Vec2  miter   = sum * (1.0f / Length(sum));
+            const float cosHalf = Dot(miter, n1);
+            miters[i]           = miter;
             scales[i] = cosHalf > 1e-4f ? std::min(1.0f / cosHalf, miterLimit)
                                         : miterLimit;
         }
@@ -190,14 +188,14 @@ namespace FREYA_NAMESPACE
         {
             const StripPoint& p0 = points[i];
             const StripPoint& p1 = points[i + 1];
-            if (glm::distance(p0.pos, p1.pos) < 1e-9f)
+            if (Distance(p0.pos, p1.pos) < 1e-9f)
                 continue;
 
             const float half0 = std::max(p0.width, 0.0f) * 0.5f * scales[i];
             const float half1 = std::max(p1.width, 0.0f) * 0.5f * scales[i + 1];
-            const glm::vec3 side0 =
+            const Vec3  side0 =
                 (camRight * miters[i].x + camUp * miters[i].y) * half0;
-            const glm::vec3 side1 =
+            const Vec3 side1 =
                 (camRight * miters[i + 1].x + camUp * miters[i + 1].y) * half1;
 
             ConnectedBillboard q {};
@@ -209,8 +207,8 @@ namespace FREYA_NAMESPACE
             q.color1 = p1.color;
             const bool transpose =
                 HasFlag(style.flags, BillboardFlags::TransposeUv);
-            q.uvRect       = transpose ? glm::vec4(0.f, p0.u, 1.f, p1.u)
-                                       : glm::vec4(p0.u, 0.f, p1.u, 1.f);
+            q.uvRect       = transpose ? Vec4(0.f, p0.u, 1.f, p1.u)
+                                       : Vec4(p0.u, 0.f, p1.u, 1.f);
             q.textureIndex = style.textureIndex;
             q.blend        = style.blend;
             q.layer        = style.layer;
@@ -226,9 +224,9 @@ namespace FREYA_NAMESPACE
             pushConnectedUnlocked(q);
     }
 
-    void BillboardDraw::HealthBar(const glm::vec3& headPos, const float width,
+    void BillboardDraw::HealthBar(const Vec3& headPos, const float width,
                                   const float height, const float fill01,
-                                  const glm::vec4& bg, const glm::vec4& fg,
+                                  const Vec4& bg, const Vec4& fg,
                                   const BillboardAlign align)
     {
         const float fill = std::clamp(fill01, 0.f, 1.f);

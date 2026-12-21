@@ -12,7 +12,7 @@
 #include <span>
 #include <vector>
 
-#include <glm/glm.hpp>
+#include "Freya/Math/Math.hpp"
 #include <vulkan/vulkan.hpp>
 
 namespace FREYA_NAMESPACE
@@ -26,13 +26,13 @@ namespace FREYA_NAMESPACE
     class DebugDrawPass
     {
       public:
-        DebugDrawPass(const skr::Arc<Device>&       device,
+        DebugDrawPass(const skr::Arc<Device>&        device,
                       const skr::Arc<WindowOptions>& freyaOptions,
-                      vk::RenderPass                swapchainRenderPass,
-                      vk::RenderPass                offscreenRenderPass,
-                      vk::PipelineLayout            pipelineLayout,
-                      vk::Pipeline                  swapchainPipeline,
-                      vk::Pipeline                  offscreenPipeline,
+                      vk::RenderPass                 swapchainRenderPass,
+                      vk::RenderPass                 offscreenRenderPass,
+                      vk::PipelineLayout             pipelineLayout,
+                      vk::Pipeline                   swapchainPipeline,
+                      vk::Pipeline                   offscreenPipeline,
                       std::vector<vk::Framebuffer>
                           framebuffers,
                       std::vector<skr::Arc<Buffer>>
@@ -54,13 +54,13 @@ namespace FREYA_NAMESPACE
         void Draw(const skr::Arc<SwapChain>&   swapChain,
                   const skr::Arc<CommandPool>& commandPool,
                   std::span<const DebugDrawVertex>
-                                   verts,
-                  const glm::mat4& viewProj) const;
+                              verts,
+                  const Mat4& viewProj) const;
 
       private:
         void destroyFramebuffers();
 
-        skr::Arc<Device>       mDevice;
+        skr::Arc<Device>        mDevice;
         skr::Arc<WindowOptions> mWindowOptions;
 
         vk::RenderPass     mSwapchainRenderPass {};

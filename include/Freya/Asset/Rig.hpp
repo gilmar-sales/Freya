@@ -7,9 +7,7 @@
 
 #include <cstdint>
 
-#include <glm/glm.hpp>
-#include <glm/gtc/quaternion.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     /**
@@ -33,10 +31,10 @@ namespace FREYA_NAMESPACE
      * @return false if indices / pose are invalid.
      */
     FRA_API bool ApplyLookAt(const Skeleton& skeleton, LocalPose& local,
-                             const glm::mat4& modelWorld, std::uint32_t joint,
-                             const glm::vec3& targetWorld, float weight = 1.f,
+                             const Mat4& modelWorld, std::uint32_t joint,
+                             const Vec3& targetWorld, float weight = 1.f,
                              float maxYawRad = 1.2f, float maxPitchRad = 0.8f,
-                             glm::vec3 localForward = glm::vec3(0.f, 0.f, 1.f));
+                             Vec3 localForward = Vec3(0.f, 0.f, 1.f));
 
     /**
      * @brief Analytical two-bone IK toward a world-space tip target.
@@ -47,9 +45,9 @@ namespace FREYA_NAMESPACE
      * @return false if unreachable setup / invalid indices.
      */
     FRA_API bool SolveTwoBoneIK(
-        const Skeleton& skeleton, LocalPose& local, const glm::mat4& modelWorld,
-        const TwoBoneChain& chain, const glm::vec3& targetWorld,
-        const glm::vec3& poleWorld, float weight = 1.f);
+        const Skeleton& skeleton, LocalPose& local, const Mat4& modelWorld,
+        const TwoBoneChain& chain, const Vec3& targetWorld,
+        const Vec3& poleWorld, float weight = 1.f);
 
     /**
      * @brief Apply root motion delta to an instance model matrix.
@@ -57,10 +55,8 @@ namespace FREYA_NAMESPACE
      * When `planar` is true, only XZ translation is applied (Y ignored) and
      * yaw from `delta.rotation` is applied around world up.
      */
-    [[nodiscard]] FRA_API glm::mat4 IntegrateRootMotion(
-        const glm::mat4&       model,
-        const RootMotionDelta& delta,
-        bool                   planar = true);
+    [[nodiscard]] FRA_API Mat4 IntegrateRootMotion(
+        const Mat4& model, const RootMotionDelta& delta, bool planar = true);
 
     /**
      * @brief Zero XZ translation on the skeleton root joint (after consuming
@@ -80,8 +76,8 @@ namespace FREYA_NAMESPACE
      * Moves `model` along its local forward (−Z by default) by
      * `metersPerSec * dt`. Useful when authored clips have no root curves.
      */
-    [[nodiscard]] FRA_API glm::mat4 DrivePlanarLocomotion(
-        const glm::mat4& model, float metersPerSec, float dt,
-        glm::vec3 localForward = glm::vec3(0.f, 0.f, -1.f));
+    [[nodiscard]] FRA_API Mat4 DrivePlanarLocomotion(
+        const Mat4& model, float metersPerSec, float dt,
+        Vec3 localForward = Vec3(0.f, 0.f, -1.f));
 
 } // namespace FREYA_NAMESPACE

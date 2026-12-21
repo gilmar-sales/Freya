@@ -7,8 +7,7 @@
 #include "Freya/Builders/ShaderModuleBuilder.hpp"
 #include "Freya/Core/Vulkan/ShaderModule.hpp"
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 #include <algorithm>
 #include <array>
 #include <random>
@@ -19,11 +18,12 @@ namespace FREYA_NAMESPACE
         const skr::Arc<Device>&               device,
         const skr::Arc<PhysicalDevice>&       physicalDevice,
         const skr::Arc<Surface>&              surface,
-        const skr::Arc<WindowOptions>&         freyaOptions,
-        const skr::Arc<EngineOptions>& engineOptions,
+        const skr::Arc<WindowOptions>&        freyaOptions,
+        const skr::Arc<EngineOptions>&        engineOptions,
         const skr::Arc<skr::ServiceProvider>& serviceProvider) :
         mDevice(device), mPhysicalDevice(physicalDevice), mSurface(surface),
-        mWindowOptions(freyaOptions), mEngineOptions(engineOptions), mServiceProvider(serviceProvider)
+        mWindowOptions(freyaOptions), mEngineOptions(engineOptions),
+        mServiceProvider(serviceProvider)
     {
     }
 
@@ -67,10 +67,10 @@ namespace FREYA_NAMESPACE
         std::uniform_real_distribution<float>                 dist(-1.0f, 1.0f);
         for (std::uint32_t i = 0; i < kNoiseSize * kNoiseSize; ++i)
         {
-            glm::vec3 v(dist(rng), dist(rng), 0.0f);
-            if (glm::length(v) < 1e-4f)
-                v = glm::vec3(1.0f, 0.0f, 0.0f);
-            v = glm::normalize(v);
+            Vec3 v(dist(rng), dist(rng), 0.0f);
+            if (Length(v) < 1e-4f)
+                v = Vec3(1.0f, 0.0f, 0.0f);
+            v = Normalize(v);
             noiseData[i * 3 + 0] =
                 static_cast<std::uint8_t>((v.x * 0.5f + 0.5f) * 255.0f);
             noiseData[i * 3 + 1] =
@@ -192,7 +192,7 @@ namespace FREYA_NAMESPACE
             vk::PushConstantRange()
                 .setStageFlags(vk::ShaderStageFlagBits::eCompute)
                 .setOffset(0)
-                .setSize(sizeof(float) * 8 + sizeof(glm::mat4));
+                .setSize(sizeof(float) * 8 + sizeof(Mat4));
         auto blurPipelineLayout = mDevice->Get().createPipelineLayout(
             vk::PipelineLayoutCreateInfo()
                 .setSetLayouts(blurSetLayout)

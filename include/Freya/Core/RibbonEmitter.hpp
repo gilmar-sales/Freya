@@ -8,8 +8,7 @@
 #include <limits>
 #include <vector>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     /**
@@ -25,12 +24,12 @@ namespace FREYA_NAMESPACE
     class FRA_API RibbonEmitter
     {
       public:
-        glm::vec3 origin { 0.f }; ///< Updated by the caller each frame.
-        float     width         = 0.2f;
-        float     pointLifetime = 0.5f;  ///< Seconds before a point fades.
-        float     minDistance   = 0.05f; ///< Min movement to record a point.
-        glm::vec4 color0 { 1.f };        ///< Color at freshest point.
-        glm::vec4 color1 { 1.f, 1.f, 1.f, 0.f }; ///< Color at oldest point.
+        Vec3  origin { 0.f }; ///< Updated by the caller each frame.
+        float width         = 0.2f;
+        float pointLifetime = 0.5f;  ///< Seconds before a point fades.
+        float minDistance   = 0.05f; ///< Min movement to record a point.
+        Vec4  color0 { 1.f };        ///< Color at freshest point.
+        Vec4  color1 { 1.f, 1.f, 1.f, 0.f }; ///< Color at oldest point.
         BillboardBlend blend        = BillboardBlend::Additive;
         std::uint32_t  textureIndex = 0;
         std::uint32_t  maxPoints    = 64;
@@ -41,21 +40,21 @@ namespace FREYA_NAMESPACE
          * @param cameraRight  Camera right vector (first row of view matrix).
          * @param cameraUp     Camera up vector (second row of view matrix).
          */
-        void Tick(float dt, BillboardDraw& draw, const glm::vec3& cameraRight,
-                  const glm::vec3& cameraUp);
+        void Tick(float dt, BillboardDraw& draw, const Vec3& cameraRight,
+                  const Vec3& cameraUp);
 
         void Reset();
 
       private:
         struct Point
         {
-            glm::vec3 pos;
-            float     age;
-            float     lifetime;
+            Vec3  pos;
+            float age;
+            float lifetime;
         };
 
         std::vector<Point> mPoints;
-        glm::vec3          mLastPos { std::numeric_limits<float>::max(),
+        Vec3               mLastPos { std::numeric_limits<float>::max(),
                                       std::numeric_limits<float>::max(),
                                       std::numeric_limits<float>::max() };
     };

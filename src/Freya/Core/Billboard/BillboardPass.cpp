@@ -1,4 +1,5 @@
 #include "Freya/Core/Billboard/BillboardPass.hpp"
+#include "Freya/Math/Math.hpp"
 
 #include "Freya/Core/Billboard/BillboardGpu.hpp"
 #include "Freya/Core/Vulkan/DebugLabels.hpp"
@@ -14,15 +15,15 @@ namespace FREYA_NAMESPACE
     {
         struct BillboardPush
         {
-            glm::mat4 view { 1.f };
-            glm::mat4 proj { 1.f };
+            Mat4 view { 1.f };
+            Mat4 proj { 1.f };
         };
 
     } // namespace
 
     BillboardPass::BillboardPass(
         const skr::Arc<Device>&                      device,
-        const skr::Arc<WindowOptions>&                freyaOptions,
+        const skr::Arc<WindowOptions>&               freyaOptions,
         const skr::Arc<MaterialDescriptorResources>& materials,
         const vk::RenderPass                         hdrRenderPass,
         const vk::RenderPass                         ldrRenderPass,
@@ -280,7 +281,7 @@ namespace FREYA_NAMESPACE
         const skr::Arc<CommandPool>& commandPool,
         const skr::Arc<SwapChain>& swapChain, const BillboardTarget target,
         const BillboardLayer layer, const BillboardDraw& source,
-        const glm::mat4& view, const glm::mat4& proj) const
+        const Mat4& view, const Mat4& proj) const
     {
         if (!commandPool || !swapChain)
             return;

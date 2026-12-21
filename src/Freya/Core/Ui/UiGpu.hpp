@@ -9,8 +9,7 @@
 
 #include <cstdint>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     /**
@@ -18,9 +17,9 @@ namespace FREYA_NAMESPACE
      */
     struct UiGpuInstance
     {
-        glm::vec4     rect { 0.f }; ///< xywh framebuffer / logical pixels
-        glm::vec4     uvRect { 0.f, 0.f, 1.f, 1.f };
-        glm::vec4     color { 1.f };
+        Vec4          rect { 0.f }; ///< xywh framebuffer / logical pixels
+        Vec4          uvRect { 0.f, 0.f, 1.f, 1.f };
+        Vec4          color { 1.f };
         std::uint32_t textureIndex = 0;
         UiFlags       flags        = UiFlags::None;
         float         rounding     = 0.f;
@@ -29,8 +28,8 @@ namespace FREYA_NAMESPACE
         float         outlineWidth = 0.f;
         float         z            = 0.f;
         std::uint32_t maskIndex    = 0;
-        glm::vec4     outlineColor { 0.f, 0.f, 0.f, 1.f };
-        glm::vec4     materialParams {};
+        Vec4          outlineColor { 0.f, 0.f, 0.f, 1.f };
+        Vec4          materialParams {};
     };
 
     static_assert(sizeof(UiGpuInstance) == 112,

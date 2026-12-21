@@ -1,5 +1,8 @@
 // Compares fra math (Freya/Math) with glm on identical data.
 // Run in Release: MathBench --benchmark_repetitions=10
+// glm reference: same conventions as fra (radians, depth 0..1).
+#define GLM_FORCE_RADIANS
+#define GLM_FORCE_DEPTH_ZERO_TO_ONE
 #include <Freya/Math/Math.hpp>
 
 #include <benchmark/benchmark.h>

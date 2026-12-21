@@ -7,8 +7,7 @@
 #include <cstdint>
 #include <vector>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     /**
@@ -25,7 +24,7 @@ namespace FREYA_NAMESPACE
     class FRA_API SplineRope
     {
       public:
-        std::vector<glm::vec3> controlPoints;
+        std::vector<Vec3> controlPoints;
 
         float baseRadius = 0.06f; ///< Radius at the first control point.
         float tipRadius  = 0.02f; ///< Radius at the last control point.
@@ -33,8 +32,8 @@ namespace FREYA_NAMESPACE
         /// [0, 1] — visible portion of the rope (0 = hidden, 1 = full).
         float growT = 1.0f;
 
-        glm::vec4      color0 { 0.28f, 0.72f, 0.22f, 1.0f };
-        glm::vec4      color1 { 0.12f, 0.45f, 0.10f, 1.0f };
+        Vec4           color0 { 0.28f, 0.72f, 0.22f, 1.0f };
+        Vec4           color1 { 0.12f, 0.45f, 0.10f, 1.0f };
         BillboardBlend blend        = BillboardBlend::Alpha;
         BillboardLayer layer        = BillboardLayer::Vfx;
         bool           depthTest    = true;
@@ -54,9 +53,9 @@ namespace FREYA_NAMESPACE
          *
          * No-op when @c controlPoints.size() < 2 or @c growT <= 0.
          */
-        void Submit(BillboardDraw&   draw,
-                    const glm::vec3& camRight,
-                    const glm::vec3& camUp) const;
+        void Submit(BillboardDraw& draw,
+                    const Vec3&    camRight,
+                    const Vec3&    camUp) const;
     };
 
 } // namespace FREYA_NAMESPACE

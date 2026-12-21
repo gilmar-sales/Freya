@@ -1,16 +1,15 @@
 #include "Freya/Core/Lighting/VolumetricMath.hpp"
 #include "Freya/Core/Limits.hpp"
 #include "Freya/Core/Vulkan/UniformBuffer.hpp"
-#include "Freya/WindowOptions.hpp"
 #include "Freya/Internal/LightServiceGpu.hpp"
+#include "Freya/WindowOptions.hpp"
 
 #include "Freya/Builders/BufferBuilder.hpp"
 
+#include "Freya/Math/Math.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <glm/glm.hpp>
-
 namespace FREYA_NAMESPACE
 {
     float EffectiveLightRange(const Light& light)
@@ -23,7 +22,7 @@ namespace FREYA_NAMESPACE
         // radius / (d^2 + 1) * peak = cutoff  ->  d
         constexpr float kAutoRangeCutoff = 0.01f;
         const float     peak =
-            std::max({ light.color.r, light.color.g, light.color.b }) *
+            std::max({ light.color.x, light.color.y, light.color.z }) *
             light.intensity * light.radius;
         const float d2 = peak / kAutoRangeCutoff - 1.0f;
         return d2 > 0.0f ? std::sqrt(d2) : 1e-3f;
@@ -146,17 +145,16 @@ namespace FREYA_NAMESPACE
                         shadowsEnabled &&
                         HasFlag(light.flags, LightFlags::CastShadows);
                     out.push_back(GpuLight {
-                        .positionType = glm::vec4(
-                            light.position, static_cast<float>(light.type)),
-                        .colorRadius = glm::vec4(light.color, light.radius),
+                        .positionType = Vec4(light.position,
+                                             static_cast<float>(light.type)),
+                        .colorRadius  = Vec4(light.color, light.radius),
                         .directionInner =
-                            glm::vec4(light.direction, light.innerCutoff),
-                        .outerIntensity = glm::vec4(
-                            light.outerCutoff, light.intensity,
-                            light.halfHeight, castShadows ? 1.0f : 0.0f),
-                        .tangentRange = glm::vec4(light.tangent, range),
-                        .idPad =
-                            glm::vec4(static_cast<float>(n), 0.f, 0.f, 0.f),
+                            Vec4(light.direction, light.innerCutoff),
+                        .outerIntensity =
+                            Vec4(light.outerCutoff, light.intensity,
+                                 light.halfHeight, castShadows ? 1.0f : 0.0f),
+                        .tangentRange = Vec4(light.tangent, range),
+                        .idPad = Vec4(static_cast<float>(n), 0.f, 0.f, 0.f),
                     });
                     if (globalPass)
                         ++globals;
@@ -261,13 +259,13 @@ namespace FREYA_NAMESPACE
     }
 
     void LightService::UpdateLightPosition(const LightHandle handle,
-                                           const glm::vec3&  position)
+                                           const Vec3&       position)
     {
         mutateLight(handle, [&](Light& light) { light.position = position; });
     }
 
     void LightService::SetLightColor(const LightHandle handle,
-                                     const glm::vec3&  color)
+                                     const Vec3&       color)
     {
         mutateLight(handle, [&](Light& light) { light.color = color; });
     }
@@ -279,12 +277,12 @@ namespace FREYA_NAMESPACE
     }
 
     void LightService::SetLightDirection(const LightHandle handle,
-                                         const glm::vec3&  direction)
+                                         const Vec3&       direction)
     {
         mutateLight(handle, [&](Light& light) {
-            const auto len2 = glm::dot(direction, direction);
+            const auto len2 = Dot(direction, direction);
             if (len2 > 1e-12f)
-                light.direction = direction * glm::inversesqrt(len2);
+                light.direction = direction * (1.0f / std::sqrt(len2));
         });
     }
 
@@ -384,9 +382,9 @@ namespace FREYA_NAMESPACE
         i.mStagingCount.store(0, std::memory_order_relaxed);
     }
 
-    void LightService::Update(std::uint32_t    frameIndex,
-                              const glm::vec3& viewPosition,
-                              const glm::vec3& cameraForward)
+    void LightService::Update(std::uint32_t frameIndex,
+                              const Vec3&   viewPosition,
+                              const Vec3&   cameraForward)
     {
         SpinLockGuard lock(mImpl->mLock);
         auto&         i = *mImpl;
@@ -396,13 +394,13 @@ namespace FREYA_NAMESPACE
         LightUniformBuffer header = {};
         header.iblIntensity       = i.mIblIntensity;
         header.exposure           = i.mExposure;
-        header.viewPosition       = glm::vec4(viewPosition, 1.0f);
-        header.cameraForward      = glm::vec4(cameraForward, 0.0f);
-        header.fogParams  = glm::vec4(i.mFog.density, i.mFog.heightFalloff,
-                                      i.mFog.baseHeight, i.mFog.distanceStart);
-        header.fogColor   = glm::vec4(i.mFog.color, i.mFog.sunInScatter);
+        header.viewPosition       = Vec4(viewPosition, 1.0f);
+        header.cameraForward      = Vec4(cameraForward, 0.0f);
+        header.fogParams  = Vec4(i.mFog.density, i.mFog.heightFalloff,
+                                 i.mFog.baseHeight, i.mFog.distanceStart);
+        header.fogColor   = Vec4(i.mFog.color, i.mFog.sunInScatter);
         header.fogEnabled = HasFlag(i.mRenderFlags, RenderFlags::Fog) ? 1u : 0u;
-        header.volumeParams = glm::vec4(
+        header.volumeParams = Vec4(
             HasFlag(i.mRenderFlags, RenderFlags::VolumetricFog) ? 1.0f : 0.0f,
             kVolumetricNear,
             VolumetricFarDepth(i.mVolumetric.maxDistance),

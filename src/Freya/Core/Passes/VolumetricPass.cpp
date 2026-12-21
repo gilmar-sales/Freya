@@ -56,20 +56,20 @@ namespace FREYA_NAMESPACE
     {
         // Off keeps a 1 x 1 x 1 volume, so the lighting binding stays valid
         // at a negligible size.
-        const glm::uvec3 target =
-            enabled ? glm::uvec3(VolumetricGridAxis(renderExtent.width,
-                                                    kVolumetricTilePixels),
-                                 VolumetricGridAxis(renderExtent.height,
-                                                    kVolumetricTilePixels),
-                                 kVolumetricSlices)
-                    : glm::uvec3(1, 1, 1);
+        const UVec3 target =
+            enabled ? UVec3(VolumetricGridAxis(renderExtent.width,
+                                               kVolumetricTilePixels),
+                            VolumetricGridAxis(renderExtent.height,
+                                               kVolumetricTilePixels),
+                            kVolumetricSlices)
+                    : UVec3(1, 1, 1);
         if (!mVolumes.empty() && target == mSize)
             return;
 
         createVolumes(target);
     }
 
-    void VolumetricPass::createVolumes(const glm::uvec3 size)
+    void VolumetricPass::createVolumes(const UVec3 size)
     {
         mDevice->WaitIdle();
         destroyVolumes();
@@ -234,9 +234,9 @@ namespace FREYA_NAMESPACE
         push.medium[1]  = params.heightFalloff;
         push.medium[2]  = params.baseHeight;
         push.medium[3]  = 0.0f;
-        push.ambient[0] = params.ambientColor.r;
-        push.ambient[1] = params.ambientColor.g;
-        push.ambient[2] = params.ambientColor.b;
+        push.ambient[0] = params.ambientColor.x;
+        push.ambient[1] = params.ambientColor.y;
+        push.ambient[2] = params.ambientColor.z;
         push.ambient[3] = 0.0f;
         commandBuffer.pushConstants(
             mResources.pipelineLayout, vk::ShaderStageFlagBits::eCompute, 0,

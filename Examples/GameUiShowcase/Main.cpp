@@ -4,7 +4,6 @@
 #include "GamePanels.hpp"
 #include "ThemeGallery.hpp"
 
-#include <FreyaExamples/ShaderHotReload.hpp>
 #include <FreyaExamples/AutoExposure.hpp>
 #include <FreyaExamples/CullAabbDebugDraw.hpp>
 #include <FreyaExamples/DebugOverlay.hpp>
@@ -12,6 +11,7 @@
 #include <FreyaExamples/FlyCam.hpp>
 #include <FreyaExamples/Fog.hpp>
 #include <FreyaExamples/GroundMesh.hpp>
+#include <FreyaExamples/ShaderHotReload.hpp>
 
 #include <array>
 #include <cmath>
@@ -25,9 +25,7 @@
 #include <string_view>
 #include <vector>
 
-#include <glm/glm.hpp>
-#include <glm/gtc/matrix_transform.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace
 {
     enum class UiScreen : int
@@ -102,7 +100,7 @@ namespace
         constexpr float x[] = { 0, 417, 836, 1254 };
         constexpr float y[] = { 0, 401, 802, 1254 };
         // TexturePool flips file images vertically on upload.
-        return { texture, glm::vec4 { x[col] + 4, 1254 - y[row] - 4,
+        return { texture, fra::Vec4 { x[col] + 4, 1254 - y[row] - 4,
                                       x[col + 1] - 4, 1254 - y[row + 1] + 4 } /
                               1254.f };
     }
@@ -119,7 +117,7 @@ class MainApp final : public fra::AbstractApplication
         mTexturePool        = serviceProvider->GetService<fra::TexturePool>();
         mMaterialPool       = serviceProvider->GetService<fra::MaterialPool>();
         mLightService       = windowServices->GetService<fra::LightService>();
-        mWindowOptions       = windowServices->GetService<fra::WindowOptions>();
+        mWindowOptions      = windowServices->GetService<fra::WindowOptions>();
     }
 
     ~MainApp() override
@@ -364,13 +362,13 @@ class MainApp final : public fra::AbstractApplication
                                 " — rumor from the crossroads");
 
         mGroundMesh = FreyaExamples::CreateGroundPlane(
-            *mMeshPool, 40.0f, glm::vec3(0.35f, 0.36f, 0.38f));
+            *mMeshPool, 40.0f, fra::Vec3(0.35f, 0.36f, 0.38f));
         mGroundMaterial = GetMainServiceProvider()
                               ->GetService<fra::MaterialBuilder>()
                               ->Build();
 
         mLightService->AddLight(fra::MakeDirectionalLight(
-            glm::vec3(-0.3f, -1.0f, -0.2f), glm::vec3(1.0f, 0.96f, 0.9f),
+            fra::Vec3(-0.3f, -1.0f, -0.2f), fra::Vec3(1.0f, 0.96f, 0.9f),
             1.8f));
 
         setupPaperDoll();
@@ -459,7 +457,7 @@ class MainApp final : public fra::AbstractApplication
 
         auto windowSp = GetMainServiceProvider();
         mDollPreview  = std::make_unique<fra::UiModelPreview>(
-            windowSp, *mTexturePool, glm::uvec2 { 512, 512 });
+            windowSp, *mTexturePool, fra::UVec2 { 512, 512 });
 
         auto orbit        = mDollPreview->Orbit();
         orbit.enabled     = true;
@@ -475,7 +473,7 @@ class MainApp final : public fra::AbstractApplication
 
         // Transparent background: the inventory panel shows through.
         auto look       = mDollPreview->Look();
-        look.background = glm::vec4(0.f, 0.f, 0.f, 0.f);
+        look.background = fra::Vec4(0.f, 0.f, 0.f, 0.f);
         mDollPreview->SetLook(look);
 
         rebuildDollScene();
@@ -493,7 +491,7 @@ class MainApp final : public fra::AbstractApplication
         scene.Clear();
 
         const auto jointCount = mSkinned.skeleton.JointCount();
-        const auto model      = glm::scale(glm::mat4(1.f), glm::vec3(0.02f));
+        const auto model      = fra::Scale(fra::Mat4(1.f), fra::Vec3(0.02f));
 
         std::uint32_t entity = 1;
         for (const auto& part : mSkinned.submeshes)
@@ -576,7 +574,7 @@ class MainApp final : public fra::AbstractApplication
         ground.material  = mGroundMaterial;
         ground.mobility  = fra::Mobility::Static;
         ground.transform = fra::SceneTransform::FromMatrix(
-            glm::translate(glm::mat4(1.f), glm::vec3(0.f, -1.f, 0.f)));
+            fra::Translate(fra::Mat4(1.f), fra::Vec3(0.f, -1.f, 0.f)));
         mScene.Add(ground);
     }
 
@@ -693,15 +691,15 @@ class MainApp final : public fra::AbstractApplication
             if (!mIllustrated)
             {
                 auto vp = mRenderer->CalculateProjectionMatrix(.1f, 1000.f) *
-                          glm::lookAt(mMainCam.cameraPos,
+                          fra::LookAt(mMainCam.cameraPos,
                                       mMainCam.cameraPos + mMainCam.Forward(),
-                                      glm::vec3(0, 1, 0));
+                                      fra::Vec3(0, 1, 0));
                 auto screen = ui.LogicalSize();
                 if (auto point = fra::ProjectUiPoint(
                         { 0, 0, 0 }, vp, { 0, 0, screen.x, screen.y }))
                 {
                     ui.BeginAnchor(fra::UiAnchor::TopLeft,
-                                   *point - glm::vec2 { 90, 0 });
+                                   *point - fra::Vec2 { 90, 0 });
                     ui.Label("World origin", 24);
                     ui.SegmentedBar(mTarget, 6, { 180, 16 });
                     ui.EndAnchor();
@@ -773,9 +771,9 @@ class MainApp final : public fra::AbstractApplication
             ui.BeginPanel("vitals", { 378, 108 });
             float widths[] = { 100.f, 248.f };
             ui.BeginColumns("hud_hp", 2, widths);
-            ui.Image(mPortrait, glm::vec2 { 84, 84 }, { .rounding = 42 });
+            ui.Image(mPortrait, fra::Vec2 { 84, 84 }, { .rounding = 42 });
             if (auto d = ui.GetDraw())
-                d->Rect(ui.LastItemRect(), glm::vec4(0), 42, 2,
+                d->Rect(ui.LastItemRect(), fra::Vec4(0), 42, 2,
                         ui.Style().Color(fra::UiCol::FocusRing));
             ui.NextColumn();
             ui.Label("Health     " +
@@ -834,8 +832,8 @@ class MainApp final : public fra::AbstractApplication
                 auto color = ui.Style().Color(fra::UiCol::FocusRing);
                 ui.GetDraw()->Burst(r.Center(), a.readyAge,
                                     { .color = color, .speed = 190 });
-                color.a *= 1 - a.readyAge / .65f;
-                ui.GetDraw()->Rect(r.Expand(4 * a.readyAge), glm::vec4(0), 8, 3,
+                color.w *= 1 - a.readyAge / .65f;
+                ui.GetDraw()->Rect(r.Expand(4 * a.readyAge), fra::Vec4(0), 8, 3,
                                    color);
             }
             if (a.remaining > 0 && ui.GetDraw() && ui.Style().font)
@@ -843,7 +841,7 @@ class MainApp final : public fra::AbstractApplication
                 auto p = ui.LastItemRect().Center();
                 ui.GetDraw()->Text({ p.x - 9, p.y - 23, 30, 34 },
                                    std::to_string(int(std::ceil(a.remaining))),
-                                   *ui.Style().font, 34, glm::vec4(1), 0, 2);
+                                   *ui.Style().font, 34, fra::Vec4(1), 0, 2);
             }
             if (ui.IsItemHovered() && ui.BeginTooltip("ability_tip", 0.2f))
             {
@@ -1053,7 +1051,7 @@ class MainApp final : public fra::AbstractApplication
 
         float widths[] = { 140.f, 780.f };
         ui.BeginColumns("dlg_cols", 2, widths);
-        ui.Image(mPortrait, glm::vec2 { 120.f, 120.f });
+        ui.Image(mPortrait, fra::Vec2 { 120.f, 120.f });
         ui.NextColumn();
 
         static const char* lines[] = {
@@ -1353,11 +1351,11 @@ class MainApp final : public fra::AbstractApplication
         ui.Label("Images", ui.Style().Var(fra::UiVar::FontSize));
         float imgRow[] = { 120.f, 300.f, 500.f };
         ui.BeginColumns("basics_imgs", 3, imgRow);
-        ui.Image(mPortrait, glm::vec2 { 96.f, 96.f });
+        ui.Image(mPortrait, fra::Vec2 { 96.f, 96.f });
         ui.NextColumn();
         fra::UiImageOpts cover {};
         cover.fit = fra::UiImageFit::Cover;
-        ui.Image(mPortrait, glm::vec2 { 96.f, 96.f }, cover);
+        ui.Image(mPortrait, fra::Vec2 { 96.f, 96.f }, cover);
         ui.Label("Cover-fit portrait (same handle).",
                  ui.Style().Var(fra::UiVar::FontSizeSmall));
         ui.NextColumn();
@@ -1713,9 +1711,9 @@ class MainApp final : public fra::AbstractApplication
         ui.BeginGrid("shop_grid", 6, { 56.f, 56.f }, 8.f);
         for (int i = 0; i < count; ++i)
         {
-            const int          idx = first + i;
-            const auto         id  = std::string("shop_") + std::to_string(idx);
-            fra::UiSprite      icon =
+            const int     idx = first + i;
+            const auto    id  = std::string("shop_") + std::to_string(idx);
+            fra::UiSprite icon =
                 idx % 3 == 0 ? mIconPotion
                              : (idx % 3 == 1 ? mIconSword : mIconGem);
             if (ui.ItemSlot(id, icon, 0, false, { 56.f, 56.f }))
@@ -1753,10 +1751,10 @@ class MainApp final : public fra::AbstractApplication
         ui.BeginGrid("show_stash", 4, { 72.f, 72.f }, 8.f);
         for (std::size_t i = 0; i < mShowSlots.size(); ++i)
         {
-            const auto id   = std::string("show_") + std::to_string(i);
-            auto&      slot = mShowSlots[i];
-            const fra::UiSprite icon  = slot ? slot->icon : fra::UiSprite {};
-            const int stack = slot ? slot->stack : 0;
+            const auto          id   = std::string("show_") + std::to_string(i);
+            auto&               slot = mShowSlots[i];
+            const fra::UiSprite icon = slot ? slot->icon : fra::UiSprite {};
+            const int           stack = slot ? slot->stack : 0;
             if (ui.ItemSlot(id, icon, stack, false, { 72.f, 72.f }) && slot)
                 mDnDLog = "Clicked " + slot->name + ".";
             if (slot && ui.IsItemHovered())
@@ -1819,7 +1817,7 @@ class MainApp final : public fra::AbstractApplication
         ui.Separator();
 
         ui.Label("IconBadge", ui.Style().Var(fra::UiVar::FontSize));
-        ui.Image(mIconPotion.texture, glm::vec2 { 64.f, 64.f },
+        ui.Image(mIconPotion.texture, fra::Vec2 { 64.f, 64.f },
                  { .uvRect = mIconPotion.uvRect });
         ui.IconBadge("99", ui.LastItemRect());
         ui.Label("Badge is drawn over LastItemRect().",
@@ -1871,10 +1869,10 @@ class MainApp final : public fra::AbstractApplication
         ui.EndScrollView();
     }
 
-    fra::Ref<fra::MaterialPool> mMaterialPool;
-    fra::Ref<fra::TexturePool>  mTexturePool;
-    fra::Ref<fra::MeshPool>     mMeshPool;
-    fra::Ref<fra::LightService> mLightService;
+    fra::Ref<fra::MaterialPool>  mMaterialPool;
+    fra::Ref<fra::TexturePool>   mTexturePool;
+    fra::Ref<fra::MeshPool>      mMeshPool;
+    fra::Ref<fra::LightService>  mLightService;
     fra::Ref<fra::WindowOptions> mWindowOptions;
 
     FreyaExamples::FlyCam       mMainCam;
@@ -1892,11 +1890,11 @@ class MainApp final : public fra::AbstractApplication
     UiScreen               mPrevious = UiScreen::None;
     bool                   mMonitor  = false;
     float                  mTarget   = 1.f;
-    fra::FontAtlas     mFont;
+    fra::FontAtlas         mFont;
     fra::UiSprite          mIconSword {};
     fra::UiSprite          mIconPotion {};
     fra::UiSprite          mIconGem {};
-    fra::TextureHandle mPortrait {};
+    fra::TextureHandle     mPortrait {};
     fra::TextureHandle     mValley {};
     bool                   mIllustrated = true;
     fra::UiSprite          mIconFire {};
@@ -1945,7 +1943,7 @@ class MainApp final : public fra::AbstractApplication
     int         mPartySize    = 4;
     int         mRelic        = 0;
     int         mClassIdx     = 0;
-    glm::vec3   mTintRgb { 0.6f, 0.7f, 1.f };
+    fra::Vec3   mTintRgb { 0.6f, 0.7f, 1.f };
     std::string mSearchBuf;
     std::string mHeroName = "Asha";
     int         mInputSel = 0;

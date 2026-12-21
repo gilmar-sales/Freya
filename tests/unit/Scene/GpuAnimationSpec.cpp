@@ -6,8 +6,7 @@
 
 #include <cstddef>
 
-#include <glm/gtc/quaternion.hpp>
-
+#include <Freya/Math/Math.hpp>
 // Parallel GPU packing contract (no Vulkan device in these tests):
 // - Prefer pre-resident clips/skeletons on main: Upload+Pin or Ensure+Pin.
 // - Workers: FindClipSlot / FindSkeletonSlot and/or Ensure* (SpinLock;
@@ -41,7 +40,7 @@ TEST(GpuAnimation, InstanceSkeletonSlotLayoutAndHeaderSize)
 
 TEST(GpuAnimation, IdentityQuaternionOmitsWInSmallestThreePack)
 {
-    const auto bits = fra::PackQuatSmallestThree(glm::quat(1.f, 0.f, 0.f, 0.f));
+    const auto bits = fra::PackQuatSmallestThree(fra::Quat::Identity());
     EXPECT_EQ(bits >> 30, 3u);
 }
 
@@ -49,7 +48,7 @@ TEST(GpuAnimation, FloatJointPackCopiesTrs)
 {
     fra::JointTRS j;
     j.translation = { 1.f, 2.f, 3.f };
-    j.rotation    = glm::quat(1.f, 0.f, 0.f, 0.f);
+    j.rotation    = fra::Quat::Identity();
     j.scale       = { 2.f, 2.f, 2.f };
 
     const auto g = fra::ToGpuFloatJoint(j);
@@ -68,7 +67,7 @@ TEST(GpuAnimation, PackSkeletonFillsMissingParentsAndIbm)
     EXPECT_EQ(pack.parents.size(), 2u);
     EXPECT_EQ(pack.inverseBind.size(), 2u);
     EXPECT_EQ(pack.parents[0], -1);
-    EXPECT_TRUE(pack.inverseBind[1] == glm::mat4(1.f));
+    EXPECT_TRUE(pack.inverseBind[1] == fra::Mat4(1.f));
 }
 
 TEST(GpuAnimation, PackBoneMaskClampsAndPads)

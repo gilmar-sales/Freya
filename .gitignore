@@ -1,5 +1,6 @@
 build/
 cmake-build-*/
+build-*/
 .deps/
 .cache/
 **/.ibl_cache/

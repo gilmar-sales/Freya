@@ -1,4 +1,5 @@
 #include "Freya/Core/UiStyle.hpp"
+#include "Freya/Math/Math.hpp"
 
 #include <charconv>
 #include <sstream>
@@ -154,8 +155,8 @@ namespace FREYA_NAMESPACE
         for (std::size_t i = 0; i < static_cast<std::size_t>(UiCol::COUNT); ++i)
         {
             const auto& c = colors[i];
-            out << "Color." << ColName(static_cast<UiCol>(i)) << '=' << c.r
-                << ' ' << c.g << ' ' << c.b << ' ' << c.a << '\n';
+            out << "Color." << ColName(static_cast<UiCol>(i)) << '=' << c.x
+                << ' ' << c.y << ' ' << c.z << ' ' << c.w << '\n';
         }
         for (std::size_t i = 0; i < static_cast<std::size_t>(UiVar::COUNT); ++i)
             out << "Var." << VarName(static_cast<UiVar>(i)) << '=' << vars[i]
@@ -185,8 +186,8 @@ namespace FREYA_NAMESPACE
             if (key.rfind("Color.", 0) == 0)
             {
                 const std::string name = key.substr(6);
-                glm::vec4         c {};
-                if (!(vs >> c.r >> c.g >> c.b >> c.a))
+                Vec4              c {};
+                if (!(vs >> c.x >> c.y >> c.z >> c.w))
                 {
                     ok = false;
                     continue;

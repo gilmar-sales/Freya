@@ -1,3 +1,4 @@
+#include "Freya/Math/Math.hpp"
 #include <FreyaExamples/CullFrameDumpIo.hpp>
 #include <FreyaExamples/DebugOverlay.hpp>
 
@@ -41,8 +42,8 @@ namespace FreyaExamples
 
         using fra::UiCol;
         using fra::UiVar;
-        constexpr glm::vec4 kAccent { .32f, .88f, .81f, 1 };
-        constexpr glm::vec4 kMuted { .65f, .74f, .84f, 1 };
+        constexpr fra::Vec4 kAccent { .32f, .88f, .81f, 1 };
+        constexpr fra::Vec4 kMuted { .65f, .74f, .84f, 1 };
 
         void StyleOverlay(fra::UiStyle& style)
         {
@@ -253,7 +254,7 @@ namespace FreyaExamples
         // context's scale. Using the same reference size and framebuffer
         // extent gives this context the same (resolution-relative) scale, so
         // the overlay follows 4K / HiDPI like the game UI does.
-        const glm::uvec2 fb { std::max(options.width, 1u),
+        const fra::UVec2 fb { std::max(options.width, 1u),
                               std::max(options.height, 1u) };
         mUi.SetDraw(renderer.GetUiContext().GetDraw());
         mUi.SetReferenceSize(renderer.GetUiContext().ReferenceSize());
@@ -388,7 +389,7 @@ namespace FreyaExamples
             }
             ui.EndGrid();
             const float     w = area.w;
-            const glm::vec2 sliderSize { w, 14 };
+            const fra::Vec2 sliderSize { w, 14 };
             const float     viewHeight = std::max(1.f, area.h - 34);
             ui.BeginScrollView(Format("settings_%d", mPage),
                                { w, viewHeight },
@@ -500,7 +501,7 @@ namespace FreyaExamples
 
                 if (ui.CollapsingHeader("ambient", "Ambient color", false))
                 {
-                    glm::vec3 ambientColor = options.ambientColor;
+                    fra::Vec3 ambientColor = options.ambientColor;
                     if (ui.ColorEdit("dbg_ambient_color", &ambientColor))
                     {
                         options.ambientColor = ambientColor;

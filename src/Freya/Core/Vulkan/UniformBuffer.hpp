@@ -5,8 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     constexpr std::uint32_t MAX_LIGHTS          = kMaxLights;
@@ -17,27 +16,27 @@ namespace FREYA_NAMESPACE
 
     struct alignas(256) ProjectionUniformBuffer
     {
-        alignas(64) glm::mat4 view;
-        alignas(64) glm::mat4 projection;
-        alignas(64) glm::vec4 ambientLight;
-        alignas(64) glm::mat4 invViewProjection;
-        alignas(64) glm::mat4 prevViewProjection;
+        alignas(64) Mat4 view;
+        alignas(64) Mat4 projection;
+        alignas(64) Vec4 ambientLight;
+        alignas(64) Mat4 invViewProjection;
+        alignas(64) Mat4 prevViewProjection;
         /// Current view-projection without the upscaler's sub-pixel jitter.
         /// Velocity is computed from it, so motion vectors carry no jitter.
-        alignas(64) glm::mat4 unjitteredViewProjection { 1.0f };
+        alignas(64) Mat4 unjitteredViewProjection { 1.0f };
         /// x: texture mip LOD bias of the upscaler (0 when off). y: 1 when the
         /// velocity includes the upscaler's jitter. zw: render size in pixels,
         /// the scale of the velocity. Read by the G-buffer and OIT vertex
         /// shaders.
-        alignas(16) glm::vec4 renderParams {};
+        alignas(16) Vec4 renderParams {};
     };
 
     /// Per-frame light header (UBO). The lights themselves live in a
     /// GpuLight storage buffer next to it.
     struct alignas(256) LightUniformBuffer
     {
-        alignas(16) glm::vec4 viewPosition;
-        alignas(16) glm::vec4 cameraForward;
+        alignas(16) Vec4 viewPosition;
+        alignas(16) Vec4 cameraForward;
         std::uint32_t lightCount = 0;
         /// Lights [0, globalLightCount) are directional / area and reach
         /// every pixel; the rest are point / spot lights that get culled.
@@ -45,27 +44,27 @@ namespace FREYA_NAMESPACE
         float         iblIntensity     = 0.7f;
         float         exposure         = 0.7f;
         /// x density, y heightFalloff, z baseHeight, w distanceStart.
-        alignas(16) glm::vec4 fogParams {};
+        alignas(16) Vec4 fogParams {};
         /// rgb ambient in-scatter color, w sunInScatter.
-        alignas(16) glm::vec4 fogColor {};
+        alignas(16) Vec4 fogColor {};
         /// 1 when RenderFlags::Fog is set; the fog terms are skipped otherwise.
         std::uint32_t fogEnabled = 0;
         /// Froxel volume: x 1 when RenderFlags::VolumetricFog is set, y near,
         /// z far (the last slice boundary), w slice count.
-        alignas(16) glm::vec4 volumeParams {};
+        alignas(16) Vec4 volumeParams {};
     };
 
     /// One packed light, std430. Mirrors Shaders/Include/light_data.inc.
     struct GpuLight
     {
-        glm::vec4 positionType;   ///< xyz position, w LightType
-        glm::vec4 colorRadius;    ///< rgb color, w radius (attenuation)
-        glm::vec4 directionInner; ///< xyz direction, w cos(inner)
+        Vec4 positionType;   ///< xyz position, w LightType
+        Vec4 colorRadius;    ///< rgb color, w radius (attenuation)
+        Vec4 directionInner; ///< xyz direction, w cos(inner)
         /// x cos(outer) (area: halfWidth), y intensity, z area halfHeight,
         /// w castShadows
-        glm::vec4 outerIntensity;
-        glm::vec4 tangentRange; ///< xyz area tangent, w range (0 = inf)
-        glm::vec4 idPad;        ///< x stable light id (LightHandle index)
+        Vec4 outerIntensity;
+        Vec4 tangentRange; ///< xyz area tangent, w range (0 = inf)
+        Vec4 idPad;        ///< x stable light id (LightHandle index)
     };
 
     static_assert(sizeof(GpuLight) == 96);

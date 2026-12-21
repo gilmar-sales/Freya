@@ -1,4 +1,5 @@
 #include "Support/AnimationFixtures.hpp"
+#include <Freya/Math/Math.hpp>
 
 #include <Freya/Scene/Scene.hpp>
 
@@ -71,7 +72,7 @@ TEST(Scene, TransformSettersAndMutableGetUpdateStoredInstance)
     fra::SceneTransform transform;
     transform.position = { 2, 3, 4 };
     transform.scale    = { 2, 3, 4 };
-    transform.rotation = glm::angleAxis(0.5f, glm::vec3(0, 1, 0));
+    transform.rotation = fra::AngleAxis(0.5f, fra::Vec3(0, 1, 0));
     scene.SetTransform(id, transform);
     ASSERT_NE(scene.Get(id), nullptr);
     fra::test::ExpectMatrixNear(scene.Get(id)->transform.ToMatrix(),

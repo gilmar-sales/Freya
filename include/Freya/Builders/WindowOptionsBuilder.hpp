@@ -11,8 +11,7 @@
 #include <span>
 #include <string>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     /**
@@ -90,7 +89,7 @@ namespace FREYA_NAMESPACE
          * @param clearColor Clear color value
          * @return Reference to this for chaining
          */
-        WindowOptionsBuilder& SetClearColor(const glm::vec4& clearColor);
+        WindowOptionsBuilder& SetClearColor(const Vec4& clearColor);
 
         /**
          * @brief Sets draw distance for frustum culling.
@@ -137,8 +136,7 @@ namespace FREYA_NAMESPACE
         /// Fog parameters. Use SetEnableFog to turn the effect on.
         WindowOptionsBuilder& SetFogSettings(const FogSettings& fog);
 
-        WindowOptionsBuilder& SetAmbient(const glm::vec3& color,
-                                         float            intensity);
+        WindowOptionsBuilder& SetAmbient(const Vec3& color, float intensity);
 
         WindowOptionsBuilder& SetEnvironmentMapPath(const std::string& path);
 

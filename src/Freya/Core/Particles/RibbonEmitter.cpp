@@ -1,4 +1,5 @@
 #include "Freya/Core/RibbonEmitter.hpp"
+#include "Freya/Math/Math.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -9,13 +10,13 @@ namespace FREYA_NAMESPACE
     void RibbonEmitter::Reset()
     {
         mPoints.clear();
-        mLastPos = glm::vec3(std::numeric_limits<float>::max());
+        mLastPos = Vec3(std::numeric_limits<float>::max());
     }
 
-    void RibbonEmitter::Tick(const float      dt,
-                             BillboardDraw&   draw,
-                             const glm::vec3& cameraRight,
-                             const glm::vec3& cameraUp)
+    void RibbonEmitter::Tick(const float    dt,
+                             BillboardDraw& draw,
+                             const Vec3&    cameraRight,
+                             const Vec3&    cameraUp)
     {
         if (dt <= 0.f)
             return;
@@ -27,9 +28,9 @@ namespace FREYA_NAMESPACE
                       [](const Point& p) { return p.age >= p.lifetime; });
 
         // Record a new point if origin moved far enough.
-        const glm::vec3 delta     = origin - mLastPos;
-        const float     distSq    = glm::dot(delta, delta);
-        const float     minDistSq = minDistance * minDistance;
+        const Vec3  delta     = origin - mLastPos;
+        const float distSq    = Dot(delta, delta);
+        const float minDistSq = minDistance * minDistance;
         const bool firstPoint = mLastPos.x == std::numeric_limits<float>::max();
 
         if (firstPoint || distSq >= minDistSq)
@@ -61,7 +62,7 @@ namespace FREYA_NAMESPACE
             StripPoint sp {};
             sp.pos   = p.pos;
             sp.width = width;
-            sp.color = glm::mix(color0, color1, t);
+            sp.color = Mix(color0, color1, t);
             sp.u     = static_cast<float>(i) / numSegments;
             strip.push_back(sp);
         }

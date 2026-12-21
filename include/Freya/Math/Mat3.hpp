@@ -60,6 +60,12 @@ namespace FREYA_NAMESPACE
         return m[0] * v.x + m[1] * v.y + m[2] * v.z;
     }
 
+    [[nodiscard]] constexpr Vec3 operator*(const Vec3& v,
+                                           const Mat3& m) noexcept
+    {
+        return { Dot(v, m[0]), Dot(v, m[1]), Dot(v, m[2]) };
+    }
+
     [[nodiscard]] constexpr Mat3 operator*(const Mat3& a,
                                            const Mat3& b) noexcept
     {
@@ -69,6 +75,18 @@ namespace FREYA_NAMESPACE
     [[nodiscard]] constexpr Mat3 operator*(const Mat3& m, float s) noexcept
     {
         return { m[0] * s, m[1] * s, m[2] * s };
+    }
+
+    [[nodiscard]] constexpr Mat3 operator+(const Mat3& a,
+                                           const Mat3& b) noexcept
+    {
+        return { a[0] + b[0], a[1] + b[1], a[2] + b[2] };
+    }
+
+    [[nodiscard]] constexpr Mat3 operator-(const Mat3& a,
+                                           const Mat3& b) noexcept
+    {
+        return { a[0] - b[0], a[1] - b[1], a[2] - b[2] };
     }
 
     [[nodiscard]] constexpr Mat3 Transpose(const Mat3& m) noexcept

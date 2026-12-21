@@ -17,8 +17,7 @@
 #include <cstdint>
 #include <vector>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     class IndirectDrawSystem;
@@ -45,7 +44,7 @@ namespace FREYA_NAMESPACE
     {
       public:
         VirtualShadowMap(const skr::Arc<Device>&               device,
-                         const skr::Arc<WindowOptions>&         options,
+                         const skr::Arc<WindowOptions>&        options,
                          const skr::Arc<skr::ServiceProvider>& serviceProvider,
                          const skr::Arc<BoneMatrixResources>&  boneResources,
                          const skr::Arc<MaterialDescriptorResources>& materials,
@@ -61,7 +60,7 @@ namespace FREYA_NAMESPACE
          * shadow-casting directional light, and the spot / point lights
          * closest to the camera that fit the local view budget.
          */
-        void SetLights(const LightService& lights, const glm::vec3& cameraPos,
+        void SetLights(const LightService& lights, const Vec3& cameraPos,
                        bool shadowsEnabled);
 
         /// Rebind just the retired frame slot before any lighting consumer.
@@ -84,9 +83,9 @@ namespace FREYA_NAMESPACE
                     IndirectDrawSystem&          indirect,
                     const skr::Arc<Image>&       depthImage,
                     const skr::Arc<Image>&       normalImage,
-                    const LightInputs& lightInputs, const glm::mat4& view,
-                    const glm::mat4& projection, vk::Extent2D extent,
-                    bool reverseZ, std::uint32_t frameIndex);
+                    const LightInputs& lightInputs, const Mat4& view,
+                    const Mat4& projection, vk::Extent2D extent, bool reverseZ,
+                    std::uint32_t frameIndex);
 
         [[nodiscard]] vk::DescriptorBufferInfo UniformInfo(
             std::uint32_t frameIndex) const;
@@ -119,8 +118,8 @@ namespace FREYA_NAMESPACE
             std::uint32_t lightId = 0;
             std::uint32_t base    = 0; ///< first view slot
             std::uint32_t views   = 0; ///< 1 spot, 6 point
-            glm::vec3     position {};
-            glm::vec3     direction {};
+            Vec3          position {};
+            Vec3          direction {};
             float         outerCutoff = 0.0f;
             float         range       = 0.0f;
         };
@@ -145,15 +144,15 @@ namespace FREYA_NAMESPACE
                                    const skr::Arc<Image>& normalImage,
                                    const LightInputs&     lightInputs,
                                    std::uint32_t          frameIndex);
-        void writeLevels(const glm::vec2& cameraLight,
-                         const glm::mat4& lightView,
-                         std::uint32_t    frameIndex);
+        void writeLevels(const Vec2&   cameraLight,
+                         const Mat4&   lightView,
+                         std::uint32_t frameIndex);
         void dispatch(vk::CommandBuffer cb, std::uint32_t mode,
                       std::uint32_t groupsX, std::uint32_t groupsY,
                       std::uint32_t frameIndex) const;
 
         skr::Arc<Device>                      mDevice;
-        skr::Arc<WindowOptions>                mOptions;
+        skr::Arc<WindowOptions>               mOptions;
         skr::Arc<BoneMatrixResources>         mBones;
         skr::Arc<MaterialDescriptorResources> mMaterials;
         std::uint32_t                         mFrameCount = 1;
@@ -162,8 +161,8 @@ namespace FREYA_NAMESPACE
 
         // Sun.
         bool          mHasLight = false;
-        glm::vec3     mLightDir { 0.0f, -1.0f, 0.0f };
-        glm::vec3     mLastLightDir { 0.0f };
+        Vec3          mLightDir { 0.0f, -1.0f, 0.0f };
+        Vec3          mLastLightDir { 0.0f };
         std::uint32_t mLightId = 0;
 
         // Spot / point views.

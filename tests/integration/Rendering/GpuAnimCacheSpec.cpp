@@ -1,5 +1,6 @@
 #include <Freya/Advanced.hpp>
 #include <Freya/Freya.hpp>
+#include <Freya/Math/Math.hpp>
 
 #include <gtest/gtest.h>
 
@@ -62,7 +63,7 @@ namespace
         fra::GpuSkeletonPack sk;
         sk.jointCount  = 1;
         sk.parents     = { -1 };
-        sk.inverseBind = { glm::mat4(1.f) };
+        sk.inverseBind = { fra::Mat4(1.f) };
         return sk;
     }
 
@@ -96,8 +97,8 @@ namespace
         const auto inst = InstanceFor(header, 0);
         if (!gpu.DispatchImmediate(std::span(&inst, 1), 0))
             return -1.f;
-        std::vector<glm::mat4> out(1);
-        if (!gpu.ReadbackBones(0, 0, std::span<glm::mat4>(out)))
+        std::vector<fra::Mat4> out(1);
+        if (!gpu.ReadbackBones(0, 0, std::span<fra::Mat4>(out)))
             return -1.f;
         return out[0][3].x;
     }

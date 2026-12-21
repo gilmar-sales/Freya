@@ -1,3 +1,4 @@
+#include "Freya/Math/Math.hpp"
 #include <Freya/Freya.hpp>
 
 #include <FreyaExamples/AutoExposure.hpp>
@@ -29,7 +30,7 @@ class MainApp final : public fra::AbstractApplication
         mTexturePool        = serviceProvider->GetService<fra::TexturePool>();
         mMaterialPool       = serviceProvider->GetService<fra::MaterialPool>();
         mLightService       = windowServices->GetService<fra::LightService>();
-        mWindowOptions       = windowServices->GetService<fra::WindowOptions>();
+        mWindowOptions      = windowServices->GetService<fra::WindowOptions>();
     }
 
     void StartUp() override
@@ -111,15 +112,15 @@ class MainApp final : public fra::AbstractApplication
 
         // Two full-size lamps on the ground plane + the plane itself.
         mModelMatrix[0] =
-            glm::scale(glm::translate(glm::mat4(1), glm::vec3(-3, -6, 0)),
-                       glm::vec3(28));
+            fra::Scale(fra::Translate(fra::Mat4(1), fra::Vec3(-3, -6, 0)),
+                       fra::Vec3(28));
 
         mModelMatrix[1] =
-            glm::scale(glm::translate(glm::mat4(1), glm::vec3(3, -6, 0)),
-                       glm::vec3(28));
+            fra::Scale(fra::Translate(fra::Mat4(1), fra::Vec3(3, -6, 0)),
+                       fra::Vec3(28));
 
         // Slightly below the lamp bases so the plane is not z-fighting.
-        mModelMatrix[2] = glm::translate(glm::mat4(1), glm::vec3(0, -6.05f, 0));
+        mModelMatrix[2] = fra::Translate(fra::Mat4(1), fra::Vec3(0, -6.05f, 0));
 
         mSofaAlbedo = mTexturePool->CreateTextureFromFile(
             "./Resources/Textures/industrial_pipe_lamp_diff.jpg");
@@ -171,7 +172,7 @@ class MainApp final : public fra::AbstractApplication
         }
 
         mGroundMesh = FreyaExamples::CreateGroundPlane(
-            *mMeshPool, 80.0f, glm::vec3(0.72f, 0.72f, 0.76f));
+            *mMeshPool, 80.0f, fra::Vec3(0.72f, 0.72f, 0.76f));
         mGroundMaterial = GetMainServiceProvider()
                               ->GetService<fra::MaterialBuilder>()
                               ->Build();
@@ -179,8 +180,8 @@ class MainApp final : public fra::AbstractApplication
         // Fill lights stay dim so local casters dominate when diagnosed.
         // castShadows is toggled one-at-a-time (spots all share mode 4).
         {
-            auto key = fra::MakeDirectionalLight(glm::vec3(-0.4f, -1.0f, -0.3f),
-                                                 glm::vec3(1.0f, 0.96f, 0.9f),
+            auto key = fra::MakeDirectionalLight(fra::Vec3(-0.4f, -1.0f, -0.3f),
+                                                 fra::Vec3(1.0f, 0.96f, 0.9f),
                                                  0.35f);
             fra::SetFlag(key.flags, fra::LightFlags::CastShadows, false);
             mDirectionalHandle = mLightService->AddLight(key);
@@ -196,8 +197,8 @@ class MainApp final : public fra::AbstractApplication
             warm.radiusOffset = 1.5f;
             warm.kind         = AnimatedLightKind::Point;
             auto point        = fra::MakePointLight(
-                glm::vec3(10.0f, 12.0f, 0.0f),
-                glm::vec3(1.0f, 0.45f, 0.3f),
+                fra::Vec3(10.0f, 12.0f, 0.0f),
+                fra::Vec3(1.0f, 0.45f, 0.3f),
                 48.0f,
                 8.0f);
             fra::SetFlag(point.flags, fra::LightFlags::CastShadows, false);
@@ -213,8 +214,8 @@ class MainApp final : public fra::AbstractApplication
             cool.radiusOffset = 2.0f;
             cool.kind         = AnimatedLightKind::Point;
             auto point        = fra::MakePointLight(
-                glm::vec3(-10.0f, 12.0f, 0.0f),
-                glm::vec3(0.3f, 0.5f, 1.0f),
+                fra::Vec3(-10.0f, 12.0f, 0.0f),
+                fra::Vec3(0.3f, 0.5f, 1.0f),
                 48.0f,
                 8.0f);
             fra::SetFlag(point.flags, fra::LightFlags::CastShadows, false);
@@ -229,7 +230,7 @@ class MainApp final : public fra::AbstractApplication
             float     speed;
             float     phase;
             float     radiusOffset;
-            glm::vec3 color;
+            fra::Vec3 color;
         };
         const SpotSeed spotSeeds[] = {
             { 0.90f, 4.0f, 1.0f, { 0.95f, 0.95f, 1.00f } },
@@ -246,12 +247,12 @@ class MainApp final : public fra::AbstractApplication
             spotAnim.kind         = AnimatedLightKind::Spot;
 
             auto spot = fra::MakeSpotLight(
-                glm::vec3(0.0f, 12.0f, 10.0f),
-                glm::vec3(0.0f, -1.0f, -0.5f),
+                fra::Vec3(0.0f, 12.0f, 10.0f),
+                fra::Vec3(0.0f, -1.0f, -0.5f),
                 seed.color,
                 50.0f,
-                glm::radians(14.0f),
-                glm::radians(24.0f),
+                fra::Radians(14.0f),
+                fra::Radians(24.0f),
                 7.0f);
             fra::SetFlag(spot.flags, fra::LightFlags::CastShadows, false);
             spotAnim.handle = mLightService->AddLight(spot);
@@ -261,12 +262,12 @@ class MainApp final : public fra::AbstractApplication
 
         // Soft rectangular fill — keep mild so it doesn't wash out casters.
         mLightService->AddLight(fra::MakeAreaLight(
-            glm::vec3(0.0f, 10.0f, 0.0f),
-            glm::vec3(0.0f, -1.0f, 0.0f),
-            glm::vec3(1.0f, 0.0f, 0.0f),
+            fra::Vec3(0.0f, 10.0f, 0.0f),
+            fra::Vec3(0.0f, -1.0f, 0.0f),
+            fra::Vec3(1.0f, 0.0f, 0.0f),
             4.0f,
             2.5f,
-            glm::vec3(1.0f, 0.92f, 0.85f),
+            fra::Vec3(1.0f, 0.92f, 0.85f),
             1.5f));
 
         // One warm spot per lamp bulb (follow mModelMatrix each frame).
@@ -274,12 +275,12 @@ class MainApp final : public fra::AbstractApplication
         for (std::uint32_t i = 0; i < 2; ++i)
         {
             auto spot = fra::MakeSpotLight(
-                glm::vec3(0.0f),
-                glm::vec3(0.0f, -1.0f, 0.0f),
-                glm::vec3(1.0f, 0.82f, 0.55f),
+                fra::Vec3(0.0f),
+                fra::Vec3(0.0f, -1.0f, 0.0f),
+                fra::Vec3(1.0f, 0.82f, 0.55f),
                 28.0f,
-                glm::radians(28.0f),
-                glm::radians(48.0f),
+                fra::Radians(28.0f),
+                fra::Radians(48.0f),
                 22.0f);
             fra::SetFlag(spot.flags, fra::LightFlags::CastShadows, false);
             mBulbSpotHandles.push_back(mLightService->AddLight(spot));
@@ -331,7 +332,7 @@ class MainApp final : public fra::AbstractApplication
             const float y =
                 12.0f +
                 1.5f * std::sin(animated.speed * 0.7f * mCurrentTime + offset);
-            const glm::vec3 position(x, y, z);
+            const fra::Vec3 position(x, y, z);
 
             if (animated.kind == AnimatedLightKind::Point)
             {
@@ -347,10 +348,10 @@ class MainApp final : public fra::AbstractApplication
 
             fra::Light spot          = *current;
             spot.position            = position;
-            const glm::vec3 toTarget = glm::vec3(0.0f, -6.0f, 0.0f) - position;
-            if (glm::length(toTarget) > 1e-4f)
+            const fra::Vec3 toTarget = fra::Vec3(0.0f, -6.0f, 0.0f) - position;
+            if (fra::Length(toTarget) > 1e-4f)
             {
-                spot.direction = glm::normalize(toTarget);
+                spot.direction = fra::Normalize(toTarget);
             }
             mLightService->UpdateLight(animated.handle, spot);
         }
@@ -361,11 +362,11 @@ class MainApp final : public fra::AbstractApplication
             constexpr float kOrbitRadius = 4.0f;
             constexpr float kOrbitSpeed  = 0.9f;
             const float     angle        = kOrbitSpeed * mCurrentTime;
-            const glm::vec3 pos(kOrbitRadius * std::cos(angle),
+            const fra::Vec3 pos(kOrbitRadius * std::cos(angle),
                                 -6.0f,
                                 kOrbitRadius * std::sin(angle));
-            mModelMatrix[0] = glm::scale(glm::translate(glm::mat4(1.0f), pos),
-                                         glm::vec3(28.0f));
+            mModelMatrix[0] = fra::Scale(fra::Translate(fra::Mat4(1.0f), pos),
+                                         fra::Vec3(28.0f));
         }
 
         updateBulbSpots();
@@ -445,7 +446,7 @@ class MainApp final : public fra::AbstractApplication
                           ->GetService<fra::LightService>();
         lights->ClearLights();
         lights->AddLight(fra::MakeDirectionalLight(
-            glm::vec3(-0.2f, -1.0f, -0.15f), glm::vec3(1.0f, 0.96f, 0.9f),
+            fra::Vec3(-0.2f, -1.0f, -0.15f), fra::Vec3(1.0f, 0.96f, 0.9f),
             2.5f));
         rebuildScene(mSecondaryScene, false);
 
@@ -511,15 +512,15 @@ class MainApp final : public fra::AbstractApplication
         for (const auto& part : mLampModel)
         {
             const bool      isBulb = part.mesh == mBulbMesh;
-            const glm::vec4 color  = isBulb ? glm::vec4(1.0f, 0.8f, 0.2f, 0.9f)
-                                            : glm::vec4(0.2f, 0.9f, 1.0f, 0.6f);
+            const fra::Vec4 color  = isBulb ? fra::Vec4(1.0f, 0.8f, 0.2f, 0.9f)
+                                            : fra::Vec4(0.2f, 0.9f, 1.0f, 0.6f);
             for (std::uint32_t i = 0; i < 2; ++i)
                 FreyaExamples::DrawCullAabb(
                     dd, *mMeshPool, part.mesh, mModelMatrix[i], color);
         }
         FreyaExamples::DrawCullAabb(
             dd, *mMeshPool, mGroundMesh, mModelMatrix[2],
-            glm::vec4(0.6f, 0.9f, 0.4f, 0.5f));
+            fra::Vec4(0.6f, 0.9f, 0.4f, 0.5f));
     }
 
     static constexpr std::size_t kInstanceCount = 3;
@@ -528,9 +529,9 @@ class MainApp final : public fra::AbstractApplication
     {
         // Local bulb center after Assimp KEEP_HIERARCHY pre-transform
         // (node translation + mesh AABB center of Roundcube.005).
-        constexpr glm::vec3 kBulbLocal { 0.0f, 0.360f, 0.062f };
+        constexpr fra::Vec3 kBulbLocal { 0.0f, 0.360f, 0.062f };
         // Cage opens slightly toward +Z; bias aim down/out of the fixture.
-        constexpr glm::vec3 kAimLocal { 0.0f, -0.85f, 0.45f };
+        constexpr fra::Vec3 kAimLocal { 0.0f, -0.85f, 0.45f };
 
         for (std::size_t i = 0; i < mBulbSpotHandles.size() && i < 2; ++i)
         {
@@ -538,12 +539,12 @@ class MainApp final : public fra::AbstractApplication
             if (current == nullptr)
                 continue;
 
-            const glm::mat4& model = mModelMatrix[i];
+            const fra::Mat4& model = mModelMatrix[i];
             fra::Light       spot  = *current;
-            spot.position = glm::vec3(model * glm::vec4(kBulbLocal, 1.0f));
-            const glm::vec3 aim = glm::mat3(model) * kAimLocal;
-            if (glm::dot(aim, aim) > 1e-8f)
-                spot.direction = glm::normalize(aim);
+            spot.position = fra::Vec3(model * fra::Vec4(kBulbLocal, 1.0f));
+            const fra::Vec3 aim = fra::Mat3(model) * kAimLocal;
+            if (fra::Dot(aim, aim) > 1e-8f)
+                spot.direction = fra::Normalize(aim);
             mLightService->UpdateLight(mBulbSpotHandles[i], spot);
         }
     }
@@ -607,8 +608,8 @@ class MainApp final : public fra::AbstractApplication
             }
 
             const auto peak = std::max(
-                { light->color.r, light->color.g, light->color.b, 0.2f });
-            glm::vec4 color(
+                { light->color.x, light->color.y, light->color.z, 0.2f });
+            fra::Vec4 color(
                 light->color / peak,
                 fra::HasFlag(light->flags, fra::LightFlags::CastShadows)
                     ? 1.0f
@@ -620,7 +621,7 @@ class MainApp final : public fra::AbstractApplication
                     dd.Sphere(light->position, 0.7f, color, 16);
                     dd.Circle(
                         light->position, { 0.0f, 1.0f, 0.0f }, light->radius,
-                        { color.r, color.g, color.b, color.a * 0.35f }, 32);
+                        { color.x, color.y, color.z, color.w * 0.35f }, 32);
                     break;
                 case fra::LightType::Spot: {
                     const auto outer =
@@ -633,10 +634,10 @@ class MainApp final : public fra::AbstractApplication
                     break;
                 }
                 case fra::LightType::Directional: {
-                    constexpr glm::vec3 kAnchor(0.0f, 42.0f, 0.0f);
-                    const auto dir = glm::length(light->direction) > 1e-4f
-                                         ? glm::normalize(light->direction)
-                                         : glm::vec3(0.0f, -1.0f, 0.0f);
+                    constexpr fra::Vec3 kAnchor(0.0f, 42.0f, 0.0f);
+                    const auto dir = fra::Length(light->direction) > 1e-4f
+                                         ? fra::Normalize(light->direction)
+                                         : fra::Vec3(0.0f, -1.0f, 0.0f);
                     dd.Arrow(kAnchor - dir * 18.0f, kAnchor + dir * 8.0f,
                              color);
                     break;
@@ -683,13 +684,13 @@ class MainApp final : public fra::AbstractApplication
     fra::Ref<fra::TexturePool>      mTexturePool;
     fra::Ref<fra::MeshPool>         mMeshPool;
     fra::Ref<fra::LightService>     mLightService;
-    fra::Ref<fra::WindowOptions>     mWindowOptions;
+    fra::Ref<fra::WindowOptions>    mWindowOptions;
     fra::Ref<fra::Window>           mSecondaryWindow;
     FreyaExamples::FlyCam           mMainCam;
     FreyaExamples::FlyCam           mSecondaryCam;
     FreyaExamples::DebugOverlay     mOverlay;
     FreyaExamples::GpuTimingCapture mCapture;
-    glm::mat4                       mModelMatrix[kInstanceCount] {};
+    fra::Mat4                       mModelMatrix[kInstanceCount] {};
     float                           mCurrentTime {};
     std::vector<AnimatedLight>      mAnimatedLights;
 

@@ -14,8 +14,7 @@
 #include <type_traits>
 #include <vector>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     class PostProcessBuilder;
@@ -38,7 +37,7 @@ namespace FREYA_NAMESPACE
 
     struct PostProcessMaterialMask
     {
-        glm::uvec4    bits[8] {};
+        UVec4         bits[8] {};
         std::uint32_t count = 0;
         std::uint32_t pad[3] {};
     };

@@ -8,8 +8,7 @@
 #include <string>
 #include <vector>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     /**
@@ -26,7 +25,7 @@ namespace FREYA_NAMESPACE
         /// Index into SkinnedModel::nodes; -1 for the scene root.
         std::int32_t parent = -1;
         /// Rest transform relative to the parent node.
-        glm::mat4 restLocal { 1.f };
+        Mat4 restLocal { 1.f };
         /// Skeleton joint index when this node is a joint, else -1. A joint's
         /// pose comes from its clip channel, not from `restLocal`.
         std::int32_t joint = -1;

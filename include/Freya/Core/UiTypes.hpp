@@ -6,20 +6,19 @@
 
 #include <cstdint>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     using UiId = std::uint32_t;
 
     struct UiWindowOpts
     {
-        glm::vec2 defaultPos { 100.f, 100.f };
-        glm::vec2 defaultSize { 400.f, 300.f };
-        bool      draggable   = true;
-        bool      resizable   = true;
-        bool      collapsible = true;
-        bool      closable    = false;
+        Vec2 defaultPos { 100.f, 100.f };
+        Vec2 defaultSize { 400.f, 300.f };
+        bool draggable   = true;
+        bool resizable   = true;
+        bool collapsible = true;
+        bool closable    = false;
     };
 
     struct UiFileDialogOpts
@@ -123,7 +122,7 @@ namespace FREYA_NAMESPACE
 
         [[nodiscard]] UiRect Intersect(const UiRect& o) const;
 
-        [[nodiscard]] glm::vec2 Center() const
+        [[nodiscard]] Vec2 Center() const
         {
             return { x + w * 0.5f, y + h * 0.5f };
         }
@@ -133,10 +132,10 @@ namespace FREYA_NAMESPACE
     struct UiSprite
     {
         TextureHandle texture {};
-        glm::vec4     uvRect { 0, 0, 1, 1 };
+        Vec4          uvRect { 0, 0, 1, 1 };
 
         UiSprite() = default;
-        UiSprite(TextureHandle handle, glm::vec4 uv = { 0, 0, 1, 1 }) :
+        UiSprite(TextureHandle handle, Vec4 uv = { 0, 0, 1, 1 }) :
             texture(handle), uvRect(uv)
         {
         }
@@ -144,19 +143,19 @@ namespace FREYA_NAMESPACE
 
     struct UiImageOpts
     {
-        glm::vec4  uvRect { 0.f, 0.f, 1.f, 1.f };
-        glm::vec4  tint { 1.f };
+        Vec4       uvRect { 0.f, 0.f, 1.f, 1.f };
+        Vec4       tint { 1.f };
         UiImageFit fit      = UiImageFit::Stretch;
         float      rounding = 0.f;
-        glm::vec4  sliceMargins { 8.f, 8.f, 8.f, 8.f }; // L R T B px
-        glm::vec2  sourceSize { 0.f }; // for Contain/Cover; 0 = use uv
+        Vec4       sliceMargins { 8.f, 8.f, 8.f, 8.f }; // L R T B px
+        Vec2       sourceSize { 0.f }; // for Contain/Cover; 0 = use uv
     };
 
     struct UiPanelOpts
     {
         TextureHandle bg {};
         UiImageFit    fit = UiImageFit::Slice;
-        glm::vec4     tint { 1.f };
+        Vec4          tint { 1.f };
         bool          modalDim = false;
     };
 

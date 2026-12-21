@@ -1,4 +1,5 @@
 #include "Freya/Core/UiDraw.hpp"
+#include "Freya/Math/Math.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -8,7 +9,7 @@ namespace FREYA_NAMESPACE
 {
     namespace
     {
-        UiQuad MakeBase(const UiRect& r, const glm::vec4& color,
+        UiQuad MakeBase(const UiRect& r, const Vec4& color,
                         const std::uint32_t textureIndex)
         {
             UiQuad q {};
@@ -32,7 +33,7 @@ namespace FREYA_NAMESPACE
             push(q);
         }
 
-        void FitContainCover(UiRect& dest, glm::vec4& uv, const UiRect& r,
+        void FitContainCover(UiRect& dest, Vec4& uv, const UiRect& r,
                              const UiImageOpts& opts, const bool cover)
         {
             dest       = r;
@@ -306,18 +307,18 @@ namespace FREYA_NAMESPACE
         Quad(q);
     }
 
-    void UiDraw::Icon(UiIcon icon, const UiRect& bounds, glm::vec4 color)
+    void UiDraw::Icon(UiIcon icon, const UiRect& bounds, Vec4 color)
     {
         // Centered 20-unit grid. Line supplies rounded caps and antialiasing.
         const float scale = std::min(bounds.w, bounds.h) / 20.f;
         if (scale <= 0 || icon == UiIcon::None)
             return;
         const auto center = bounds.Center();
-        auto       stroke = [&](glm::vec2 a, glm::vec2 b, float weight = 2.f) {
+        auto       stroke = [&](Vec2 a, Vec2 b, float weight = 2.f) {
             Line(center + scale * a, center + scale * b, weight * scale, color);
         };
-        auto chevron = [&](glm::vec2 tip) {
-            const glm::vec2 arm { -2 * tip.y, 2 * tip.x };
+        auto chevron = [&](Vec2 tip) {
+            const Vec2 arm { -2 * tip.y, 2 * tip.x };
             stroke(arm - tip, tip);
             stroke(tip, -arm - tip);
         };
@@ -358,14 +359,13 @@ namespace FREYA_NAMESPACE
         }
     }
 
-    void UiDraw::Line(glm::vec2 from, glm::vec2 to, float width,
-                      glm::vec4 color)
+    void UiDraw::Line(Vec2 from, Vec2 to, float width, Vec4 color)
     {
         if (width <= 0 || from == to)
             return;
         const float pad  = width * 0.5f + 1.f;
-        const auto  pos  = glm::min(from, to) - pad;
-        const auto  size = glm::abs(from - to) + 2.f * pad;
+        const auto  pos  = Min(from, to) - pad;
+        const auto  size = Abs(from - to) + 2.f * pad;
         auto        q    = MakeBase({ pos.x, pos.y, size.x, size.y }, color, 0);
         q.flags          = UiFlags::Line;
         q.uvRect         = { (from - pos) / size, (to - pos) / size };
@@ -374,7 +374,7 @@ namespace FREYA_NAMESPACE
     }
 
     void UiDraw::Shadow(const UiRect& r, float rounding, float softness,
-                        glm::vec4 color, glm::vec2 offset)
+                        Vec4 color, Vec2 offset)
     {
         if (r.w <= 0 || r.h <= 0 || softness <= 0)
             return;
@@ -388,17 +388,16 @@ namespace FREYA_NAMESPACE
         Quad(q);
     }
 
-    std::optional<glm::vec2> ProjectUiPoint(
-        glm::vec3 world, const glm::mat4& vp, UiRect viewport)
+    std::optional<Vec2> ProjectUiPoint(Vec3 world, const Mat4& vp,
+                                       UiRect viewport)
     {
-        const auto clip = vp * glm::vec4(world, 1);
+        const auto clip = vp * Vec4(world, 1);
         if (!(clip.w > 0 && clip.z >= 0 && clip.z <= clip.w &&
               std::abs(clip.x) <= clip.w && std::abs(clip.y) <= clip.w &&
               viewport.w > 0 && viewport.h > 0))
             return std::nullopt;
         return viewport.Center() +
-               glm::vec2(clip) * glm::vec2(viewport.w, viewport.h) *
-                   (.5f / clip.w);
+               Vec2(clip) * Vec2(viewport.w, viewport.h) * (.5f / clip.w);
     }
 
     UiPose SampleUiAnimation(std::span<const UiKeyframe> keys, float seconds)
@@ -418,10 +417,10 @@ namespace FREYA_NAMESPACE
                 t = t * t * (3.f - 2.f * t);
             else if (a.ease == UiEase::OutCubic)
                 t = 1.f - (1.f - t) * (1.f - t) * (1.f - t);
-            return { glm::mix(a.pose.offset, b.pose.offset, t),
-                     glm::mix(a.pose.scale, b.pose.scale, t),
-                     glm::mix(a.pose.radians, b.pose.radians, t),
-                     glm::mix(a.pose.opacity, b.pose.opacity, t) };
+            return { Mix(a.pose.offset, b.pose.offset, t),
+                     Mix(a.pose.scale, b.pose.scale, t),
+                     Mix(a.pose.radians, b.pose.radians, t),
+                     Mix(a.pose.opacity, b.pose.opacity, t) };
         }
         return keys.back().pose;
     }
@@ -430,13 +429,13 @@ namespace FREYA_NAMESPACE
                         const UiPose& pose)
     {
         if (r.w <= 0 || r.h <= 0 || pose.scale <= 0 || pose.opacity <= 0 ||
-            m.tint.a <= 0)
+            m.tint.w <= 0)
             return;
-        const auto size = glm::vec2(r.w, r.h) * pose.scale;
+        const auto size = Vec2(r.w, r.h) * pose.scale;
         const auto pos  = r.Center() + pose.offset - size * .5f;
         auto       q    = MakeBase({ pos.x, pos.y, size.x, size.y }, m.tint,
                                    TexturePool::BindlessIndex(sprite.texture));
-        q.color.a *= std::min(1.f, pose.opacity);
+        q.color.w *= std::min(1.f, pose.opacity);
         q.uvRect         = sprite.uvRect;
         q.flags          = UiFlags::Material;
         q.rounding       = m.rounding * pose.scale;
@@ -464,7 +463,7 @@ namespace FREYA_NAMESPACE
         }
     }
 
-    void UiDraw::Burst(glm::vec2 origin, float elapsed, const UiBurst& burst)
+    void UiDraw::Burst(Vec2 origin, float elapsed, const UiBurst& burst)
     {
         if (elapsed < 0 || elapsed >= burst.duration || burst.size <= 0 ||
             !burst.count)
@@ -480,17 +479,16 @@ namespace FREYA_NAMESPACE
         for (unsigned i = 0; i < count; ++i)
         {
             const float angle    = 6.2831853f * (i + unit()) / count;
-            const auto  velocity = glm::vec2(std::cos(angle), std::sin(angle)) *
+            const auto  velocity = Vec2(std::cos(angle), std::sin(angle)) *
                                    (burst.speed * (.45f + .55f * unit()));
             const float t = elapsed / (burst.duration * (.6f + .4f * unit()));
             if (t >= 1)
                 continue;
-            const auto p =
-                origin + velocity * elapsed +
-                glm::vec2(0, .5f * burst.gravity * elapsed * elapsed);
+            const auto  p = origin + velocity * elapsed +
+                            Vec2(0, .5f * burst.gravity * elapsed * elapsed);
             const float radius = burst.size * (1.f - t) * .5f;
             auto        color  = burst.color;
-            color.a *= 1.f - t * t;
+            color.w *= 1.f - t * t;
             auto q =
                 MakeBase({ p.x - radius, p.y - radius, 2 * radius, 2 * radius },
                          color, 0);
@@ -513,9 +511,9 @@ namespace FREYA_NAMESPACE
             pushUnlocked(q);
     }
 
-    void UiDraw::Rect(const UiRect& rect, const glm::vec4& color,
+    void UiDraw::Rect(const UiRect& rect, const Vec4& color,
                       const float rounding, const float borderWidth,
-                      const glm::vec4& borderColor)
+                      const Vec4& borderColor)
     {
         if (rect.w <= 0.f || rect.h <= 0.f)
             return;
@@ -545,8 +543,8 @@ namespace FREYA_NAMESPACE
         switch (opts.fit)
         {
             case UiImageFit::Contain: {
-                UiRect    dest {};
-                glm::vec4 uv {};
+                UiRect dest {};
+                Vec4   uv {};
                 FitContainCover(dest, uv, rect, opts, false);
                 UiImageOpts local = opts;
                 local.uvRect      = uv;
@@ -555,8 +553,8 @@ namespace FREYA_NAMESPACE
                 break;
             }
             case UiImageFit::Cover: {
-                UiRect    dest {};
-                glm::vec4 uv {};
+                UiRect dest {};
+                Vec4   uv {};
                 FitContainCover(dest, uv, rect, opts, true);
                 UiImageOpts local = opts;
                 local.uvRect      = uv;
@@ -591,7 +589,7 @@ namespace FREYA_NAMESPACE
     }
 
     void UiDraw::ProgressBar(const UiRect& rect, const float fill01,
-                             const glm::vec4& bg, const glm::vec4& fg,
+                             const Vec4& bg, const Vec4& fg,
                              const float rounding)
     {
         if (rect.w <= 0.f || rect.h <= 0.f)
@@ -617,7 +615,7 @@ namespace FREYA_NAMESPACE
     }
 
     void UiDraw::CooldownRadial(const UiRect& rect, const float remaining01,
-                                const glm::vec4& color, const float rounding)
+                                const Vec4& color, const float rounding)
     {
         if (rect.w <= 0.f || rect.h <= 0.f)
             return;

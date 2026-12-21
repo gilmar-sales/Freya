@@ -3,10 +3,7 @@
 
 #include <gtest/gtest.h>
 
-#include <glm/glm.hpp>
-#include <glm/gtc/matrix_transform.hpp>
-#include <glm/gtc/quaternion.hpp>
-
+#include <Freya/Math/Math.hpp>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -56,7 +53,7 @@ namespace
         return -1;
     }
 
-    void expectMatNear(const glm::mat4& actual, const glm::mat4& expected,
+    void expectMatNear(const fra::Mat4& actual, const fra::Mat4& expected,
                        float eps = kEps)
     {
         for (int c = 0; c < 4; ++c)
@@ -65,7 +62,7 @@ namespace
                     << "column " << c << " row " << r;
     }
 
-    void expectVec3Near(const glm::vec3& actual, const glm::vec3& expected,
+    void expectVec3Near(const fra::Vec3& actual, const fra::Vec3& expected,
                         float eps = kEps)
     {
         EXPECT_NEAR(actual.x, expected.x, eps);
@@ -73,20 +70,19 @@ namespace
         EXPECT_NEAR(actual.z, expected.z, eps);
     }
 
-    glm::mat4 translate(float x, float y, float z)
+    fra::Mat4 translate(float x, float y, float z)
     {
-        return glm::translate(glm::mat4(1.f), glm::vec3(x, y, z));
+        return fra::Translate(fra::Mat4(1.f), fra::Vec3(x, y, z));
     }
 
-    glm::mat4 rotateX90()
+    fra::Mat4 rotateX90()
     {
-        return glm::mat4_cast(
-            glm::quat(glm::cos(glm::half_pi<float>() * 0.5f),
-                      glm::sin(glm::half_pi<float>() * 0.5f), 0.f, 0.f));
+        return fra::ToMat4(fra::Quat(std::sin(fra::HalfPi * 0.5f), 0.f, 0.f,
+                                     std::cos(fra::HalfPi * 0.5f)));
     }
 
     // Expected hat_offset transform: T(0,0.25,0) * Rx(90).
-    glm::mat4 hatOffsetLocal()
+    fra::Mat4 hatOffsetLocal()
     {
         return translate(0.f, 0.25f, 0.f) * rotateX90();
     }
@@ -130,7 +126,7 @@ TEST(SkinnedModelImport, RestPoseSkinMatricesAreIdentity)
     const auto skin = fra::PoseToSkinMatrices(skeleton, rest);
     ASSERT_EQ(skin.size(), 3u);
     for (const auto& m : skin)
-        expectMatNear(m, glm::mat4(1.f));
+        expectMatNear(m, fra::Mat4(1.f));
 
     // Bind globals follow the bind hierarchy, including rig_root's offset.
     const auto globals = fra::LocalToGlobal(skeleton, rest);
@@ -187,7 +183,7 @@ TEST(SkinnedModelImport, SubmeshesAreClassifiedAndAttached)
             // Assimp suffixes the primitives of a multi-primitive mesh.
             EXPECT_TRUE(sub.name.starts_with("Body")) << sub.name;
             EXPECT_EQ(sub.attachJoint, -1);
-            expectMatNear(sub.attachTransform, glm::mat4(1.f));
+            expectMatNear(sub.attachTransform, fra::Mat4(1.f));
             continue;
         }
 
@@ -228,13 +224,13 @@ TEST(SkinnedModelImport, RigidMeshFollowsItsJointThroughAnimation)
     const auto& model = prepared.Description();
     const auto& clip  = model.clips[0];
 
-    const glm::mat4 restHat = [&] {
+    const fra::Mat4 restHat = [&] {
         const auto rest    = fra::RestLocalPose(model.skeleton);
         const auto globals = fra::LocalToGlobal(model.skeleton, rest);
         for (const auto& sub : model.submeshes)
             if (sub.name == "Hat")
                 return fra::SubmeshModelTransform(sub, globals);
-        return glm::mat4(1.f);
+        return fra::Mat4(1.f);
     }();
     // Rest: head (0,2.5,0) * hat_offset T(0,0.25,0) Rx90.
     expectMatNear(restHat, translate(0.f, 2.75f, 0.f) * rotateX90());
@@ -245,10 +241,10 @@ TEST(SkinnedModelImport, RigidMeshFollowsItsJointThroughAnimation)
     const auto spineG  = globals[findJoint(model.skeleton, "spine")];
     const auto headG   = globals[findJoint(model.skeleton, "head")];
 
-    const glm::mat4 spineExpected =
+    const fra::Mat4 spineExpected =
         translate(0.f, 1.5f, 0.f) *
-        glm::rotate(glm::mat4(1.f), glm::radians(45.f),
-                    glm::vec3(0.f, 0.f, 1.f));
+        fra::Rotate(fra::Mat4(1.f), fra::Radians(45.f),
+                    fra::Vec3(0.f, 0.f, 1.f));
     expectMatNear(spineG, spineExpected);
     // head sits 1 unit above the spine, in the spine's rotated frame.
     expectMatNear(headG, spineExpected * translate(0.f, 1.f, 0.f));
@@ -261,18 +257,18 @@ TEST(SkinnedModelImport, RigidMeshFollowsItsJointThroughAnimation)
         expectMatNear(hatNow, headG * hatOffsetLocal());
 
         // The accessory moved with the head, not just with the rest pose.
-        const glm::vec3 origin = glm::vec3(hatNow * glm::vec4(0, 0, 0, 1));
-        expectVec3Near(origin, glm::vec3(headG * glm::vec4(0, 0.25f, 0, 1)));
-        EXPECT_GT(glm::distance(origin, glm::vec3(0.f, 2.75f, 0.f)), 0.1f);
+        const fra::Vec3 origin = fra::Vec3(hatNow * fra::Vec4(0, 0, 0, 1));
+        expectVec3Near(origin, fra::Vec3(headG * fra::Vec4(0, 0.25f, 0, 1)));
+        EXPECT_GT(fra::Distance(origin, fra::Vec3(0.f, 2.75f, 0.f)), 0.1f);
     }
 }
 
 // Independent evaluation of the node graph: a joint node uses its pose TRS,
 // every other node its rest transform. Parents come before children.
-std::vector<glm::mat4> nodeGlobals(const fra::SkinnedModel& model,
+std::vector<fra::Mat4> nodeGlobals(const fra::SkinnedModel& model,
                                    const fra::LocalPose&    pose)
 {
-    std::vector<glm::mat4> global(model.nodes.size(), glm::mat4(1.f));
+    std::vector<fra::Mat4> global(model.nodes.size(), fra::Mat4(1.f));
     for (std::size_t i = 0; i < model.nodes.size(); ++i)
     {
         const auto& node  = model.nodes[i];
@@ -324,13 +320,13 @@ TEST(SkinnedModelImport, SkinPaletteFollowsAnimatedJoints)
 
     // Body's head primitive has vertex (0,2.8,0) at rest, 0.3 above the
     // head joint. The palette must keep that offset in the head's frame.
-    const glm::vec4 restVertex(0.f, 2.8f, 0.f, 1.f);
-    const glm::vec3 posed = glm::vec3(skin[head] * restVertex);
+    const fra::Vec4 restVertex(0.f, 2.8f, 0.f, 1.f);
+    const fra::Vec3 posed = fra::Vec3(skin[head] * restVertex);
     expectVec3Near(posed,
-                   glm::vec3(globals[head] * glm::vec4(0.f, 0.3f, 0.f, 1.f)));
+                   fra::Vec3(globals[head] * fra::Vec4(0.f, 0.3f, 0.f, 1.f)));
 
     // The head moved with the spine's rotation, so the vertex did too.
-    EXPECT_GT(glm::distance(posed, glm::vec3(0.f, 2.8f, 0.f)), 0.5f);
+    EXPECT_GT(fra::Distance(posed, fra::Vec3(0.f, 2.8f, 0.f)), 0.5f);
 }
 
 TEST(SkinnedModelImport, FilterSelectsMeshesWithoutDroppingRig)
@@ -440,6 +436,6 @@ TEST(SkinnedModelImport, ExampleCharactersKeepSkinnedRig)
 
         const auto rest = fra::RestLocalPose(model.skeleton);
         for (const auto& m : fra::PoseToSkinMatrices(model.skeleton, rest))
-            expectMatNear(m, glm::mat4(1.f), c.restTolerance);
+            expectMatNear(m, fra::Mat4(1.f), c.restTolerance);
     }
 }

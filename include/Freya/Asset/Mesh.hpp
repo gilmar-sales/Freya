@@ -6,8 +6,7 @@
 #include <cstdint>
 #include <string>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     /**
@@ -26,8 +25,8 @@ namespace FREYA_NAMESPACE
         std::uint32_t lodCount           = 1;
         std::uint32_t lodBase            = 0; ///< Index into MeshLodInfo table
 
-        glm::vec3 aabbMin { 0.0f };
-        glm::vec3 aabbMax { 0.0f };
+        Vec3 aabbMin { 0.0f };
+        Vec3 aabbMax { 0.0f };
         /// True when AABBs were inflated for skinned cull conservatism.
         bool skinned = false;
         /// Vertices in this mesh's range of the shared vertex buffer.
@@ -60,7 +59,7 @@ namespace FREYA_NAMESPACE
         std::int32_t attachJoint = -1;
         /// Rigid placement relative to `attachJoint` (or to the scene root
         /// when `attachJoint` is -1). Identity for skinned meshes.
-        glm::mat4 attachTransform { 1.f };
+        Mat4 attachTransform { 1.f };
     };
 
 } // namespace FREYA_NAMESPACE

@@ -25,14 +25,13 @@
 #include "Freya/Core/Vulkan/CommandPool.hpp"
 #include "Freya/Core/Vulkan/SwapChain.hpp"
 #include "Freya/Core/Vulkan/UniformBuffer.hpp"
-#include "Freya/WindowOptions.hpp"
 #include "Freya/Internal/VulkanCompat.hpp"
+#include "Freya/WindowOptions.hpp"
 
 #include <functional>
 #include <span>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     class Image;
@@ -87,9 +86,9 @@ namespace FREYA_NAMESPACE
         bool resetUpscalerHistory = false;
         /// Jitter carried by this frame's velocity (previous - current, in
         /// render pixels); zero when the velocity has no jitter.
-        glm::vec2 velocityJitterDelta { 0.0f, 0.0f };
+        Vec2 velocityJitterDelta { 0.0f, 0.0f };
         /// Sub-pixel jitter of this frame, in render pixels.
-        const glm::vec2*        jitterPixels       = nullptr;
+        const Vec2*             jitterPixels       = nullptr;
         skr::Arc<ShadowPass>*   shadow             = nullptr;
         skr::Arc<PickPass>*     pick               = nullptr;
         skr::Arc<LightService>* lights             = nullptr;

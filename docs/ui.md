@@ -74,7 +74,7 @@ the next `Record` (with a `WaitIdle`), so avoid flipping it every frame.
 ```cpp
 auto look       = preview->Look();
 look.bloom      = false;
-look.background = glm::vec4(0.1f, 0.1f, 0.12f, 1.f);
+look.background = fra::Vec4(0.1f, 0.1f, 0.12f, 1.f);
 preview->SetLook(look);
 ```
 
@@ -168,7 +168,7 @@ ui.Style().painter = [](const fra::UiPaintContext& c) {
     c.draw.Rect(bar, c.style.Color(fra::UiCol::FrameBg), 4.f);
     bar.w *= c.progress;
     c.draw.Fill(bar, { { .4f, .05f, .1f, 1.f },
-                       glm::vec4{ 1.f, .3f, .2f, 1.f } });
+                       fra::Vec4{ 1.f, .3f, .2f, 1.f } });
     return true;
 };
 ui.SetNextVariant("health");

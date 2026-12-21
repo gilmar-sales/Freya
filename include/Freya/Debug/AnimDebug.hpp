@@ -11,8 +11,7 @@
 #include <string>
 #include <vector>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     /**
@@ -46,8 +45,8 @@ namespace FREYA_NAMESPACE
         {
             std::uint32_t index = 0;
             std::string   name;
-            glm::vec3     position { 0.f };
-            glm::mat4     world { 1.f }; ///< modelWorld * global
+            Vec3          position { 0.f };
+            Mat4          world { 1.f }; ///< modelWorld * global
         };
 
         std::vector<Joint> joints;
@@ -58,7 +57,7 @@ namespace FREYA_NAMESPACE
 
     [[nodiscard]] FRA_API PoseWorldDebugSnapshot CapturePoseWorldDebug(
         const Skeleton& skeleton, const LocalPose& local,
-        const glm::mat4& modelWorld);
+        const Mat4& modelWorld);
 
     /**
      * @brief Fixed-capacity ring of recent #FiredAnimationEvent for UI logs.

@@ -1,4 +1,5 @@
 #include "Freya/Core/UiContext.hpp"
+#include "Freya/Math/Math.hpp"
 
 #include "Freya/Core/UiModelPreview.hpp"
 #include "Freya/Events/Gamepad.hpp"
@@ -43,7 +44,7 @@ namespace FREYA_NAMESPACE
     {
     }
 
-    void UiContext::PushStyleColor(UiCol col, const glm::vec4& color)
+    void UiContext::PushStyleColor(UiCol col, const Vec4& color)
     {
         mColorStack.push_back({ col, mStyle.Color(col) });
         mStyle.Color(col) = color;
@@ -75,15 +76,15 @@ namespace FREYA_NAMESPACE
         }
     }
 
-    void UiContext::Begin(float dt, glm::uvec2 fbExtent)
+    void UiContext::Begin(float dt, UVec2 fbExtent)
     {
         mDt = dt;
         mTime += dt;
         mFbExtent      = fbExtent;
         mHasBegun      = true;
         mScale         = ScaleForExtent(fbExtent);
-        mLogicalSize   = glm::vec2 { static_cast<float>(fbExtent.x) / mScale,
-                                     static_cast<float>(fbExtent.y) / mScale };
+        mLogicalSize   = Vec2 { static_cast<float>(fbExtent.x) / mScale,
+                                static_cast<float>(fbExtent.y) / mScale };
         mMouseLogicalX = mMouseX / mScale;
         mMouseLogicalY = mMouseY / mScale;
 
@@ -291,7 +292,7 @@ namespace FREYA_NAMESPACE
             mParents.pop_back();
     }
 
-    void UiContext::AdvanceCursor(glm::vec2 size)
+    void UiContext::AdvanceCursor(Vec2 size)
     {
         if (mParents.empty())
             return;
@@ -302,7 +303,7 @@ namespace FREYA_NAMESPACE
         p.lineH   = 0.f;
     }
 
-    UiRect UiContext::Place(glm::vec2 size)
+    UiRect UiContext::Place(Vec2 size)
     {
         // Tooltips/popups push their own parent; never consume grid/column
         // slots while laying out overlay content.
@@ -557,16 +558,15 @@ namespace FREYA_NAMESPACE
     }
 
     int UiContext::RadialMenu(std::span<const std::string_view> labels,
-                              glm::vec2 center, float radius, int selected,
-                              glm::vec2 cell)
+                              Vec2 center, float radius, int selected,
+                              Vec2 cell)
     {
         int result = -1;
         for (std::size_t i = 0; i < labels.size(); ++i)
         {
             const float a = 6.2831853f * i / labels.size();
             const auto  p =
-                center + glm::vec2(std::sin(a), -std::cos(a)) * radius -
-                cell * .5f;
+                center + Vec2(std::sin(a), -std::cos(a)) * radius - cell * .5f;
             PushParent({ p.x, p.y, cell.x, cell.y });
             SetNextVariant("radial");
             SetNextEventTag(labels[i]);
@@ -577,8 +577,7 @@ namespace FREYA_NAMESPACE
         return result;
     }
 
-    void UiContext::SegmentedBar(float fill, int segments, glm::vec2 size,
-                                 float gap)
+    void UiContext::SegmentedBar(float fill, int segments, Vec2 size, float gap)
     {
         if (segments <= 0 || gap < 0)
             return;
@@ -600,10 +599,10 @@ namespace FREYA_NAMESPACE
         }
     }
 
-    void UiContext::BeginAnchor(UiAnchor anchor, glm::vec2 offset)
+    void UiContext::BeginAnchor(UiAnchor anchor, Vec2 offset)
     {
         const UiRect p = CurrentParent();
-        glm::vec2    pos { p.x, p.y };
+        Vec2         pos { p.x, p.y };
         switch (anchor)
         {
             case UiAnchor::TopLeft:
@@ -645,7 +644,7 @@ namespace FREYA_NAMESPACE
     }
 
     void UiContext::Background(TextureHandle texture, UiImageFit fit,
-                               const glm::vec4& tint)
+                               const Vec4& tint)
     {
         if (!mDraw)
             return;
@@ -665,7 +664,7 @@ namespace FREYA_NAMESPACE
         }
     }
 
-    void UiContext::Image(TextureHandle texture, glm::vec2 size,
+    void UiContext::Image(TextureHandle texture, Vec2 size,
                           const UiImageOpts& opts)
     {
         Image(texture, Place(size), opts);
@@ -685,7 +684,7 @@ namespace FREYA_NAMESPACE
     }
 
     void UiContext::ModelPreview(std::string_view id, TextureHandle texture,
-                                 glm::vec2 size, UiModelPreview* orbitTarget,
+                                 Vec2 size, UiModelPreview* orbitTarget,
                                  const bool drawFrame)
     {
         const UiId   sid   = HashId(id);
@@ -764,7 +763,7 @@ namespace FREYA_NAMESPACE
         RegisterFocusable(sid, r);
     }
 
-    bool UiContext::BeginPanel(std::string_view id, glm::vec2 size,
+    bool UiContext::BeginPanel(std::string_view id, Vec2 size,
                                const UiPanelOpts& opts)
     {
         const UiRect r = Place(size);
@@ -801,7 +800,7 @@ namespace FREYA_NAMESPACE
             mDraw->PopClip();
     }
 
-    bool UiContext::BeginModal(std::string_view id, glm::vec2 size,
+    bool UiContext::BeginModal(std::string_view id, Vec2 size,
                                const UiPanelOpts& opts)
     {
         const UiId mid = HashId(id);
@@ -849,7 +848,7 @@ namespace FREYA_NAMESPACE
     }
 
     void UiContext::Label(std::string_view text, float fontSize,
-                          const glm::vec4* color)
+                          const Vec4* color)
     {
         const float fs =
             fontSize > 0.f ? fontSize : mStyle.Var(UiVar::FontSize);
@@ -905,7 +904,7 @@ namespace FREYA_NAMESPACE
                     1.5f, mStyle.Color(UiCol::TextOutline));
     }
 
-    void UiContext::ProgressBar(float fill01, glm::vec2 size)
+    void UiContext::ProgressBar(float fill01, Vec2 size)
     {
         const UiRect r = Place(size);
         mLastRect      = r;
@@ -925,10 +924,10 @@ namespace FREYA_NAMESPACE
             mDraw->Rect(r, mStyle.Color(UiCol::Border));
     }
 
-    glm::vec4 UiContext::ApplyDisabled(glm::vec4 c) const
+    Vec4 UiContext::ApplyDisabled(Vec4 c) const
     {
         if (mDisabledDepth > 0)
-            c.a *= mStyle.Var(UiVar::DisabledAlpha);
+            c.w *= mStyle.Var(UiVar::DisabledAlpha);
         return c;
     }
 
@@ -984,13 +983,12 @@ namespace FREYA_NAMESPACE
               selected, st.hoverT, mTime, progress, variant, slot });
     }
 
-    bool UiContext::Button(std::string_view label, glm::vec2 size)
+    bool UiContext::Button(std::string_view label, Vec2 size)
     {
         return ButtonImpl(label, size, UiIcon::None);
     }
 
-    bool UiContext::ButtonImpl(std::string_view label, glm::vec2 size,
-                               UiIcon icon)
+    bool UiContext::ButtonImpl(std::string_view label, Vec2 size, UiIcon icon)
     {
         const UiId   id = HashId(label);
         const UiRect r  = Place(size);
@@ -1030,8 +1028,8 @@ namespace FREYA_NAMESPACE
             mActiveId = 0;
         }
 
-        glm::vec4 col = AnimMix(mStyle.Color(UiCol::Button),
-                                mStyle.Color(UiCol::ButtonHovered), st.hoverT);
+        Vec4 col = AnimMix(mStyle.Color(UiCol::Button),
+                           mStyle.Color(UiCol::ButtonHovered), st.hoverT);
         if (mActiveId == id)
             col = mStyle.Color(UiCol::ButtonActive);
         if (disabled)
@@ -1086,8 +1084,7 @@ namespace FREYA_NAMESPACE
         return Checkbox(label, value, { 200.f, 22.f });
     }
 
-    bool UiContext::Checkbox(std::string_view label, bool* value,
-                             glm::vec2 size)
+    bool UiContext::Checkbox(std::string_view label, bool* value, Vec2 size)
     {
         if (!value)
             return false;
@@ -1126,12 +1123,10 @@ namespace FREYA_NAMESPACE
                 ApplyDisabled(hovered ? accent : mStyle.Color(UiCol::Border)));
             if (*value)
             {
-                const float luma =
-                    glm::dot(glm::vec3(accent), glm::vec3(.213f, .715f, .072f));
-                mDraw->Icon(
-                    UiIcon::Check, boxR,
-                    ApplyDisabled(luma > .55f ? glm::vec4(.04f, .07f, .1f, 1)
-                                              : glm::vec4(1)));
+                const float luma = Dot(Vec3(accent), Vec3(.213f, .715f, .072f));
+                mDraw->Icon(UiIcon::Check, boxR,
+                            ApplyDisabled(luma > .55f ? Vec4(.04f, .07f, .1f, 1)
+                                                      : Vec4(1)));
             }
             if (mStyle.font)
                 mDraw->Text({ boxR.x + box + 8, boxR.y, r.w - box - 8, box },
@@ -1143,7 +1138,7 @@ namespace FREYA_NAMESPACE
     }
 
     bool UiContext::SliderFloat(std::string_view label, float* value,
-                                float vMin, float vMax, glm::vec2 size)
+                                float vMin, float vMax, Vec2 size)
     {
         if (!value)
             return false;
@@ -1152,7 +1147,7 @@ namespace FREYA_NAMESPACE
 
     bool UiContext::SliderFloatImpl(UiId id, std::string_view label,
                                     float* value, float vMin, float vMax,
-                                    glm::vec2 size, bool integral)
+                                    Vec2 size, bool integral)
     {
         if (!value)
             return false;
@@ -1208,8 +1203,7 @@ namespace FREYA_NAMESPACE
         return changed;
     }
 
-    bool UiContext::Selectable(std::string_view label, bool selected,
-                               glm::vec2 size)
+    bool UiContext::Selectable(std::string_view label, bool selected, Vec2 size)
     {
         if (size.x <= 0.f)
             size.x = CurrentParent().w;
@@ -1249,7 +1243,7 @@ namespace FREYA_NAMESPACE
         return clicked;
     }
 
-    bool UiContext::BeginScrollView(std::string_view id, glm::vec2 size,
+    bool UiContext::BeginScrollView(std::string_view id, Vec2 size,
                                     float contentHeight)
     {
         const UiId   sid = HashId(id);
@@ -1288,8 +1282,8 @@ namespace FREYA_NAMESPACE
         st.scrollY            = std::clamp(ratio, 0.f, 1.f) * maxScroll;
     }
 
-    bool UiContext::BeginList(std::string_view id, glm::vec2 size,
-                              int itemCount, float itemHeight, int* scrollIndex)
+    bool UiContext::BeginList(std::string_view id, Vec2 size, int itemCount,
+                              float itemHeight, int* scrollIndex)
     {
         const UiId sid = HashId(id);
         BeginScrollView(id, size, itemCount * itemHeight);
@@ -1324,7 +1318,7 @@ namespace FREYA_NAMESPACE
         EndScrollView();
     }
 
-    bool UiContext::BeginGrid(std::string_view id, int cols, glm::vec2 cellSize,
+    bool UiContext::BeginGrid(std::string_view id, int cols, Vec2 cellSize,
                               float gap)
     {
         (void) id;
@@ -1384,7 +1378,7 @@ namespace FREYA_NAMESPACE
     }
 
     bool UiContext::ItemSlot(std::string_view id, UiSprite icon, int stackCount,
-                             bool selected, glm::vec2 size)
+                             bool selected, Vec2 size)
     {
         const UiId   sid = HashId(id);
         const UiRect r   = Place(size);
@@ -1433,11 +1427,11 @@ namespace FREYA_NAMESPACE
                    { icon, stackCount, isDragSource }) &&
             mDraw)
         {
-            glm::vec4 bg = mStyle.Color(UiCol::FrameBg);
+            Vec4 bg = mStyle.Color(UiCol::FrameBg);
             if (selected || hovered || (mDrag.active && hovered))
                 bg = mStyle.Color(UiCol::ListSelected);
             if (isDragSource)
-                bg.a *= 0.45f;
+                bg.w *= 0.45f;
             mDraw->Rect(r, bg, 4.f, 1.f, mStyle.Color(UiCol::Border));
             if (icon.texture.IsValid())
             {
@@ -1471,7 +1465,7 @@ namespace FREYA_NAMESPACE
 
     bool UiContext::AbilitySlot(std::string_view id, UiSprite icon,
                                 std::string_view hotkey,
-                                float cooldownRemaining01, glm::vec2 size)
+                                float cooldownRemaining01, Vec2 size)
     {
         const UiId   sid = HashId(id);
         const UiRect r   = Place(size);
@@ -1513,7 +1507,7 @@ namespace FREYA_NAMESPACE
                    { icon, 0, false, hotkey }) &&
             mDraw)
         {
-            glm::vec4 bg = mStyle.Color(UiCol::FrameBg);
+            Vec4 bg = mStyle.Color(UiCol::FrameBg);
             if (hovered && ready)
                 bg = mStyle.Color(UiCol::ListSelected);
             mDraw->Rect(r, bg, 6.f, 1.f, mStyle.Color(UiCol::Border));
@@ -1727,7 +1721,7 @@ namespace FREYA_NAMESPACE
     }
 
     bool UiContext::TextInput(std::string_view id, std::string& buffer,
-                              std::size_t maxLen, glm::vec2 size)
+                              std::size_t maxLen, Vec2 size)
     {
         const UiId   tid = HashId(id);
         const UiRect r   = Place(size);
@@ -1845,8 +1839,7 @@ namespace FREYA_NAMESPACE
 
     // --- Group 1: input widgets ---
 
-    bool UiContext::RadioButton(std::string_view label, bool active,
-                                glm::vec2 size)
+    bool UiContext::RadioButton(std::string_view label, bool active, Vec2 size)
     {
         if (size.x <= 0.f)
             size.x = 200.f;
@@ -1889,8 +1882,7 @@ namespace FREYA_NAMESPACE
         return clicked;
     }
 
-    bool UiContext::ToggleSwitch(std::string_view label, bool* value,
-                                 glm::vec2 size)
+    bool UiContext::ToggleSwitch(std::string_view label, bool* value, Vec2 size)
     {
         if (!value)
             return false;
@@ -1937,7 +1929,7 @@ namespace FREYA_NAMESPACE
     }
 
     bool UiContext::SliderInt(std::string_view label, int* value, int vMin,
-                              int vMax, glm::vec2 size)
+                              int vMax, Vec2 size)
     {
         if (!value)
             return false;
@@ -1945,7 +1937,7 @@ namespace FREYA_NAMESPACE
     }
 
     bool UiContext::SliderIntImpl(UiId id, std::string_view label, int* value,
-                                  int vMin, int vMax, glm::vec2 size)
+                                  int vMin, int vMax, Vec2 size)
     {
         if (!value)
             return false;
@@ -1961,7 +1953,7 @@ namespace FREYA_NAMESPACE
     }
 
     bool UiContext::SpinBox(std::string_view id, int* value, int vMin, int vMax,
-                            int step, glm::vec2 size)
+                            int step, Vec2 size)
     {
         if (!value)
             return false;
@@ -1991,7 +1983,7 @@ namespace FREYA_NAMESPACE
 
     bool UiContext::ComboBox(std::string_view                  id,
                              std::span<const std::string_view> items,
-                             int* selected, glm::vec2 size)
+                             int* selected, Vec2 size)
     {
         if (!selected || items.empty())
             return false;
@@ -2111,7 +2103,7 @@ namespace FREYA_NAMESPACE
         return changed;
     }
 
-    bool UiContext::ColorEdit(std::string_view id, glm::vec3* rgb)
+    bool UiContext::ColorEdit(std::string_view id, Vec3* rgb)
     {
         if (!rgb)
             return false;
@@ -2138,7 +2130,7 @@ namespace FREYA_NAMESPACE
     }
 
     bool UiContext::SearchBox(std::string_view id, std::string& buffer,
-                              std::size_t maxLen, glm::vec2 size)
+                              std::size_t maxLen, Vec2 size)
     {
         const float clearW   = 32.f;
         float       widths[] = { size.x - clearW - 4.f, clearW };
@@ -2187,7 +2179,7 @@ namespace FREYA_NAMESPACE
                     fs, mStyle.Color(UiCol::Text));
     }
 
-    void UiContext::LabelColored(std::string_view text, const glm::vec4& color,
+    void UiContext::LabelColored(std::string_view text, const Vec4& color,
                                  float fontSize)
     {
         Label(text, fontSize, &color);
@@ -2240,7 +2232,7 @@ namespace FREYA_NAMESPACE
         return st.open;
     }
 
-    void UiContext::Spinner(std::string_view id, glm::vec2 size)
+    void UiContext::Spinner(std::string_view id, Vec2 size)
     {
         const UiId   sid = HashId(id);
         const UiRect r   = Place(size);
@@ -2277,9 +2269,9 @@ namespace FREYA_NAMESPACE
             const float x    = (mLogicalSize.x - w) * 0.5f;
             const float fade = std::clamp(it->remaining / 0.5f, 0.f, 1.f);
             auto        bg   = mStyle.Color(UiCol::ToastBg);
-            bg.a *= fade;
+            bg.w *= fade;
             auto fg = mStyle.Color(UiCol::Text);
-            fg.a *= fade;
+            fg.w *= fade;
             mDraw->BeginOverlay();
             mDraw->Rect({ x, y, w, h }, bg, mStyle.Var(UiVar::Rounding), 1.f,
                         mStyle.Color(UiCol::Border));
@@ -2338,7 +2330,7 @@ namespace FREYA_NAMESPACE
         PopParent();
     }
 
-    bool UiContext::BeginCenter(std::string_view id, glm::vec2 size)
+    bool UiContext::BeginCenter(std::string_view id, Vec2 size)
     {
         (void) id;
         const UiRect p = CurrentParent();
@@ -2389,7 +2381,7 @@ namespace FREYA_NAMESPACE
     } // namespace
 
     bool UiContext::BeginWindow(std::string_view id, std::string_view title,
-                                glm::vec2 size, const UiWindowOpts& opts)
+                                Vec2 size, const UiWindowOpts& opts)
     {
         const UiId wid = HashId(id);
         auto&      st  = State(wid);
@@ -2602,7 +2594,7 @@ namespace FREYA_NAMESPACE
         State(HashId(id)).open = open;
     }
 
-    bool UiContext::BeginSwitcher(std::string_view id, glm::vec2 size)
+    bool UiContext::BeginSwitcher(std::string_view id, Vec2 size)
     {
         (void) id;
         const UiRect r = Place(size);
@@ -2622,7 +2614,7 @@ namespace FREYA_NAMESPACE
 
     bool UiContext::BeginWizard(std::string_view                  id,
                                 std::span<const std::string_view> steps,
-                                int current, glm::vec2 size)
+                                int current, Vec2 size)
     {
         const UiRect r = Place(size);
         mLastRect      = r;
@@ -2679,7 +2671,7 @@ namespace FREYA_NAMESPACE
     }
 
     int UiContext::WizardNav(std::string_view id, int current, int stepCount,
-                             glm::vec2 size)
+                             Vec2 size)
     {
         if (size.x <= 0.f)
             size.x = CurrentParent().w;
@@ -2859,7 +2851,7 @@ namespace FREYA_NAMESPACE
 
     bool UiContext::FileDialog(std::string_view id, std::string_view title,
                                const UiFileDialogOpts& opts,
-                               std::string* outPath, glm::vec2 size)
+                               std::string* outPath, Vec2 size)
     {
         const UiId fid = HashId(id);
         auto&      st  = State(fid);

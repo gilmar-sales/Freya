@@ -1,3 +1,4 @@
+#include "Freya/Math/Math.hpp"
 #include <FreyaExamples/FlyCam.hpp>
 
 #include <algorithm>
@@ -17,11 +18,11 @@ namespace FreyaExamples
         return keysHeld.contains(static_cast<std::uint32_t>(key));
     }
 
-    glm::vec3 FlyCam::Forward() const
+    fra::Vec3 FlyCam::Forward() const
     {
-        const float yawRad   = glm::radians(yaw);
-        const float pitchRad = glm::radians(pitch);
-        return glm::normalize(glm::vec3 {
+        const float yawRad   = fra::Radians(yaw);
+        const float pitchRad = fra::Radians(pitch);
+        return fra::Normalize(fra::Vec3 {
             std::cos(pitchRad) * std::cos(yawRad),
             std::sin(pitchRad),
             std::cos(pitchRad) * std::sin(yawRad),
@@ -37,13 +38,13 @@ namespace FreyaExamples
         if (blockKeyboard && blockKeyboard())
             return;
 
-        const glm::vec3 worldUp(0.0f, 1.0f, 0.0f);
-        const glm::vec3 look = Forward();
-        const glm::vec3 forward =
-            flattenForward ? glm::normalize(glm::vec3(look.x, 0.0f, look.z))
+        const fra::Vec3 worldUp(0.0f, 1.0f, 0.0f);
+        const fra::Vec3 look = Forward();
+        const fra::Vec3 forward =
+            flattenForward ? fra::Normalize(fra::Vec3(look.x, 0.0f, look.z))
                            : look;
-        const glm::vec3 right = glm::normalize(glm::cross(forward, worldUp));
-        glm::vec3       move(0.0f);
+        const fra::Vec3 right = fra::Normalize(fra::Cross(forward, worldUp));
+        fra::Vec3       move(0.0f);
 
         if (IsHeld(fra::KeyCode::W))
             move += forward;
@@ -63,8 +64,8 @@ namespace FreyaExamples
                 move -= worldUp;
         }
 
-        if (glm::length(move) > 1e-4f)
-            cameraPos += glm::normalize(move) * moveSpeed * dt;
+        if (fra::Length(move) > 1e-4f)
+            cameraPos += fra::Normalize(move) * moveSpeed * dt;
     }
 
     void FlyCam::BindInput(fra::EventManager& events)
@@ -109,8 +110,8 @@ namespace FreyaExamples
 
     void FlyCam::Apply(fra::Renderer& renderer) const
     {
-        const glm::vec3 forward = Forward();
+        const fra::Vec3 forward = Forward();
         renderer.UpdateCamera(cameraPos, cameraPos + forward,
-                              glm::vec3(0.0f, 1.0f, 0.0f));
+                              fra::Vec3(0.0f, 1.0f, 0.0f));
     }
 } // namespace FreyaExamples

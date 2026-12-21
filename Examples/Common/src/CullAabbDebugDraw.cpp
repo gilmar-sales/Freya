@@ -1,3 +1,4 @@
+#include "Freya/Math/Math.hpp"
 #include <FreyaExamples/CullAabbDebugDraw.hpp>
 
 namespace FreyaExamples
@@ -14,11 +15,11 @@ namespace FreyaExamples
         };
     } // namespace
 
-    void DrawCullAabb(fra::DebugDraw& debugDraw, const glm::mat4& model,
-                      const glm::vec3& aabbMin, const glm::vec3& aabbMax,
-                      const glm::vec4& color)
+    void DrawCullAabb(fra::DebugDraw& debugDraw, const fra::Mat4& model,
+                      const fra::Vec3& aabbMin, const fra::Vec3& aabbMax,
+                      const fra::Vec4& color)
     {
-        const glm::vec3 local[8] = {
+        const fra::Vec3 local[8] = {
             { aabbMin.x, aabbMin.y, aabbMin.z },
             { aabbMax.x, aabbMin.y, aabbMin.z },
             { aabbMin.x, aabbMax.y, aabbMin.z },
@@ -29,9 +30,9 @@ namespace FreyaExamples
             { aabbMax.x, aabbMax.y, aabbMax.z },
         };
 
-        glm::vec3 world[8];
+        fra::Vec3 world[8];
         for (int i = 0; i < 8; ++i)
-            world[i] = glm::vec3(model * glm::vec4(local[i], 1.0f));
+            world[i] = fra::Vec3(model * fra::Vec4(local[i], 1.0f));
 
         for (int edge = 0; edge < 12; ++edge)
         {
@@ -42,8 +43,8 @@ namespace FreyaExamples
     }
 
     void DrawCullAabb(fra::DebugDraw& debugDraw, fra::MeshPool& meshPool,
-                      const fra::MeshHandle mesh, const glm::mat4& model,
-                      const glm::vec4& color)
+                      const fra::MeshHandle mesh, const fra::Mat4& model,
+                      const fra::Vec4& color)
     {
         if (!meshPool.Contains(mesh))
             return;

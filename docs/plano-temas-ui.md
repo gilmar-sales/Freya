@@ -108,25 +108,25 @@ representadas por `UiCol`.
 ```cpp
 struct UiPalette
 {
-    glm::vec4 primary;
-    glm::vec4 secondary;
-    glm::vec4 accent;
+    fra::Vec4 primary;
+    fra::Vec4 secondary;
+    fra::Vec4 accent;
 
-    glm::vec4 background;
-    glm::vec4 surface;
-    glm::vec4 surfaceElevated;
+    fra::Vec4 background;
+    fra::Vec4 surface;
+    fra::Vec4 surfaceElevated;
 
-    glm::vec4 text;
-    glm::vec4 textMuted;
-    glm::vec4 textInverse;
+    fra::Vec4 text;
+    fra::Vec4 textMuted;
+    fra::Vec4 textInverse;
 
-    glm::vec4 success;
-    glm::vec4 warning;
-    glm::vec4 danger;
-    glm::vec4 info;
+    fra::Vec4 success;
+    fra::Vec4 warning;
+    fra::Vec4 danger;
+    fra::Vec4 info;
 
-    glm::vec4 border;
-    glm::vec4 focus;
+    fra::Vec4 border;
+    fra::Vec4 focus;
 };
 ```
 
@@ -196,7 +196,7 @@ enum class UiBrushType
 
 struct UiSurfaceStyle
 {
-    glm::vec4 color;
+    fra::Vec4 color;
     UiBorderStyle border;
     UiCornerRadius radius;
     UiShadowStyle shadow;
@@ -228,7 +228,7 @@ struct UiButtonStyle
     UiButtonVisual disabled;
     UiFocusStyle focus;
     UiPadding padding;
-    glm::vec2 minSize;
+    fra::Vec2 minSize;
     UiTransition transition;
 };
 ```

@@ -9,8 +9,7 @@
 #include <cstdint>
 #include <functional>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     /**
@@ -86,8 +85,7 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] GpuImageRef Velocity() const { return velocity; }
         [[nodiscard]] GpuImageRef Ssao() const { return ssao; }
 
-        std::function<void(const glm::mat4&, CullMode, std::uint32_t)>
-            DispatchCull;
+        std::function<void(const Mat4&, CullMode, std::uint32_t)> DispatchCull;
         std::function<void(bool bindMaterials, std::uint32_t techniqueFilter)>
             ExecuteDraws;
 

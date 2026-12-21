@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Freya/Math/Math.hpp"
 #include <Freya/Freya.hpp>
 
 #include <array>
@@ -14,7 +15,7 @@ namespace
     class GamePanels
     {
         using Col   = fra::UiCol;
-        using Point = glm::vec2;
+        using Point = fra::Vec2;
         std::deque<std::string>                          history;
         std::array<bool, 6>                              learned { true };
         int                                              selected = 0;
@@ -181,7 +182,7 @@ namespace
             ui.EndAnchor();
             ui.BeginAnchor(fra::UiAnchor::TopLeft, { 36, 198 });
             auto&     color = s.Color(cols[property]);
-            glm::vec3 rgb   = color;
+            fra::Vec3 rgb   = fra::Vec3(color);
             if (ui.ColorEdit("rgb", &rgb))
                 color = { rgb, 1 };
             ui.SliderFloat("Corner radius", &s.Var(fra::UiVar::Rounding), 0, 30,

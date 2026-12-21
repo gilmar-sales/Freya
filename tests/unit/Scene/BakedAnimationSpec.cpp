@@ -1,4 +1,5 @@
 #include "Support/AnimationFixtures.hpp"
+#include <Freya/Math/Math.hpp>
 
 #include <Freya/Asset/BakedAnimation.hpp>
 
@@ -16,7 +17,7 @@ TEST(BakedAnimation, BakeUsesFrameMajorLayoutWithoutDuplicateLoopEndpoint)
     {
         EXPECT_FLOAT_EQ(baked.joints[frame * 4].translation.x, frame * 2.f);
         ExpectMatrixNear(baked.joints[frame * 4 + 1].ToMatrix(),
-                         glm::mat4(1.f));
+                         fra::Mat4(1.f));
     }
 }
 
@@ -31,7 +32,7 @@ TEST(BakedAnimation, EmptySkeletonProducesEmptyBake)
 TEST(BakedAnimation, ZeroDurationProducesSingleRestFrame)
 {
     auto skeleton         = MakeSkeleton();
-    skeleton.restLocal[0] = glm::translate(glm::mat4(1.f), glm::vec3(3, 0, 0));
+    skeleton.restLocal[0] = fra::Translate(fra::Mat4(1.f), fra::Vec3(3, 0, 0));
     const auto baked      = fra::BakeClip(skeleton, {});
     ASSERT_EQ(baked.frameCount, 1u);
     const auto pose = fra::SampleBaked(skeleton, baked, 100.f);
@@ -86,7 +87,7 @@ TEST(BakedAnimation, NonLoopSamplingClampsToFirstAndLastStoredFrames)
 TEST(BakedAnimation, EmptyOrIncompatibleBakeFallsBackToRestPose)
 {
     auto skeleton         = MakeSkeleton();
-    skeleton.restLocal[0] = glm::translate(glm::mat4(1.f), glm::vec3(7, 0, 0));
+    skeleton.restLocal[0] = fra::Translate(fra::Mat4(1.f), fra::Vec3(7, 0, 0));
     EXPECT_FLOAT_EQ(fra::SampleBaked(skeleton, {}, 0.f).joints[0].translation.x,
                     7.f);
     auto baked       = fra::BakeClip(skeleton, MakeLinearClip());

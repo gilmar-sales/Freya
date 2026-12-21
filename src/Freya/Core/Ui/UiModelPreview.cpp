@@ -44,9 +44,7 @@
 #include <cstring>
 #include <vector>
 
-#include <glm/gtc/matrix_inverse.hpp>
-#include <glm/gtc/matrix_transform.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     namespace
@@ -77,27 +75,26 @@ namespace FREYA_NAMESPACE
                    format == vk::Format::eA8B8G8R8UnormPack32;
         }
 
-        glm::mat4 MakePreviewProjection(const float fovRadians,
-                                        const float aspect, const float nearP,
-                                        const float farP, const bool reverseZ)
+        Mat4 MakePreviewProjection(const float fovRadians, const float aspect,
+                                   const float nearP, const float farP,
+                                   const bool reverseZ)
         {
             auto projection =
-                reverseZ ? glm::perspective(fovRadians, aspect, farP, nearP)
-                         : glm::perspective(fovRadians, aspect, nearP, farP);
+                reverseZ ? Perspective(fovRadians, aspect, farP, nearP)
+                         : Perspective(fovRadians, aspect, nearP, farP);
             projection[1][1] *= -1.f;
             return projection;
         }
 
-        glm::mat4 MakePreviewOrtho(const float height, const float aspect,
-                                   const float nearP, const float farP,
-                                   const bool reverseZ)
+        Mat4 MakePreviewOrtho(const float height, const float aspect,
+                              const float nearP, const float farP,
+                              const bool reverseZ)
         {
             const float halfH = std::max(0.001f, height) * 0.5f;
             const float halfW = halfH * aspect;
             auto        projection =
-                reverseZ
-                    ? glm::ortho(-halfW, halfW, -halfH, halfH, farP, nearP)
-                    : glm::ortho(-halfW, halfW, -halfH, halfH, nearP, farP);
+                reverseZ ? Ortho(-halfW, halfW, -halfH, halfH, farP, nearP)
+                         : Ortho(-halfW, halfW, -halfH, halfH, nearP, farP);
             projection[1][1] *= -1.f;
             return projection;
         }
@@ -145,13 +142,13 @@ namespace FREYA_NAMESPACE
         // touch orbitState; deferred/shadow stages share this frame's copy.
         UiModelPreviewOrbit orbit {};
         TextureHandle       liveTexture {};
-        glm::uvec2          extent { 512, 512 };
+        UVec2               extent { 512, 512 };
 
         std::atomic<float> frameDt { 0.f };
         std::atomic<bool>  active { true };
 
         ProjectionUniformBuffer projection {};
-        glm::mat4               prevViewProjection { 1.f };
+        Mat4                    prevViewProjection { 1.f };
         float                   cameraNear = 0.1f;
 
         bool useSsao() const
@@ -166,9 +163,9 @@ namespace FREYA_NAMESPACE
                 HasFlag(options->renderFlags, RenderFlags::Bloom));
         }
 
-        glm::vec4 ambient() const
+        Vec4 ambient() const
         {
-            return glm::vec4(
+            return Vec4(
                 look.ambientColor.value_or(options->ambientColor),
                 look.ambientIntensity.value_or(options->ambientIntensity));
         }
@@ -295,7 +292,7 @@ namespace FREYA_NAMESPACE
             bloom.reset();
             ssaoFallback.reset();
             bloomStub.reset();
-            prevViewProjection = glm::mat4(1.f);
+            prevViewProjection = Mat4(1.f);
         }
 
         void destroyGpu()
@@ -306,7 +303,7 @@ namespace FREYA_NAMESPACE
             swapChain.reset();
         }
 
-        void rebuildTarget(const glm::uvec2 newExtent)
+        void rebuildTarget(const UVec2 newExtent)
         {
             extent = { std::max(1u, newExtent.x), std::max(1u, newExtent.y) };
             if (device)
@@ -327,8 +324,8 @@ namespace FREYA_NAMESPACE
             {
                 lights = skr::MakeArc<LightService>(serviceProvider);
                 lights->AddLight(MakeDirectionalLight(
-                    glm::normalize(glm::vec3(-0.35f, -1.f, -0.25f)),
-                    glm::vec3(1.f, 0.97f, 0.92f), 2.5f));
+                    Normalize(Vec3(-0.35f, -1.f, -0.25f)),
+                    Vec3(1.f, 0.97f, 0.92f), 2.5f));
             }
 
             projection.ambientLight = ambient();
@@ -459,19 +456,16 @@ namespace FREYA_NAMESPACE
 
         void applyCamera(const UiModelPreviewOrbit& orbit)
         {
-            const float yawRad   = glm::radians(orbit.yawDeg);
-            const float pitchRad = glm::radians(orbit.pitchDeg);
+            const float yawRad   = Radians(orbit.yawDeg);
+            const float pitchRad = Radians(orbit.pitchDeg);
             const float dist     = std::max(0.05f, orbit.distance);
 
-            const glm::vec3 offset {
-                dist * std::cos(pitchRad) * std::sin(yawRad),
-                dist * std::sin(pitchRad),
-                dist * std::cos(pitchRad) * std::cos(yawRad)
-            };
-            const glm::vec3 eye = orbit.target + offset;
-            const glm::vec3 up  = glm::length(orbit.up) > 1e-4f
-                                      ? glm::normalize(orbit.up)
-                                      : glm::vec3 { 0.f, 1.f, 0.f };
+            const Vec3  offset { dist * std::cos(pitchRad) * std::sin(yawRad),
+                                 dist * std::sin(pitchRad),
+                                 dist * std::cos(pitchRad) * std::cos(yawRad) };
+            const Vec3  eye = orbit.target + offset;
+            const Vec3  up  = Length(orbit.up) > 1e-4f ? Normalize(orbit.up)
+                                                       : Vec3 { 0.f, 1.f, 0.f };
             const float aspect = extent.y > 0 ? static_cast<float>(extent.x) /
                                                     static_cast<float>(extent.y)
                                               : 1.f;
@@ -480,25 +474,24 @@ namespace FREYA_NAMESPACE
                 HasFlag(options->renderFlags, RenderFlags::ReverseZ);
 
             projection.view =
-                orbit.customView.value_or(glm::lookAt(eye, orbit.target, up));
+                orbit.customView.value_or(LookAt(eye, orbit.target, up));
             projection.projection = orbit.customProjection.value_or(
                 orbit.orthographic
                     ? MakePreviewOrtho(orbit.orthoHeight, aspect,
                                        orbit.nearPlane, orbit.farPlane,
                                        reverseZ)
                     : MakePreviewProjection(
-                          glm::radians(orbit.fovDegrees), aspect,
-                          orbit.nearPlane, orbit.farPlane, reverseZ));
+                          Radians(orbit.fovDegrees), aspect, orbit.nearPlane,
+                          orbit.farPlane, reverseZ));
             projection.ambientLight       = ambient();
             projection.prevViewProjection = prevViewProjection;
             projection.invViewProjection =
-                glm::inverse(projection.projection * projection.view);
+                Inverse(projection.projection * projection.view);
             cameraNear = orbit.nearPlane;
 
-            const glm::vec3 camPos =
-                glm::vec3(glm::inverse(projection.view)[3]);
+            const Vec3 camPos = Vec3(Inverse(projection.view)[3]);
             const auto forward =
-                -glm::normalize(glm::vec3(glm::transpose(projection.view)[2]));
+                -Normalize(Vec3(Transpose(projection.view)[2]));
             lights->Update(0, camPos, forward);
         }
 
@@ -540,8 +533,7 @@ namespace FREYA_NAMESPACE
         {
             if (!renderTarget || !composite)
                 return;
-            const auto clear =
-                ToVkClearValue(glm::vec4(0.12f, 0.13f, 0.15f, 1.f));
+            const auto clear = ToVkClearValue(Vec4(0.12f, 0.13f, 0.15f, 1.f));
             composite->Begin(renderTarget->GetRenderPass(),
                              renderTarget->GetFramebuffer(),
                              renderTarget->GetExtent(), cmdPool, clear);
@@ -561,11 +553,10 @@ namespace FREYA_NAMESPACE
             }
 
             const vk::Extent2D vkExtent { extent.x, extent.y };
-            const glm::mat4 viewProj = projection.projection * projection.view;
-            const glm::vec3 cameraPos =
-                glm::vec3(glm::inverse(projection.view)[3]);
-            const glm::vec3 cameraForward =
-                -glm::normalize(glm::vec3(glm::transpose(projection.view)[2]));
+            const Mat4 viewProj  = projection.projection * projection.view;
+            const Vec3 cameraPos = Vec3(Inverse(projection.view)[3]);
+            const Vec3 cameraForward =
+                -Normalize(Vec3(Transpose(projection.view)[2]));
             const bool reverseZ =
                 HasFlag(options->renderFlags, RenderFlags::ReverseZ);
 
@@ -629,14 +620,14 @@ namespace FREYA_NAMESPACE
 
             if (ssao)
             {
-                ssao->Dispatch(cmdPool, deferred->GetDepthImage(frameIndex),
-                               deferred->GetNormalImage(frameIndex),
-                               projection.view, projection.projection, reverseZ,
-                               look.ssaoRadius.value_or(options->ssaoRadius),
-                               look.ssaoBias.value_or(options->ssaoBias),
-                               look.ssaoPower.value_or(options->ssaoPower),
-                               look.ssaoIntensity.value_or(
-                                   options->ssaoIntensity));
+                ssao->Dispatch(
+                    cmdPool, deferred->GetDepthImage(frameIndex),
+                    deferred->GetNormalImage(frameIndex), projection.view,
+                    projection.projection, reverseZ,
+                    look.ssaoRadius.value_or(options->ssaoRadius),
+                    look.ssaoBias.value_or(options->ssaoBias),
+                    look.ssaoPower.value_or(options->ssaoPower),
+                    look.ssaoIntensity.value_or(options->ssaoIntensity));
             }
 
             if (look.shadows.value_or(
@@ -686,16 +677,15 @@ namespace FREYA_NAMESPACE
                 frameIndex, sceneColor, bloomColor, bloomSampler,
                 deferred->GetDepthImage(frameIndex), depthSampler);
             SetFullViewport(cmdPool, vkExtent);
-            const glm::vec4 background =
+            const Vec4 background =
                 look.background.value_or(options->clearColor);
             composite->Begin(
                 renderTarget->GetRenderPass(), renderTarget->GetFramebuffer(),
-                renderTarget->GetExtent(), cmdPool,
-                ToVkClearValue(background));
+                renderTarget->GetExtent(), cmdPool, ToVkClearValue(background));
             composite->BindPipeline(cmdPool, frameIndex);
             // Scene coverage over the background: alpha 0 stays transparent.
-            composite->DrawFullscreenTriangle(cmdPool, 1.0f, 0.f, &background,
-                                              reverseZ);
+            composite->DrawFullscreenTriangle(
+                cmdPool, 1.0f, 0.f, &background, reverseZ);
             composite->End(cmdPool);
 
             prevViewProjection = projection.projection * projection.view;
@@ -704,7 +694,7 @@ namespace FREYA_NAMESPACE
 
     UiModelPreview::UiModelPreview(
         const skr::Arc<skr::ServiceProvider>& serviceProvider,
-        TexturePool& texturePool, const glm::uvec2 extent) :
+        TexturePool& texturePool, const UVec2 extent) :
         mImpl(std::make_unique<Impl>())
     {
         mImpl->serviceProvider = serviceProvider;
@@ -725,7 +715,7 @@ namespace FREYA_NAMESPACE
             mImpl->destroyGpu();
     }
 
-    void UiModelPreview::Resize(const glm::uvec2 extent)
+    void UiModelPreview::Resize(const UVec2 extent)
     {
         std::lock_guard lock(mImpl->renderMutex);
         if (extent.x == mImpl->extent.x && extent.y == mImpl->extent.y)
@@ -742,7 +732,7 @@ namespace FREYA_NAMESPACE
         return mImpl->liveTexture;
     }
 
-    glm::uvec2 UiModelPreview::Extent() const
+    UVec2 UiModelPreview::Extent() const
     {
         std::lock_guard lock(mImpl->renderMutex);
         return mImpl->extent;
@@ -873,8 +863,8 @@ namespace FREYA_NAMESPACE
         mImpl->recordDeferred(commandPool, swapChain, frameIndex);
     }
 
-    TextureHandle UiModelPreview::CaptureSnapshot(TexturePool&     pool,
-                                                  const glm::uvec2 size)
+    TextureHandle UiModelPreview::CaptureSnapshot(TexturePool& pool,
+                                                  const UVec2  size)
     {
         std::lock_guard lock(mImpl->renderMutex);
         if (!mImpl->renderTarget || !mImpl->device || !mImpl->commandPool)

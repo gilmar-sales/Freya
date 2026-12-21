@@ -1,3 +1,4 @@
+#include "Freya/Math/Math.hpp"
 #include <Freya/Freya.hpp>
 
 #include <FreyaExamples/AutoExposure.hpp>
@@ -21,7 +22,7 @@ class MainApp final : public fra::AbstractApplication
         mMeshPool           = serviceProvider->GetService<fra::MeshPool>();
         mMaterialPool       = serviceProvider->GetService<fra::MaterialPool>();
         mLightService       = windowServices->GetService<fra::LightService>();
-        mWindowOptions       = windowServices->GetService<fra::WindowOptions>();
+        mWindowOptions      = windowServices->GetService<fra::WindowOptions>();
     }
 
     void StartUp() override
@@ -41,7 +42,7 @@ class MainApp final : public fra::AbstractApplication
         mRenderer->ClearProjections();
 
         mGroundMesh = FreyaExamples::CreateGroundPlane(
-            *mMeshPool, 20.0f, glm::vec3(0.72f, 0.72f, 0.76f));
+            *mMeshPool, 20.0f, fra::Vec3(0.72f, 0.72f, 0.76f));
         mGroundMaterial =
             GetMainServiceProvider()
                 ->GetService<fra::MaterialBuilder>()
@@ -69,8 +70,8 @@ class MainApp final : public fra::AbstractApplication
         // Dim key — AO stays visible on IBL.
         {
             auto key =
-                fra::MakeDirectionalLight(glm::vec3(-0.35f, -1.0f, -0.25f),
-                                          glm::vec3(1.0f, 0.97f, 0.92f), 0.15f);
+                fra::MakeDirectionalLight(fra::Vec3(-0.35f, -1.0f, -0.25f),
+                                          fra::Vec3(1.0f, 0.97f, 0.92f), 0.15f);
             fra::SetFlag(key.flags, fra::LightFlags::CastShadows, false);
             mLightService->AddLight(key);
         }
@@ -96,7 +97,7 @@ class MainApp final : public fra::AbstractApplication
         fra::Camera camera {};
         camera.position = mCam.cameraPos;
         camera.target   = mCam.cameraPos + mCam.Forward();
-        camera.up       = glm::vec3(0.0f, 1.0f, 0.0f);
+        camera.up       = fra::Vec3(0.0f, 1.0f, 0.0f);
         camera.useFov   = false;
         camera.Apply(*mRenderer);
 
@@ -120,7 +121,7 @@ class MainApp final : public fra::AbstractApplication
 
         const auto addPart =
             [&](fra::MeshHandle mesh, fra::MaterialHandle material,
-                const glm::mat4& model, fra::Mobility mobility) {
+                const fra::Mat4& model, fra::Mobility mobility) {
                 fra::Scene::Instance inst {};
                 inst.mesh      = mesh;
                 inst.material  = material;
@@ -133,26 +134,26 @@ class MainApp final : public fra::AbstractApplication
 
         // Ground slightly below models so baked glTF pivots can rest on it.
         addPart(mGroundMesh, mGroundMaterial,
-                glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, -1.05f, 0.0f)),
+                fra::Translate(fra::Mat4(1.0f), fra::Vec3(0.0f, -1.05f, 0.0f)),
                 fra::Mobility::Static);
 
-        const auto helmetModel = glm::scale(
-            glm::translate(glm::mat4(1.0f), glm::vec3(-1.6f, 0.0f, 0.0f)),
-            glm::vec3(1.15f));
+        const auto helmetModel = fra::Scale(
+            fra::Translate(fra::Mat4(1.0f), fra::Vec3(-1.6f, 0.0f, 0.0f)),
+            fra::Vec3(1.15f));
         for (const auto& part : mHelmetModel)
             addPart(part.mesh, part.material, helmetModel,
                     fra::Mobility::Static);
 
-        const auto dragonModel = glm::scale(
-            glm::translate(glm::mat4(1.0f), glm::vec3(1.8f, 0.0f, 0.0f)),
-            glm::vec3(1.0f));
+        const auto dragonModel = fra::Scale(
+            fra::Translate(fra::Mat4(1.0f), fra::Vec3(1.8f, 0.0f, 0.0f)),
+            fra::Vec3(1.0f));
         for (const auto& part : mDragonModel)
             addPart(part.mesh, part.material, dragonModel,
                     fra::Mobility::Static);
 
-        const auto shipModel = glm::scale(
-            glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, -1.0f, -2.8f)),
-            glm::vec3(100.0f));
+        const auto shipModel = fra::Scale(
+            fra::Translate(fra::Mat4(1.0f), fra::Vec3(0.0f, -1.0f, -2.8f)),
+            fra::Vec3(100.0f));
         for (const auto& part : mShipModel)
             addPart(part.mesh, part.material, shipModel, fra::Mobility::Static);
     }
@@ -164,13 +165,13 @@ class MainApp final : public fra::AbstractApplication
             [&](fra::Scene::InstanceId, const fra::Scene::Instance& inst) {
                 FreyaExamples::DrawCullAabb(
                     dd, *mMeshPool, inst.mesh, inst.transform.ToMatrix(),
-                    glm::vec4(0.2f, 0.9f, 1.0f, 0.6f));
+                    fra::Vec4(0.2f, 0.9f, 1.0f, 0.6f));
             });
     }
 
-    fra::Ref<fra::MeshPool>     mMeshPool;
-    fra::Ref<fra::MaterialPool> mMaterialPool;
-    fra::Ref<fra::LightService> mLightService;
+    fra::Ref<fra::MeshPool>      mMeshPool;
+    fra::Ref<fra::MaterialPool>  mMaterialPool;
+    fra::Ref<fra::LightService>  mLightService;
     fra::Ref<fra::WindowOptions> mWindowOptions;
 
     fra::MeshHandle                mGroundMesh {};

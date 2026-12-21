@@ -10,20 +10,17 @@
 #include <unordered_map>
 #include <vector>
 
-#include <glm/gtc/matrix_inverse.hpp>
-#include <glm/gtc/quaternion.hpp>
-#include <glm/gtc/type_ptr.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     namespace
     {
         using NameToJoint = std::unordered_map<std::string, std::uint32_t>;
 
-        glm::mat4 toGlm(const aiMatrix4x4& m)
+        Mat4 toGlm(const aiMatrix4x4& m)
         {
             // Assimp stores rows contiguously; glm is column-major.
-            return glm::transpose(glm::make_mat4(&m.a1));
+            return Transpose(MakeMat4(&m.a1));
         }
 
         std::string aiName(const aiString& s)
@@ -49,8 +46,8 @@ namespace FREYA_NAMESPACE
                     skeleton.parents.push_back(-1);
                     skeleton.inverseBind.push_back(
                         toGlm(mesh->mBones[b]->mOffsetMatrix));
-                    skeleton.restLocal.push_back(glm::mat4(1.f));
-                    skeleton.nonBoneParent.push_back(glm::mat4(1.f));
+                    skeleton.restLocal.push_back(Mat4(1.f));
+                    skeleton.nonBoneParent.push_back(Mat4(1.f));
                 }
             }
         }
@@ -70,9 +67,9 @@ namespace FREYA_NAMESPACE
                 nameToIndex.emplace(name, idx);
                 skeleton.names.push_back(name);
                 skeleton.parents.push_back(-1);
-                skeleton.inverseBind.push_back(glm::mat4(1.f));
-                skeleton.restLocal.push_back(glm::mat4(1.f));
-                skeleton.nonBoneParent.push_back(glm::mat4(1.f));
+                skeleton.inverseBind.push_back(Mat4(1.f));
+                skeleton.restLocal.push_back(Mat4(1.f));
+                skeleton.nonBoneParent.push_back(Mat4(1.f));
             };
 
             for (unsigned a = 0; a < scene->mNumAnimations; ++a)
@@ -106,7 +103,7 @@ namespace FREYA_NAMESPACE
             if (n == 0)
                 return;
 
-            std::vector<glm::mat4>             bindGlobal(n, glm::mat4(1.f));
+            std::vector<Mat4>                  bindGlobal(n, Mat4(1.f));
             std::vector<std::uint8_t>          done(n, 0);
             std::function<void(std::uint32_t)> compute = [&](std::uint32_t i) {
                 if (done[i])
@@ -114,11 +111,10 @@ namespace FREYA_NAMESPACE
                 const auto parent = skeleton.parents[i];
                 if (parent >= 0)
                     compute(static_cast<std::uint32_t>(parent));
-                const glm::mat4 bridge =
-                    i < skeleton.nonBoneParent.size()
-                        ? skeleton.nonBoneParent[i]
-                        : glm::mat4(1.f);
-                const glm::mat4 local = skeleton.restLocal[i];
+                const Mat4 bridge = i < skeleton.nonBoneParent.size()
+                                        ? skeleton.nonBoneParent[i]
+                                        : Mat4(1.f);
+                const Mat4 local  = skeleton.restLocal[i];
                 if (parent >= 0)
                     bindGlobal[i] =
                         bindGlobal[static_cast<std::uint32_t>(parent)] *
@@ -131,16 +127,16 @@ namespace FREYA_NAMESPACE
                 compute(i);
 
             for (std::uint32_t i = 0; i < n; ++i)
-                skeleton.inverseBind[i] = glm::inverse(bindGlobal[i]);
+                skeleton.inverseBind[i] = Inverse(bindGlobal[i]);
         }
 
         void assignParentsAndRest(
             const aiNode* node, const std::int32_t parentBone,
-            const glm::mat4& parentAccum, const NameToJoint& nameToIndex,
+            const Mat4& parentAccum, const NameToJoint& nameToIndex,
             Skeleton& skeleton)
         {
-            const auto      name  = aiName(node->mName);
-            const glm::mat4 local = toGlm(node->mTransformation);
+            const auto name  = aiName(node->mName);
+            const Mat4 local = toGlm(node->mTransformation);
             if (const auto it = nameToIndex.find(name); it != nameToIndex.end())
             {
                 const auto self = static_cast<std::int32_t>(it->second);
@@ -148,11 +144,11 @@ namespace FREYA_NAMESPACE
                 skeleton.restLocal[it->second]     = local;
                 skeleton.nonBoneParent[it->second] = parentAccum;
                 for (unsigned i = 0; i < node->mNumChildren; ++i)
-                    assignParentsAndRest(node->mChildren[i], self,
-                                         glm::mat4(1.f), nameToIndex, skeleton);
+                    assignParentsAndRest(node->mChildren[i], self, Mat4(1.f),
+                                         nameToIndex, skeleton);
                 return;
             }
-            const glm::mat4 accum = parentAccum * local;
+            const Mat4 accum = parentAccum * local;
             for (unsigned i = 0; i < node->mNumChildren; ++i)
                 assignParentsAndRest(node->mChildren[i], parentBone, accum,
                                      nameToIndex, skeleton);
@@ -189,13 +185,13 @@ namespace FREYA_NAMESPACE
                 }
 
                 out.vertices[i] = Vertex {
-                    .position = glm::vec3(aVertex.x, aVertex.y, aVertex.z),
-                    .color    = glm::vec3(aColor.r, aColor.g, aColor.b),
-                    .normal   = glm::vec3(aNormal.x, aNormal.y, aNormal.z),
-                    .tangent  = glm::vec3(aTangent.x, aTangent.y, aTangent.z),
-                    .texCoord = glm::vec2(aTextCoord.x, aTextCoord.y),
-                    .joints   = glm::uvec4(0),
-                    .weights  = glm::vec4(0.f),
+                    .position = Vec3(aVertex.x, aVertex.y, aVertex.z),
+                    .color    = Vec3(aColor.r, aColor.g, aColor.b),
+                    .normal   = Vec3(aNormal.x, aNormal.y, aNormal.z),
+                    .tangent  = Vec3(aTangent.x, aTangent.y, aTangent.z),
+                    .texCoord = Vec2(aTextCoord.x, aTextCoord.y),
+                    .joints   = UVec4(0),
+                    .weights  = Vec4(0.f),
                 };
             }
 
@@ -229,7 +225,7 @@ namespace FREYA_NAMESPACE
                     if (sum > 1e-6f)
                         v.weights /= sum;
                     else
-                        v.weights = glm::vec4(1.f, 0.f, 0.f, 0.f);
+                        v.weights = Vec4(1.f, 0.f, 0.f, 0.f);
                 }
             }
 
@@ -269,7 +265,7 @@ namespace FREYA_NAMESPACE
                     const auto& k = ch->mPositionKeys[i];
                     out.translations.push_back(AnimationVecKey {
                         .time  = static_cast<float>(k.mTime) / tps,
-                        .value = glm::vec3(k.mValue.x, k.mValue.y, k.mValue.z),
+                        .value = Vec3(k.mValue.x, k.mValue.y, k.mValue.z),
                     });
                 }
                 out.rotations.reserve(ch->mNumRotationKeys);
@@ -278,8 +274,8 @@ namespace FREYA_NAMESPACE
                     const auto& k = ch->mRotationKeys[i];
                     out.rotations.push_back(AnimationQuatKey {
                         .time  = static_cast<float>(k.mTime) / tps,
-                        .value = glm::normalize(glm::quat(
-                            k.mValue.w, k.mValue.x, k.mValue.y, k.mValue.z)),
+                        .value = Normalize(Quat(
+                            k.mValue.x, k.mValue.y, k.mValue.z, k.mValue.w)),
                     });
                 }
                 out.scales.reserve(ch->mNumScalingKeys);
@@ -288,7 +284,7 @@ namespace FREYA_NAMESPACE
                     const auto& k = ch->mScalingKeys[i];
                     out.scales.push_back(AnimationVecKey {
                         .time  = static_cast<float>(k.mTime) / tps,
-                        .value = glm::vec3(k.mValue.x, k.mValue.y, k.mValue.z),
+                        .value = Vec3(k.mValue.x, k.mValue.y, k.mValue.z),
                     });
                 }
                 clip.channels.push_back(std::move(out));
@@ -315,11 +311,11 @@ namespace FREYA_NAMESPACE
         void visitNode(NodeWalk& walk, const aiNode* node,
                        const std::int32_t parentNode,
                        const std::string& parentPath, std::int32_t attachJoint,
-                       const glm::mat4& accumParent)
+                       const Mat4& accumParent)
         {
-            const auto      name  = aiName(node->mName);
-            const glm::mat4 local = toGlm(node->mTransformation);
-            const auto      path =
+            const auto name  = aiName(node->mName);
+            const Mat4 local = toGlm(node->mTransformation);
+            const auto path =
                 parentPath.empty() ? name : parentPath + "/" + name;
             const auto index =
                 static_cast<std::int32_t>(walk.out->model.nodes.size());
@@ -328,14 +324,14 @@ namespace FREYA_NAMESPACE
             modelNode.name      = name;
             modelNode.parent    = parentNode;
             modelNode.restLocal = local;
-            glm::mat4 accum     = accumParent * local;
+            Mat4 accum          = accumParent * local;
             if (const auto it = walk.nameToJoint->find(name);
                 it != walk.nameToJoint->end())
             {
                 // A joint's own meshes are placed by the joint itself.
                 modelNode.joint = static_cast<std::int32_t>(it->second);
                 attachJoint     = modelNode.joint;
-                accum           = glm::mat4(1.f);
+                accum           = Mat4(1.f);
             }
             walk.out->model.nodes.push_back(std::move(modelNode));
 
@@ -435,7 +431,7 @@ namespace FREYA_NAMESPACE
             return result;
         }
 
-        assignParentsAndRest(scene->mRootNode, -1, glm::mat4(1.f), nameToJoint,
+        assignParentsAndRest(scene->mRootNode, -1, Mat4(1.f), nameToJoint,
                              skeleton);
         finalizeHierarchyInverseBinds(skeleton);
 
@@ -445,8 +441,7 @@ namespace FREYA_NAMESPACE
             .options     = &options,
             .out         = impl.get(),
         };
-        visitNode(walk, scene->mRootNode, -1, std::string {}, -1,
-                  glm::mat4(1.f));
+        visitNode(walk, scene->mRootNode, -1, std::string {}, -1, Mat4(1.f));
 
         for (unsigned a = 0; a < scene->mNumAnimations; ++a)
             impl->model.clips.push_back(

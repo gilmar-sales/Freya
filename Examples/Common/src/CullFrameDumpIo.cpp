@@ -2,8 +2,7 @@
 
 #include <nlohmann/json.hpp>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
@@ -28,7 +27,7 @@ namespace FreyaExamples
             return total;
         }
 
-        nlohmann::json Mat4ToJson(const glm::mat4& m)
+        nlohmann::json Mat4ToJson(const fra::Mat4& m)
         {
             nlohmann::json a = nlohmann::json::array();
             for (int col = 0; col < 4; ++col)
@@ -37,9 +36,9 @@ namespace FreyaExamples
             return a;
         }
 
-        glm::mat4 Mat4FromJson(const nlohmann::json& a)
+        fra::Mat4 Mat4FromJson(const nlohmann::json& a)
         {
-            glm::mat4 m(1.0f);
+            fra::Mat4 m(1.0f);
             if (!a.is_array() || a.size() < 16)
                 return m;
             for (int col = 0; col < 4; ++col)
@@ -48,12 +47,12 @@ namespace FreyaExamples
             return m;
         }
 
-        nlohmann::json Vec4ToJson(const glm::vec4& v)
+        nlohmann::json Vec4ToJson(const fra::Vec4& v)
         {
             return nlohmann::json::array({ v.x, v.y, v.z, v.w });
         }
 
-        glm::vec4 Vec4FromJson(const nlohmann::json& a)
+        fra::Vec4 Vec4FromJson(const nlohmann::json& a)
         {
             if (!a.is_array() || a.size() < 4)
                 return {};
@@ -61,12 +60,12 @@ namespace FreyaExamples
                      a[3].get<float>() };
         }
 
-        nlohmann::json Vec2ToJson(const glm::vec2& v)
+        nlohmann::json Vec2ToJson(const fra::Vec2& v)
         {
             return nlohmann::json::array({ v.x, v.y });
         }
 
-        glm::vec2 Vec2FromJson(const nlohmann::json& a)
+        fra::Vec2 Vec2FromJson(const nlohmann::json& a)
         {
             if (!a.is_array() || a.size() < 2)
                 return {};

@@ -12,8 +12,7 @@
 
 #include <span>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 
 {
@@ -176,13 +175,13 @@ namespace FREYA_NAMESPACE
 
             std::uint32_t ikTip, std::uint32_t rootJoint,
 
-            glm::vec3 lookLocalForward = { 0.f, 0.f, 1.f },
+            Vec3 lookLocalForward = { 0.f, 0.f, 1.f },
 
             float lookMaxYawRad = 1.2f, float lookMaxPitchRad = 0.8f);
 
         bool ReadbackBones(std::uint32_t frameIndex, std::uint32_t boneOffset,
 
-                           std::span<glm::mat4> out);
+                           std::span<Mat4> out);
 
         bool DispatchImmediate(std::span<const GpuAnimInstance> instances,
 

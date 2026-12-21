@@ -62,6 +62,11 @@ namespace FREYA_NAMESPACE
         return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
     }
 
+    [[nodiscard]] inline float Length(const Quat& q) noexcept
+    {
+        return std::sqrt(Dot(q, q));
+    }
+
     [[nodiscard]] inline Quat Normalize(const Quat& q) noexcept
     {
         return q * (1.0f / std::sqrt(Dot(q, q)));
@@ -110,31 +115,54 @@ namespace FREYA_NAMESPACE
         return Mat4(ToMat3(q));
     }
 
-    /** @brief Rotation quaternion from a pure-rotation matrix. */
+    /**
+     * @brief Quaternion from a rotation matrix. Picks the largest diagonal
+     *        term for stability (same branch rules as glm::quat_cast, so
+     *        slightly non-orthogonal inputs decompose identically).
+     */
     [[nodiscard]] inline Quat ToQuat(const Mat3& m) noexcept
     {
-        const float tr = m[0].x + m[1].y + m[2].z;
-        if (tr > 0.0f)
+        const float fourX = m[0].x - m[1].y - m[2].z;
+        const float fourY = m[1].y - m[0].x - m[2].z;
+        const float fourZ = m[2].z - m[0].x - m[1].y;
+        const float fourW = m[0].x + m[1].y + m[2].z;
+
+        int   biggest     = 0;
+        float fourBiggest = fourW;
+        if (fourX > fourBiggest)
         {
-            const float s = std::sqrt(tr + 1.0f) * 2.0f;
-            return { (m[1].z - m[2].y) / s, (m[2].x - m[0].z) / s,
-                     (m[0].y - m[1].x) / s, 0.25f * s };
+            fourBiggest = fourX;
+            biggest     = 1;
         }
-        if (m[0].x > m[1].y && m[0].x > m[2].z)
+        if (fourY > fourBiggest)
         {
-            const float s = std::sqrt(1.0f + m[0].x - m[1].y - m[2].z) * 2.0f;
-            return { 0.25f * s, (m[1].x + m[0].y) / s, (m[2].x + m[0].z) / s,
-                     (m[1].z - m[2].y) / s };
+            fourBiggest = fourY;
+            biggest     = 2;
         }
-        if (m[1].y > m[2].z)
+        if (fourZ > fourBiggest)
         {
-            const float s = std::sqrt(1.0f + m[1].y - m[0].x - m[2].z) * 2.0f;
-            return { (m[1].x + m[0].y) / s, 0.25f * s, (m[2].y + m[1].z) / s,
-                     (m[2].x - m[0].z) / s };
+            fourBiggest = fourZ;
+            biggest     = 3;
         }
-        const float s = std::sqrt(1.0f + m[2].z - m[0].x - m[1].y) * 2.0f;
-        return { (m[2].x + m[0].z) / s, (m[2].y + m[1].z) / s, 0.25f * s,
-                 (m[0].y - m[1].x) / s };
+
+        const float v    = std::sqrt(fourBiggest + 1.0f) * 0.5f;
+        const float mult = 0.25f / v;
+
+        switch (biggest)
+        {
+            case 1:
+                return { v, (m[0].y + m[1].x) * mult, (m[2].x + m[0].z) * mult,
+                         (m[1].z - m[2].y) * mult };
+            case 2:
+                return { (m[0].y + m[1].x) * mult, v, (m[1].z + m[2].y) * mult,
+                         (m[2].x - m[0].z) * mult };
+            case 3:
+                return { (m[2].x + m[0].z) * mult, (m[1].z + m[2].y) * mult, v,
+                         (m[0].y - m[1].x) * mult };
+            default:
+                return { (m[1].z - m[2].y) * mult, (m[2].x - m[0].z) * mult,
+                         (m[0].y - m[1].x) * mult, v };
+        }
     }
 
     [[nodiscard]] inline Quat ToQuat(const Mat4& m) noexcept

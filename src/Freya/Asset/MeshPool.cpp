@@ -45,10 +45,7 @@
 #include <unordered_set>
 #include <vector>
 
-#include <glm/gtc/matrix_inverse.hpp>
-#include <glm/gtc/quaternion.hpp>
-#include <glm/gtc/type_ptr.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     constexpr auto MegaBytes           = 1024 * 1024;
@@ -297,25 +294,25 @@ namespace FREYA_NAMESPACE
             device->SubmitAndWait(device->GetTransferQueue(), submitInfo);
             transferPool->FreeCommandBuffer(commandBuffer);
 
-            glm::vec3 aabbMin(std::numeric_limits<float>::max());
-            glm::vec3 aabbMax(std::numeric_limits<float>::lowest());
+            Vec3 aabbMin(std::numeric_limits<float>::max());
+            Vec3 aabbMax(std::numeric_limits<float>::lowest());
             for (const auto& v : vertices)
             {
-                aabbMin = glm::min(aabbMin, v.position);
-                aabbMax = glm::max(aabbMax, v.position);
+                aabbMin = Min(aabbMin, v.position);
+                aabbMax = Max(aabbMax, v.position);
             }
             if (vertices.empty())
             {
-                aabbMin = glm::vec3(0.0f);
-                aabbMax = glm::vec3(0.0f);
+                aabbMin = Vec3(0.0f);
+                aabbMax = Vec3(0.0f);
             }
             if (inflateAabb && !vertices.empty())
             {
-                const glm::vec3 center = 0.5f * (aabbMin + aabbMax);
-                const glm::vec3 extent = 0.5f * (aabbMax - aabbMin);
-                const float     radius = glm::length(extent);
-                aabbMin                = center - glm::vec3(radius);
-                aabbMax                = center + glm::vec3(radius);
+                const Vec3  center = 0.5f * (aabbMin + aabbMax);
+                const Vec3  extent = 0.5f * (aabbMax - aabbMin);
+                const float radius = Length(extent);
+                aabbMin            = center - Vec3(radius);
+                aabbMax            = center + Vec3(radius);
             }
 
             const auto lodBase = static_cast<std::uint32_t>(meshLods.size());
@@ -402,11 +399,11 @@ namespace FREYA_NAMESPACE
                 }
 
                 out.vertices.push_back(Vertex {
-                    .position = glm::vec3(aVertex.x, aVertex.y, aVertex.z),
-                    .color    = glm::vec3(aColor.r, aColor.g, aColor.b),
-                    .normal   = glm::vec3(aNormal.x, aNormal.y, aNormal.z),
-                    .tangent  = glm::vec3(aTangent.x, aTangent.y, aTangent.z),
-                    .texCoord = glm::vec2(aTextCoord.x, aTextCoord.y),
+                    .position = Vec3(aVertex.x, aVertex.y, aVertex.z),
+                    .color    = Vec3(aColor.r, aColor.g, aColor.b),
+                    .normal   = Vec3(aNormal.x, aNormal.y, aNormal.z),
+                    .tangent  = Vec3(aTangent.x, aTangent.y, aTangent.z),
+                    .texCoord = Vec2(aTextCoord.x, aTextCoord.y),
                 });
             }
 
@@ -651,9 +648,9 @@ namespace FREYA_NAMESPACE
             float                        clearcoatRoughness = 0.03f;
             float                        transmission       = 0.f;
             float                        ior                = 1.5f;
-            glm::vec4                    albedoFactor { 1.f, 1.f, 1.f, 1.f };
+            Vec4                         albedoFactor { 1.f, 1.f, 1.f, 1.f };
             float                        roughnessFactor = 1.f;
-            glm::vec3                    emissiveFactor { 1.f, 1.f, 1.f };
+            Vec3                         emissiveFactor { 1.f, 1.f, 1.f };
 
             const auto normal = loadFirstTexture(
                 mat, scene, directory,
@@ -737,7 +734,7 @@ namespace FREYA_NAMESPACE
                 if (mat->Get(AI_MATKEY_COLOR_DIFFUSE, diffuse) == AI_SUCCESS)
                     base = aiColor4D(diffuse.r, diffuse.g, diffuse.b, 1.f);
             }
-            albedoFactor = glm::vec4(base.r, base.g, base.b, base.a);
+            albedoFactor = Vec4(base.r, base.g, base.b, base.a);
 
             float metallic = 0.f;
             if (mat->Get(AI_MATKEY_METALLIC_FACTOR, metallic) == AI_SUCCESS)
@@ -766,7 +763,7 @@ namespace FREYA_NAMESPACE
 
             float opacity = 1.f;
             mat->Get(AI_MATKEY_OPACITY, opacity);
-            albedoFactor.a *= opacity;
+            albedoFactor.w *= opacity;
 
             aiString alphaModeName;
             if (mat->Get(AI_MATKEY_GLTF_ALPHAMODE, alphaModeName) == AI_SUCCESS)
@@ -777,7 +774,7 @@ namespace FREYA_NAMESPACE
                 else if (mode == "BLEND")
                     alphaMode = AlphaMode::Blend;
             }
-            else if (albedoFactor.a < 0.99f)
+            else if (albedoFactor.w < 0.99f)
             {
                 alphaMode = AlphaMode::Blend;
             }
@@ -1183,8 +1180,8 @@ namespace FREYA_NAMESPACE
             out[handle.Index()] = MeshInfo {
                 .lodCount = mesh.lodCount,
                 .lodBase  = mesh.lodBase,
-                .aabbMin  = glm::vec4(mesh.aabbMin, 0.0f),
-                .aabbMax  = glm::vec4(mesh.aabbMax, 0.0f),
+                .aabbMin  = Vec4(mesh.aabbMin, 0.0f),
+                .aabbMax  = Vec4(mesh.aabbMax, 0.0f),
             };
         });
     }

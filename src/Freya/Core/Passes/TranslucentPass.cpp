@@ -3,15 +3,14 @@
 #include "Freya/Core/Vulkan/DebugLabels.hpp"
 #include "Freya/Internal/LightServiceGpu.hpp"
 
+#include "Freya/Math/Math.hpp"
 #include <array>
 #include <cstring>
-#include <glm/gtc/matrix_inverse.hpp>
-
 namespace FREYA_NAMESPACE
 {
     TranslucentPass::TranslucentPass(
         const skr::Arc<Device>&                      device,
-        const skr::Arc<WindowOptions>&                freyaOptions,
+        const skr::Arc<WindowOptions>&               freyaOptions,
         const skr::Arc<MaterialDescriptorResources>& materialResources,
         const skr::Arc<BoneMatrixResources>&         boneResources,
         const skr::Arc<LightService>&                lightService,
@@ -123,10 +122,9 @@ namespace FREYA_NAMESPACE
         const ProjectionUniformBuffer& buffer,
         const std::uint32_t            frameIndex) const
     {
-        auto upload = buffer;
-        upload.invViewProjection =
-            glm::inverse(buffer.projection * buffer.view);
-        const auto offset = frameIndex * sizeof(ProjectionUniformBuffer);
+        auto upload              = buffer;
+        upload.invViewProjection = Inverse(buffer.projection * buffer.view);
+        const auto offset        = frameIndex * sizeof(ProjectionUniformBuffer);
         mUniformBuffer->Copy(&upload, sizeof(ProjectionUniformBuffer), offset);
     }
 

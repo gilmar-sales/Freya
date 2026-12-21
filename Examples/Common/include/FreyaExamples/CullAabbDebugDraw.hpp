@@ -2,8 +2,7 @@
 
 #include <Freya/Freya.hpp>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FreyaExamples
 {
     /**
@@ -25,9 +24,9 @@ namespace FreyaExamples
      * @param aabbMax   Mesh-local AABB max, as stored in `MeshPool`/`Mesh`.
      * @param color     Line color (RGBA).
      */
-    void DrawCullAabb(fra::DebugDraw& debugDraw, const glm::mat4& model,
-                      const glm::vec3& aabbMin, const glm::vec3& aabbMax,
-                      const glm::vec4& color);
+    void DrawCullAabb(fra::DebugDraw& debugDraw, const fra::Mat4& model,
+                      const fra::Vec3& aabbMin, const fra::Vec3& aabbMax,
+                      const fra::Vec4& color);
 
     /**
      * @brief Convenience overload: looks up the mesh's registered AABB from
@@ -37,6 +36,6 @@ namespace FreyaExamples
      * No-op if `mesh` isn't registered in `meshPool`.
      */
     void DrawCullAabb(fra::DebugDraw& debugDraw, fra::MeshPool& meshPool,
-                      fra::MeshHandle mesh, const glm::mat4& model,
-                      const glm::vec4& color);
+                      fra::MeshHandle mesh, const fra::Mat4& model,
+                      const fra::Vec4& color);
 } // namespace FreyaExamples

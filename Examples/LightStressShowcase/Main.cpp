@@ -1,3 +1,4 @@
+#include "Freya/Math/Math.hpp"
 #include <Freya/Freya.hpp>
 
 #include <FreyaExamples/AutoExposure.hpp>
@@ -38,40 +39,40 @@
 
 namespace
 {
-    fra::MeshHandle BuildBox(fra::MeshPool& pool, const glm::vec3 minCorner,
-                             const glm::vec3 maxCorner)
+    fra::MeshHandle BuildBox(fra::MeshPool& pool, const fra::Vec3 minCorner,
+                             const fra::Vec3 maxCorner)
     {
         const std::array faces {
-            std::array { glm::vec3 { minCorner.x, maxCorner.y, minCorner.z },
-                         glm::vec3 { minCorner.x, maxCorner.y, maxCorner.z },
-                         glm::vec3 { maxCorner.x, maxCorner.y, maxCorner.z },
-                         glm::vec3 { maxCorner.x, maxCorner.y, minCorner.z },
-                         glm::vec3 { 0.f, 1.f, 0.f } },
-            std::array { glm::vec3 { minCorner.x, minCorner.y, maxCorner.z },
-                         glm::vec3 { minCorner.x, minCorner.y, minCorner.z },
-                         glm::vec3 { maxCorner.x, minCorner.y, minCorner.z },
-                         glm::vec3 { maxCorner.x, minCorner.y, maxCorner.z },
-                         glm::vec3 { 0.f, -1.f, 0.f } },
-            std::array { glm::vec3 { minCorner.x, minCorner.y, maxCorner.z },
-                         glm::vec3 { maxCorner.x, minCorner.y, maxCorner.z },
-                         glm::vec3 { maxCorner.x, maxCorner.y, maxCorner.z },
-                         glm::vec3 { minCorner.x, maxCorner.y, maxCorner.z },
-                         glm::vec3 { 0.f, 0.f, 1.f } },
-            std::array { glm::vec3 { maxCorner.x, minCorner.y, minCorner.z },
-                         glm::vec3 { minCorner.x, minCorner.y, minCorner.z },
-                         glm::vec3 { minCorner.x, maxCorner.y, minCorner.z },
-                         glm::vec3 { maxCorner.x, maxCorner.y, minCorner.z },
-                         glm::vec3 { 0.f, 0.f, -1.f } },
-            std::array { glm::vec3 { maxCorner.x, minCorner.y, minCorner.z },
-                         glm::vec3 { maxCorner.x, maxCorner.y, minCorner.z },
-                         glm::vec3 { maxCorner.x, maxCorner.y, maxCorner.z },
-                         glm::vec3 { maxCorner.x, minCorner.y, maxCorner.z },
-                         glm::vec3 { 1.f, 0.f, 0.f } },
-            std::array { glm::vec3 { minCorner.x, minCorner.y, maxCorner.z },
-                         glm::vec3 { minCorner.x, maxCorner.y, maxCorner.z },
-                         glm::vec3 { minCorner.x, maxCorner.y, minCorner.z },
-                         glm::vec3 { minCorner.x, minCorner.y, minCorner.z },
-                         glm::vec3 { -1.f, 0.f, 0.f } },
+            std::array { fra::Vec3 { minCorner.x, maxCorner.y, minCorner.z },
+                         fra::Vec3 { minCorner.x, maxCorner.y, maxCorner.z },
+                         fra::Vec3 { maxCorner.x, maxCorner.y, maxCorner.z },
+                         fra::Vec3 { maxCorner.x, maxCorner.y, minCorner.z },
+                         fra::Vec3 { 0.f, 1.f, 0.f } },
+            std::array { fra::Vec3 { minCorner.x, minCorner.y, maxCorner.z },
+                         fra::Vec3 { minCorner.x, minCorner.y, minCorner.z },
+                         fra::Vec3 { maxCorner.x, minCorner.y, minCorner.z },
+                         fra::Vec3 { maxCorner.x, minCorner.y, maxCorner.z },
+                         fra::Vec3 { 0.f, -1.f, 0.f } },
+            std::array { fra::Vec3 { minCorner.x, minCorner.y, maxCorner.z },
+                         fra::Vec3 { maxCorner.x, minCorner.y, maxCorner.z },
+                         fra::Vec3 { maxCorner.x, maxCorner.y, maxCorner.z },
+                         fra::Vec3 { minCorner.x, maxCorner.y, maxCorner.z },
+                         fra::Vec3 { 0.f, 0.f, 1.f } },
+            std::array { fra::Vec3 { maxCorner.x, minCorner.y, minCorner.z },
+                         fra::Vec3 { minCorner.x, minCorner.y, minCorner.z },
+                         fra::Vec3 { minCorner.x, maxCorner.y, minCorner.z },
+                         fra::Vec3 { maxCorner.x, maxCorner.y, minCorner.z },
+                         fra::Vec3 { 0.f, 0.f, -1.f } },
+            std::array { fra::Vec3 { maxCorner.x, minCorner.y, minCorner.z },
+                         fra::Vec3 { maxCorner.x, maxCorner.y, minCorner.z },
+                         fra::Vec3 { maxCorner.x, maxCorner.y, maxCorner.z },
+                         fra::Vec3 { maxCorner.x, minCorner.y, maxCorner.z },
+                         fra::Vec3 { 1.f, 0.f, 0.f } },
+            std::array { fra::Vec3 { minCorner.x, minCorner.y, maxCorner.z },
+                         fra::Vec3 { minCorner.x, maxCorner.y, maxCorner.z },
+                         fra::Vec3 { minCorner.x, maxCorner.y, minCorner.z },
+                         fra::Vec3 { minCorner.x, minCorner.y, minCorner.z },
+                         fra::Vec3 { -1.f, 0.f, 0.f } },
         };
 
         std::vector<fra::Vertex>   vertices;
@@ -81,15 +82,15 @@ namespace
         for (const auto& face : faces)
         {
             const auto base    = static_cast<std::uint32_t>(vertices.size());
-            const auto tangent = glm::normalize(face[1] - face[0]);
+            const auto tangent = fra::Normalize(face[1] - face[0]);
             vertices.push_back(
-                { face[0], glm::vec3(1.f), face[4], tangent, { 0.f, 0.f } });
+                { face[0], fra::Vec3(1.f), face[4], tangent, { 0.f, 0.f } });
             vertices.push_back(
-                { face[1], glm::vec3(1.f), face[4], tangent, { 1.f, 0.f } });
+                { face[1], fra::Vec3(1.f), face[4], tangent, { 1.f, 0.f } });
             vertices.push_back(
-                { face[2], glm::vec3(1.f), face[4], tangent, { 1.f, 1.f } });
+                { face[2], fra::Vec3(1.f), face[4], tangent, { 1.f, 1.f } });
             vertices.push_back(
-                { face[3], glm::vec3(1.f), face[4], tangent, { 0.f, 1.f } });
+                { face[3], fra::Vec3(1.f), face[4], tangent, { 0.f, 1.f } });
             indices.insert(indices.end(), { base, base + 1, base + 2, base,
                                             base + 2, base + 3 });
         }
@@ -119,10 +120,10 @@ class MainApp final : public fra::AbstractApplication
     explicit MainApp(const fra::Ref<fra::ServiceProvider>& sp) :
         AbstractApplication(sp)
     {
-        auto ws       = GetMainServiceProvider();
-        mMeshPool     = sp->GetService<fra::MeshPool>();
-        mMaterialPool = sp->GetService<fra::MaterialPool>();
-        mLightService = ws->GetService<fra::LightService>();
+        auto ws        = GetMainServiceProvider();
+        mMeshPool      = sp->GetService<fra::MeshPool>();
+        mMaterialPool  = sp->GetService<fra::MaterialPool>();
+        mLightService  = ws->GetService<fra::LightService>();
         mWindowOptions = ws->GetService<fra::WindowOptions>();
     }
 
@@ -146,14 +147,14 @@ class MainApp final : public fra::AbstractApplication
             });
 
         const auto ground = FreyaExamples::CreateGroundPlane(
-            *mMeshPool, 44.f, glm::vec3(0.22f));
+            *mMeshPool, 44.f, fra::Vec3(0.22f));
         const auto groundMaterial =
             GetMainServiceProvider()
                 ->GetService<fra::MaterialBuilder>()
                 ->SetAlbedoFactor({ 0.25f, 0.27f, 0.30f, 1.f })
                 .SetRoughnessFactor(0.82f)
                 .Build();
-        AddInstance(ground, groundMaterial, glm::mat4(1.f), 1u);
+        AddInstance(ground, groundMaterial, fra::Mat4(1.f), 1u);
 
         const auto block =
             BuildBox(*mMeshPool, { -0.8f, 0.f, -0.8f }, { 0.8f, 1.8f, 0.8f });
@@ -167,11 +168,11 @@ class MainApp final : public fra::AbstractApplication
         for (int z = -3; z <= 3; ++z)
             for (int x = -3; x <= 3; ++x)
             {
-                glm::mat4 transform = glm::translate(
-                    glm::mat4(1.f), glm::vec3(x * 4.5f, 0.f, z * 4.5f));
-                transform = glm::scale(
+                fra::Mat4 transform = fra::Translate(
+                    fra::Mat4(1.f), fra::Vec3(x * 4.5f, 0.f, z * 4.5f));
+                transform = fra::Scale(
                     transform,
-                    glm::vec3(1.f, 0.7f + 0.1f * ((x + z + 6) % 4), 1.f));
+                    fra::Vec3(1.f, 0.7f + 0.1f * ((x + z + 6) % 4), 1.f));
                 AddInstance(block, blockMaterial, transform, entityId++);
             }
 
@@ -194,9 +195,9 @@ class MainApp final : public fra::AbstractApplication
         for (int z = 0; z < kGrid; ++z)
             for (int x = 0; x < kGrid; ++x)
             {
-                const glm::vec3 position { (x - kHalf) * kSpacing, kHeight,
+                const fra::Vec3 position { (x - kHalf) * kSpacing, kHeight,
                                            (z - kHalf) * kSpacing };
-                const glm::vec3 color {
+                const fra::Vec3 color {
                     0.35f + 0.65f * static_cast<float>(x) / kSpan,
                     0.25f + 0.70f * static_cast<float>(z) / kSpan,
                     1.0f - 0.55f * static_cast<float>(x + z) / (2.f * kSpan),
@@ -247,7 +248,7 @@ class MainApp final : public fra::AbstractApplication
                     mTime * 1.2f + static_cast<float>(i) * 0.37f;
                 light.position =
                     mBasePositions[i] +
-                    glm::vec3(0.f, std::sin(phase) * mBobAmplitude, 0.f);
+                    fra::Vec3(0.f, std::sin(phase) * mBobAmplitude, 0.f);
                 light.intensity = 12.0f + std::sin(phase * 1.7f) * 3.0f;
                 mLightService->UpdateLight(mLightHandles[i], light);
             }
@@ -263,7 +264,7 @@ class MainApp final : public fra::AbstractApplication
   private:
     void AddInstance(const fra::MeshHandle     mesh,
                      const fra::MaterialHandle material,
-                     const glm::mat4& transform, const std::uint32_t entityId)
+                     const fra::Mat4& transform, const std::uint32_t entityId)
     {
         fra::Scene::Instance instance {};
         instance.transform = fra::SceneTransform::FromMatrix(transform);
@@ -277,13 +278,13 @@ class MainApp final : public fra::AbstractApplication
     fra::Ref<fra::MeshPool>         mMeshPool;
     fra::Ref<fra::MaterialPool>     mMaterialPool;
     fra::Ref<fra::LightService>     mLightService;
-    fra::Ref<fra::WindowOptions>     mWindowOptions;
+    fra::Ref<fra::WindowOptions>    mWindowOptions;
     fra::Scene                      mScene;
     FreyaExamples::FlyCam           mCam;
     FreyaExamples::DebugOverlay     mOverlay;
     FreyaExamples::GpuTimingCapture mCapture;
     std::vector<fra::LightHandle>   mLightHandles;
-    std::vector<glm::vec3>          mBasePositions;
+    std::vector<fra::Vec3>          mBasePositions;
     float                           mTime          = 0.f;
     float                           mLightRange    = 9.f;
     float                           mLightRadius   = 5.f;

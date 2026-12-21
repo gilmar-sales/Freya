@@ -1,9 +1,7 @@
 #include <gtest/gtest.h>
 
-#include <glm/glm.hpp>
-#include <glm/gtc/matrix_transform.hpp>
-
 #include "Freya/Core/Upscale/Jitter.hpp"
+#include <Freya/Math/Math.hpp>
 
 namespace
 {
@@ -11,10 +9,10 @@ namespace
     using fra::HaltonSequence;
     using fra::JitterPixels;
 
-    glm::vec2 ProjectToNdc(const glm::mat4& projection, const glm::vec3& point)
+    fra::Vec2 ProjectToNdc(const fra::Mat4& projection, const fra::Vec3& point)
     {
-        const glm::vec4 clip = projection * glm::vec4(point, 1.0f);
-        return glm::vec2(clip.x, clip.y) / clip.w;
+        const fra::Vec4 clip = projection * fra::Vec4(point, 1.0f);
+        return fra::Vec2(clip.x, clip.y) / clip.w;
     }
 } // namespace
 
@@ -60,15 +58,15 @@ TEST(JitterSpec, ZeroPhaseCountMeansNoJitter)
 TEST(JitterSpec, ApplyJitterShiftsByPixelsInNdc)
 {
     const auto projection =
-        glm::perspective(glm::radians(60.0f), 16.0f / 9.0f, 0.1f, 100.0f);
-    const glm::vec2 extent(200.0f, 100.0f);
-    const glm::vec3 point(0.0f, 0.0f, -5.0f);
+        fra::Perspective(fra::Radians(60.0f), 16.0f / 9.0f, 0.1f, 100.0f);
+    const fra::Vec2 extent(200.0f, 100.0f);
+    const fra::Vec3 point(0.0f, 0.0f, -5.0f);
 
-    const glm::vec2 before = ProjectToNdc(projection, point);
+    const fra::Vec2 before = ProjectToNdc(projection, point);
 
-    glm::mat4 jittered = projection;
-    ApplyJitter(jittered, glm::vec2(1.0f, -0.5f), extent);
-    const glm::vec2 after = ProjectToNdc(jittered, point);
+    fra::Mat4 jittered = projection;
+    ApplyJitter(jittered, fra::Vec2(1.0f, -0.5f), extent);
+    const fra::Vec2 after = ProjectToNdc(jittered, point);
 
     // One pixel is 2 / extent in NDC; the shift is in the jitter direction.
     EXPECT_NEAR(after.x - before.x, 2.0f * 1.0f / 200.0f, 1e-5f);
@@ -78,8 +76,8 @@ TEST(JitterSpec, ApplyJitterShiftsByPixelsInNdc)
 TEST(JitterSpec, ApplyJitterIgnoresDegenerateExtent)
 {
     const auto projection =
-        glm::perspective(glm::radians(60.0f), 1.0f, 0.1f, 100.0f);
-    glm::mat4 jittered = projection;
-    ApplyJitter(jittered, glm::vec2(0.5f, 0.5f), glm::vec2(0.0f, 100.0f));
+        fra::Perspective(fra::Radians(60.0f), 1.0f, 0.1f, 100.0f);
+    fra::Mat4 jittered = projection;
+    ApplyJitter(jittered, fra::Vec2(0.5f, 0.5f), fra::Vec2(0.0f, 100.0f));
     EXPECT_EQ(jittered, projection);
 }

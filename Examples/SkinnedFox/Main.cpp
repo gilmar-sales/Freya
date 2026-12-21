@@ -20,8 +20,7 @@
 #include <string>
 #include <vector>
 
-#include <glm/gtc/matrix_transform.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace
 {
     constexpr std::uint32_t kFoxGridX    = 40;
@@ -30,7 +29,7 @@ namespace
     constexpr float         kFoxScale    = 0.02f;
     constexpr float         kRunPlayback = 1.85f;
     /// Fox.glb neck→head bone axis (glTF local +X).
-    constexpr glm::vec3 kLookLocalForward { 1.f, 0.f, 0.f };
+    constexpr fra::Vec3 kLookLocalForward { 1.f, 0.f, 0.f };
 
     enum class GpuAnimMode : std::uint8_t
     {
@@ -74,8 +73,8 @@ namespace
         if (speed <= 0.1f)
             return 0.f;
         if (speed <= 1.f)
-            return glm::mix(0.f, 1.1f, speed);
-        return glm::mix(1.1f, 3.2f, std::clamp((speed - 1.f), 0.f, 1.f));
+            return fra::Mix(0.f, 1.1f, speed);
+        return fra::Mix(1.1f, 3.2f, std::clamp((speed - 1.f), 0.f, 1.f));
     }
 
     fra::BoneMask makeUpperBodyMask(const fra::Skeleton& skeleton)
@@ -115,7 +114,7 @@ class MainApp final : public fra::AbstractApplication
         mTexturePool        = serviceProvider->GetService<fra::TexturePool>();
         mMaterialPool       = serviceProvider->GetService<fra::MaterialPool>();
         mLightService       = windowServices->GetService<fra::LightService>();
-        mWindowOptions       = windowServices->GetService<fra::WindowOptions>();
+        mWindowOptions      = windowServices->GetService<fra::WindowOptions>();
     }
 
     void StartUp() override
@@ -274,14 +273,14 @@ class MainApp final : public fra::AbstractApplication
                 if (fox.useRootMotion)
                     ++rootCount;
 
-                fox.model = glm::scale(
-                    glm::translate(
-                        glm::mat4(1.f),
-                        glm::vec3(
+                fox.model = fra::Scale(
+                    fra::Translate(
+                        fra::Mat4(1.f),
+                        fra::Vec3(
                             originX + static_cast<float>(x) * kFoxSpacing,
                             0.02f,
                             originZ + static_cast<float>(z) * kFoxSpacing)),
-                    glm::vec3(kFoxScale));
+                    fra::Vec3(kFoxScale));
 
                 fox.graph =
                     fra::AnimGraphBuilder()
@@ -321,7 +320,7 @@ class MainApp final : public fra::AbstractApplication
         printFeatureStatus();
 
         mGroundMesh = FreyaExamples::CreateGroundPlane(
-            *mMeshPool, 0.5f, glm::vec3(1.f, 1.f, 1.f), false);
+            *mMeshPool, 0.5f, fra::Vec3(1.f, 1.f, 1.f), false);
         mGroundMaterial =
             GetMainServiceProvider()
                 ->GetService<fra::MaterialBuilder>()
@@ -329,8 +328,8 @@ class MainApp final : public fra::AbstractApplication
                 .SetRoughnessFactor(0.9f)
                 .Build();
 
-        auto key = fra::MakeDirectionalLight(glm::vec3(-0.35f, -1.0f, -0.25f),
-                                             glm::vec3(1.0f, 0.97f, 0.92f),
+        auto key = fra::MakeDirectionalLight(fra::Vec3(-0.35f, -1.0f, -0.25f),
+                                             fra::Vec3(1.0f, 0.97f, 0.92f),
                                              1.2f);
         fra::SetFlag(key.flags, fra::LightFlags::CastShadows, true);
         mLightService->AddLight(key);
@@ -382,7 +381,7 @@ class MainApp final : public fra::AbstractApplication
         }
 
         const auto             jointCount = mSkinned.skeleton.JointCount();
-        std::vector<glm::mat4> allBones;
+        std::vector<fra::Mat4> allBones;
         const bool             gpuCrowd = mGpuAnimMode == GpuAnimMode::Crowd;
         const bool             gpuFox0  = mGpuAnimMode == GpuAnimMode::Fox0;
         if (!gpuCrowd)
@@ -403,9 +402,9 @@ class MainApp final : public fra::AbstractApplication
         double        msSkin      = 0.0;
         for (auto& fox : mFoxes)
         {
-            const glm::vec3 foxPos(fox.model[3]);
+            const fra::Vec3 foxPos(fox.model[3]);
             fra::UpdateAnimLodTier(*mWindowOptions, fox.lodTier,
-                                   glm::length(foxPos - mCam.cameraPos));
+                                   fra::Length(foxPos - mCam.cameraPos));
             const auto tier = std::min<std::uint8_t>(fox.lodTier, 3);
             ++lodHist[tier];
             const float hz  = fra::AnimLodHz(*mWindowOptions, fox.lodTier);
@@ -523,20 +522,20 @@ class MainApp final : public fra::AbstractApplication
                     0.75f, 1.2f, 0.8f, kLookLocalForward);
             }
 
-            glm::vec3  ikTarget {};
-            glm::vec3  ikPole {};
+            fra::Vec3  ikTarget {};
+            fra::Vec3  ikPole {};
             const bool doIk = mEnableIk && fox.useIk && mIkReady;
             if (doIk)
             {
-                const glm::vec3 pos(fox.model[3]);
-                const glm::vec3 fwd = glm::normalize(
-                    glm::mat3(fox.model) * glm::vec3(0.f, 0.f, -1.f));
+                const fra::Vec3 pos(fox.model[3]);
+                const fra::Vec3 fwd = fra::Normalize(
+                    fra::Mat3(fox.model) * fra::Vec3(0.f, 0.f, -1.f));
                 const float bob =
                     0.12f *
                     std::sin(mAnimClock * 3.f +
                              static_cast<float>(fox.boneOffset) * 0.01f);
-                ikTarget = pos + fwd * 0.55f + glm::vec3(0.f, 0.15f + bob, 0.f);
-                ikPole   = pos + glm::vec3(0.25f, 0.4f, 0.f);
+                ikTarget = pos + fwd * 0.55f + fra::Vec3(0.f, 0.15f + bob, 0.f);
+                ikPole   = pos + fra::Vec3(0.25f, 0.4f, 0.f);
                 (void) fra::SolveTwoBoneIK(mSkinned.skeleton, local, fox.model,
                                            mLegChain, ikTarget, ikPole, 0.85f);
             }
@@ -720,8 +719,8 @@ class MainApp final : public fra::AbstractApplication
     struct FoxActor
     {
         fra::AnimGraph         graph;
-        glm::mat4              model { 1.f };
-        std::vector<glm::mat4> skinCache;
+        fra::Mat4              model { 1.f };
+        std::vector<fra::Mat4> skinCache;
         float                  speed            = 0.f;
         float                  pendingDt        = 0.f;
         float                  lodAccum         = 0.f;
@@ -799,7 +798,8 @@ class MainApp final : public fra::AbstractApplication
             << "  F12 GPU anim: Off → Fox0 golden → Crowd\n"
             << "  R   root/locomotion drive\n"
             << "  T   stream next clip into GPU ring (LRU)\n"
-            << "Loco Blend2D (Strafe×Speed) bake @" << mWindowOptions->animBakeHz
+            << "Loco Blend2D (Strafe×Speed) bake @"
+            << mWindowOptions->animBakeHz
             << "Hz; Q/E strafe; LOD wall-clock Hz (F11)\n"
             << "GPU bake "
             << (fra::HasFlag(mWindowOptions->animFlags,
@@ -964,10 +964,10 @@ class MainApp final : public fra::AbstractApplication
         }
     }
 
-    fra::Ref<fra::MeshPool>     mMeshPool;
-    fra::Ref<fra::TexturePool>  mTexturePool;
-    fra::Ref<fra::MaterialPool> mMaterialPool;
-    fra::Ref<fra::LightService> mLightService;
+    fra::Ref<fra::MeshPool>      mMeshPool;
+    fra::Ref<fra::TexturePool>   mTexturePool;
+    fra::Ref<fra::MaterialPool>  mMaterialPool;
+    fra::Ref<fra::LightService>  mLightService;
     fra::Ref<fra::WindowOptions> mWindowOptions;
 
     fra::SkinnedModel         mSkinned;
@@ -1008,8 +1008,8 @@ class MainApp final : public fra::AbstractApplication
     bool                   mGpuAnimGoldenOnce = false;
     bool                   mGpuCrowdSeeded    = false;
     bool                   mGpuExtractReady   = false;
-    glm::mat4              mGpuExtractHeadSkin { 1.f };
-    std::vector<glm::mat4> mGpuFox0CpuSkin;
+    fra::Mat4              mGpuExtractHeadSkin { 1.f };
+    std::vector<fra::Mat4> mGpuFox0CpuSkin;
 
     struct GoldenFeatures
     {
@@ -1281,7 +1281,7 @@ class MainApp final : public fra::AbstractApplication
                 std::cout << "  " << names[s] << ": dispatch failed\n";
                 continue;
             }
-            std::vector<glm::mat4> gpuBones(jointCount);
+            std::vector<fra::Mat4> gpuBones(jointCount);
             if (!fra::Advanced(*mRenderer)
                      .GpuAnimation()
                      .ReadbackBones(frameIndex, fox.boneOffset, gpuBones))
@@ -1322,15 +1322,15 @@ class MainApp final : public fra::AbstractApplication
         }
         if (feat.ik && mIkReady)
         {
-            const glm::vec3 pos(fox.model[3]);
-            const glm::vec3 fwd = glm::normalize(
-                glm::mat3(fox.model) * glm::vec3(0.f, 0.f, -1.f));
+            const fra::Vec3 pos(fox.model[3]);
+            const fra::Vec3 fwd = fra::Normalize(
+                fra::Mat3(fox.model) * fra::Vec3(0.f, 0.f, -1.f));
             const float bob =
                 0.12f * std::sin(mAnimClock * 3.f +
                                  static_cast<float>(fox.boneOffset) * 0.01f);
-            const glm::vec3 ikTarget =
-                pos + fwd * 0.55f + glm::vec3(0.f, 0.15f + bob, 0.f);
-            const glm::vec3 ikPole = pos + glm::vec3(0.25f, 0.4f, 0.f);
+            const fra::Vec3 ikTarget =
+                pos + fwd * 0.55f + fra::Vec3(0.f, 0.15f + bob, 0.f);
+            const fra::Vec3 ikPole = pos + fra::Vec3(0.25f, 0.4f, 0.f);
             (void) fra::SolveTwoBoneIK(mSkinned.skeleton, local, fox.model,
                                        mLegChain, ikTarget, ikPole, 0.85f);
         }
@@ -1470,15 +1470,15 @@ class MainApp final : public fra::AbstractApplication
         }
         if (feat.ik)
         {
-            const glm::vec3 pos(fox.model[3]);
-            const glm::vec3 fwd = glm::normalize(
-                glm::mat3(fox.model) * glm::vec3(0.f, 0.f, -1.f));
+            const fra::Vec3 pos(fox.model[3]);
+            const fra::Vec3 fwd = fra::Normalize(
+                fra::Mat3(fox.model) * fra::Vec3(0.f, 0.f, -1.f));
             const float bob =
                 0.12f * std::sin(mAnimClock * 3.f +
                                  static_cast<float>(fox.boneOffset) * 0.01f);
             inst.ikTarget =
-                pos + fwd * 0.55f + glm::vec3(0.f, 0.15f + bob, 0.f);
-            inst.ikPole   = pos + glm::vec3(0.25f, 0.4f, 0.f);
+                pos + fwd * 0.55f + fra::Vec3(0.f, 0.15f + bob, 0.f);
+            inst.ikPole   = pos + fra::Vec3(0.25f, 0.4f, 0.f);
             inst.ikWeight = 0.85f;
         }
         return inst;
@@ -1586,19 +1586,19 @@ class MainApp final : public fra::AbstractApplication
             for (const auto& part : mSkinned.submeshes)
                 FreyaExamples::DrawCullAabb(
                     dd, *mMeshPool, part.mesh, fox.model,
-                    glm::vec4(0.2f, 0.9f, 1.0f, 0.5f));
+                    fra::Vec4(0.2f, 0.9f, 1.0f, 0.5f));
         }
         FreyaExamples::DrawCullAabb(
             dd, *mMeshPool, mGroundMesh, groundModelMatrix(),
-            glm::vec4(0.6f, 0.9f, 0.4f, 0.4f));
+            fra::Vec4(0.6f, 0.9f, 0.4f, 0.4f));
     }
 
     /// Ground plane world matrix (kept in sync with retained scene instances).
-    [[nodiscard]] static glm::mat4 groundModelMatrix()
+    [[nodiscard]] static fra::Mat4 groundModelMatrix()
     {
-        return glm::scale(
-            glm::translate(glm::mat4(1.f), glm::vec3(0.f, -0.05f, 0.f)),
-            glm::vec3(120.f, 1.f, 80.f));
+        return fra::Scale(
+            fra::Translate(fra::Mat4(1.f), fra::Vec3(0.f, -0.05f, 0.f)),
+            fra::Vec3(120.f, 1.f, 80.f));
     }
 
     [[nodiscard]] std::uint32_t gpuClipIndex(
@@ -1642,8 +1642,8 @@ class MainApp final : public fra::AbstractApplication
     std::size_t         mSceneSubmeshCount = 0;
     bool                mSceneCastShadows  = true;
 
-    FreyaExamples::FlyCam       mCam;
-    FreyaExamples::DebugOverlay mOverlay;
+    FreyaExamples::FlyCam           mCam;
+    FreyaExamples::DebugOverlay     mOverlay;
     FreyaExamples::GpuTimingCapture mCapture;
 };
 

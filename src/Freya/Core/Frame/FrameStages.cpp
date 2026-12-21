@@ -26,8 +26,7 @@
 #include "Freya/Core/Vulkan/Image.hpp"
 #include "Freya/Core/Vulkan/RenderTarget.hpp"
 
-#include <glm/gtc/matrix_inverse.hpp>
-
+#include "Freya/Math/Math.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -96,9 +95,9 @@ namespace FREYA_NAMESPACE
         if (!ctx.deferred || !*ctx.deferred)
             return;
 
-        const glm::mat4 viewProj =
+        const Mat4 viewProj =
             ctx.projection ? ctx.projection->projection * ctx.projection->view
-                           : glm::mat4(1.0f);
+                           : Mat4(1.0f);
 
         std::uint32_t usedMask = 0x1u;
         if (ctx.usedTechniqueMask)
@@ -250,8 +249,8 @@ namespace FREYA_NAMESPACE
             !ctx.indirectDraw || !ctx.projection || !ctx.lights || !*ctx.lights)
             return;
 
-        const auto& deferred = *ctx.deferred;
-        const auto cameraPos = glm::vec3(glm::inverse(ctx.projection->view)[3]);
+        const auto& deferred  = *ctx.deferred;
+        const auto  cameraPos = Vec3(Inverse(ctx.projection->view)[3]);
         (*ctx.shadow)->Update(**ctx.lights, cameraPos);
 
         // Local lights mark their pages through the light tiles.
@@ -671,8 +670,8 @@ namespace FREYA_NAMESPACE
         for (std::uint32_t frame = 0; frame < ctx.options->frameCount; ++frame)
             upscaled.push_back((*ctx.upscaler)->GetOutputImage(frame));
         *ctx.sharpen =
-            SharpenPassBuilder(device, sp.GetService<EngineOptions>()->shaderRoot,
-                               sp)
+            SharpenPassBuilder(device,
+                               sp.GetService<EngineOptions>()->shaderRoot, sp)
                 .Build(upscaled, ctx.outputExtent, ctx.options->frameCount);
     }
 

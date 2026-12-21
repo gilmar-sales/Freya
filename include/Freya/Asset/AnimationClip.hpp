@@ -6,21 +6,19 @@
 #include <string>
 #include <vector>
 
-#include <glm/glm.hpp>
-#include <glm/gtc/quaternion.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     struct AnimationVecKey
     {
-        float     time = 0.f;
-        glm::vec3 value { 0.f };
+        float time = 0.f;
+        Vec3  value { 0.f };
     };
 
     struct AnimationQuatKey
     {
-        float     time = 0.f;
-        glm::quat value { 1.f, 0.f, 0.f, 0.f };
+        float time  = 0.f;
+        Quat  value = Quat::Identity();
     };
 
     /**
@@ -96,7 +94,7 @@ namespace FREYA_NAMESPACE
      * @brief Evaluate clip at `timeSec` (looping) into skin matrices
      *        (global * inverseBind) sized to skeleton.JointCount().
      */
-    FRA_API std::vector<glm::mat4> EvaluateSkeletonPose(
+    FRA_API std::vector<Mat4> EvaluateSkeletonPose(
         const Skeleton& skeleton, const AnimationClip& clip, float timeSec);
 
 } // namespace FREYA_NAMESPACE

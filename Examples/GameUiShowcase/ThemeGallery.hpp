@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Freya/Math/Math.hpp"
 #include <Freya/Freya.hpp>
 
 #include <array>
@@ -16,9 +17,9 @@ namespace
     {
         using Rect   = fra::UiRect;
         using Draw   = fra::UiDraw;
-        using Color  = glm::vec4;
+        using Color  = fra::Vec4;
         using Col    = fra::UiCol;
-        using Point  = glm::vec2;
+        using Point  = fra::Vec2;
         using Widget = fra::UiWidget;
 
         enum Theme
@@ -139,7 +140,7 @@ namespace
                 const bool  lit     = hot || c.selected;
                 const float curve   = std::min(radius, r.w * .25f);
                 if (lit)
-                    d.Shadow(r, curve, 9, Color(gold.r, gold.g, gold.b, .4f));
+                    d.Shadow(r, curve, 9, Color(gold.x, gold.y, gold.z, .4f));
                 d.Rect(r, lit ? active : dark, curve, lit ? 3 : 1,
                        lit ? gold : line);
                 if (slot.icon.texture.IsValid())
@@ -148,7 +149,7 @@ namespace
                     material.rounding = std::max(0.f, curve - 4);
                     material.accent   = gold;
                     if (slot.dragging)
-                        material.tint.a = .35f;
+                        material.tint.w = .35f;
                     if (motion && lit && !slot.dragging && c.progress == 0)
                     {
                         material.effect =
@@ -162,7 +163,7 @@ namespace
                           .material = material,
                           .inset    = Color(5) },
                         { .material = { .rounding = curve,
-                                        .tint = Color(gold.r, gold.g, gold.b,
+                                        .tint = Color(gold.x, gold.y, gold.z,
                                                       .1f) },
                           .inset    = Color(5),
                           .visible  = hot }
@@ -235,7 +236,7 @@ namespace
             }
             if (c.widget == Widget::Button && !s.buttonSlice.IsValid())
             {
-                auto bg = glm::mix(s.Color(Col::Button),
+                auto bg = fra::Mix(s.Color(Col::Button),
                                    s.Color(Col::ButtonHovered), c.transition);
                 if (c.pressed)
                     bg = s.Color(Col::ButtonActive);
@@ -257,7 +258,7 @@ namespace
                 d.Rect(r, c.focused ? active : dark, 0, hot ? 2 : 0, gold);
             else
             {
-                d.Fill(r, { glm::mix(dark, active,
+                d.Fill(r, { fra::Mix(dark, active,
                                      c.focused ? 1.f : .25f * c.transition),
                             dark, fra::UiGradient::Horizontal, radius });
                 d.Rect(r, Color(0), radius, hot ? 2 : 1, hot ? gold : line);
@@ -301,7 +302,7 @@ namespace
             if (current == Cybernetic)
             {
                 auto grid = gold;
-                grid.a    = .09f;
+                grid.w    = .09f;
                 for (float i = 0; i < screen.x; i += 64)
                     d.Line({ i, 0 }, { i, screen.y }, 1, grid);
                 for (float i = 0; i < screen.y; i += 64)
@@ -346,7 +347,7 @@ namespace
                     for (float j = -screen.y; j < screen.y; j += 240)
                     {
                         auto tint = gold;
-                        tint.a    = .15f;
+                        tint.w    = .15f;
                         diamond(d, center + Point { i, j }, 80, 120, tint, 1);
                         ornament(d, center + Point { i, j }, tint, 24);
                     }
@@ -373,7 +374,7 @@ namespace
                 const float a = i * .05235988f + (motion ? time * .008f : 0);
                 Point       v { std::cos(a), std::sin(a) };
                 auto        tint = gold;
-                tint.a           = i % 5 == 0 ? .18f : .07f;
+                tint.w           = i % 5 == 0 ? .18f : .07f;
                 d.Line(center + v * 550.f,
                        center + v * (i % 5 == 0 ? 850.f : 775.f), 1, tint);
                 if (i % 10 == 0)

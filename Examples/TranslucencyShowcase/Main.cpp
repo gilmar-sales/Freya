@@ -1,3 +1,4 @@
+#include "Freya/Math/Math.hpp"
 #include <Freya/Freya.hpp>
 
 #include <FreyaExamples/AutoExposure.hpp>
@@ -18,29 +19,29 @@ namespace
     {
         constexpr std::array faces {
             std::array {
-                glm::vec3 { -1.f, -1.f, 1.f }, glm::vec3 { 1.f, -1.f, 1.f },
-                glm::vec3 { 1.f, 1.f, 1.f }, glm::vec3 { -1.f, 1.f, 1.f },
-                glm::vec3 { 0.f, 0.f, 1.f } },
+                fra::Vec3 { -1.f, -1.f, 1.f }, fra::Vec3 { 1.f, -1.f, 1.f },
+                fra::Vec3 { 1.f, 1.f, 1.f }, fra::Vec3 { -1.f, 1.f, 1.f },
+                fra::Vec3 { 0.f, 0.f, 1.f } },
             std::array {
-                glm::vec3 { 1.f, -1.f, -1.f }, glm::vec3 { -1.f, -1.f, -1.f },
-                glm::vec3 { -1.f, 1.f, -1.f }, glm::vec3 { 1.f, 1.f, -1.f },
-                glm::vec3 { 0.f, 0.f, -1.f } },
+                fra::Vec3 { 1.f, -1.f, -1.f }, fra::Vec3 { -1.f, -1.f, -1.f },
+                fra::Vec3 { -1.f, 1.f, -1.f }, fra::Vec3 { 1.f, 1.f, -1.f },
+                fra::Vec3 { 0.f, 0.f, -1.f } },
             std::array {
-                glm::vec3 { 1.f, -1.f, 1.f }, glm::vec3 { 1.f, -1.f, -1.f },
-                glm::vec3 { 1.f, 1.f, -1.f }, glm::vec3 { 1.f, 1.f, 1.f },
-                glm::vec3 { 1.f, 0.f, 0.f } },
+                fra::Vec3 { 1.f, -1.f, 1.f }, fra::Vec3 { 1.f, -1.f, -1.f },
+                fra::Vec3 { 1.f, 1.f, -1.f }, fra::Vec3 { 1.f, 1.f, 1.f },
+                fra::Vec3 { 1.f, 0.f, 0.f } },
             std::array {
-                glm::vec3 { -1.f, -1.f, -1.f }, glm::vec3 { -1.f, -1.f, 1.f },
-                glm::vec3 { -1.f, 1.f, 1.f }, glm::vec3 { -1.f, 1.f, -1.f },
-                glm::vec3 { -1.f, 0.f, 0.f } },
+                fra::Vec3 { -1.f, -1.f, -1.f }, fra::Vec3 { -1.f, -1.f, 1.f },
+                fra::Vec3 { -1.f, 1.f, 1.f }, fra::Vec3 { -1.f, 1.f, -1.f },
+                fra::Vec3 { -1.f, 0.f, 0.f } },
             std::array {
-                glm::vec3 { -1.f, 1.f, 1.f }, glm::vec3 { 1.f, 1.f, 1.f },
-                glm::vec3 { 1.f, 1.f, -1.f }, glm::vec3 { -1.f, 1.f, -1.f },
-                glm::vec3 { 0.f, 1.f, 0.f } },
+                fra::Vec3 { -1.f, 1.f, 1.f }, fra::Vec3 { 1.f, 1.f, 1.f },
+                fra::Vec3 { 1.f, 1.f, -1.f }, fra::Vec3 { -1.f, 1.f, -1.f },
+                fra::Vec3 { 0.f, 1.f, 0.f } },
             std::array {
-                glm::vec3 { -1.f, -1.f, -1.f }, glm::vec3 { 1.f, -1.f, -1.f },
-                glm::vec3 { 1.f, -1.f, 1.f }, glm::vec3 { -1.f, -1.f, 1.f },
-                glm::vec3 { 0.f, -1.f, 0.f } },
+                fra::Vec3 { -1.f, -1.f, -1.f }, fra::Vec3 { 1.f, -1.f, -1.f },
+                fra::Vec3 { 1.f, -1.f, 1.f }, fra::Vec3 { -1.f, -1.f, 1.f },
+                fra::Vec3 { 0.f, -1.f, 0.f } },
         };
 
         std::vector<fra::Vertex>   vertices;
@@ -48,15 +49,15 @@ namespace
         for (const auto& face : faces)
         {
             const auto base    = static_cast<std::uint32_t>(vertices.size());
-            const auto tangent = glm::normalize(face[1] - face[0]);
+            const auto tangent = fra::Normalize(face[1] - face[0]);
             vertices.push_back(
-                { face[0], glm::vec3(1.f), face[4], tangent, { 0.f, 0.f } });
+                { face[0], fra::Vec3(1.f), face[4], tangent, { 0.f, 0.f } });
             vertices.push_back(
-                { face[1], glm::vec3(1.f), face[4], tangent, { 1.f, 0.f } });
+                { face[1], fra::Vec3(1.f), face[4], tangent, { 1.f, 0.f } });
             vertices.push_back(
-                { face[2], glm::vec3(1.f), face[4], tangent, { 1.f, 1.f } });
+                { face[2], fra::Vec3(1.f), face[4], tangent, { 1.f, 1.f } });
             vertices.push_back(
-                { face[3], glm::vec3(1.f), face[4], tangent, { 0.f, 1.f } });
+                { face[3], fra::Vec3(1.f), face[4], tangent, { 0.f, 1.f } });
             indices.insert(indices.end(), { base, base + 1, base + 2, base,
                                             base + 2, base + 3 });
         }
@@ -70,10 +71,10 @@ class MainApp final : public fra::AbstractApplication
     explicit MainApp(const fra::Ref<fra::ServiceProvider>& sp) :
         AbstractApplication(sp)
     {
-        const auto ws = GetMainServiceProvider();
-        mMeshPool     = sp->GetService<fra::MeshPool>();
-        mMaterialPool = sp->GetService<fra::MaterialPool>();
-        mLightService = ws->GetService<fra::LightService>();
+        const auto ws  = GetMainServiceProvider();
+        mMeshPool      = sp->GetService<fra::MeshPool>();
+        mMaterialPool  = sp->GetService<fra::MaterialPool>();
+        mLightService  = ws->GetService<fra::LightService>();
         mWindowOptions = ws->GetService<fra::WindowOptions>();
     }
 
@@ -89,7 +90,7 @@ class MainApp final : public fra::AbstractApplication
             mOverlay.Init(*mRenderer, *mWindow, GetMainServiceProvider());
 
         const auto floor =
-            FreyaExamples::CreateGroundPlane(*mMeshPool, 26.f, glm::vec3(0.2f));
+            FreyaExamples::CreateGroundPlane(*mMeshPool, 26.f, fra::Vec3(0.2f));
         const auto floorMat =
             GetMainServiceProvider()
                 ->GetService<fra::MaterialBuilder>()
@@ -97,7 +98,7 @@ class MainApp final : public fra::AbstractApplication
                 .SetRoughnessFactor(0.7f)
                 .Build();
         AddInstance(floor, floorMat,
-                    glm::scale(glm::mat4(1.f), glm::vec3(1.f, 1.f, 1.f)), 1);
+                    fra::Scale(fra::Mat4(1.f), fra::Vec3(1.f, 1.f, 1.f)), 1);
 
         const auto box = BuildBox(*mMeshPool);
         const auto opaque =
@@ -110,16 +111,16 @@ class MainApp final : public fra::AbstractApplication
         for (int x = -2; x <= 2; ++x)
         {
             auto transform =
-                glm::translate(glm::mat4(1.f), { x * 2.2f, 1.15f, -2.8f });
-            transform = glm::scale(transform, { 0.72f, 1.15f, 0.72f });
+                fra::Translate(fra::Mat4(1.f), { x * 2.2f, 1.15f, -2.8f });
+            transform = fra::Scale(transform, { 0.72f, 1.15f, 0.72f });
             AddInstance(box, opaque, transform,
                         static_cast<std::uint32_t>(10 + x + 2));
         }
 
         constexpr std::array colors {
-            glm::vec3(0.15f, 0.75f, 1.f),
-            glm::vec3(1.f, 0.25f, 0.12f),
-            glm::vec3(0.30f, 1.f, 0.42f),
+            fra::Vec3(0.15f, 0.75f, 1.f),
+            fra::Vec3(1.f, 0.25f, 0.12f),
+            fra::Vec3(0.30f, 1.f, 0.42f),
         };
         for (std::size_t i = 0; i < colors.size(); ++i)
         {
@@ -127,26 +128,26 @@ class MainApp final : public fra::AbstractApplication
                 GetMainServiceProvider()
                     ->GetService<fra::MaterialBuilder>()
                     ->SetAlbedoFactor(
-                        { colors[i].r, colors[i].g, colors[i].b, 0.22f })
+                        { colors[i].x, colors[i].y, colors[i].z, 0.22f })
                     .SetRoughnessFactor(0.08f)
                     .SetMetalnessFactor(0.f)
                     .SetAlphaMode(fra::AlphaMode::Blend)
                     .SetTransmission(0.88f)
                     .SetIor(1.46f)
                     .Build();
-            auto transform = glm::translate(
-                glm::mat4(1.f),
+            auto transform = fra::Translate(
+                fra::Mat4(1.f),
                 { (static_cast<float>(i) - 1.f) * 3.1f, 1.7f, 1.2f });
-            transform = glm::scale(transform, { 0.95f, 1.7f, 0.12f });
+            transform = fra::Scale(transform, { 0.95f, 1.7f, 0.12f });
             AddInstance(box, material, transform,
                         static_cast<std::uint32_t>(30 + i), true);
         }
 
         mLightService->AddLight(fra::MakeDirectionalLight(
             { -0.35f, -1.f, -0.25f }, { 0.55f, 0.58f, 0.68f }, 0.35f));
-        const std::array positions { glm::vec3(-4.f, 3.f, 2.f),
-                                     glm::vec3(0.f, 3.5f, 2.f),
-                                     glm::vec3(4.f, 3.f, 2.f) };
+        const std::array positions { fra::Vec3(-4.f, 3.f, 2.f),
+                                     fra::Vec3(0.f, 3.5f, 2.f),
+                                     fra::Vec3(4.f, 3.f, 2.f) };
         for (std::size_t i = 0; i < positions.size(); ++i)
         {
             mLights.push_back(mLightService->AddLight(
@@ -173,7 +174,7 @@ class MainApp final : public fra::AbstractApplication
                 auto light = *current;
                 light.position =
                     mLightPositions[i] +
-                    glm::vec3(
+                    fra::Vec3(
                         0.f,
                         std::sin(mTime * 1.5f + static_cast<float>(i)) * 0.55f,
                         0.f);
@@ -192,7 +193,7 @@ class MainApp final : public fra::AbstractApplication
 
   private:
     void AddInstance(fra::MeshHandle mesh, fra::MaterialHandle material,
-                     const glm::mat4& transform, std::uint32_t id,
+                     const fra::Mat4& transform, std::uint32_t id,
                      bool translucent = false)
     {
         fra::Scene::Instance instance {};
@@ -209,12 +210,12 @@ class MainApp final : public fra::AbstractApplication
     fra::Ref<fra::MeshPool>       mMeshPool;
     fra::Ref<fra::MaterialPool>   mMaterialPool;
     fra::Ref<fra::LightService>   mLightService;
-    fra::Ref<fra::WindowOptions>   mWindowOptions;
+    fra::Ref<fra::WindowOptions>  mWindowOptions;
     fra::Scene                    mScene;
     FreyaExamples::FlyCam         mCam;
     FreyaExamples::DebugOverlay   mOverlay;
     std::vector<fra::LightHandle> mLights;
-    std::vector<glm::vec3>        mLightPositions;
+    std::vector<fra::Vec3>        mLightPositions;
     float                         mTime = 0.f;
 };
 

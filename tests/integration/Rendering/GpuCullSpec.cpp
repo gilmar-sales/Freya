@@ -6,6 +6,7 @@
 #endif
 
 #include "../Support/GpuTestUpscaler.hpp"
+#include <Freya/Math/Math.hpp>
 
 #include <vulkan/vulkan.hpp>
 
@@ -42,9 +43,9 @@ namespace
     }
 
     fra::MeshHandle CreateAabbBoxMesh(
-        fra::MeshPool& pool, const glm::vec3& bmin, const glm::vec3& bmax)
+        fra::MeshPool& pool, const fra::Vec3& bmin, const fra::Vec3& bmax)
     {
-        const glm::vec3 corners[8] = {
+        const fra::Vec3 corners[8] = {
             { bmin.x, bmin.y, bmin.z }, { bmax.x, bmin.y, bmin.z },
             { bmin.x, bmax.y, bmin.z }, { bmax.x, bmax.y, bmin.z },
             { bmin.x, bmin.y, bmax.z }, { bmax.x, bmin.y, bmax.z },
@@ -127,7 +128,7 @@ namespace
         {
             const auto& m = snap.meshes[i];
             meshRemap[i]  = CreateAabbBoxMesh(
-                meshPool, glm::vec3(m.aabbMin), glm::vec3(m.aabbMax));
+                meshPool, fra::Vec3(m.aabbMin), fra::Vec3(m.aabbMax));
         }
 
         std::vector<fra::SceneInstanceUpload> uploads;
@@ -177,7 +178,7 @@ namespace
         indirect.EndSceneInstances(kFrame);
 
         indirect.SetCullView(
-            glm::vec3(snap.pushConstants.cameraPos),
+            fra::Vec3(snap.pushConstants.cameraPos),
             vk::Extent2D { static_cast<std::uint32_t>(
                                std::max(snap.pushConstants.screenSize.x, 1.f)),
                            static_cast<std::uint32_t>(std::max(

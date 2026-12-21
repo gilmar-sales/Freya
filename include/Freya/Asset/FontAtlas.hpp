@@ -10,18 +10,17 @@
 #include <unordered_map>
 #include <vector>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     struct FontGlyph
     {
-        glm::vec4 uvRect { 0.f, 0.f, 1.f, 1.f };
-        float     planeLeft   = 0.f;
-        float     planeBottom = 0.f;
-        float     planeRight  = 0.f;
-        float     planeTop    = 0.f;
-        float     advance     = 0.f;
+        Vec4  uvRect { 0.f, 0.f, 1.f, 1.f };
+        float planeLeft   = 0.f;
+        float planeBottom = 0.f;
+        float planeRight  = 0.f;
+        float planeTop    = 0.f;
+        float advance     = 0.f;
     };
 
     /**
@@ -35,13 +34,14 @@ namespace FREYA_NAMESPACE
                                 std::uint32_t padding     = 8);
 
         /// Multi-channel distance field for screen text with sharp corners.
-        static FontAtlas CreateMsdf(TexturePool& textures, const std::string& path,
-                                    float pixelHeight = 48.f,
-                                    std::uint32_t padding = 8);
-        [[nodiscard]] bool IsMsdf() const { return mMsdf; }
+        static FontAtlas CreateMsdf(
+            TexturePool& textures, const std::string& path,
+            float pixelHeight = 48.f, std::uint32_t padding = 8);
+        [[nodiscard]] bool  IsMsdf() const { return mMsdf; }
         [[nodiscard]] float Kerning(char32_t left, char32_t right) const
         {
-            if (!left || mKerning.empty()) return 0;
+            if (!left || mKerning.empty())
+                return 0;
             const auto it = mKerning.find((std::uint64_t(left) << 32) | right);
             return it == mKerning.end() ? 0 : it->second;
         }
@@ -59,13 +59,14 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] float Padding() const { return mPadding; }
 
       private:
-        static FontAtlas Bake(TexturePool&, const std::string&, float, std::uint32_t, bool);
-        bool mMsdf = false;
+        static FontAtlas Bake(TexturePool&, const std::string&, float,
+                              std::uint32_t, bool);
+        bool             mMsdf = false;
         std::unordered_map<std::uint64_t, float> mKerning;
-        TextureHandle                           mTexture {};
-        float                                   mPixelHeight = 48.f;
-        float                                   mPadding     = 8.f;
-        std::unordered_map<char32_t, FontGlyph> mGlyphs;
+        TextureHandle                            mTexture {};
+        float                                    mPixelHeight = 48.f;
+        float                                    mPadding     = 8.f;
+        std::unordered_map<char32_t, FontGlyph>  mGlyphs;
     };
 
 } // namespace FREYA_NAMESPACE

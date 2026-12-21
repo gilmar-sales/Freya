@@ -16,8 +16,7 @@
 #include <span>
 #include <vector>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     struct LightServiceGpu;
@@ -65,15 +64,15 @@ namespace FREYA_NAMESPACE
      */
     struct Light
     {
-        glm::vec3  position    = glm::vec3(0.0f);
+        Vec3       position    = Vec3(0.0f);
         LightType  type        = LightType::Point;
-        glm::vec3  color       = glm::vec3(1.0f);
+        Vec3       color       = Vec3(1.0f);
         float      radius      = 10.0f;
-        glm::vec3  direction   = glm::vec3(0.0f, -1.0f, 0.0f);
+        Vec3       direction   = Vec3(0.0f, -1.0f, 0.0f);
         float      innerCutoff = 0.9f;
         float      outerCutoff = 0.8f;
         float      intensity   = 1.0f;
-        glm::vec3  tangent     = glm::vec3(1.0f, 0.0f, 0.0f);
+        Vec3       tangent     = Vec3(1.0f, 0.0f, 0.0f);
         float      halfHeight  = 0.0f;
         LightFlags flags       = LightFlags::CastShadows | LightFlags::Enabled;
         /**
@@ -106,23 +105,21 @@ namespace FREYA_NAMESPACE
      */
     [[nodiscard]] FRA_API float EffectiveLightRange(const Light& light);
 
-    FRA_API Light MakePointLight(const glm::vec3& position,
-                                 const glm::vec3& color, float radius,
-                                 float intensity = 1.0f);
+    FRA_API Light MakePointLight(const Vec3& position, const Vec3& color,
+                                 float radius, float intensity = 1.0f);
 
-    FRA_API Light MakeDirectionalLight(const glm::vec3& direction,
-                                       const glm::vec3& color,
-                                       float            intensity = 1.0f);
+    FRA_API Light MakeDirectionalLight(const Vec3& direction, const Vec3& color,
+                                       float intensity = 1.0f);
 
-    FRA_API Light MakeSpotLight(
-        const glm::vec3& position, const glm::vec3& direction,
-        const glm::vec3& color, float radius, float innerAngleRad,
-        float outerAngleRad, float intensity = 1.0f);
+    FRA_API Light MakeSpotLight(const Vec3& position, const Vec3& direction,
+                                const Vec3& color, float radius,
+                                float innerAngleRad, float outerAngleRad,
+                                float intensity = 1.0f);
 
-    FRA_API Light MakeAreaLight(
-        const glm::vec3& center, const glm::vec3& normal,
-        const glm::vec3& tangent, float halfWidth, float halfHeight,
-        const glm::vec3& color, float intensity = 1.0f);
+    FRA_API Light MakeAreaLight(const Vec3& center, const Vec3& normal,
+                                const Vec3& tangent, float halfWidth,
+                                float halfHeight, const Vec3& color,
+                                float intensity = 1.0f);
 
     class FRA_API LightService
     {
@@ -147,7 +144,7 @@ namespace FREYA_NAMESPACE
          * slots); only @p handle becomes inert.
          */
         void RemoveLight(LightHandle handle);
-        void UpdateLightPosition(LightHandle handle, const glm::vec3& position);
+        void UpdateLightPosition(LightHandle handle, const Vec3& position);
         void UpdateLight(LightHandle handle, const Light& light);
         const Light* GetLight(LightHandle handle) const;
 
@@ -156,9 +153,9 @@ namespace FREYA_NAMESPACE
          * handles. When a staging window is open, patches enqueue like
          * UpdateLightPosition.
          */
-        void SetLightColor(LightHandle handle, const glm::vec3& color);
+        void SetLightColor(LightHandle handle, const Vec3& color);
         void SetLightIntensity(LightHandle handle, float intensity);
-        void SetLightDirection(LightHandle handle, const glm::vec3& direction);
+        void SetLightDirection(LightHandle handle, const Vec3& direction);
         void SetLightRadius(LightHandle handle, float radius);
 
         void ClearLights();
@@ -178,9 +175,9 @@ namespace FREYA_NAMESPACE
         void UploadLightUploads(std::span<const LightUpload> uploads);
         void EndLightUploads();
 
-        void Update(std::uint32_t    frameIndex,
-                    const glm::vec3& viewPosition,
-                    const glm::vec3& cameraForward);
+        void Update(std::uint32_t frameIndex,
+                    const Vec3&   viewPosition,
+                    const Vec3&   cameraForward);
 
         [[nodiscard]] std::uint32_t GetLightCount() const;
         [[nodiscard]] std::uint32_t GetMaxLights() const;

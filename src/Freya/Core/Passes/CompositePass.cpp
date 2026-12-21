@@ -1,4 +1,5 @@
 #include "Freya/Core/Passes/CompositePass.hpp"
+#include "Freya/Math/Math.hpp"
 
 #include <vulkan/vulkan.h>
 
@@ -6,7 +7,7 @@ namespace FREYA_NAMESPACE
 {
     CompositePass::CompositePass(
         const skr::Arc<Device>&               device,
-        const skr::Arc<WindowOptions>&         freyaOptions,
+        const skr::Arc<WindowOptions>&        freyaOptions,
         const skr::Arc<Surface>&              surface,
         vk::RenderPass                        renderPass,
         vk::PipelineLayout                    pipelineLayout,
@@ -102,8 +103,8 @@ namespace FREYA_NAMESPACE
     }
 
     void CompositePass::DrawFullscreenTriangle(
-        const skr::Arc<CommandPool>& commandPool, const float tonemapHdr, float blur,
-        const glm::vec4* coverageBackground, const bool reverseZ) const
+        const skr::Arc<CommandPool>& commandPool, const float tonemapHdr,
+        float blur, const Vec4* coverageBackground, const bool reverseZ) const
     {
         auto commandBuffer = commandPool->GetCommandBuffer();
         // Mirrors composing.frag: the vec4 comes first (16-byte aligned).
@@ -115,10 +116,10 @@ namespace FREYA_NAMESPACE
             float fxaaEnabled;
             float sceneBlur;
             float useCoverage;
-        } push { { coverageBackground ? coverageBackground->r : 0.f,
-                   coverageBackground ? coverageBackground->g : 0.f,
-                   coverageBackground ? coverageBackground->b : 0.f,
-                   coverageBackground ? coverageBackground->a : 0.f },
+        } push { { coverageBackground ? coverageBackground->x : 0.f,
+                   coverageBackground ? coverageBackground->y : 0.f,
+                   coverageBackground ? coverageBackground->z : 0.f,
+                   coverageBackground ? coverageBackground->w : 0.f },
                  tonemapHdr,
                  // Debug output has no bloom; bloom stage is skipped too.
                  IsDeferredDebugActive(mWindowOptions->deferredDebugView)
@@ -156,10 +157,10 @@ namespace FREYA_NAMESPACE
         // Callers that never read depth (the window composite) get the scene
         // image as a valid placeholder: every statically used binding must
         // hold a descriptor.
-        const bool hasDepth  = depthImage != nullptr;
+        const bool hasDepth = depthImage != nullptr;
         const auto depthView =
             hasDepth ? depthImage->GetImageView() : sceneView;
-        const auto depthSmp  = hasDepth && depthSampler ? depthSampler : sampler;
+        const auto depthSmp = hasDepth && depthSampler ? depthSampler : sampler;
 
         auto& bound = mBoundImages[frameIndex];
         if (bound.scene == sceneView && bound.bloom == bloomView &&

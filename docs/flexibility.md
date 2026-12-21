@@ -279,7 +279,7 @@ struct CellPushConstants
     float     edgeDepthScale  = 80.0f;
     float     edgeNormalScale = 2.0f;
     float     strength        = 1.0f;
-    glm::vec4 edgeColor { 0.02f, 0.02f, 0.04f, 1.0f };
+    fra::Vec4 edgeColor { 0.02f, 0.02f, 0.04f, 1.0f };
     float     reverseZ   = 0.0f;
     float     shadowLift = 0.22f;
     float     edgeWidth  = 1.0f;

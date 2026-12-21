@@ -1,4 +1,5 @@
 #include "Freya/Internal/RendererImpl.hpp"
+#include "Freya/Math/Math.hpp"
 
 #include "Freya/Core/Gpu/GpuAnimPass.hpp"
 #include "Freya/Core/RendererAdvanced.hpp"
@@ -297,14 +298,14 @@ namespace FREYA_NAMESPACE
         mImpl->CommitSceneFrame();
     }
 
-    void Renderer::UploadBoneMatrices(const std::span<const glm::mat4> bones)
+    void Renderer::UploadBoneMatrices(const std::span<const Mat4> bones)
     {
         mImpl->UploadBoneMatrices(bones);
     }
 
     // clang-format off
     void Renderer::UploadBoneMatrices(const std::uint32_t boneOffset,
-                                      const std::span<const glm::mat4> bones)
+                                      const std::span<const Mat4> bones)
     // clang-format on
     {
         mImpl->UploadBoneMatrices(boneOffset, bones);
@@ -322,7 +323,7 @@ namespace FREYA_NAMESPACE
     }
 
     void Renderer::UploadBoneMatrixUploads(
-        const std::uint32_t boneOffset, const std::span<const glm::mat4> bones)
+        const std::uint32_t boneOffset, const std::span<const Mat4> bones)
     {
         mImpl->UploadBoneMatrixUploads(boneOffset, bones);
     }
@@ -342,9 +343,8 @@ namespace FREYA_NAMESPACE
         return mImpl->TryConsumePickResult(outEntityId);
     }
 
-    glm::mat4 Renderer::MakeProjection(const float fovRadians,
-                                       const float aspect, const float near,
-                                       const float far) const
+    Mat4 Renderer::MakeProjection(const float fovRadians, const float aspect,
+                                  const float near, const float far) const
     {
         return mImpl->MakeProjection(fovRadians, aspect, near, far);
     }
@@ -354,27 +354,27 @@ namespace FREYA_NAMESPACE
         mImpl->ClearProjections();
     }
 
-    glm::mat4 Renderer::CalculateProjectionMatrix(const float near,
-                                                  const float far) const
+    Mat4 Renderer::CalculateProjectionMatrix(const float near,
+                                             const float far) const
     {
         return mImpl->CalculateProjectionMatrix(near, far);
     }
 
-    void Renderer::UpdateCamera(const glm::vec3& position,
-                                const glm::vec3& target, const glm::vec3& up)
+    void Renderer::UpdateCamera(const Vec3& position, const Vec3& target,
+                                const Vec3& up)
     {
         mImpl->UpdateCamera(position, target, up);
     }
 
-    void Renderer::UpdateCamera(
-        const glm::vec3& position, const glm::vec3& target, const glm::vec3& up,
-        const float fovRadians, const float nearPlane, const float farPlane)
+    void Renderer::UpdateCamera(const Vec3& position, const Vec3& target,
+                                const Vec3& up, const float fovRadians,
+                                const float nearPlane, const float farPlane)
     {
         mImpl->UpdateCamera(position, target, up, fovRadians, nearPlane,
                             farPlane);
     }
 
-    void Renderer::SetAmbient(const glm::vec3& color, const float intensity)
+    void Renderer::SetAmbient(const Vec3& color, const float intensity)
     {
         mImpl->SetAmbient(color, intensity);
     }
@@ -719,7 +719,7 @@ namespace FREYA_NAMESPACE
     void GpuAnimationSystem::SetRigIndices(
         const std::uint32_t lookJoint, const std::uint32_t ikRoot,
         const std::uint32_t ikMid, const std::uint32_t ikTip,
-        const std::uint32_t rootJoint, const glm::vec3 lookLocalForward,
+        const std::uint32_t rootJoint, const Vec3 lookLocalForward,
         const float lookMaxYawRad, const float lookMaxPitchRad)
     {
         static_cast<Renderer::Impl*>(mImpl)->SetGpuAnimRigIndices(
@@ -729,7 +729,7 @@ namespace FREYA_NAMESPACE
 
     bool GpuAnimationSystem::ReadbackBones(const std::uint32_t frameIndex,
                                            const std::uint32_t boneOffset,
-                                           std::span<glm::mat4>
+                                           std::span<Mat4>
                                                out)
     {
         return static_cast<Renderer::Impl*>(mImpl)->ReadbackGpuAnimBones(

@@ -39,7 +39,6 @@ Fetched via `FetchContent` (see `CMakeLists.txt`) unless noted:
 
 - Vulkan SDK (system install, `find_package`)
 - SDL3 (`release-3.4.16`)
-- GLM (`1.0.3`)
 - Assimp (`v6.0.5`, model loading)
 - Skirnir (`v0.23.3`, IoC container)
 - meshoptimizer (`v0.25`, LOD / mesh optimization)
@@ -149,13 +148,13 @@ freya.WithOptions([](fra::WindowOptionsBuilder& freyaOptions) {
 | `height` | `std::uint32_t` | `600` | Window height |
 | `windowFlags` | `WindowFlags` | `VSync \| Fullscreen` | Presentation flags (`SetVSync()` / `SetFullscreen()` / `SetWindowFlags()`) |
 | `frameCount` | `std::uint32_t` | `3` | Number of frames in flight |
-| `clearColor` | `glm::vec4` | `{0,0,0,0}` | Clear color |
+| `clearColor` | `fra::Vec4` | `{0,0,0,0}` | Clear color |
 | `drawDistance` | `float` | `1000.0f` | Render distance |
 | `maxLights` | `std::uint32_t` | `1024` | Max analytical lights (clamped to `kMaxLights` = 4096) |
 | `iblIntensity` | `float` | `0.7f` | Image-based lighting scale |
 | `exposure` | `float` | `0.7f` | HDR exposure before ACES tonemap |
 | `environmentMapPath` | `std::string` | `./Resources/Environments/studio_small_09_4k.hdr` | Radiance `.hdr` (empty = procedural sky) |
-| `ambientColor` | `glm::vec3` | `{1,1,1}` | Flat ambient tint |
+| `ambientColor` | `fra::Vec3` | `{1,1,1}` | Flat ambient tint |
 | `ambientIntensity` | `float` | `0.03f` | Flat ambient fill |
 | `renderFlags` | `RenderFlags` | `Shadows \| Ssao \| Bloom` | Pipeline features (`SetEnableShadows/Ssao/Bloom()` / `WithReverseZ()`) |
 | `shadowQuality` | `ShadowQuality` | `High` | Last active [shadow preset](core.md#shadows). The renderer reports `Off` when `RenderFlags::Shadows` is clear. |

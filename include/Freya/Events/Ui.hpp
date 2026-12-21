@@ -2,6 +2,7 @@
 
 #include "Freya/Core/UiStyle.hpp"
 #include "Freya/Events/Event.hpp"
+#include "Freya/Math/Math.hpp"
 
 #include <string>
 
@@ -35,7 +36,7 @@ namespace FREYA_NAMESPACE
         UiId        id {};
         UiWidget    widget {};
         std::string label, variant, tag;
-        glm::vec2   position {};
+        Vec2        position {};
         float       previousValue = 0, currentValue = 0;
     };
 

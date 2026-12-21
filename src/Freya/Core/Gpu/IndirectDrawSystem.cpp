@@ -1,4 +1,5 @@
 #include "Freya/Core/Gpu/IndirectDrawSystem.hpp"
+#include "Freya/Math/Math.hpp"
 
 #include "Freya/Asset/MeshPoolGpu.hpp"
 #include "Freya/Builders/BufferBuilder.hpp"
@@ -97,7 +98,7 @@ namespace FREYA_NAMESPACE
         return mCullDescriptorSets[mFrameIndex * kCullSetsPerFrame + list];
     }
 
-    void IndirectDrawSystem::SetCullView(const glm::vec3&   cameraPos,
+    void IndirectDrawSystem::SetCullView(const Vec3&        cameraPos,
                                          const vk::Extent2D screenSize)
     {
         mCameraPos  = cameraPos;
@@ -689,7 +690,7 @@ namespace FREYA_NAMESPACE
                             mSceneTransforms[dst] = src.transform;
 
                             mSceneInstances[dst] = SceneInstance {
-                                .model       = glm::mat4(1.0f),
+                                .model       = Mat4(1.0f),
                                 .meshId      = src.mesh.Index(),
                                 .materialId  = src.material.Index(),
                                 .entityId    = src.entityId,
@@ -733,7 +734,7 @@ namespace FREYA_NAMESPACE
     }
 
     CullPushConstants IndirectDrawSystem::makeCullPushConstants(
-        const glm::mat4& viewProj, const CullMode mode, const bool reverseZ,
+        const Mat4& viewProj, const CullMode mode, const bool reverseZ,
         const std::uint32_t techniqueFilter)
     {
         if (mode == CullMode::Camera && mHiZMotionSerial != mFrameSerial)
@@ -755,9 +756,9 @@ namespace FREYA_NAMESPACE
 
         CullPushConstants pc {};
         pc.viewProj      = viewProj;
-        pc.cameraPos     = glm::vec4(mCameraPos, 0.0f);
-        pc.screenSize    = glm::vec2(static_cast<float>(mScreenSize.width),
-                                     static_cast<float>(mScreenSize.height));
+        pc.cameraPos     = Vec4(mCameraPos, 0.0f);
+        pc.screenSize    = Vec2(static_cast<float>(mScreenSize.width),
+                                static_cast<float>(mScreenSize.height));
         pc.instanceCount = mInstanceCount;
         pc.cullMode      = static_cast<std::uint32_t>(mode);
         pc.reverseZ      = reverseZ ? CullFlags::ReverseZ : CullFlags::None;
@@ -784,7 +785,7 @@ namespace FREYA_NAMESPACE
     }
 
     void IndirectDrawSystem::DispatchCull(
-        const glm::mat4& viewProj, const CullMode mode, const bool reverseZ,
+        const Mat4& viewProj, const CullMode mode, const bool reverseZ,
         const std::uint32_t techniqueFilter)
     {
         const CullRequest request { viewProj, mode, techniqueFilter };
@@ -838,7 +839,7 @@ namespace FREYA_NAMESPACE
 
         mLastCullPushConstants = local;
         mCameraPos =
-            glm::vec3(local.cameraPos.x, local.cameraPos.y, local.cameraPos.z);
+            Vec3(local.cameraPos.x, local.cameraPos.y, local.cameraPos.z);
         mScreenSize = vk::Extent2D {
             static_cast<std::uint32_t>(std::max(local.screenSize.x, 1.0f)),
             static_cast<std::uint32_t>(std::max(local.screenSize.y, 1.0f))
@@ -1065,7 +1066,7 @@ namespace FREYA_NAMESPACE
         {
             const auto M           = i < mSceneTransforms.size()
                                          ? mSceneTransforms[i].ToMatrix()
-                                         : glm::mat4(1.0f);
+                                         : Mat4(1.0f);
             out.instances[i].model = M;
             out.sources[i]         = InstanceTransform {
                 .model      = M,

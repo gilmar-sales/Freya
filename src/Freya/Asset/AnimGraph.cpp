@@ -1,6 +1,7 @@
 #include "Freya/Asset/AnimGraph.hpp"
 #include "Freya/Asset/BakedAnimation.hpp"
 #include "Freya/Debug/AnimGraphDebug.hpp"
+#include "Freya/Math/Math.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -217,13 +218,13 @@ namespace FREYA_NAMESPACE
         void collectDominantBlend2DEvents(
             const std::vector<Blend2DSample>& samples,
             const std::vector<float>&         prevTimes,
-            const std::vector<float>& currTimes, const glm::vec2 param,
+            const std::vector<float>& currTimes, const Vec2 param,
             std::vector<FiredAnimationEvent>* outEvents)
         {
             if (!outEvents || samples.empty())
                 return;
 
-            std::vector<glm::vec2> positions(samples.size());
+            std::vector<Vec2> positions(samples.size());
             for (std::uint32_t i = 0; i < samples.size(); ++i)
                 positions[i] = samples[i].pos;
             const auto tri = ResolveBlend2D(positions, param);
@@ -302,7 +303,7 @@ namespace FREYA_NAMESPACE
             if (state.blendTimes.size() != state.blend2DSamples.size())
                 state.blendTimes.assign(state.blend2DSamples.size(), 0.f);
 
-            const glm::vec2    param { GetFloat(state.blendParam),
+            const Vec2         param { GetFloat(state.blendParam),
                                        GetFloat(state.blendParamY) };
             std::vector<float> prevTimes = state.blendTimes;
             const float        prevPhase = state.blendPhase;
@@ -696,30 +697,30 @@ namespace FREYA_NAMESPACE
 
         if (state.kind == StateKind::Blend2D && !state.blend2DSamples.empty())
         {
-            std::vector<glm::vec2> positions(state.blend2DSamples.size());
+            std::vector<Vec2> positions(state.blend2DSamples.size());
             for (std::uint32_t i = 0; i < state.blend2DSamples.size(); ++i)
                 positions[i] = state.blend2DSamples[i].pos;
-            const glm::vec2 param { GetFloat(state.blendParam),
-                                    GetFloat(state.blendParamY) };
-            const auto      tri = ResolveBlend2D(positions, param);
-            const auto&     s0  = state.blend2DSamples[tri.i0];
-            const auto&     s1  = state.blend2DSamples[tri.i1];
-            const auto&     s2  = state.blend2DSamples[tri.i2];
-            out.clipA           = s0.clip;
-            out.clipB           = s1.clip;
-            out.clipC           = s2.clip;
-            out.timeA           = tri.i0 < state.blendTimes.size()
-                                      ? state.blendTimes[tri.i0]
-                                      : 0.f;
-            out.timeB           = tri.i1 < state.blendTimes.size()
-                                      ? state.blendTimes[tri.i1]
-                                      : 0.f;
-            out.timeC           = tri.i2 < state.blendTimes.size()
-                                      ? state.blendTimes[tri.i2]
-                                      : 0.f;
-            out.wA              = tri.w0;
-            out.wB              = tri.w1;
-            out.wC              = tri.w2;
+            const Vec2  param { GetFloat(state.blendParam),
+                                GetFloat(state.blendParamY) };
+            const auto  tri = ResolveBlend2D(positions, param);
+            const auto& s0  = state.blend2DSamples[tri.i0];
+            const auto& s1  = state.blend2DSamples[tri.i1];
+            const auto& s2  = state.blend2DSamples[tri.i2];
+            out.clipA       = s0.clip;
+            out.clipB       = s1.clip;
+            out.clipC       = s2.clip;
+            out.timeA       = tri.i0 < state.blendTimes.size()
+                                  ? state.blendTimes[tri.i0]
+                                  : 0.f;
+            out.timeB       = tri.i1 < state.blendTimes.size()
+                                  ? state.blendTimes[tri.i1]
+                                  : 0.f;
+            out.timeC       = tri.i2 < state.blendTimes.size()
+                                  ? state.blendTimes[tri.i2]
+                                  : 0.f;
+            out.wA          = tri.w0;
+            out.wB          = tri.w1;
+            out.wC          = tri.w2;
             return out.clipA != nullptr;
         }
         return false;

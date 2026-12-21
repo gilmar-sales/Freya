@@ -1,4 +1,5 @@
 #include "Freya/Core/BillboardDraw.hpp"
+#include "Freya/Math/Math.hpp"
 
 #include "Freya/Asset/FontAtlas.hpp"
 
@@ -45,10 +46,10 @@ namespace FREYA_NAMESPACE
     } // namespace
 
     void BillboardDraw::Text(
-        const glm::vec3& worldPos, std::string_view utf8, const FontAtlas& font,
-        const float heightMeters, const glm::vec4& color,
-        const float outlineWidthPx, const glm::vec4& outlineColor,
-        const BillboardAlign align, const BillboardLayer layer)
+        const Vec3& worldPos, std::string_view utf8, const FontAtlas& font,
+        const float heightMeters, const Vec4& color, const float outlineWidthPx,
+        const Vec4& outlineColor, const BillboardAlign align,
+        const BillboardLayer layer)
     {
         if (!font.Valid() || heightMeters <= 0.f || utf8.empty())
             return;

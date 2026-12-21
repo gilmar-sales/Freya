@@ -14,8 +14,7 @@
 #include <unordered_map>
 #include <vector>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     enum class UiWidget
@@ -65,14 +64,14 @@ namespace FREYA_NAMESPACE
      */
     struct FRA_API UiStyle
     {
-        std::array<glm::vec4, static_cast<std::size_t>(UiCol::COUNT)> colors {};
-        std::array<float, static_cast<std::size_t>(UiVar::COUNT)>     vars {};
+        std::array<Vec4, static_cast<std::size_t>(UiCol::COUNT)>  colors {};
+        std::array<float, static_cast<std::size_t>(UiVar::COUNT)> vars {};
 
         const FontAtlas* font = nullptr;
 
         TextureHandle panelSlice {};
         TextureHandle buttonSlice {};
-        glm::vec4     sliceMargins { 8.f, 8.f, 8.f, 8.f };
+        Vec4          sliceMargins { 8.f, 8.f, 8.f, 8.f };
 
         // Runtime resources are not serialized. Return false for default paint.
         std::function<bool(const UiPaintContext&)> painter;
@@ -83,11 +82,11 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] std::string SaveIni() const;
         bool                      LoadIni(std::string_view ini);
 
-        [[nodiscard]] glm::vec4& Color(UiCol c)
+        [[nodiscard]] Vec4& Color(UiCol c)
         {
             return colors[static_cast<std::size_t>(c)];
         }
-        [[nodiscard]] const glm::vec4& Color(UiCol c) const
+        [[nodiscard]] const Vec4& Color(UiCol c) const
         {
             return colors[static_cast<std::size_t>(c)];
         }

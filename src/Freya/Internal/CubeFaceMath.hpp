@@ -6,8 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     /// Faces of a cube map in Vulkan layer order.
@@ -30,11 +29,11 @@ namespace FREYA_NAMESPACE
      * by this function is read back by `texture(samplerCube, dir)` at the
      * same texel. Faces: 0 +X, 1 -X, 2 +Y, 3 -Y, 4 +Z, 5 -Z.
      */
-    inline glm::vec3 CubeFaceDirection(std::uint32_t face, float u, float v)
+    inline Vec3 CubeFaceDirection(std::uint32_t face, float u, float v)
     {
         const float sc = 2.0f * u - 1.0f;
         const float tc = 2.0f * v - 1.0f;
-        glm::vec3   d {};
+        Vec3        d {};
         switch (face)
         {
             case 0:
@@ -56,7 +55,7 @@ namespace FREYA_NAMESPACE
                 d = { -sc, -tc, -1.0f };
                 break;
         }
-        return glm::normalize(d);
+        return Normalize(d);
     }
 
     /**
@@ -65,13 +64,13 @@ namespace FREYA_NAMESPACE
      * Inverse of CubeFaceDirection for any non-zero `dir`; the length of
      * `dir` does not matter.
      */
-    inline CubeTexel DirectionToCubeTexel(const glm::vec3& dir)
+    inline CubeTexel DirectionToCubeTexel(const Vec3& dir)
     {
-        const glm::vec3 a  = glm::abs(dir);
-        float           sc = 0.0f;
-        float           tc = 0.0f;
-        float           ma = 0.0f;
-        CubeTexel       out;
+        const Vec3 a  = Abs(dir);
+        float      sc = 0.0f;
+        float      tc = 0.0f;
+        float      ma = 0.0f;
+        CubeTexel  out;
 
         if (a.x >= a.y && a.x >= a.z)
         {

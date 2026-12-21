@@ -9,8 +9,7 @@
 #include <numbers>
 #include <vector>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     /**
@@ -25,12 +24,12 @@ namespace FREYA_NAMESPACE
      */
     struct IrradianceSh
     {
-        std::array<glm::vec4, 9> c {}; ///< rgb per basis function, w unused
+        std::array<Vec4, 9> c {}; ///< rgb per basis function, w unused
     };
 
     namespace IrradianceShDetail
     {
-        inline std::array<float, 9> Basis(const glm::vec3& n)
+        inline std::array<float, 9> Basis(const Vec3& n)
         {
             return {
                 0.282095f,
@@ -69,32 +68,31 @@ namespace FREYA_NAMESPACE
 
             for (int x = 0; x < width; ++x)
             {
-                const float     u   = (static_cast<float>(x) + 0.5f) / width;
-                const float     phi = (u - 0.5f) * 2.0f * kPi;
-                const glm::vec3 n(std::cos(lat) * std::cos(phi),
-                                  std::sin(lat),
-                                  std::cos(lat) * std::sin(phi));
+                const float u   = (static_cast<float>(x) + 0.5f) / width;
+                const float phi = (u - 0.5f) * 2.0f * kPi;
+                const Vec3  n(std::cos(lat) * std::cos(phi),
+                              std::sin(lat),
+                              std::cos(lat) * std::sin(phi));
 
                 const auto basis = IrradianceShDetail::Basis(n);
 
                 const std::size_t i =
                     (static_cast<std::size_t>(y) * width + x) * 4;
-                const glm::vec3 e(rgba[i], rgba[i + 1], rgba[i + 2]);
+                const Vec3 e(rgba[i], rgba[i + 1], rgba[i + 2]);
                 for (std::size_t k = 0; k < sh.c.size(); ++k)
-                    sh.c[k] += glm::vec4(e * (basis[k] * dOmega), 0.0f);
+                    sh.c[k] += Vec4(e * (basis[k] * dOmega), 0.0f);
             }
         }
         return sh;
     }
 
     /// CPU mirror of the shader evaluation (used by tests).
-    inline glm::vec3 EvaluateIrradianceSh(const IrradianceSh& sh,
-                                          const glm::vec3&    n)
+    inline Vec3 EvaluateIrradianceSh(const IrradianceSh& sh, const Vec3& n)
     {
         const auto basis = IrradianceShDetail::Basis(n);
-        glm::vec3  e(0.0f);
+        Vec3       e(0.0f);
         for (std::size_t k = 0; k < sh.c.size(); ++k)
-            e += glm::vec3(sh.c[k]) * basis[k];
-        return glm::max(e, glm::vec3(0.0f));
+            e += Vec3(sh.c[k]) * basis[k];
+        return Max(e, Vec3(0.0f));
     }
 } // namespace FREYA_NAMESPACE

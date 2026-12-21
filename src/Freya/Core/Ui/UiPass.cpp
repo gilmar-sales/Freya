@@ -1,4 +1,5 @@
 #include "Freya/Core/Ui/UiPass.hpp"
+#include "Freya/Math/Math.hpp"
 
 #include "Freya/Core/Ui/UiGpu.hpp"
 #include "Freya/Core/Vulkan/DebugLabels.hpp"
@@ -14,13 +15,13 @@ namespace FREYA_NAMESPACE
     {
         struct UiPush
         {
-            glm::vec2 framebufferSize { 1.f, 1.f };
+            Vec2 framebufferSize { 1.f, 1.f };
         };
     } // namespace
 
     UiPass::UiPass(
         const skr::Arc<Device>&                      device,
-        const skr::Arc<WindowOptions>&                freyaOptions,
+        const skr::Arc<WindowOptions>&               freyaOptions,
         const skr::Arc<MaterialDescriptorResources>& materials,
         const vk::RenderPass                         swapchainRenderPass,
         const vk::RenderPass                         offscreenRenderPass,
@@ -192,9 +193,8 @@ namespace FREYA_NAMESPACE
             if (q.materialParams.w == 0.f)
             {
                 const float left = clipped ? std::max(0.f, clip.x) : 0.f;
-                const float top = clipped ? std::max(0.f, clip.y) : 0.f;
-                if (q.rect.x + q.rect.z <= left ||
-                    q.rect.y + q.rect.w <= top ||
+                const float top  = clipped ? std::max(0.f, clip.y) : 0.f;
+                if (q.rect.x + q.rect.z <= left || q.rect.y + q.rect.w <= top ||
                     q.rect.x * scale >= drawExtent.width ||
                     q.rect.y * scale >= drawExtent.height ||
                     (clipped && (q.rect.x >= clip.x + clip.w ||

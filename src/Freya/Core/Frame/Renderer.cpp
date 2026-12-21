@@ -27,13 +27,12 @@
 #include "Freya/Core/Vulkan/Surface.hpp"
 #include "Freya/Core/Vulkan/UniformBuffer.hpp"
 
+#include "Freya/Math/Math.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <glm/gtc/matrix_inverse.hpp>
-
 namespace FREYA_NAMESPACE
 {
     namespace
@@ -57,7 +56,7 @@ namespace FREYA_NAMESPACE
         const skr::Arc<ShadowPass>&             shadowPass,
         const skr::Arc<PickPass>&               pickPass,
         const skr::Arc<skr::ServiceProvider>&   serviceProvider,
-        const skr::Arc<WindowOptions>&           freyaOptions,
+        const skr::Arc<WindowOptions>&          freyaOptions,
         const skr::Arc<EventManager>&           eventManager) :
         mInstance(instance), mSurface(surface), mPhysicalDevice(physicalDevice),
         mDevice(device), mSwapChain(swapChain), mDeferredPass(deferredPass),
@@ -305,8 +304,8 @@ namespace FREYA_NAMESPACE
         extent.width  = std::max<std::uint32_t>(extent.width, 1);
         extent.height = std::max<std::uint32_t>(extent.height, 1);
 
-        mPrevViewProjection           = glm::mat4(1.0f);
-        mPrevUnjitteredViewProjection = glm::mat4(1.0f);
+        mPrevViewProjection           = Mat4(1.0f);
+        mPrevUnjitteredViewProjection = Mat4(1.0f);
 
         auto ctx = makeFrameContext();
         for (auto& stage : mFrameStages)
@@ -478,7 +477,7 @@ namespace FREYA_NAMESPACE
             [this](bool bindMaterials, std::uint32_t techniqueFilter) {
                 ExecuteDrawCommands(bindMaterials, techniqueFilter);
             };
-        ctx.DispatchCull = [this](const glm::mat4& viewProj, CullMode mode,
+        ctx.DispatchCull = [this](const Mat4& viewProj, CullMode mode,
                                   std::uint32_t techniqueFilter) {
             DispatchCull(viewProj, mode, techniqueFilter);
         };
@@ -508,7 +507,7 @@ namespace FREYA_NAMESPACE
         ctx.drawDebugOverlay   = [this]() {
             if (!mDebugDrawEnabled || !mDebugDrawPass || mDebugDraw.Empty())
                 return;
-            const glm::mat4 viewProj =
+            const Mat4 viewProj =
                 mCurrentProjection.projection * mCurrentProjection.view;
             mDebugDrawPass->Draw(mSwapChain, mCommandPool,
                                  mDebugDraw.Vertices(), viewProj);
@@ -755,8 +754,8 @@ namespace FREYA_NAMESPACE
     void Renderer::Impl::beginUIPass()
     {
         mCompositePass->Begin(
-            mSwapChain, mCommandPool, ToVkClearValue(mWindowOptions->clearColor),
-            DebugLabel::UI);
+            mSwapChain, mCommandPool,
+            ToVkClearValue(mWindowOptions->clearColor), DebugLabel::UI);
 
         const auto extent        = mSwapChain->GetExtent();
         const auto commandBuffer = mCommandPool->GetCommandBuffer();
@@ -945,16 +944,15 @@ namespace FREYA_NAMESPACE
         ClearProjections();
     }
 
-    glm::mat4 Renderer::Impl::MakeProjection(const float fovRadians,
-                                             const float aspect,
-                                             const float near,
-                                             const float far) const
+    Mat4 Renderer::Impl::MakeProjection(const float fovRadians,
+                                        const float aspect,
+                                        const float near,
+                                        const float far) const
     {
         const bool reverseZ =
             HasFlag(mWindowOptions->renderFlags, RenderFlags::ReverseZ);
-        auto projection =
-            reverseZ ? glm::perspective(fovRadians, aspect, far, near)
-                     : glm::perspective(fovRadians, aspect, near, far);
+        auto projection = reverseZ ? Perspective(fovRadians, aspect, far, near)
+                                   : Perspective(fovRadians, aspect, near, far);
         projection[1][1] *= -1.f;
 
         return projection;
@@ -964,14 +962,13 @@ namespace FREYA_NAMESPACE
     {
         const auto extent = mSurface->QueryExtent();
 
-        constexpr auto cameraPosition = glm::vec3(0.0f, 0.0f, -10.1f);
-        constexpr auto cameraMatrix   = glm::mat4(1.0f);
+        constexpr auto cameraPosition = Vec3(0.0f, 0.0f, -10.1f);
+        constexpr auto cameraMatrix   = Mat4(1.0f);
         const auto     cameraForward =
-            glm::vec3(glm::vec4(0.0f, 0.0f, 1.0f, 0.0) * cameraMatrix);
-        const auto cameraRight = glm::normalize(
-            glm::cross(glm::vec3(0.0f, 1.0f, 0.0f), cameraForward));
-        const auto cameraUp =
-            glm::normalize(glm::cross(cameraForward, cameraRight));
+            Vec3(Vec4(0.0f, 0.0f, 1.0f, 0.0) * cameraMatrix);
+        const auto cameraRight =
+            Normalize(Cross(Vec3(0.0f, 1.0f, 0.0f), cameraForward));
+        const auto cameraUp = Normalize(Cross(cameraForward, cameraRight));
 
         // A 1 m near plane clipped geometry closer than a metre to the
         // camera, which is common indoors. 0.1 m keeps it visible.
@@ -979,16 +976,16 @@ namespace FREYA_NAMESPACE
         const auto far  = mWindowOptions->drawDistance;
 
         auto projectionUniformBuffer = ProjectionUniformBuffer {
-            .view       = glm::lookAt(cameraPosition,
-                                      cameraPosition + cameraForward,
-                                      cameraUp),
-            .projection = MakeProjection(glm::radians(45.0f),
+            .view       = LookAt(cameraPosition,
+                                 cameraPosition + cameraForward,
+                                 cameraUp),
+            .projection = MakeProjection(Radians(45.0f),
                                          static_cast<float>(extent.width) /
                                              static_cast<float>(extent.height),
                                          near,
                                          far),
-            .ambientLight = glm::vec4(mWindowOptions->ambientColor,
-                                      mWindowOptions->ambientIntensity)
+            .ambientLight = Vec4(mWindowOptions->ambientColor,
+                                 mWindowOptions->ambientIntensity)
         };
 
         setUnjitteredProjection(projectionUniformBuffer);
@@ -1000,11 +997,11 @@ namespace FREYA_NAMESPACE
         }
     }
 
-    glm::mat4 Renderer::Impl::CalculateProjectionMatrix(const float near,
-                                                        const float far) const
+    Mat4 Renderer::Impl::CalculateProjectionMatrix(const float near,
+                                                   const float far) const
     {
         const auto extent = mSurface->QueryExtent();
-        return MakeProjection(glm::radians(75.0f),
+        return MakeProjection(Radians(75.0f),
                               static_cast<float>(extent.width) /
                                   static_cast<float>(extent.height),
                               near,
@@ -1048,7 +1045,7 @@ namespace FREYA_NAMESPACE
         return mUpscaler && mUpscaler->MotionIncludesJitter();
     }
 
-    glm::vec2 Renderer::Impl::currentJitter() const
+    Vec2 Renderer::Impl::currentJitter() const
     {
         if (!mUpscaler || mWindowOptions->upscaler == UpscalerKind::None)
             return { 0.0f, 0.0f };
@@ -1083,15 +1080,15 @@ namespace FREYA_NAMESPACE
         // upscaler's history would smear across it.
         constexpr float kCameraCutDistance     = 5.0f;
         constexpr float kCameraCutAngleDegrees = 30.0f;
-        const auto      cameraToWorld          = glm::inverse(camera.view);
-        const auto      cameraPosition         = glm::vec3(cameraToWorld[3]);
+        const auto      cameraToWorld          = Inverse(camera.view);
+        const auto      cameraPosition         = Vec3(cameraToWorld[3]);
         // View space looks down -Z: the world forward is the negated Z axis.
-        const auto cameraForward = glm::normalize(-glm::vec3(cameraToWorld[2]));
+        const auto cameraForward = Normalize(-Vec3(cameraToWorld[2]));
         if (mHasLastCameraPosition &&
-            (glm::distance(cameraPosition, mLastCameraPosition) >
+            (Distance(cameraPosition, mLastCameraPosition) >
                  kCameraCutDistance ||
-             glm::dot(cameraForward, mLastCameraForward) <
-                 glm::cos(glm::radians(kCameraCutAngleDegrees))))
+             Dot(cameraForward, mLastCameraForward) <
+                 std::cos(Radians(kCameraCutAngleDegrees))))
             mResetUpscalerHistory = true;
         mLastCameraPosition    = cameraPosition;
         mLastCameraForward     = cameraForward;
@@ -1113,26 +1110,26 @@ namespace FREYA_NAMESPACE
             prepareDeferredProjection(mCurrentProjection), frameIndex);
     }
 
-    void Renderer::Impl::UpdateCamera(
-        const glm::vec3& position, const glm::vec3& target, const glm::vec3& up)
+    void Renderer::Impl::UpdateCamera(const Vec3& position, const Vec3& target,
+                                      const Vec3& up)
     {
         auto projectionUniformBuffer = mUnjitteredProjection;
-        projectionUniformBuffer.view = glm::lookAt(position, target, up);
+        projectionUniformBuffer.view = LookAt(position, target, up);
         UpdateProjection(projectionUniformBuffer);
 
         if (mLightService)
         {
             const auto toTarget = target - position;
-            const auto forward  = glm::length(toTarget) > 1e-6f
-                                      ? glm::normalize(toTarget)
-                                      : glm::vec3(0.0f, 0.0f, 1.0f);
+            const auto forward =
+                Length(toTarget) > 1e-6f ? Normalize(toTarget)
+                                         : Vec3(0.0f, 0.0f, 1.0f);
             mLightService->Update(mSwapChain->GetCurrentFrameIndex(), position,
                                   forward);
         }
     }
 
     void Renderer::Impl::UpdateCamera(
-        const glm::vec3& position, const glm::vec3& target, const glm::vec3& up,
+        const Vec3& position, const Vec3& target, const Vec3& up,
         const float fovRadians, const float nearPlane, const float farPlane)
     {
         const auto  extent = getRenderExtent();
@@ -1142,7 +1139,7 @@ namespace FREYA_NAMESPACE
                               : 16.0f / 9.0f;
 
         auto projectionUniformBuffer = mUnjitteredProjection;
-        projectionUniformBuffer.view = glm::lookAt(position, target, up);
+        projectionUniformBuffer.view = LookAt(position, target, up);
         projectionUniformBuffer.projection =
             MakeProjection(fovRadians, aspect, nearPlane, farPlane);
         UpdateProjection(projectionUniformBuffer);
@@ -1152,18 +1149,18 @@ namespace FREYA_NAMESPACE
         if (mLightService)
         {
             const auto toTarget = target - position;
-            const auto forward  = glm::length(toTarget) > 1e-6f
-                                      ? glm::normalize(toTarget)
-                                      : glm::vec3(0.0f, 0.0f, 1.0f);
+            const auto forward =
+                Length(toTarget) > 1e-6f ? Normalize(toTarget)
+                                         : Vec3(0.0f, 0.0f, 1.0f);
             mLightService->Update(mSwapChain->GetCurrentFrameIndex(), position,
                                   forward);
         }
     }
 
-    void Renderer::Impl::SetAmbient(const glm::vec3& color, float intensity)
+    void Renderer::Impl::SetAmbient(const Vec3& color, float intensity)
     {
-        mUnjitteredProjection.ambientLight = glm::vec4(color, intensity);
-        mCurrentProjection.ambientLight    = glm::vec4(color, intensity);
+        mUnjitteredProjection.ambientLight = Vec4(color, intensity);
+        mCurrentProjection.ambientLight    = Vec4(color, intensity);
         for (std::uint32_t frameIndex = 0;
              frameIndex < mWindowOptions->frameCount;
              ++frameIndex)
@@ -1199,7 +1196,7 @@ namespace FREYA_NAMESPACE
         return mDeferredPass->GetRenderPass();
     }
 
-    void Renderer::Impl::UpdateModel(const glm::mat4& model) const
+    void Renderer::Impl::UpdateModel(const Mat4& model) const
     {
         auto layout = GetActivePipelineLayout();
         mCommandPool->GetCommandBuffer().pushConstants(
@@ -1246,14 +1243,13 @@ namespace FREYA_NAMESPACE
         }
     }
 
-    void Renderer::Impl::UploadBoneMatrices(
-        const std::span<const glm::mat4> bones)
+    void Renderer::Impl::UploadBoneMatrices(const std::span<const Mat4> bones)
     {
         UploadBoneMatrices(0, bones);
     }
 
     void Renderer::Impl::UploadBoneMatrices(
-        const std::uint32_t boneOffset, const std::span<const glm::mat4> bones)
+        const std::uint32_t boneOffset, const std::span<const Mat4> bones)
     {
         BeginBoneMatrixUploads();
         ReserveBoneMatrixUploads(1, static_cast<std::uint32_t>(bones.size()));
@@ -1281,7 +1277,7 @@ namespace FREYA_NAMESPACE
     }
 
     void Renderer::Impl::UploadBoneMatrixUploads(
-        const std::uint32_t boneOffset, const std::span<const glm::mat4> bones)
+        const std::uint32_t boneOffset, const std::span<const Mat4> bones)
     {
         if (auto boneResources =
                 mServiceProvider->GetService<BoneMatrixResources>())
@@ -1314,7 +1310,7 @@ namespace FREYA_NAMESPACE
 
     bool Renderer::Impl::ReadbackGpuAnimBones(const std::uint32_t frameIndex,
                                               const std::uint32_t boneOffset,
-                                              const std::span<glm::mat4>
+                                              const std::span<Mat4>
                                                   out)
     {
         if (!mGpuAnimPass)
@@ -1560,7 +1556,7 @@ namespace FREYA_NAMESPACE
     void Renderer::Impl::SetGpuAnimRigIndices(
         const std::uint32_t lookJoint, const std::uint32_t ikRoot,
         const std::uint32_t ikMid, const std::uint32_t ikTip,
-        const std::uint32_t rootJoint, const glm::vec3 lookLocalForward,
+        const std::uint32_t rootJoint, const Vec3 lookLocalForward,
         const float lookMaxYawRad, const float lookMaxPitchRad)
     {
         if (mGpuAnimPass)
@@ -1586,14 +1582,13 @@ namespace FREYA_NAMESPACE
 
     void Renderer::Impl::prepareCullView()
     {
-        const auto cameraPos =
-            glm::vec3(glm::inverse(mCurrentProjection.view)[3]);
+        const auto cameraPos = Vec3(Inverse(mCurrentProjection.view)[3]);
         mIndirectDraw->SetCullView(cameraPos, getRenderExtent());
         mIndirectDraw->SetMeshLodCull(mWindowOptions->meshLodPixelRef,
                                       mWindowOptions->meshLodStep);
     }
 
-    void Renderer::Impl::DispatchCull(const glm::mat4&    viewProj,
+    void Renderer::Impl::DispatchCull(const Mat4&         viewProj,
                                       const CullMode      mode,
                                       const std::uint32_t techniqueFilter)
     {
@@ -1702,8 +1697,8 @@ namespace FREYA_NAMESPACE
 
         if (mResizeEvent.has_value())
         {
-            const auto newW       = mResizeEvent->width;
-            const auto newH       = mResizeEvent->height;
+            const auto newW        = mResizeEvent->width;
+            const auto newH        = mResizeEvent->height;
             mWindowOptions->width  = newW;
             mWindowOptions->height = newH;
             mResizeEvent.reset();
@@ -1829,7 +1824,7 @@ namespace FREYA_NAMESPACE
         mResetUpscalerHistory    = false;
         ctx.velocityJitterDelta =
             velocityIncludesJitter() ? mPrevJitterPixels - mJitterPixels
-                                     : glm::vec2 { 0.0f, 0.0f };
+                                     : Vec2 { 0.0f, 0.0f };
         const auto commandBuffer = mCommandPool->GetCommandBuffer();
         const auto frameIndex    = mSwapChain->GetCurrentFrameIndex();
         const auto frameCount    = mSwapChain->GetFrameCount();

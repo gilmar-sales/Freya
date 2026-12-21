@@ -11,9 +11,7 @@
 #include <string_view>
 #include <vector>
 
-#include <glm/glm.hpp>
-#include <glm/gtc/quaternion.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     /**
@@ -21,11 +19,11 @@ namespace FREYA_NAMESPACE
      */
     struct FRA_API JointTRS
     {
-        glm::vec3 translation { 0.f };
-        glm::quat rotation { 1.f, 0.f, 0.f, 0.f };
-        glm::vec3 scale { 1.f };
+        Vec3 translation { 0.f };
+        Quat rotation = Quat::Identity();
+        Vec3 scale { 1.f };
 
-        [[nodiscard]] glm::mat4 ToMatrix() const;
+        [[nodiscard]] Mat4 ToMatrix() const;
     };
 
     /**
@@ -68,8 +66,8 @@ namespace FREYA_NAMESPACE
      */
     struct RootMotionDelta
     {
-        glm::vec3 translation { 0.f };
-        glm::quat rotation { 1.f, 0.f, 0.f, 0.f };
+        Vec3 translation { 0.f };
+        Quat rotation = Quat::Identity();
     };
 
     struct BakedClip;
@@ -106,7 +104,7 @@ namespace FREYA_NAMESPACE
      */
     struct Blend2DSample
     {
-        glm::vec2            pos { 0.f };
+        Vec2                 pos { 0.f };
         const AnimationClip* clip          = nullptr;
         const BakedClip*     baked         = nullptr;
         bool                 loop          = true;
@@ -221,18 +219,18 @@ namespace FREYA_NAMESPACE
      * Brute-force triangles over the sample cloud (fine for small N). Outside
      * the hull snaps to the nearest sample.
      */
-    FRA_API Blend2DTriangle ResolveBlend2D(std::span<const glm::vec2> positions,
-                                           glm::vec2                  param);
+    FRA_API Blend2DTriangle ResolveBlend2D(std::span<const Vec2> positions,
+                                           Vec2                  param);
 
     FRA_API LocalPose EvaluateBlend2D(const Skeleton&                skeleton,
                                       std::span<const Blend2DSample> samples,
-                                      std::span<float> times, glm::vec2 param);
+                                      std::span<float> times, Vec2 param);
 
     FRA_API void AdvanceBlend2DTimes(std::span<const Blend2DSample> samples,
                                      std::span<float> times, float dt);
 
     [[nodiscard]] FRA_API float AdvanceBlend2DPhase(
-        std::span<const Blend2DSample> samples, glm::vec2 param, float phase,
+        std::span<const Blend2DSample> samples, Vec2 param, float phase,
         float dt);
 
     FRA_API void WriteBlend2DTimesFromPhase(
@@ -240,11 +238,11 @@ namespace FREYA_NAMESPACE
         float phase);
 
     /** Local → global joint matrices. */
-    FRA_API std::vector<glm::mat4> LocalToGlobal(const Skeleton&  skeleton,
-                                                 const LocalPose& local);
-    FRA_API void LocalToGlobalInto(const Skeleton&         skeleton,
-                                   const LocalPose&        local,
-                                   std::vector<glm::mat4>& out);
+    FRA_API std::vector<Mat4> LocalToGlobal(const Skeleton&  skeleton,
+                                            const LocalPose& local);
+    FRA_API void              LocalToGlobalInto(const Skeleton&    skeleton,
+                                                const LocalPose&   local,
+                                                std::vector<Mat4>& out);
 
     /**
      * @brief Model matrix for a submesh, given the joint globals of a pose.
@@ -256,15 +254,15 @@ namespace FREYA_NAMESPACE
      *
      * `joints` comes from LocalToGlobal on the same skeleton.
      */
-    [[nodiscard]] FRA_API glm::mat4 SubmeshModelTransform(
-        const ModelSubmesh& submesh, std::span<const glm::mat4> joints);
+    [[nodiscard]] FRA_API Mat4 SubmeshModelTransform(
+        const ModelSubmesh& submesh, std::span<const Mat4> joints);
 
     /** Local → GPU skin matrices (global * inverseBind). */
-    FRA_API std::vector<glm::mat4> PoseToSkinMatrices(const Skeleton&  skeleton,
-                                                      const LocalPose& local);
-    FRA_API void PoseToSkinMatricesInto(const Skeleton&         skeleton,
-                                        const LocalPose&        local,
-                                        std::vector<glm::mat4>& out);
+    FRA_API std::vector<Mat4> PoseToSkinMatrices(const Skeleton&  skeleton,
+                                                 const LocalPose& local);
+    FRA_API void              PoseToSkinMatricesInto(const Skeleton&    skeleton,
+                                                     const LocalPose&   local,
+                                                     std::vector<Mat4>& out);
 
     /**
      * @brief Delta of the first root joint (parent < 0) between t0 and t1.

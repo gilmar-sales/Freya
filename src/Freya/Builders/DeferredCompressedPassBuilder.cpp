@@ -1,4 +1,5 @@
 #include "Freya/Builders/DeferredCompressedPassBuilder.hpp"
+#include "Freya/Math/Math.hpp"
 
 #include "Freya/Asset/LightingTechniqueRegistry.hpp"
 #include "Freya/Internal/LightServiceGpu.hpp"
@@ -968,7 +969,7 @@ namespace FREYA_NAMESPACE
         // invProjection, extent, tile count, flags (light_cull.comp).
         const auto pushRange =
             vk::PushConstantRange().setStageFlags(compute).setOffset(0).setSize(
-                sizeof(glm::mat4) + 4 * sizeof(std::uint32_t));
+                sizeof(Mat4) + 4 * sizeof(std::uint32_t));
         cull.pipelineLayout = device.createPipelineLayout(
             vk::PipelineLayoutCreateInfo()
                 .setSetLayouts(cull.setLayout)

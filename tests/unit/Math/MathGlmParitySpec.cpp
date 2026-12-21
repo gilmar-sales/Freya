@@ -1,4 +1,7 @@
 // Parity of fra math against glm (kept only as a reference oracle).
+// glm reference: same conventions as fra (radians, depth 0..1).
+#define GLM_FORCE_RADIANS
+#define GLM_FORCE_DEPTH_ZERO_TO_ONE
 #include <Freya/Math/Math.hpp>
 
 #include <glm/glm.hpp>

@@ -23,8 +23,7 @@
 #include <span>
 #include <vector>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     /**
@@ -36,7 +35,7 @@ namespace FREYA_NAMESPACE
      */
     struct CullRequest
     {
-        glm::mat4     viewProj { 1.0f };
+        Mat4          viewProj { 1.0f };
         CullMode      mode            = CullMode::Camera;
         std::uint32_t techniqueFilter = kTechniqueFilterAll;
     };
@@ -91,7 +90,7 @@ namespace FREYA_NAMESPACE
 
         void SyncMeshInfo();
 
-        void SetCullView(const glm::vec3& cameraPos, vk::Extent2D screenSize);
+        void SetCullView(const Vec3& cameraPos, vk::Extent2D screenSize);
 
         /// Cull LOD selection: screen diameter (px) for LOD0 and shrink/step.
         void SetMeshLodCull(float pixelRef, float step);
@@ -100,7 +99,7 @@ namespace FREYA_NAMESPACE
 
         void BuildHiZ(const skr::Arc<Image>& depthImage, bool reverseZ);
 
-        void DispatchCull(const glm::mat4& viewProj, CullMode mode,
+        void DispatchCull(const Mat4& viewProj, CullMode mode,
                           bool          reverseZ        = false,
                           std::uint32_t techniqueFilter = kTechniqueFilterAll);
 
@@ -244,7 +243,7 @@ namespace FREYA_NAMESPACE
         void refreshCullDescriptorsIfNeeded();
         void uploadFrameBuffers();
         [[nodiscard]] CullPushConstants makeCullPushConstants(
-            const glm::mat4& viewProj, CullMode mode, bool reverseZ,
+            const Mat4& viewProj, CullMode mode, bool reverseZ,
             std::uint32_t techniqueFilter);
         void recordCullBatch(std::span<const BatchEntry> batch);
         void executeList(std::uint32_t list, bool bindMaterials,
@@ -269,7 +268,7 @@ namespace FREYA_NAMESPACE
         std::uint64_t     mHiZMotionSerial     = ~std::uint64_t(0);
         bool              mHiZSafeForFrame     = false;
         bool              mHasLastCullViewProj = false;
-        glm::mat4         mLastCullViewProj { 1.0f };
+        Mat4              mLastCullViewProj { 1.0f };
         CullPushConstants mLastCullPushConstants {};
 
         vk::Pipeline                   mCullPipeline;
@@ -323,7 +322,7 @@ namespace FREYA_NAMESPACE
         std::vector<std::uint32_t> mFrameCullDescVersion;
         bool                       mCullDescRefreshedThisFrame = false;
 
-        glm::vec3    mCameraPos { 0.0f };
+        Vec3         mCameraPos { 0.0f };
         vk::Extent2D mScreenSize { 1, 1 };
         float        mLodPixelRef = 128.0f;
         float        mLodStep     = 1.75f;

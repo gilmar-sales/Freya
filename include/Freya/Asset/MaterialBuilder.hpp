@@ -14,8 +14,7 @@
 #include <string>
 #include <string_view>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     /**
@@ -107,7 +106,7 @@ namespace FREYA_NAMESPACE
 
         /// @name Factors (multiply the sampled values)
         /// @{
-        MaterialBuilder& SetAlbedoFactor(const glm::vec4& factor)
+        MaterialBuilder& SetAlbedoFactor(const Vec4& factor)
         {
             mData.albedoFactor = factor;
             return *this;
@@ -125,7 +124,7 @@ namespace FREYA_NAMESPACE
             return *this;
         }
 
-        MaterialBuilder& SetEmissiveFactor(const glm::vec3& factor)
+        MaterialBuilder& SetEmissiveFactor(const Vec3& factor)
         {
             mData.emissiveFactor = factor;
             return *this;
@@ -240,10 +239,10 @@ namespace FREYA_NAMESPACE
             std::optional<TextureHandle> metalness;
             std::optional<TextureHandle> occlusion;
 
-            glm::vec4     albedoFactor { 1.f, 1.f, 1.f, 1.f };
+            Vec4          albedoFactor { 1.f, 1.f, 1.f, 1.f };
             float         roughnessFactor = 1.f;
             float         metalnessFactor = 1.f;
-            glm::vec3     emissiveFactor { 1.f, 1.f, 1.f };
+            Vec3          emissiveFactor { 1.f, 1.f, 1.f };
             float         aoFactor           = 1.f;
             float         alphaCutoff        = 0.f;
             AlphaMode     alphaMode          = AlphaMode::Opaque;

@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <cstdint>
 
-#include <glm/glm.hpp>
+#include "Freya/Math/Math.hpp"
 #include <vulkan/vulkan.hpp>
 
 namespace FREYA_NAMESPACE
@@ -23,12 +23,12 @@ namespace FREYA_NAMESPACE
         return vk::Extent2D { extent.width, extent.height };
     }
 
-    inline vk::ClearColorValue ToVkClearColor(const glm::vec4& color)
+    inline vk::ClearColorValue ToVkClearColor(const Vec4& color)
     {
-        return vk::ClearColorValue { color.r, color.g, color.b, color.a };
+        return vk::ClearColorValue { color.x, color.y, color.z, color.w };
     }
 
-    inline vk::ClearValue ToVkClearValue(const glm::vec4& color)
+    inline vk::ClearValue ToVkClearValue(const Vec4& color)
     {
         return vk::ClearValue().setColor(ToVkClearColor(color));
     }

@@ -1,4 +1,5 @@
 #include "Freya/Scene/Scene.hpp"
+#include "Freya/Math/Math.hpp"
 
 #include "Freya/Asset/GpuScene.hpp"
 #include "Freya/Asset/SceneInstanceUpload.hpp"
@@ -53,7 +54,7 @@ namespace FREYA_NAMESPACE
         markContentDirty();
     }
 
-    void Scene::SetTransform(const InstanceId id, const glm::mat4& model)
+    void Scene::SetTransform(const InstanceId id, const Mat4& model)
     {
         SetTransform(id, SceneTransform::FromMatrix(model));
     }

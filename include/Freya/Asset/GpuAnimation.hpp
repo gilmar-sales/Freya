@@ -12,9 +12,7 @@
 #include <string_view>
 #include <vector>
 
-#include <glm/glm.hpp>
-#include <glm/gtc/quaternion.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     /**
@@ -23,11 +21,11 @@ namespace FREYA_NAMESPACE
      */
     struct GpuFloatJoint
     {
-        glm::vec3 t { 0.f };
-        float     pad0 = 0.f;
-        glm::vec4 q { 0.f, 0.f, 0.f, 1.f }; ///< xyzw
-        glm::vec3 s { 1.f };
-        float     pad1 = 0.f;
+        Vec3  t { 0.f };
+        float pad0 = 0.f;
+        Vec4  q { 0.f, 0.f, 0.f, 1.f }; ///< xyzw
+        Vec3  s { 1.f };
+        float pad1 = 0.f;
     };
 
     static_assert(sizeof(GpuFloatJoint) == 48);
@@ -54,11 +52,11 @@ namespace FREYA_NAMESPACE
      */
     struct GpuScratchJoint
     {
-        glm::vec3 t { 0.f };
-        float     pad0 = 0.f;
-        glm::vec4 q { 0.f, 0.f, 0.f, 1.f };
-        glm::vec3 s { 1.f };
-        float     pad1 = 0.f;
+        Vec3  t { 0.f };
+        float pad0 = 0.f;
+        Vec4  q { 0.f, 0.f, 0.f, 1.f };
+        Vec3  s { 1.f };
+        float pad1 = 0.f;
     };
 
     static_assert(sizeof(GpuScratchJoint) == 48);
@@ -113,19 +111,19 @@ namespace FREYA_NAMESPACE
         std::uint32_t skeletonSlot = 0; ///< index into skeleton atlas (0..7)
         float         timeAdd      = 0.f;
         float         weightAdd    = 0.f;
-        glm::mat4     modelWorld { 1.f };
-        glm::vec3     lookTarget { 0.f };
+        Mat4          modelWorld { 1.f };
+        Vec3          lookTarget { 0.f };
         float         lookWeight = 0.f;
         /// Per-instance look / two-bone chain (0xffffffff = disabled).
         std::uint32_t lookJoint = 0xffffffffu;
         std::uint32_t ikRoot    = 0xffffffffu;
         std::uint32_t ikMid     = 0xffffffffu;
         std::uint32_t ikTip     = 0xffffffffu;
-        glm::vec3     lookLocalForward { 0.f, 0.f, 1.f };
+        Vec3          lookLocalForward { 0.f, 0.f, 1.f };
         float         lookMaxYaw = 1.2f; ///< < 0 disables aim clamp
-        glm::vec3     ikTarget { 0.f };
+        Vec3          ikTarget { 0.f };
         float         ikWeight = 0.f;
-        glm::vec3     ikPole { 0.f };
+        Vec3          ikPole { 0.f };
         float         lookMaxPitch = 0.8f;
     };
 
@@ -152,7 +150,7 @@ namespace FREYA_NAMESPACE
         std::uint32_t jointIndex  = 0;
         std::uint32_t sourceFrame = 0;
         std::uint32_t _pad        = 0;
-        glm::mat4     skinMatrix { 1.f };
+        Mat4          skinMatrix { 1.f };
     };
 
     /**
@@ -173,7 +171,7 @@ namespace FREYA_NAMESPACE
 
     /// Pack unit quaternion: omit largest abs component (index in bits 31..30),
     /// store the other three as 10-bit values in [-1/sqrt(2), 1/sqrt(2)].
-    [[nodiscard]] FRA_API std::uint32_t PackQuatSmallestThree(glm::quat q);
+    [[nodiscard]] FRA_API std::uint32_t PackQuatSmallestThree(Quat q);
 
     [[nodiscard]] FRA_API GpuFloatJoint ToGpuFloatJoint(const JointTRS& j);
 
@@ -223,7 +221,7 @@ namespace FREYA_NAMESPACE
     {
         std::uint32_t             jointCount = 0;
         std::vector<std::int32_t> parents;
-        std::vector<glm::mat4>    inverseBind;
+        std::vector<Mat4>         inverseBind;
     };
 
     [[nodiscard]] FRA_API std::uint64_t GpuSkeletonKey(std::string_view name);

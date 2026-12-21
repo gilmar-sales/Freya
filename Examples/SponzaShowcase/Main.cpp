@@ -1,3 +1,4 @@
+#include "Freya/Math/Math.hpp"
 #include <Freya/Freya.hpp>
 
 #include <FreyaExamples/AutoExposure.hpp>
@@ -92,7 +93,7 @@ class MainApp final : public fra::AbstractApplication
     void buildModel()
     {
         const auto      parts = mMeshPool->CreateModelFromFile(kModelPath);
-        const glm::mat4 xf = glm::scale(glm::mat4(1.f), glm::vec3(kModelScale));
+        const fra::Mat4 xf = fra::Scale(fra::Mat4(1.f), fra::Vec3(kModelScale));
 
         for (const auto& part : parts)
         {
@@ -112,8 +113,8 @@ class MainApp final : public fra::AbstractApplication
     {
         // Sun — steep angle through the atrium's open roof.
         auto sun = fra::MakeDirectionalLight(
-            glm::normalize(glm::vec3(-0.35f, -1.f, 0.2f)),
-            glm::vec3(1.f, 0.95f, 0.85f),
+            fra::Normalize(fra::Vec3(-0.35f, -1.f, 0.2f)),
+            fra::Vec3(1.f, 0.95f, 0.85f),
             3.f);
         fra::SetFlag(sun.flags, fra::LightFlags::CastShadows, true);
         mLightService->AddLight(sun);

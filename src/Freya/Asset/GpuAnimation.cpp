@@ -3,13 +3,12 @@
 #include <algorithm>
 #include <cmath>
 
-#include <glm/gtc/packing.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
-    std::uint32_t PackQuatSmallestThree(glm::quat q)
+    std::uint32_t PackQuatSmallestThree(Quat q)
     {
-        q                = glm::normalize(q);
+        q                = Normalize(q);
         const float c[4] = { q.x, q.y, q.z, q.w };
         int         maxI = 0;
         for (int i = 1; i < 4; ++i)
@@ -45,7 +44,7 @@ namespace FREYA_NAMESPACE
     {
         GpuFloatJoint g;
         g.t = j.translation;
-        g.q = glm::vec4(j.rotation.x, j.rotation.y, j.rotation.z, j.rotation.w);
+        g.q = Vec4(j.rotation.x, j.rotation.y, j.rotation.z, j.rotation.w);
         g.s = j.scale;
         return g;
     }
@@ -54,9 +53,9 @@ namespace FREYA_NAMESPACE
     {
         GpuQuantJoint g;
         g.quatBits = PackQuatSmallestThree(j.rotation);
-        g.txy  = glm::packHalf2x16(glm::vec2(j.translation.x, j.translation.y));
-        g.tzsx = glm::packHalf2x16(glm::vec2(j.translation.z, j.scale.x));
-        g.sysz = glm::packHalf2x16(glm::vec2(j.scale.y, j.scale.z));
+        g.txy      = PackHalf2x16(Vec2(j.translation.x, j.translation.y));
+        g.tzsx     = PackHalf2x16(Vec2(j.translation.z, j.scale.x));
+        g.sysz     = PackHalf2x16(Vec2(j.scale.y, j.scale.z));
         return g;
     }
 
@@ -154,7 +153,7 @@ namespace FREYA_NAMESPACE
         if (p.parents.size() < p.jointCount)
             p.parents.resize(p.jointCount, -1);
         if (p.inverseBind.size() < p.jointCount)
-            p.inverseBind.resize(p.jointCount, glm::mat4(1.f));
+            p.inverseBind.resize(p.jointCount, Mat4(1.f));
         return p;
     }
 
@@ -176,7 +175,7 @@ namespace FREYA_NAMESPACE
         for (std::uint32_t i = 0; i < n; ++i)
             out[i] = ToGpuFloatJoint(rest.joints[i]);
         for (std::uint32_t i = n; i < jointCount; ++i)
-            out[i].q = glm::vec4(0.f, 0.f, 0.f, 1.f);
+            out[i].q = Vec4(0.f, 0.f, 0.f, 1.f);
         return out;
     }
 

@@ -1,3 +1,4 @@
+#include "Freya/Math/Math.hpp"
 #include <Freya/Core/UiContext.hpp>
 
 #include <benchmark/benchmark.h>
@@ -9,7 +10,7 @@ static void BM_UiLayers(benchmark::State& state)
 {
     fra::UiDraw              draw;
     std::vector<fra::UiQuad> snapshot;
-    const fra::UiLayer       layers[] = { {}, { .inset = glm::vec4(3) } };
+    const fra::UiLayer       layers[] = { {}, { .inset = fra::Vec4(3) } };
     for (auto _ : state)
     {
         draw.Clear();

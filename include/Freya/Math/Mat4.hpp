@@ -62,6 +62,13 @@ namespace FREYA_NAMESPACE
         return m[0] * v.x + m[1] * v.y + m[2] * v.z + m[3] * v.w;
     }
 
+    /** @brief Row-vector product v * M (glm-compatible). */
+    [[nodiscard]] constexpr Vec4 operator*(const Vec4& v,
+                                           const Mat4& m) noexcept
+    {
+        return { Dot(v, m[0]), Dot(v, m[1]), Dot(v, m[2]), Dot(v, m[3]) };
+    }
+
     [[nodiscard]] constexpr Mat4 operator*(const Mat4& a,
                                            const Mat4& b) noexcept
     {
@@ -84,6 +91,18 @@ namespace FREYA_NAMESPACE
     [[nodiscard]] constexpr Mat4 operator*(const Mat4& m, float s) noexcept
     {
         return { m[0] * s, m[1] * s, m[2] * s, m[3] * s };
+    }
+
+    [[nodiscard]] constexpr Mat4 operator+(const Mat4& a,
+                                           const Mat4& b) noexcept
+    {
+        return { a[0] + b[0], a[1] + b[1], a[2] + b[2], a[3] + b[3] };
+    }
+
+    [[nodiscard]] constexpr Mat4 operator-(const Mat4& a,
+                                           const Mat4& b) noexcept
+    {
+        return { a[0] - b[0], a[1] - b[1], a[2] - b[2], a[3] - b[3] };
     }
 
     [[nodiscard]] constexpr Mat4 Transpose(const Mat4& m) noexcept

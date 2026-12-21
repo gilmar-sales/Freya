@@ -79,14 +79,6 @@ FetchContent_Declare(
 freya_make_available(SDL)
 
 FetchContent_Declare(
-        glm
-        GIT_REPOSITORY "https://github.com/g-truc/glm.git"
-        GIT_TAG "1.0.3"
-        GIT_SHALLOW TRUE
-)
-freya_make_available(glm)
-
-FetchContent_Declare(
         assimp
         GIT_REPOSITORY "https://github.com/assimp/assimp.git"
         GIT_TAG "v6.0.5"
@@ -153,6 +145,19 @@ else ()
     option(FREYA_BUILD_EXAMPLES "Build Freya examples" OFF)
     option(FREYA_BUILD_TESTS "Build Freya unit tests" OFF)
 endif ()
+option(FREYA_BUILD_BENCHMARKS "Build Freya benchmarks" OFF)
+
+# glm is no longer a Freya dependency; it only serves as the reference oracle
+# for the math parity tests and the math benchmark.
+if (FREYA_BUILD_TESTS OR FREYA_BUILD_BENCHMARKS)
+    FetchContent_Declare(
+            glm
+            GIT_REPOSITORY "https://github.com/g-truc/glm.git"
+            GIT_TAG "1.0.3"
+            GIT_SHALLOW TRUE
+    )
+    freya_make_available(glm)
+endif ()
 
 
 file(GLOB_RECURSE Freya_SRCS CONFIGURE_DEPENDS src/**.cpp)
@@ -196,7 +201,7 @@ target_include_directories(FreyaObjects
         PRIVATE ${_freya_private_includes})
 target_link_libraries(FreyaObjects
         PUBLIC
-        glm skirnir::skirnir
+        skirnir::skirnir
         PRIVATE
         SDL3::SDL3 assimp meshoptimizer msdfgen-core ${Vulkan_LIBRARIES})
 
@@ -228,7 +233,7 @@ foreach (_freya_lib IN LISTS _freya_library_targets)
     target_include_directories(${_freya_lib} PUBLIC ${_freya_public_includes})
     target_link_libraries(${_freya_lib}
             PUBLIC
-            glm skirnir::skirnir
+            skirnir::skirnir
             PRIVATE
             SDL3::SDL3 assimp meshoptimizer msdfgen-core ${Vulkan_LIBRARIES})
     if (FREYA_ENABLE_SHADER_COMPILER)
@@ -305,8 +310,6 @@ if (FREYA_BUILD_TESTS)
     include(CTest)
     add_subdirectory(tests)
 endif ()
-
-option(FREYA_BUILD_BENCHMARKS "Build Freya benchmarks" OFF)
 
 if (FREYA_BUILD_BENCHMARKS)
     add_subdirectory(benchmarks)

@@ -10,8 +10,7 @@
 #include <utility>
 #include <vector>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     /**
@@ -77,7 +76,7 @@ namespace FREYA_NAMESPACE
 
         [[nodiscard]] vk::DeviceSize PaletteBytes() const
         {
-            return static_cast<vk::DeviceSize>(mCapacity) * sizeof(glm::mat4);
+            return static_cast<vk::DeviceSize>(mCapacity) * sizeof(Mat4);
         }
 
         [[nodiscard]] vk::DeviceSize BonesByteOffset(
@@ -100,7 +99,7 @@ namespace FREYA_NAMESPACE
          * slots beyond the span are left untouched on the device. Unmarks the
          * written span from GPU-owned carry ranges.
          */
-        void Upload(std::uint32_t frameIndex, std::span<const glm::mat4> bones,
+        void Upload(std::uint32_t frameIndex, std::span<const Mat4> bones,
                     std::uint32_t boneOffset = 0);
 
         /**
@@ -113,7 +112,7 @@ namespace FREYA_NAMESPACE
                                 std::uint32_t totalMatrices);
         // clang-format off
         void UploadBoneUploads(
-            std::uint32_t boneOffset, std::span<const glm::mat4> bones);
+            std::uint32_t boneOffset, std::span<const Mat4> bones);
         // clang-format on
         void EndBoneUploads(std::uint32_t frameIndex);
 
@@ -153,8 +152,7 @@ namespace FREYA_NAMESPACE
       private:
         [[nodiscard]] vk::DeviceSize frameBytes() const
         {
-            return static_cast<vk::DeviceSize>(mCapacity) * 2u *
-                   sizeof(glm::mat4);
+            return static_cast<vk::DeviceSize>(mCapacity) * 2u * sizeof(Mat4);
         }
 
         using Interval = std::pair<std::uint32_t, std::uint32_t>;
@@ -163,7 +161,7 @@ namespace FREYA_NAMESPACE
         void removeOwnedInterval(std::uint32_t begin, std::uint32_t end);
 
         void uploadUnlocked(std::uint32_t frameIndex,
-                            std::span<const glm::mat4>
+                            std::span<const Mat4>
                                           bones,
                             std::uint32_t boneOffset);
 
@@ -189,14 +187,14 @@ namespace FREYA_NAMESPACE
         vk::DescriptorSetLayout        mLayout;
         vk::DescriptorPool             mPool;
         std::vector<vk::DescriptorSet> mSets;
-        std::vector<glm::mat4>         mCpuPrev;
+        std::vector<Mat4>              mCpuPrev;
         bool                           mHasUploaded = false;
         /// Sorted non-overlapping [begin, end) bone indices owned by GPU anim.
         std::vector<Interval> mGpuOwned;
         mutable SpinLock      mLock;
 
         std::vector<StagingJob>    mStagingJobs;
-        std::vector<glm::mat4>     mStagingMats;
+        std::vector<Mat4>          mStagingMats;
         std::atomic<std::uint32_t> mStagingJobCount { 0 };
         std::atomic<std::uint32_t> mStagingMatCount { 0 };
         bool                       mStagingOpen = false;

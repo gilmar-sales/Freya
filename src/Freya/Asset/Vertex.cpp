@@ -1,4 +1,5 @@
 #include "Freya/Internal/VertexInput.hpp"
+#include "Freya/Math/Math.hpp"
 
 #include "Freya/Asset/InstanceTransform.hpp"
 #include "Freya/Asset/Vertex.hpp"
@@ -70,20 +71,19 @@ namespace FREYA_NAMESPACE
                 .setBinding(1)
                 .setLocation(6)
                 .setFormat(vk::Format::eR32G32B32A32Sfloat)
-                .setOffset(
-                    offsetof(InstanceTransform, model) + sizeof(glm::vec4)),
+                .setOffset(offsetof(InstanceTransform, model) + sizeof(Vec4)),
             vk::VertexInputAttributeDescription()
                 .setBinding(1)
                 .setLocation(7)
                 .setFormat(vk::Format::eR32G32B32A32Sfloat)
                 .setOffset(
-                    offsetof(InstanceTransform, model) + sizeof(glm::vec4) * 2),
+                    offsetof(InstanceTransform, model) + sizeof(Vec4) * 2),
             vk::VertexInputAttributeDescription()
                 .setBinding(1)
                 .setLocation(8)
                 .setFormat(vk::Format::eR32G32B32A32Sfloat)
                 .setOffset(
-                    offsetof(InstanceTransform, model) + sizeof(glm::vec4) * 3),
+                    offsetof(InstanceTransform, model) + sizeof(Vec4) * 3),
             vk::VertexInputAttributeDescription()
                 .setBinding(1)
                 .setLocation(9)
@@ -94,19 +94,19 @@ namespace FREYA_NAMESPACE
                 .setLocation(10)
                 .setFormat(vk::Format::eR32G32B32A32Sfloat)
                 .setOffset(
-                    offsetof(InstanceTransform, prevModel) + sizeof(glm::vec4)),
+                    offsetof(InstanceTransform, prevModel) + sizeof(Vec4)),
             vk::VertexInputAttributeDescription()
                 .setBinding(1)
                 .setLocation(11)
                 .setFormat(vk::Format::eR32G32B32A32Sfloat)
-                .setOffset(offsetof(InstanceTransform, prevModel) +
-                           sizeof(glm::vec4) * 2),
+                .setOffset(
+                    offsetof(InstanceTransform, prevModel) + sizeof(Vec4) * 2),
             vk::VertexInputAttributeDescription()
                 .setBinding(1)
                 .setLocation(12)
                 .setFormat(vk::Format::eR32G32B32A32Sfloat)
-                .setOffset(offsetof(InstanceTransform, prevModel) +
-                           sizeof(glm::vec4) * 3),
+                .setOffset(
+                    offsetof(InstanceTransform, prevModel) + sizeof(Vec4) * 3),
             vk::VertexInputAttributeDescription()
                 .setBinding(1)
                 .setLocation(13)
@@ -150,20 +150,19 @@ namespace FREYA_NAMESPACE
                 .setBinding(1)
                 .setLocation(6)
                 .setFormat(vk::Format::eR32G32B32A32Sfloat)
-                .setOffset(
-                    offsetof(InstanceTransform, model) + sizeof(glm::vec4)),
+                .setOffset(offsetof(InstanceTransform, model) + sizeof(Vec4)),
             vk::VertexInputAttributeDescription()
                 .setBinding(1)
                 .setLocation(7)
                 .setFormat(vk::Format::eR32G32B32A32Sfloat)
                 .setOffset(
-                    offsetof(InstanceTransform, model) + sizeof(glm::vec4) * 2),
+                    offsetof(InstanceTransform, model) + sizeof(Vec4) * 2),
             vk::VertexInputAttributeDescription()
                 .setBinding(1)
                 .setLocation(8)
                 .setFormat(vk::Format::eR32G32B32A32Sfloat)
                 .setOffset(
-                    offsetof(InstanceTransform, model) + sizeof(glm::vec4) * 3),
+                    offsetof(InstanceTransform, model) + sizeof(Vec4) * 3),
             vk::VertexInputAttributeDescription()
                 .setBinding(1)
                 .setLocation(13)

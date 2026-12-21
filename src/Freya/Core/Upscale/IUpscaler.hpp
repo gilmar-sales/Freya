@@ -2,15 +2,14 @@
 
 #include "Freya/Core/StageContext.hpp"
 #include "Freya/Core/Vulkan/Image.hpp"
-#include "Freya/WindowOptions.hpp"
 #include "Freya/Internal/VulkanCompat.hpp"
+#include "Freya/WindowOptions.hpp"
 
 #include <Skirnir/Skirnir.hpp>
 
 #include <cstdint>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     /**
@@ -38,7 +37,7 @@ namespace FREYA_NAMESPACE
 
         /// Sub-pixel jitter applied to the projection this frame, in render
         /// pixels. Zero for upscalers without jitter.
-        glm::vec2 jitterPixels { 0.0f, 0.0f };
+        Vec2 jitterPixels { 0.0f, 0.0f };
 
         float cameraNear        = 0.1f;
         float cameraFar         = 1000.0f;

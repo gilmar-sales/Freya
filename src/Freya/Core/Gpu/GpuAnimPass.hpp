@@ -10,8 +10,7 @@
 #include <memory>
 #include <span>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     class CommandPool;
@@ -94,7 +93,7 @@ namespace FREYA_NAMESPACE
         void SetRigIndices(
             std::uint32_t lookJoint, std::uint32_t ikRoot, std::uint32_t ikMid,
             std::uint32_t ikTip, std::uint32_t rootJoint,
-            glm::vec3 lookLocalForward = { 0.f, 0.f, 1.f },
+            Vec3  lookLocalForward = { 0.f, 0.f, 1.f },
             float lookMaxYawRad = 1.2f, float lookMaxPitchRad = 0.8f);
 
         void SetLookClamp(float maxYawRad, float maxPitchRad);
@@ -103,7 +102,7 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] std::uint32_t GetDefaultIkRoot() const;
         [[nodiscard]] std::uint32_t GetDefaultIkMid() const;
         [[nodiscard]] std::uint32_t GetDefaultIkTip() const;
-        [[nodiscard]] glm::vec3     GetDefaultLookLocalForward() const;
+        [[nodiscard]] Vec3          GetDefaultLookLocalForward() const;
         [[nodiscard]] float         GetDefaultLookMaxYaw() const;
         [[nodiscard]] float         GetDefaultLookMaxPitch() const;
 
@@ -205,7 +204,7 @@ namespace FREYA_NAMESPACE
                            std::uint32_t                frameIndex,
                            std::uint32_t                boneOffset,
                            std::uint32_t                count,
-                           std::span<glm::mat4>
+                           std::span<Mat4>
                                out) const;
 
       private:

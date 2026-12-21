@@ -1,4 +1,5 @@
 #include "Freya/Internal/GpuAnimPassImpl.hpp"
+#include "Freya/Math/Math.hpp"
 
 namespace FREYA_NAMESPACE
 {
@@ -37,7 +38,7 @@ namespace FREYA_NAMESPACE
     void GpuAnimPass::SetRigIndices(
         const std::uint32_t lookJoint, const std::uint32_t ikRoot,
         const std::uint32_t ikMid, const std::uint32_t ikTip,
-        const std::uint32_t rootJoint, const glm::vec3 lookLocalForward,
+        const std::uint32_t rootJoint, const Vec3 lookLocalForward,
         const float lookMaxYawRad, const float lookMaxPitchRad)
     {
         mImpl->SetRigIndices(lookJoint, ikRoot, ikMid, ikTip, rootJoint,
@@ -66,7 +67,7 @@ namespace FREYA_NAMESPACE
     {
         return mImpl->GetDefaultIkTip();
     }
-    glm::vec3 GpuAnimPass::GetDefaultLookLocalForward() const
+    Vec3 GpuAnimPass::GetDefaultLookLocalForward() const
     {
         return mImpl->GetDefaultLookLocalForward();
     }
@@ -291,7 +292,7 @@ namespace FREYA_NAMESPACE
                                     const std::uint32_t          frameIndex,
                                     const std::uint32_t          boneOffset,
                                     const std::uint32_t          count,
-                                    std::span<glm::mat4>
+                                    std::span<Mat4>
                                         out) const
     {
         return mImpl->ReadbackBones(

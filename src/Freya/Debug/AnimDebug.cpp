@@ -1,4 +1,5 @@
 #include "Freya/Debug/AnimDebug.hpp"
+#include "Freya/Math/Math.hpp"
 
 #include <algorithm>
 
@@ -22,7 +23,7 @@ namespace FREYA_NAMESPACE
 
     PoseWorldDebugSnapshot CapturePoseWorldDebug(const Skeleton&  skeleton,
                                                  const LocalPose& local,
-                                                 const glm::mat4& modelWorld)
+                                                 const Mat4&      modelWorld)
     {
         PoseWorldDebugSnapshot out;
         const auto             globals = LocalToGlobal(skeleton, local);
@@ -35,7 +36,7 @@ namespace FREYA_NAMESPACE
             out.joints[i].name =
                 i < skeleton.names.size() ? skeleton.names[i] : std::string {};
             out.joints[i].world    = modelWorld * globals[i];
-            out.joints[i].position = glm::vec3(out.joints[i].world[3]);
+            out.joints[i].position = Vec3(out.joints[i].world[3]);
         }
         return out;
     }

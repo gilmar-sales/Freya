@@ -1,4 +1,5 @@
 #include "Freya/Core/UiDraw.hpp"
+#include "Freya/Math/Math.hpp"
 
 #include "Freya/Asset/FontAtlas.hpp"
 
@@ -80,13 +81,13 @@ namespace FREYA_NAMESPACE
             std::size_t   i  = 0;
             char32_t      cp = 0;
             SpinLockGuard lock(mLock);
-            char32_t previous=0;
+            char32_t      previous = 0;
             while (NextCodepoint(run.text, i, cp))
             {
                 if (cp == U'\n')
                 {
                     next();
-                    previous=0;
+                    previous = 0;
                     continue;
                 }
                 auto g = run.font->Find(cp);
@@ -94,16 +95,20 @@ namespace FREYA_NAMESPACE
                     g = run.font->Find(U'?');
                 if (!g)
                     continue;
-                float kern=run.font->Kerning(previous,cp)*run.size;
-                previous=cp;
+                float kern    = run.font->Kerning(previous, cp) * run.size;
+                previous      = cp;
                 float advance = g->advance * run.size + run.tracking;
                 if (bounds.w > 0 && x > 0 && x + kern + advance > bounds.w)
                 {
                     next();
-                    kern=0;
-                    if (IsSpace(cp)) {previous=0; continue;}
+                    kern = 0;
+                    if (IsSpace(cp))
+                    {
+                        previous = 0;
+                        continue;
+                    }
                 }
-                x+=kern;
+                x += kern;
                 UiQuad q {};
                 q.rect  = { bounds.x + x + g->planeLeft * run.size,
                             bounds.y + y + height - g->planeTop * run.size,
@@ -111,7 +116,8 @@ namespace FREYA_NAMESPACE
                             (g->planeTop - g->planeBottom) * run.size };
                 q.color = run.color;
                 q.textureIndex = run.font->HeapIndex();
-                q.flags = run.font->IsMsdf()?UiFlags::MsdfGlyph:UiFlags::SdfGlyph;
+                q.flags =
+                    run.font->IsMsdf() ? UiFlags::MsdfGlyph : UiFlags::SdfGlyph;
                 q.uvRect       = g->uvRect;
                 q.outlineWidth = std::clamp(
                     run.outline * .5f / std::max(1.f, run.font->Padding()), 0.f,
@@ -142,13 +148,13 @@ namespace FREYA_NAMESPACE
 
         // Same wrap decisions as Text() below: newline, advance overflow
         // (non-space), and leading-space skipping.
-        char32_t previous=0;
+        char32_t previous = 0;
         while (NextCodepoint(utf8, i, cp))
         {
             if (cp == U'\n')
             {
-                previous=0;
-                penX = 0.f;
+                previous = 0;
+                penX     = 0.f;
                 ++cur;
                 continue;
             }
@@ -159,19 +165,22 @@ namespace FREYA_NAMESPACE
             if (!g)
                 continue;
 
-            const float adv = g->advance * heightPx;
-            const float kern=font.Kerning(previous,cp)*heightPx;
-            previous=cp;
-            if (wrapW > 0.f && penX > 0.f && penX + kern + adv > wrapW && !IsSpace(cp))
+            const float adv  = g->advance * heightPx;
+            const float kern = font.Kerning(previous, cp) * heightPx;
+            previous         = cp;
+            if (wrapW > 0.f && penX > 0.f && penX + kern + adv > wrapW &&
+                !IsSpace(cp))
             {
                 penX = 0.f;
                 ++cur;
-            } else penX+=kern;
+            }
+            else
+                penX += kern;
 
             if (IsSpace(cp) && wrapW > 0.f && penX + adv > wrapW)
             {
-                previous=0;
-                penX = 0.f;
+                previous = 0;
+                penX     = 0.f;
                 ++cur;
                 continue;
             }
@@ -186,8 +195,8 @@ namespace FREYA_NAMESPACE
 
     void UiDraw::Text(const UiRect& rect, std::string_view utf8,
                       const FontAtlas& font, const float heightPx,
-                      const glm::vec4& color, const float maxWidth,
-                      const float outlineWidthPx, const glm::vec4& outlineColor)
+                      const Vec4& color, const float maxWidth,
+                      const float outlineWidthPx, const Vec4& outlineColor)
     {
         if (!font.Valid() || heightPx <= 0.f || utf8.empty())
             return;
@@ -210,13 +219,13 @@ namespace FREYA_NAMESPACE
         std::size_t i    = 0;
         char32_t    cp   = 0;
 
-        char32_t previous=0;
+        char32_t previous = 0;
         while (NextCodepoint(utf8, i, cp))
         {
             if (cp == U'\n')
             {
-                previous=0;
-                penX = 0.f;
+                previous = 0;
+                penX     = 0.f;
                 penY += lineHeight;
                 continue;
             }
@@ -227,19 +236,22 @@ namespace FREYA_NAMESPACE
             if (!g)
                 continue;
 
-            const float adv = g->advance * heightPx;
-            const float kern=font.Kerning(previous,cp)*heightPx;
-            previous=cp;
-            if (wrapW > 0.f && penX > 0.f && penX + kern + adv > wrapW && !IsSpace(cp))
+            const float adv  = g->advance * heightPx;
+            const float kern = font.Kerning(previous, cp) * heightPx;
+            previous         = cp;
+            if (wrapW > 0.f && penX > 0.f && penX + kern + adv > wrapW &&
+                !IsSpace(cp))
             {
                 penX = 0.f;
                 penY += lineHeight;
-            } else penX+=kern;
+            }
+            else
+                penX += kern;
 
             if (IsSpace(cp) && wrapW > 0.f && penX + adv > wrapW)
             {
-                previous=0;
-                penX = 0.f;
+                previous = 0;
+                penX     = 0.f;
                 penY += lineHeight;
                 continue;
             }
@@ -274,8 +286,8 @@ namespace FREYA_NAMESPACE
             q.uvRect       = g.uvRect;
             q.color        = color;
             q.textureIndex = font.HeapIndex();
-            q.flags = font.IsMsdf()?UiFlags::MsdfGlyph:UiFlags::SdfGlyph;
-            q.clipMax      = 1.f;
+            q.flags   = font.IsMsdf() ? UiFlags::MsdfGlyph : UiFlags::SdfGlyph;
+            q.clipMax = 1.f;
             q.outlineWidth = outlineSdf;
             q.outlineColor = outlineColor;
             pushUnlocked(q);

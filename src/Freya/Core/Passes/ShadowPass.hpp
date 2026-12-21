@@ -6,8 +6,7 @@
 
 #include <Skirnir/Skirnir.hpp>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     /**
@@ -29,7 +28,7 @@ namespace FREYA_NAMESPACE
         ShadowPass& operator=(const ShadowPass&) = delete;
 
         /// Picks this frame's shadowed lights.
-        void Update(const LightService& lights, const glm::vec3& cameraPos);
+        void Update(const LightService& lights, const Vec3& cameraPos);
 
         [[nodiscard]] const skr::Arc<VirtualShadowMap>& GetVirtualShadowMap()
             const
@@ -38,7 +37,7 @@ namespace FREYA_NAMESPACE
         }
 
       private:
-        skr::Arc<WindowOptions>     mWindowOptions;
+        skr::Arc<WindowOptions>    mWindowOptions;
         skr::Arc<VirtualShadowMap> mVsm;
     };
 

@@ -1,4 +1,5 @@
 #include "Support/AnimationFixtures.hpp"
+#include <Freya/Math/Math.hpp>
 
 namespace
 {
@@ -89,5 +90,5 @@ TEST(AnimationClip, EvaluateSkeletonPoseIncludesHierarchyAndLooping)
         fra::test::MakeSkeleton(), fra::test::MakeLinearClip(), 2.5f);
     ASSERT_EQ(skin.size(), 4u);
     for (const auto& matrix : skin)
-        fra::test::ExpectVecNear(glm::vec3(matrix[3]), { 2.f, 0.f, 0.f });
+        fra::test::ExpectVecNear(fra::Vec3(matrix[3]), { 2.f, 0.f, 0.f });
 }

@@ -2,8 +2,7 @@
 
 #include <cstdint>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     /**
@@ -31,8 +30,8 @@ namespace FREYA_NAMESPACE
      * Phases cycle through a Halton(2,3) sequence of phaseCount entries. The
      * sequence starts at 1 so phase 0 is not the pixel centre.
      */
-    [[nodiscard]] inline glm::vec2 JitterPixels(std::uint32_t index,
-                                                std::uint32_t phaseCount)
+    [[nodiscard]] inline Vec2 JitterPixels(std::uint32_t index,
+                                           std::uint32_t phaseCount)
     {
         if (phaseCount == 0)
             return { 0.0f, 0.0f };
@@ -53,8 +52,8 @@ namespace FREYA_NAMESPACE
      * @param jitterPixels   Jitter in render pixels.
      * @param renderExtent   Render resolution in pixels.
      */
-    inline void ApplyJitter(glm::mat4& projection, glm::vec2 jitterPixels,
-                            glm::vec2 renderExtent)
+    inline void ApplyJitter(Mat4& projection, Vec2 jitterPixels,
+                            Vec2 renderExtent)
     {
         if (renderExtent.x <= 0.0f || renderExtent.y <= 0.0f)
             return;

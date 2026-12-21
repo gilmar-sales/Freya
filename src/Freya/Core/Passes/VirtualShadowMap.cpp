@@ -17,8 +17,7 @@
 #include <cmath>
 #include <cstring>
 
-#include <glm/gtc/matrix_transform.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     namespace
@@ -44,7 +43,7 @@ namespace FREYA_NAMESPACE
             std::uint32_t drawCount;
             std::uint32_t allocFail;
             std::uint32_t pad[3];
-            glm::ivec4    dirtyRect[kVsmMaxLevels];
+            IVec4         dirtyRect[kVsmMaxLevels];
         };
         constexpr vk::DeviceSize kDrawCountOffset =
             offsetof(VsmState, drawCount);
@@ -68,21 +67,21 @@ namespace FREYA_NAMESPACE
                                barrier, {}, {});
         }
 
-        glm::vec3 UpFor(const glm::vec3& dir)
+        Vec3 UpFor(const Vec3& dir)
         {
-            return std::abs(dir.y) < 0.99f ? glm::vec3(0.0f, 1.0f, 0.0f)
-                                           : glm::vec3(1.0f, 0.0f, 0.0f);
+            return std::abs(dir.y) < 0.99f ? Vec3(0.0f, 1.0f, 0.0f)
+                                           : Vec3(1.0f, 0.0f, 0.0f);
         }
 
-        glm::mat4 LightViewFor(const glm::vec3& dir)
+        Mat4 LightViewFor(const Vec3& dir)
         {
-            return glm::lookAt(glm::vec3(0.0f), dir, UpFor(dir));
+            return LookAt(Vec3(0.0f), dir, UpFor(dir));
         }
 
         /// Cube face axes, in the order VsmLocalView picks them.
-        constexpr std::array<glm::vec3, 6> kCubeFaces {
-            glm::vec3(1, 0, 0),  glm::vec3(-1, 0, 0), glm::vec3(0, 1, 0),
-            glm::vec3(0, -1, 0), glm::vec3(0, 0, 1),  glm::vec3(0, 0, -1),
+        constexpr std::array<Vec3, 6> kCubeFaces {
+            Vec3(1, 0, 0),  Vec3(-1, 0, 0), Vec3(0, 1, 0),
+            Vec3(0, -1, 0), Vec3(0, 0, 1),  Vec3(0, 0, -1),
         };
 
         /// Faces overlap a little so the 4x4 filter near a cube edge still
@@ -212,9 +211,8 @@ namespace FREYA_NAMESPACE
                              .SetUsage(BufferUsage::Readback)
                              .SetSize(32 * mFrameCount)
                              .Build();
-        mDrawRecords =
-            storage(vk::DeviceSize { mMaxDraws } * sizeof(glm::uvec4),
-                    BufferUsage::Storage);
+        mDrawRecords   = storage(vk::DeviceSize { mMaxDraws } * sizeof(UVec4),
+                                 BufferUsage::Storage);
     }
 
     void VirtualShadowMap::createPool(std::uint32_t pages)
@@ -587,11 +585,11 @@ namespace FREYA_NAMESPACE
             vk::VertexInputAttributeDescription(
                 5, 1, F::eR32G32B32A32Sfloat, 0),
             vk::VertexInputAttributeDescription(
-                6, 1, F::eR32G32B32A32Sfloat, sizeof(glm::vec4)),
+                6, 1, F::eR32G32B32A32Sfloat, sizeof(Vec4)),
             vk::VertexInputAttributeDescription(
-                7, 1, F::eR32G32B32A32Sfloat, sizeof(glm::vec4) * 2),
+                7, 1, F::eR32G32B32A32Sfloat, sizeof(Vec4) * 2),
             vk::VertexInputAttributeDescription(
-                8, 1, F::eR32G32B32A32Sfloat, sizeof(glm::vec4) * 3),
+                8, 1, F::eR32G32B32A32Sfloat, sizeof(Vec4) * 3),
             vk::VertexInputAttributeDescription(
                 13, 1, F::eR32G32B32A32Uint,
                 offsetof(InstanceTransform, materialId)),
@@ -679,7 +677,7 @@ namespace FREYA_NAMESPACE
     }
 
     void VirtualShadowMap::SetLights(const LightService& lights,
-                                     const glm::vec3&    cameraPos,
+                                     const Vec3&         cameraPos,
                                      const bool          shadowsEnabled)
     {
         struct Candidate
@@ -711,11 +709,11 @@ namespace FREYA_NAMESPACE
                 {
                     if (!mHasLight)
                     {
-                        const auto len = glm::length(light->direction);
-                        mLightDir = len > 1e-6f ? light->direction / len
-                                                : glm::vec3(0.0f, -1.0f, 0.0f);
-                        mLightId  = id;
-                        mHasLight = true;
+                        const auto len = Length(light->direction);
+                        mLightDir      = len > 1e-6f ? light->direction / len
+                                                     : Vec3(0.0f, -1.0f, 0.0f);
+                        mLightId       = id;
+                        mHasLight      = true;
                     }
                     continue;
                 }
@@ -725,8 +723,8 @@ namespace FREYA_NAMESPACE
                 const float range = EffectiveLightRange(*light);
                 // Lights reaching the camera first, then by how far their
                 // influence starts.
-                const float priority = std::max(
-                    0.0f, glm::length(light->position - cameraPos) - range);
+                const float priority =
+                    std::max(0.0f, Length(light->position - cameraPos) - range);
                 candidates.push_back({ id, light, range, priority });
             }
         }
@@ -753,9 +751,9 @@ namespace FREYA_NAMESPACE
         // few casters too many), so only a clear growth resets the views.
         const auto changed = [](const LocalLight& a, const Candidate& c) {
             const bool point = c.light->type == LightType::Point;
-            return glm::length(a.position - c.light->position) > 1e-4f ||
+            return Length(a.position - c.light->position) > 1e-4f ||
                    (!point &&
-                    (glm::length(a.direction - c.light->direction) > 1e-4f ||
+                    (Length(a.direction - c.light->direction) > 1e-4f ||
                      std::abs(a.outerCutoff - c.light->outerCutoff) > 1e-5f)) ||
                    c.range > a.range * 1.1f;
         };
@@ -849,8 +847,8 @@ namespace FREYA_NAMESPACE
             mLightViews[light.lightId] = light.base;
     }
 
-    void VirtualShadowMap::writeLevels(const glm::vec2&    cameraLight,
-                                       const glm::mat4&    lightView,
+    void VirtualShadowMap::writeLevels(const Vec2&         cameraLight,
+                                       const Mat4&         lightView,
                                        const std::uint32_t frameIndex)
     {
         std::vector<VsmLevelGpu> levels(
@@ -861,20 +859,19 @@ namespace FREYA_NAMESPACE
         {
             const float window =
                 kVsmFirstLevelWidth * static_cast<float>(1u << level);
-            const float      pageWorld = window / kVsmPagesPerAxis;
-            const glm::ivec2 originPage =
-                glm::ivec2(glm::floor(cameraLight / pageWorld)) -
-                glm::ivec2(kVsmPagesPerAxis / 2);
-            const glm::vec2 origin = glm::vec2(originPage) * pageWorld;
+            const float pageWorld  = window / kVsmPagesPerAxis;
+            const IVec2 originPage = IVec2(Floor(cameraLight / pageWorld)) -
+                                     IVec2(kVsmPagesPerAxis / 2);
+            const Vec2  origin     = Vec2(originPage) * pageWorld;
 
-            auto& l    = levels[level];
-            l.viewProj = glm::ortho(origin.x, origin.x + window, origin.y,
-                                    origin.y + window, -1.0f, 1.0f) *
-                         lightView;
-            l.origin   = glm::vec4(origin, window / kVsmVirtualSize, pageWorld);
-            l.originPage = glm::ivec4(originPage, 0, 0);
-            l.info = glm::ivec4(kVsmPagesPerAxis, level * kVsmPagesPerLevel,
-                                kVsmLevelDirectional, 0);
+            auto& l      = levels[level];
+            l.viewProj   = Ortho(origin.x, origin.x + window, origin.y,
+                                 origin.y + window, -1.0f, 1.0f) *
+                           lightView;
+            l.origin     = Vec4(origin, window / kVsmVirtualSize, pageWorld);
+            l.originPage = IVec4(originPage, 0, 0);
+            l.info       = IVec4(kVsmPagesPerAxis, level * kVsmPagesPerLevel,
+                                 kVsmLevelDirectional, 0);
         }
 
         // Spot / point views: a perspective view per spot / cube face.
@@ -886,16 +883,16 @@ namespace FREYA_NAMESPACE
                 if (light.lightId == slot.lightId)
                     owner = &light;
 
-            glm::mat4 viewProj { 1.0f };
-            glm::vec4 origin {};
-            glm::vec4 axis {};
-            int       flags = slot.reset ? kVsmLevelReset : 0;
+            Mat4 viewProj { 1.0f };
+            Vec4 origin {};
+            Vec4 axis {};
+            int  flags = slot.reset ? kVsmLevelReset : 0;
             if (!owner)
                 flags |= kVsmLevelInactive;
             else
             {
                 const bool point = owner->views == 6;
-                glm::vec3  forward;
+                Vec3       forward;
                 float      tanHalf;
                 if (point)
                 {
@@ -904,20 +901,20 @@ namespace FREYA_NAMESPACE
                 }
                 else
                 {
-                    forward = glm::normalize(owner->direction);
+                    forward = Normalize(owner->direction);
                     const float halfAngle =
                         std::acos(std::clamp(owner->outerCutoff, -1.0f, 1.0f));
                     tanHalf =
                         std::tan(std::clamp(halfAngle + 0.05f, 0.1f, 1.5f));
                 }
                 const float range = std::max(owner->range, 0.1f);
-                viewProj = glm::perspective(2.0f * std::atan(tanHalf), 1.0f,
-                                            0.05f, range) *
-                           glm::lookAt(owner->position,
-                                       owner->position + forward,
-                                       UpFor(forward));
-                origin   = glm::vec4(owner->position, range);
-                axis     = glm::vec4(forward, tanHalf);
+                viewProj =
+                    Perspective(2.0f * std::atan(tanHalf), 1.0f, 0.05f, range) *
+                    LookAt(owner->position,
+                           owner->position + forward,
+                           UpFor(forward));
+                origin = Vec4(owner->position, range);
+                axis   = Vec4(forward, tanHalf);
             }
             slot.reset = false;
 
@@ -929,9 +926,9 @@ namespace FREYA_NAMESPACE
                 l.viewProj = viewProj;
                 l.origin   = origin;
                 l.axis     = axis;
-                l.info     = glm::ivec4(kVsmLocalPagesPerAxis >> mip,
-                                        entryBase + LocalMipEntryOffset(mip),
-                                        kVsmLevelLocal, flags);
+                l.info     = IVec4(kVsmLocalPagesPerAxis >> mip,
+                                   entryBase + LocalMipEntryOffset(mip),
+                                   kVsmLevelLocal, flags);
             }
         }
 
@@ -1012,8 +1009,8 @@ namespace FREYA_NAMESPACE
         const skr::Arc<Image>&       depthImage,
         const skr::Arc<Image>&       normalImage,
         const LightInputs&           lightInputs,
-        const glm::mat4&             view,
-        const glm::mat4&             projection,
+        const Mat4&                  view,
+        const Mat4&                  projection,
         const vk::Extent2D           extent,
         const bool                   reverseZ,
         const std::uint32_t          frameIndex)
@@ -1056,41 +1053,39 @@ namespace FREYA_NAMESPACE
         if (instanceCount != mLastInstanceCount)
             mResetPending = true; // instances added / removed / reordered
         mLastInstanceCount = instanceCount;
-        if (mHasLight && glm::length(mLightDir - mLastLightDir) > 1e-5f)
+        if (mHasLight && Length(mLightDir - mLastLightDir) > 1e-5f)
             mResetPending = true;
         mLastLightDir = mLightDir;
 
-        const auto      lightView = LightViewFor(mLightDir);
-        const glm::vec3 cameraPos = glm::inverse(view)[3];
-        const glm::vec2 cameraLight =
-            glm::vec2(lightView * glm::vec4(cameraPos, 1.0f));
+        const auto lightView   = LightViewFor(mLightDir);
+        const Vec3 cameraPos   = Vec3(Inverse(view)[3]);
+        const Vec2 cameraLight = Vec2(lightView * Vec4(cameraPos, 1.0f));
 
         VsmUniformBuffer ubo {};
         ubo.lightView   = lightView;
-        ubo.invViewProj = glm::inverse(projection * view);
-        ubo.lightDir    = glm::vec4(mLightDir, mHasLight ? 1.0f : 0.0f);
+        ubo.invViewProj = Inverse(projection * view);
+        ubo.lightDir    = Vec4(mLightDir, mHasLight ? 1.0f : 0.0f);
         // World size of one pixel at 1 m (vertical FOV), scaled by quality.
         const float pixelPerMeter =
             2.0f /
             (std::abs(projection[1][1]) * static_cast<float>(extent.height));
-        ubo.cameraPos = glm::vec4(cameraPos,
-                                  pixelPerMeter * mSettings.resolutionScale *
-                                      std::exp2(mPoolLodBias));
-        ubo.lod       = glm::vec4(mSettings.localTexelScale, 0.f, 0.f, 0.f);
-        ubo.limits    = glm::uvec4(VsmEntryCount(mSettings.maxLocalViews),
-                                   static_cast<std::uint32_t>(mViewMask),
-                                   static_cast<std::uint32_t>(mViewMask >> 32),
-                                   mSettings.maxLocalViews);
-        ubo.info = glm::uvec4(++mFrameCounter, kVsmPoolPagesPerRow, mLightId,
+        ubo.cameraPos = Vec4(cameraPos,
+                             pixelPerMeter * mSettings.resolutionScale *
+                                 std::exp2(mPoolLodBias));
+        ubo.lod       = Vec4(mSettings.localTexelScale, 0.f, 0.f, 0.f);
+        ubo.limits    = UVec4(VsmEntryCount(mSettings.maxLocalViews),
+                              static_cast<std::uint32_t>(mViewMask),
+                              static_cast<std::uint32_t>(mViewMask >> 32),
+                              mSettings.maxLocalViews);
+        ubo.info      = UVec4(++mFrameCounter, kVsmPoolPagesPerRow, mLightId,
                               reverseZ ? 1u : 0u);
         ubo.extent =
-            glm::uvec4(extent.width, extent.height, instanceCount, mMaxDraws);
-        ubo.bias =
-            glm::vec4(1.5f, 1.0f, 1.0f,
-                      std::clamp(mOptions->shadowMinVisibility, 0.0f, 0.95f));
-        ubo.control = glm::uvec4(
-            mResetPending ? 1u : 0u, mPoolPages, lightInputs.tileCountX,
-            static_cast<std::uint32_t>(mSettings.filter));
+            UVec4(extent.width, extent.height, instanceCount, mMaxDraws);
+        ubo.bias = Vec4(1.5f, 1.0f, 1.0f,
+                        std::clamp(mOptions->shadowMinVisibility, 0.0f, 0.95f));
+        ubo.control =
+            UVec4(mResetPending ? 1u : 0u, mPoolPages, lightInputs.tileCountX,
+                  static_cast<std::uint32_t>(mSettings.filter));
         writeLevels(cameraLight, lightView, frameIndex);
         mUniforms->Copy(&ubo, sizeof(ubo),
                         vk::DeviceSize { frameIndex % mFrameCount } *

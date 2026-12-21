@@ -1,4 +1,5 @@
 #include "Support/AnimationFixtures.hpp"
+#include <Freya/Math/Math.hpp>
 
 #include <array>
 
@@ -75,8 +76,8 @@ TEST(BlendSpace, PhaseSynchronizesDifferentDurationsAndWraps)
 
 TEST(BlendSpace, TwoDimensionalTriangleProducesBarycentricWeights)
 {
-    const std::array positions { glm::vec2(0, 0), glm::vec2(1, 0),
-                                 glm::vec2(0, 1) };
+    const std::array positions { fra::Vec2(0, 0), fra::Vec2(1, 0),
+                                 fra::Vec2(0, 1) };
     const auto       tri = fra::ResolveBlend2D(positions, { 0.25f, 0.25f });
     EXPECT_EQ(tri.i0, 0u);
     EXPECT_EQ(tri.i1, 1u);
@@ -89,8 +90,8 @@ TEST(BlendSpace, TwoDimensionalTriangleProducesBarycentricWeights)
 
 TEST(BlendSpace, TwoDimensionalOutsideHullSnapsToNearestSample)
 {
-    const std::array positions { glm::vec2(0, 0), glm::vec2(1, 0),
-                                 glm::vec2(0, 1) };
+    const std::array positions { fra::Vec2(0, 0), fra::Vec2(1, 0),
+                                 fra::Vec2(0, 1) };
     const auto       tri = fra::ResolveBlend2D(positions, { 3.f, 0.f });
     EXPECT_EQ(tri.i0, 1u);
     EXPECT_EQ(tri.i1, 1u);
@@ -101,11 +102,11 @@ TEST(BlendSpace, TwoDimensionalOutsideHullSnapsToNearestSample)
 
 TEST(BlendSpace, TwoSamplesProjectOntoLineAndCoincidentPointsStayFinite)
 {
-    const std::array line { glm::vec2(0, 0), glm::vec2(2, 0) };
+    const std::array line { fra::Vec2(0, 0), fra::Vec2(2, 0) };
     const auto       tri = fra::ResolveBlend2D(line, { 1.f, 5.f });
     EXPECT_FLOAT_EQ(tri.w0, 0.5f);
     EXPECT_FLOAT_EQ(tri.w1, 0.5f);
-    const std::array duplicate { glm::vec2(0.f), glm::vec2(0.f) };
+    const std::array duplicate { fra::Vec2(0.f), fra::Vec2(0.f) };
     const auto       same = fra::ResolveBlend2D(duplicate, { 1.f, 1.f });
     EXPECT_FLOAT_EQ(same.w0, 1.f);
     EXPECT_FLOAT_EQ(same.w1, 0.f);
@@ -113,8 +114,8 @@ TEST(BlendSpace, TwoSamplesProjectOntoLineAndCoincidentPointsStayFinite)
 
 TEST(BlendSpace, CollinearSamplesFallBackToNearestWithoutNan)
 {
-    const std::array positions { glm::vec2(0, 0), glm::vec2(1, 0),
-                                 glm::vec2(2, 0) };
+    const std::array positions { fra::Vec2(0, 0), fra::Vec2(1, 0),
+                                 fra::Vec2(2, 0) };
     const auto       tri = fra::ResolveBlend2D(positions, { 1.1f, 0.1f });
     EXPECT_EQ(tri.i0, 1u);
     EXPECT_FLOAT_EQ(tri.w0, 1.f);

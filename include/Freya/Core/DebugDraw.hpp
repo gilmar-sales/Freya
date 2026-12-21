@@ -10,8 +10,7 @@
 #include <span>
 #include <vector>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     enum class DebugDrawFlags : std::uint32_t
@@ -22,8 +21,8 @@ namespace FREYA_NAMESPACE
 
     struct DebugDrawVertex
     {
-        glm::vec3 position;
-        glm::vec4 color;
+        Vec3 position;
+        Vec4 color;
     };
 
     /**
@@ -47,51 +46,45 @@ namespace FREYA_NAMESPACE
         }
         [[nodiscard]] std::uint32_t MaxVertices() const { return mMaxVertices; }
 
-        void Line(const glm::vec3& a, const glm::vec3& b,
-                  const glm::vec4& color);
-        void Cross(const glm::vec3& center, float size, const glm::vec4& color);
-        void Axes(const glm::mat4& transform, float size);
-        void Diamond(const glm::vec3& center, float size,
-                     const glm::vec4& color);
+        void Line(const Vec3& a, const Vec3& b, const Vec4& color);
+        void Cross(const Vec3& center, float size, const Vec4& color);
+        void Axes(const Mat4& transform, float size);
+        void Diamond(const Vec3& center, float size, const Vec4& color);
 
-        void Circle(const glm::vec3& center, const glm::vec3& normal,
-                    float radius, const glm::vec4& color,
-                    std::uint32_t segments = 28);
-        void Sphere(const glm::vec3& center, float radius,
-                    const glm::vec4& color, std::uint32_t segments = 24);
-        void Cone(const glm::vec3& apex, const glm::vec3& direction,
-                  float length, float halfAngleRad, const glm::vec4& color,
+        void Circle(const Vec3& center, const Vec3& normal, float radius,
+                    const Vec4& color, std::uint32_t segments = 28);
+        void Sphere(const Vec3& center, float radius, const Vec4& color,
+                    std::uint32_t segments = 24);
+        void Cone(const Vec3& apex, const Vec3& direction, float length,
+                  float halfAngleRad, const Vec4& color,
                   std::uint32_t segments = 20);
-        void Arrow(const glm::vec3& from, const glm::vec3& to,
-                   const glm::vec4& color);
-        void Rect(const glm::vec3& center, const glm::vec3& normal,
-                  const glm::vec3& tangent, float halfWidth, float halfHeight,
-                  const glm::vec4& color);
+        void Arrow(const Vec3& from, const Vec3& to, const Vec4& color);
+        void Rect(const Vec3& center, const Vec3& normal, const Vec3& tangent,
+                  float halfWidth, float halfHeight, const Vec4& color);
 
         /**
          * @brief Draw skeleton bones from a local pose (parent→child segments).
          */
         void DrawSkeleton(const ::FREYA_NAMESPACE::Skeleton& skeleton,
-                          const LocalPose& local, const glm::mat4& modelWorld,
-                          const glm::vec4& color);
+                          const LocalPose& local, const Mat4& modelWorld,
+                          const Vec4& color);
 
         /**
          * @brief Line from joint world position toward a look target.
          */
         void DrawLookRay(const ::FREYA_NAMESPACE::Skeleton& skeleton,
-                         const LocalPose& local, const glm::mat4& modelWorld,
-                         std::uint32_t joint, const glm::vec3& targetWorld,
-                         const glm::vec4& color);
+                         const LocalPose& local, const Mat4& modelWorld,
+                         std::uint32_t joint, const Vec3& targetWorld,
+                         const Vec4& color);
 
         /**
          * @brief Visualize a two-bone IK chain + tip target + pole.
          */
         void DrawTwoBoneIk(
             const ::FREYA_NAMESPACE::Skeleton& skeleton, const LocalPose& local,
-            const glm::mat4& modelWorld, std::uint32_t root, std::uint32_t mid,
-            std::uint32_t tip, const glm::vec3& targetWorld,
-            const glm::vec3& poleWorld, const glm::vec4& chainColor,
-            const glm::vec4& targetColor);
+            const Mat4& modelWorld, std::uint32_t root, std::uint32_t mid,
+            std::uint32_t tip, const Vec3& targetWorld, const Vec3& poleWorld,
+            const Vec4& chainColor, const Vec4& targetColor);
 
       private:
         bool pushVertex(const DebugDrawVertex& v);

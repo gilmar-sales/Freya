@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <type_traits>
 
 namespace FREYA_NAMESPACE
 {
@@ -16,6 +17,20 @@ namespace FREYA_NAMESPACE
     [[nodiscard]] constexpr float Degrees(float radians) noexcept
     {
         return radians * (180.0f / Pi);
+    }
+
+    template <typename T>
+        requires std::is_arithmetic_v<T>
+    [[nodiscard]] constexpr T Min(T a, T b) noexcept
+    {
+        return std::min(a, b);
+    }
+
+    template <typename T>
+        requires std::is_arithmetic_v<T>
+    [[nodiscard]] constexpr T Max(T a, T b) noexcept
+    {
+        return std::max(a, b);
     }
 
     template <typename T>

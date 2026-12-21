@@ -17,7 +17,7 @@ endif()
 target_include_directories(
     AnimationBench PRIVATE ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src)
 
-target_link_libraries(AnimationBench PRIVATE benchmark::benchmark glm
+target_link_libraries(AnimationBench PRIVATE benchmark::benchmark
                                              skirnir::skirnir)
 
 target_precompile_headers(AnimationBench PRIVATE <Freya/Config.hpp>)

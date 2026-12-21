@@ -76,7 +76,7 @@ below that limit; keep new exports limited to the public surface.
 
 Vulkan, SDL3, assimp, meshoptimizer and shaderc are linked **privately**:
 their static archives are compiled into `Freya.dll` / `libFreya.so`, and
-consumers do not link them. glm is header-only.
+consumers do not link them. The math module is header-only.
 
 Skirnir (`skirnir::skirnir`) is a public dependency, so consumers link it
 too. This matters for shared state: a Skirnir singleton defined in the library

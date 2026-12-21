@@ -7,8 +7,7 @@
 #include <limits>
 #include <string>
 
-#include <glm/gtc/matrix_transform.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     namespace
@@ -36,28 +35,27 @@ namespace FREYA_NAMESPACE
             return lerpFn(keys[prev].value, keys[next].value, u);
         }
 
-        glm::vec3 lerpVec(const glm::vec3& a, const glm::vec3& b, float u)
+        Vec3 lerpVec(const Vec3& a, const Vec3& b, float u)
         {
-            return glm::mix(a, b, u);
+            return Mix(a, b, u);
         }
 
-        glm::quat lerpQuat(const glm::quat& a, const glm::quat& b, float u)
+        Quat lerpQuat(const Quat& a, const Quat& b, float u)
         {
-            return glm::normalize(glm::slerp(a, b, u));
+            return Normalize(Slerp(a, b, u));
         }
 
-        JointTRS decomposeMatrix(const glm::mat4& m)
+        JointTRS decomposeMatrix(const Mat4& m)
         {
             JointTRS j;
-            j.translation = glm::vec3(m[3]);
-            j.scale       = glm::vec3(glm::length(glm::vec3(m[0])),
-                                      glm::length(glm::vec3(m[1])),
-                                      glm::length(glm::vec3(m[2])));
-            const glm::mat3 rotMat(
-                glm::vec3(m[0]) / std::max(j.scale.x, 1e-8f),
-                glm::vec3(m[1]) / std::max(j.scale.y, 1e-8f),
-                glm::vec3(m[2]) / std::max(j.scale.z, 1e-8f));
-            j.rotation = glm::normalize(glm::quat_cast(rotMat));
+            j.translation = Vec3(m[3]);
+            j.scale       = Vec3(Length(Vec3(m[0])),
+                                 Length(Vec3(m[1])),
+                                 Length(Vec3(m[2])));
+            const Mat3 rotMat(Vec3(m[0]) / std::max(j.scale.x, 1e-8f),
+                              Vec3(m[1]) / std::max(j.scale.y, 1e-8f),
+                              Vec3(m[2]) / std::max(j.scale.z, 1e-8f));
+            j.rotation = Normalize(ToQuat(rotMat));
             return j;
         }
 
@@ -82,10 +80,10 @@ namespace FREYA_NAMESPACE
         }
     } // namespace
 
-    glm::mat4 JointTRS::ToMatrix() const
+    Mat4 JointTRS::ToMatrix() const
     {
-        return glm::translate(glm::mat4(1.f), translation) *
-               glm::mat4_cast(rotation) * glm::scale(glm::mat4(1.f), scale);
+        return Translate(Mat4(1.f), translation) * ToMat4(rotation) *
+               Scale(Mat4(1.f), scale);
     }
 
     void LocalPose::Resize(const std::uint32_t jointCount)
@@ -221,11 +219,10 @@ namespace FREYA_NAMESPACE
         for (std::uint32_t i = 0; i < n; ++i)
         {
             out.joints[i].translation =
-                glm::mix(a.joints[i].translation, b.joints[i].translation, u);
-            out.joints[i].rotation = glm::normalize(
-                glm::slerp(a.joints[i].rotation, b.joints[i].rotation, u));
-            out.joints[i].scale =
-                glm::mix(a.joints[i].scale, b.joints[i].scale, u);
+                Mix(a.joints[i].translation, b.joints[i].translation, u);
+            out.joints[i].rotation =
+                Normalize(Slerp(a.joints[i].rotation, b.joints[i].rotation, u));
+            out.joints[i].scale = Mix(a.joints[i].scale, b.joints[i].scale, u);
         }
         return out;
     }
@@ -253,12 +250,12 @@ namespace FREYA_NAMESPACE
                 out.joints[i] = overlay.joints[i];
                 continue;
             }
-            out.joints[i].translation = glm::mix(
+            out.joints[i].translation = Mix(
                 base.joints[i].translation, overlay.joints[i].translation, u);
-            out.joints[i].rotation = glm::normalize(glm::slerp(
-                base.joints[i].rotation, overlay.joints[i].rotation, u));
+            out.joints[i].rotation = Normalize(
+                Slerp(base.joints[i].rotation, overlay.joints[i].rotation, u));
             out.joints[i].scale =
-                glm::mix(base.joints[i].scale, overlay.joints[i].scale, u);
+                Mix(base.joints[i].scale, overlay.joints[i].scale, u);
         }
         return out;
     }
@@ -271,12 +268,10 @@ namespace FREYA_NAMESPACE
             JointTRS out;
             out.translation =
                 base.translation + (add.translation - ref.translation) * w;
-            out.scale = base.scale + (add.scale - ref.scale) * w;
-            const glm::quat delta =
-                glm::normalize(add.rotation * glm::inverse(ref.rotation));
-            const glm::quat id(1.f, 0.f, 0.f, 0.f);
-            out.rotation =
-                glm::normalize(glm::slerp(id, delta, w) * base.rotation);
+            out.scale        = base.scale + (add.scale - ref.scale) * w;
+            const Quat delta = Normalize(add.rotation * Inverse(ref.rotation));
+            const Quat id    = Quat::Identity();
+            out.rotation     = Normalize(Slerp(id, delta, w) * base.rotation);
             return out;
         }
     } // namespace
@@ -398,8 +393,8 @@ namespace FREYA_NAMESPACE
         const float r0 = std::max(s0.playbackSpeed, 0.f);
         const float r1 = std::max(s1.playbackSpeed, 0.f);
 
-        float duration = glm::mix(d0, d1, span.t);
-        float rate     = glm::mix(r0, r1, span.t);
+        float duration = Mix(d0, d1, span.t);
+        float rate     = Mix(r0, r1, span.t);
         if (duration <= 1e-5f)
         {
             // Fall back to whichever sample has a usable length.
@@ -473,19 +468,18 @@ namespace FREYA_NAMESPACE
 
     namespace
     {
-        bool pointInTriangle(const glm::vec2& p, const glm::vec2& a,
-                             const glm::vec2& b, const glm::vec2& c, float& w0,
-                             float& w1, float& w2)
+        bool pointInTriangle(const Vec2& p, const Vec2& a, const Vec2& b,
+                             const Vec2& c, float& w0, float& w1, float& w2)
         {
-            const glm::vec2 v0  = b - a;
-            const glm::vec2 v1  = c - a;
-            const glm::vec2 v2  = p - a;
-            const float     d00 = glm::dot(v0, v0);
-            const float     d01 = glm::dot(v0, v1);
-            const float     d11 = glm::dot(v1, v1);
-            const float     d20 = glm::dot(v2, v0);
-            const float     d21 = glm::dot(v2, v1);
-            const float     den = d00 * d11 - d01 * d01;
+            const Vec2  v0  = b - a;
+            const Vec2  v1  = c - a;
+            const Vec2  v2  = p - a;
+            const float d00 = Dot(v0, v0);
+            const float d01 = Dot(v0, v1);
+            const float d11 = Dot(v1, v1);
+            const float d20 = Dot(v2, v0);
+            const float d21 = Dot(v2, v1);
+            const float den = d00 * d11 - d01 * d01;
             if (std::abs(den) < 1e-12f)
                 return false;
             const float inv     = 1.f / den;
@@ -507,8 +501,8 @@ namespace FREYA_NAMESPACE
         }
     } // namespace
 
-    Blend2DTriangle ResolveBlend2D(const std::span<const glm::vec2> positions,
-                                   const glm::vec2                  param)
+    Blend2DTriangle ResolveBlend2D(const std::span<const Vec2> positions,
+                                   const Vec2                  param)
     {
         Blend2DTriangle out {};
         if (positions.empty())
@@ -518,13 +512,13 @@ namespace FREYA_NAMESPACE
 
         if (positions.size() == 2)
         {
-            const glm::vec2 a    = positions[0];
-            const glm::vec2 b    = positions[1];
-            const glm::vec2 ab   = b - a;
-            const float     len2 = glm::dot(ab, ab);
-            float           t    = 0.f;
+            const Vec2  a    = positions[0];
+            const Vec2  b    = positions[1];
+            const Vec2  ab   = b - a;
+            const float len2 = Dot(ab, ab);
+            float       t    = 0.f;
             if (len2 > 1e-12f)
-                t = std::clamp(glm::dot(param - a, ab) / len2, 0.f, 1.f);
+                t = std::clamp(Dot(param - a, ab) / len2, 0.f, 1.f);
             out.i0 = 0;
             out.i1 = 1;
             out.i2 = 0;
@@ -546,9 +540,9 @@ namespace FREYA_NAMESPACE
                     if (!pointInTriangle(param, positions[i], positions[j],
                                          positions[k], w0, w1, w2))
                         continue;
-                    const glm::vec2 e1 = positions[j] - positions[i];
-                    const glm::vec2 e2 = positions[k] - positions[i];
-                    const float     area =
+                    const Vec2  e1 = positions[j] - positions[i];
+                    const Vec2  e2 = positions[k] - positions[i];
+                    const float area =
                         std::abs(e1.x * e2.y - e1.y * e2.x) * 0.5f;
                     if (area < 1e-10f || area >= bestArea)
                         continue;
@@ -578,8 +572,7 @@ namespace FREYA_NAMESPACE
         std::uint32_t bestI = 0;
         for (std::uint32_t i = 0; i < positions.size(); ++i)
         {
-            const float d =
-                glm::dot(param - positions[i], param - positions[i]);
+            const float d = Dot(param - positions[i], param - positions[i]);
             if (d < bestD)
             {
                 bestD = d;
@@ -613,13 +606,12 @@ namespace FREYA_NAMESPACE
     }
 
     float AdvanceBlend2DPhase(const std::span<const Blend2DSample> samples,
-                              const glm::vec2 param, float phase,
-                              const float dt)
+                              const Vec2 param, float phase, const float dt)
     {
         if (samples.empty() || dt <= 0.f)
             return phase;
 
-        std::vector<glm::vec2> positions(samples.size());
+        std::vector<Vec2> positions(samples.size());
         for (std::uint32_t i = 0; i < samples.size(); ++i)
             positions[i] = samples[i].pos;
         const auto tri = ResolveBlend2D(positions, param);
@@ -670,13 +662,13 @@ namespace FREYA_NAMESPACE
                               const std::span<const Blend2DSample>
                                   samples,
                               const std::span<float>
-                                              times,
-                              const glm::vec2 param)
+                                         times,
+                              const Vec2 param)
     {
         if (samples.empty())
             return RestLocalPose(skeleton);
 
-        std::vector<glm::vec2> positions(samples.size());
+        std::vector<Vec2> positions(samples.size());
         for (std::uint32_t i = 0; i < samples.size(); ++i)
             positions[i] = samples[i].pos;
         const auto tri = ResolveBlend2D(positions, param);
@@ -706,19 +698,19 @@ namespace FREYA_NAMESPACE
         return BlendLocalPoses(ab, c, std::clamp(tri.w2, 0.f, 1.f));
     }
 
-    std::vector<glm::mat4> LocalToGlobal(const Skeleton&  skeleton,
-                                         const LocalPose& local)
+    std::vector<Mat4> LocalToGlobal(const Skeleton&  skeleton,
+                                    const LocalPose& local)
     {
-        std::vector<glm::mat4> global;
+        std::vector<Mat4> global;
         LocalToGlobalInto(skeleton, local, global);
         return global;
     }
 
     void LocalToGlobalInto(const Skeleton& skeleton, const LocalPose& local,
-                           std::vector<glm::mat4>& out)
+                           std::vector<Mat4>& out)
     {
         const auto n = skeleton.JointCount();
-        out.assign(n, glm::mat4(1.f));
+        out.assign(n, Mat4(1.f));
         // Joint indices follow mesh/anim discovery order, not hierarchy —
         // parents may have a higher index than children (Bulbasaur Head=0
         // parent Spine2=7). Compute parents before children explicitly.
@@ -727,11 +719,11 @@ namespace FREYA_NAMESPACE
         std::function<void(std::uint32_t)> compute = [&](std::uint32_t i) {
             if (done[i])
                 return;
-            const glm::mat4 localM =
-                i < local.Size() ? local.joints[i].ToMatrix() : glm::mat4(1.f);
-            const glm::mat4 bridge =
-                i < skeleton.nonBoneParent.size() ? skeleton.nonBoneParent[i]
-                                                  : glm::mat4(1.f);
+            const Mat4 localM =
+                i < local.Size() ? local.joints[i].ToMatrix() : Mat4(1.f);
+            const Mat4 bridge = i < skeleton.nonBoneParent.size()
+                                    ? skeleton.nonBoneParent[i]
+                                    : Mat4(1.f);
             const auto parent = i < skeleton.parents.size()
                                     ? skeleton.parents[i]
                                     : std::int32_t { -1 };
@@ -750,8 +742,8 @@ namespace FREYA_NAMESPACE
     }
 
     // clang-format off
-    glm::mat4 SubmeshModelTransform(const ModelSubmesh&        submesh,
-                                    std::span<const glm::mat4> joints)
+    Mat4 SubmeshModelTransform(const ModelSubmesh&        submesh,
+                                    std::span<const Mat4> joints)
     // clang-format on
     {
         const auto joint = submesh.attachJoint;
@@ -761,26 +753,26 @@ namespace FREYA_NAMESPACE
         return submesh.attachTransform;
     }
 
-    std::vector<glm::mat4> PoseToSkinMatrices(const Skeleton&  skeleton,
-                                              const LocalPose& local)
+    std::vector<Mat4> PoseToSkinMatrices(const Skeleton&  skeleton,
+                                         const LocalPose& local)
     {
-        std::vector<glm::mat4> skin;
+        std::vector<Mat4> skin;
         PoseToSkinMatricesInto(skeleton, local, skin);
         return skin;
     }
 
-    void PoseToSkinMatricesInto(const Skeleton&         skeleton,
-                                const LocalPose&        local,
-                                std::vector<glm::mat4>& out)
+    void PoseToSkinMatricesInto(const Skeleton&    skeleton,
+                                const LocalPose&   local,
+                                std::vector<Mat4>& out)
     {
         LocalToGlobalInto(skeleton, local, out);
         const auto n = skeleton.JointCount();
         for (std::uint32_t i = 0; i < n; ++i)
         {
-            const glm::mat4 ib = i < skeleton.inverseBind.size()
-                                     ? skeleton.inverseBind[i]
-                                     : glm::mat4(1.f);
-            out[i]             = out[i] * ib;
+            const Mat4 ib = i < skeleton.inverseBind.size()
+                                ? skeleton.inverseBind[i]
+                                : Mat4(1.f);
+            out[i]        = out[i] * ib;
         }
     }
 
@@ -805,20 +797,20 @@ namespace FREYA_NAMESPACE
         {
             auto endPose =
                 SampleClip(skeleton, clip, clip.duration - 1e-4f, false);
-            const glm::vec3 d0 =
+            const Vec3 d0 =
                 endPose.joints[ri].translation - a.joints[ri].translation;
-            const glm::vec3 d1 =
+            const Vec3 d1 =
                 b.joints[ri].translation -
                 SampleClip(skeleton, clip, 0.f, false).joints[ri].translation;
             delta.translation = d0 + d1;
-            delta.rotation    = glm::normalize(
-                b.joints[ri].rotation * glm::inverse(a.joints[ri].rotation));
+            delta.rotation    = Normalize(
+                b.joints[ri].rotation * Inverse(a.joints[ri].rotation));
             return delta;
         }
 
         delta.translation = b.joints[ri].translation - a.joints[ri].translation;
-        delta.rotation    = glm::normalize(
-            b.joints[ri].rotation * glm::inverse(a.joints[ri].rotation));
+        delta.rotation =
+            Normalize(b.joints[ri].rotation * Inverse(a.joints[ri].rotation));
         return delta;
     }
 

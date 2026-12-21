@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Freya/Math/Math.hpp"
 #include <Freya/Freya.hpp>
 
 #include <cstdint>
@@ -20,7 +21,7 @@ namespace FreyaExamples
         skr::Arc<fra::Window>             window;
         std::unordered_set<std::uint32_t> keysHeld;
         bool                              lookHeld  = false;
-        glm::vec3                         cameraPos = { 0.0f, 4.0f, 18.0f };
+        fra::Vec3                         cameraPos = { 0.0f, 4.0f, 18.0f };
         float                             yaw       = -90.0f;
         float                             pitch     = -12.0f;
 
@@ -34,7 +35,7 @@ namespace FreyaExamples
         void Update(float dt);
 
         [[nodiscard]] bool      IsHeld(fra::KeyCode key) const;
-        [[nodiscard]] glm::vec3 Forward() const;
+        [[nodiscard]] fra::Vec3 Forward() const;
 
         void Apply(fra::Renderer& renderer) const;
 

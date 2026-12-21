@@ -3,8 +3,7 @@
 #include <algorithm>
 #include <cstdint>
 
-#include <glm/glm.hpp>
-
+#include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
     /// Workgroup edge of ssr.comp (8 x 8 threads).
@@ -63,9 +62,9 @@ namespace FREYA_NAMESPACE
     inline constexpr float kSsrEdgeFadeWidth = 0.08f;
 
     /// Fades a hit towards the screen border. 1 inside, 0 on the edge.
-    [[nodiscard]] inline float SsrEdgeFade(glm::vec2 uv)
+    [[nodiscard]] inline float SsrEdgeFade(Vec2 uv)
     {
-        const glm::vec2 d = glm::min(uv, glm::vec2(1.0f) - uv);
+        const Vec2 d = Min(uv, Vec2(1.0f) - uv);
         return SsrSmoothStep(0.0f, kSsrEdgeFadeWidth, std::min(d.x, d.y));
     }
 
@@ -87,9 +86,9 @@ namespace FREYA_NAMESPACE
 
     /// Confidence of a hit: product of the fades and the intensity, clamped
     /// to [0, 1]. A miss has confidence 0 and keeps the IBL reflection.
-    [[nodiscard]] inline float SsrConfidence(glm::vec2 hitUv,
-                                             float     roughness,
-                                             float     hitDistance,
+    [[nodiscard]] inline float SsrConfidence(Vec2  hitUv,
+                                             float roughness,
+                                             float hitDistance,
                                              const SsrPushConstants& push)
     {
         const float c =

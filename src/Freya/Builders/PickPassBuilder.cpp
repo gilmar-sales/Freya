@@ -1,4 +1,5 @@
 #include "Freya/Builders/PickPassBuilder.hpp"
+#include "Freya/Math/Math.hpp"
 
 #include "Freya/Internal/VertexInput.hpp"
 
@@ -84,12 +85,14 @@ namespace FREYA_NAMESPACE
 
         auto vertShader =
             mServiceProvider->GetService<ShaderModuleBuilder>()
-                ->SetFilePath(mEngineOptions->shaderRoot + "/Pick/pick.vert.spv")
+                ->SetFilePath(
+                    mEngineOptions->shaderRoot + "/Pick/pick.vert.spv")
                 .Build();
 
         auto fragShader =
             mServiceProvider->GetService<ShaderModuleBuilder>()
-                ->SetFilePath(mEngineOptions->shaderRoot + "/Pick/pick.frag.spv")
+                ->SetFilePath(
+                    mEngineOptions->shaderRoot + "/Pick/pick.frag.spv")
                 .Build();
 
         auto stages = std::array {
@@ -130,17 +133,17 @@ namespace FREYA_NAMESPACE
                     .setBinding(1)
                     .setLocation(6)
                     .setFormat(vk::Format::eR32G32B32A32Sfloat)
-                    .setOffset(sizeof(glm::vec4)),
+                    .setOffset(sizeof(Vec4)),
                 vk::VertexInputAttributeDescription()
                     .setBinding(1)
                     .setLocation(7)
                     .setFormat(vk::Format::eR32G32B32A32Sfloat)
-                    .setOffset(sizeof(glm::vec4) * 2),
+                    .setOffset(sizeof(Vec4) * 2),
                 vk::VertexInputAttributeDescription()
                     .setBinding(1)
                     .setLocation(8)
                     .setFormat(vk::Format::eR32G32B32A32Sfloat)
-                    .setOffset(sizeof(glm::vec4) * 3),
+                    .setOffset(sizeof(Vec4) * 3),
                 // materialId + entityId + flags + boneOffset (uvec4)
                 vk::VertexInputAttributeDescription()
                     .setBinding(1)
