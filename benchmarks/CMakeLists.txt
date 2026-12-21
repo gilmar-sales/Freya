@@ -12,4 +12,5 @@ FetchContent_Declare(
 freya_make_available(google-benchmark)
 
 add_subdirectory(Animation)
+add_subdirectory(Math)
 add_subdirectory(Ui)
