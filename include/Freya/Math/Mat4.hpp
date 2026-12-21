@@ -5,6 +5,7 @@
 #include "Freya/Math/Vec4.hpp"
 
 #include <cstddef>
+#include <cstring>
 
 namespace FREYA_NAMESPACE
 {
@@ -65,6 +66,19 @@ namespace FREYA_NAMESPACE
                                            const Mat4& b) noexcept
     {
         return { a * b[0], a * b[1], a * b[2], a * b[3] };
+    }
+
+    constexpr Mat4& operator*=(Mat4& a, const Mat4& b) noexcept
+    {
+        return a = a * b;
+    }
+
+    /** @brief Reads 16 column-major floats (glm::make_mat4). */
+    [[nodiscard]] inline Mat4 MakeMat4(const float* p) noexcept
+    {
+        Mat4 r;
+        std::memcpy(&r, p, sizeof(Mat4));
+        return r;
     }
 
     [[nodiscard]] constexpr Mat4 operator*(const Mat4& m, float s) noexcept

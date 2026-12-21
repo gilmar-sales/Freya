@@ -3,7 +3,9 @@
 #include "Freya/Config.hpp"
 #include "Freya/Math/Scalar.hpp"
 #include "Freya/Math/Vec2.hpp"
+#include "Freya/Math/Vec3.hpp"
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 
@@ -20,6 +22,20 @@ namespace FREYA_NAMESPACE
         constexpr TVec4() noexcept = default;
         constexpr explicit TVec4(T s) noexcept : x(s), y(s), z(s), w(s) {}
         constexpr TVec4(T x, T y, T z, T w) noexcept : x(x), y(y), z(z), w(w) {}
+        constexpr TVec4(const TVec3<T>& v, T w) noexcept :
+            x(v.x), y(v.y), z(v.z), w(w)
+        {
+        }
+        constexpr TVec4(const TVec2<T>& v, T z, T w) noexcept :
+            x(v.x), y(v.y), z(z), w(w)
+        {
+        }
+        template <typename U>
+        constexpr explicit TVec4(const TVec4<U>& v) noexcept :
+            x(static_cast<T>(v.x)), y(static_cast<T>(v.y)),
+            z(static_cast<T>(v.z)), w(static_cast<T>(v.w))
+        {
+        }
 
         [[nodiscard]] constexpr T& operator[](std::size_t i) noexcept
         {
@@ -62,12 +78,28 @@ namespace FREYA_NAMESPACE
             w += o.w;
             return *this;
         }
+        constexpr TVec4& operator+=(T s) noexcept
+        {
+            x += s;
+            y += s;
+            z += s;
+            w += s;
+            return *this;
+        }
         constexpr TVec4& operator-=(const TVec4& o) noexcept
         {
             x -= o.x;
             y -= o.y;
             z -= o.z;
             w -= o.w;
+            return *this;
+        }
+        constexpr TVec4& operator-=(T s) noexcept
+        {
+            x -= s;
+            y -= s;
+            z -= s;
+            w -= s;
             return *this;
         }
         constexpr TVec4& operator*=(const TVec4& o) noexcept
@@ -86,6 +118,14 @@ namespace FREYA_NAMESPACE
             w *= s;
             return *this;
         }
+        constexpr TVec4& operator/=(const TVec4& o) noexcept
+        {
+            x /= o.x;
+            y /= o.y;
+            z /= o.z;
+            w /= o.w;
+            return *this;
+        }
         constexpr TVec4& operator/=(T s) noexcept
         {
             x /= s;
@@ -100,10 +140,28 @@ namespace FREYA_NAMESPACE
         {
             return a += b;
         }
+        [[nodiscard]] friend constexpr TVec4 operator+(TVec4 a, T s) noexcept
+        {
+            return a += s;
+        }
+        [[nodiscard]] friend constexpr TVec4 operator+(T            s,
+                                                       const TVec4& b) noexcept
+        {
+            return TVec4(s) + b;
+        }
         [[nodiscard]] friend constexpr TVec4 operator-(TVec4        a,
                                                        const TVec4& b) noexcept
         {
             return a -= b;
+        }
+        [[nodiscard]] friend constexpr TVec4 operator-(TVec4 a, T s) noexcept
+        {
+            return a -= s;
+        }
+        [[nodiscard]] friend constexpr TVec4 operator-(T            s,
+                                                       const TVec4& b) noexcept
+        {
+            return TVec4(s) - b;
         }
         [[nodiscard]] friend constexpr TVec4 operator*(TVec4        a,
                                                        const TVec4& b) noexcept
@@ -114,13 +172,24 @@ namespace FREYA_NAMESPACE
         {
             return a *= s;
         }
-        [[nodiscard]] friend constexpr TVec4 operator*(T s, TVec4 a) noexcept
+        [[nodiscard]] friend constexpr TVec4 operator*(T            s,
+                                                       const TVec4& b) noexcept
         {
-            return a *= s;
+            return TVec4(s) * b;
+        }
+        [[nodiscard]] friend constexpr TVec4 operator/(TVec4        a,
+                                                       const TVec4& b) noexcept
+        {
+            return a /= b;
         }
         [[nodiscard]] friend constexpr TVec4 operator/(TVec4 a, T s) noexcept
         {
             return a /= s;
+        }
+        [[nodiscard]] friend constexpr TVec4 operator/(T            s,
+                                                       const TVec4& b) noexcept
+        {
+            return TVec4(s) / b;
         }
         [[nodiscard]] friend constexpr TVec4 operator-(const TVec4& a) noexcept
         {
@@ -152,8 +221,8 @@ namespace FREYA_NAMESPACE
     {
         return v * (1.0f / Length(v));
     }
-    [[nodiscard]] constexpr Vec4 Mix(
-        const Vec4& a, const Vec4& b, float t) noexcept
+    [[nodiscard]] constexpr Vec4 Mix(const Vec4& a, const Vec4& b,
+                                     float t) noexcept
     {
         return a + (b - a) * t;
     }
@@ -166,6 +235,15 @@ namespace FREYA_NAMESPACE
     {
         return { std::max(a.x, b.x), std::max(a.y, b.y), std::max(a.z, b.z),
                  std::max(a.w, b.w) };
+    }
+    [[nodiscard]] constexpr Vec4 Abs(const Vec4& a) noexcept
+    {
+        return { std::abs(a.x), std::abs(a.y), std::abs(a.z), std::abs(a.w) };
+    }
+    [[nodiscard]] inline Vec4 Floor(const Vec4& a) noexcept
+    {
+        return { std::floor(a.x), std::floor(a.y), std::floor(a.z),
+                 std::floor(a.w) };
     }
 
 } // namespace FREYA_NAMESPACE

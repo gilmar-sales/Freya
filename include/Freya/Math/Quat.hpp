@@ -36,6 +36,11 @@ namespace FREYA_NAMESPACE
                  a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z };
     }
 
+    constexpr Quat& operator*=(Quat& a, const Quat& b) noexcept
+    {
+        return a = a * b;
+    }
+
     [[nodiscard]] constexpr Quat operator*(const Quat& q, float s) noexcept
     {
         return { q.x * s, q.y * s, q.z * s, q.w * s };
@@ -130,6 +135,11 @@ namespace FREYA_NAMESPACE
         const float s = std::sqrt(1.0f + m[2].z - m[0].x - m[1].y) * 2.0f;
         return { (m[2].x + m[0].z) / s, (m[2].y + m[1].z) / s, 0.25f * s,
                  (m[0].y - m[1].x) / s };
+    }
+
+    [[nodiscard]] inline Quat ToQuat(const Mat4& m) noexcept
+    {
+        return ToQuat(ToMat3(m));
     }
 
     /** @brief Shortest-arc spherical interpolation. */

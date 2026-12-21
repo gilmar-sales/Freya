@@ -20,9 +20,6 @@ namespace
     {
         return { v.x, v.y, v.z };
     }
-    {
-        return { v.x, v.y, v.z };
-    }
 
     void ExpectMat(const fra::Mat4& a, const glm::mat4& b)
     {

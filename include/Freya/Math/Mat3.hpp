@@ -22,6 +22,16 @@ namespace FREYA_NAMESPACE
         {
         }
 
+        /** @brief Upper-left 3x3 of a 4x4 matrix (glm::mat3(mat4)). */
+        template <typename M>
+            requires requires(const M& m) { m[3].w; }
+        constexpr explicit Mat3(const M& m) noexcept :
+            c { { m[0].x, m[0].y, m[0].z },
+                { m[1].x, m[1].y, m[1].z },
+                { m[2].x, m[2].y, m[2].z } }
+        {
+        }
+
         [[nodiscard]] static constexpr Mat3 Identity() noexcept
         {
             return Mat3(1.0f);
