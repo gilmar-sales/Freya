@@ -158,9 +158,11 @@ namespace FREYA_NAMESPACE
         std::uint32_t                         mMaxDraws   = 0;
 
         // Sun.
-        bool          mHasLight = false;
-        Vec3          mLightDir { 0.0f, -1.0f, 0.0f };
-        Vec3          mLastLightDir { 0.0f };
+        bool mHasLight = false;
+        Vec3 mLightDir { 0.0f, -1.0f, 0.0f };
+        Vec3 mLastLightDir { 0.0f };
+        /// Caster LOD thresholds the cached pages were drawn with.
+        Vec2          mLastLodThresholds { 0.0f };
         std::uint32_t mLightId = 0;
 
         // Spot / point views.

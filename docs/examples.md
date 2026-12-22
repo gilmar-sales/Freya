@@ -199,7 +199,8 @@ cracks between them.
 - **Camera**: free flight by default (right mouse to look, WASD, Space/Q up,
   Ctrl/E down). Untick it for orbit sliders, pan towards the screen edge and
   auto rotate / zoom.
-- **View**: wireframe coloured by level, and shadows (which always draw LOD0).
+- **View**: wireframe coloured by level, and shadows (casters pick a
+  level by their size in shadow texels; the forced columns hold one level).
 
 In automatic mode the level shown on screen is estimated on the CPU with the
 same formula as `CullFrustum.comp`. Each rebuild leaves the previous geometry

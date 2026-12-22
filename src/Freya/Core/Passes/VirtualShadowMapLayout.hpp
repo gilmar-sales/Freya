@@ -123,7 +123,9 @@ namespace FREYA_NAMESPACE
         UVec4 extent {};    ///< render w/h, instance count, max draws
         Vec4  bias {};      ///< normal, depth, slope bias; min vis
         UVec4 control {};   ///< reset, pool pages, tiles per row, filter
-        /// x local-light texel scale vs. the sun's (2 = half resolution)
+        /// x local-light texel scale vs. the sun's (2 = half resolution),
+        /// y mesh LOD0 diameter, z LOD step. Caster diameters are measured
+        /// in shadow texels of the level drawn.
         Vec4 lod {};
         /// Entries, occupied slots (low/high), view limit.
         UVec4 limits {};

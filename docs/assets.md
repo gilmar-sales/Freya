@@ -64,6 +64,7 @@ For your own split meshes use `BuildSharedVertexLocks` or `lockBorder`. A level
 that removes less than 15% of the previous one is dropped, so a mesh may get
 fewer than four.
 Cull picks LOD from screen diameter (`lodPixelRef` / `lodStep`).
+Virtual shadow casters use the same thresholds, measured in shadow texels.
 Skinned imports stay LOD0-only unless you pass
 `MeshLodBuildOptions{ .enabled = true }` to `CreateSkinnedModelFromFile`.
 

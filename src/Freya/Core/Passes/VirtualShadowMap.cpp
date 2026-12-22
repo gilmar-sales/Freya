@@ -1047,6 +1047,12 @@ namespace FREYA_NAMESPACE
         if (mHasLight && Length(mLightDir - mLastLightDir) > 1e-5f)
             mResetPending = true;
         mLastLightDir = mLightDir;
+        const Vec2 lodThresholds(
+            mOptions->meshLodPixelRef, mOptions->meshLodStep);
+        if (lodThresholds.x != mLastLodThresholds.x ||
+            lodThresholds.y != mLastLodThresholds.y)
+            mResetPending = true; // cached casters have the old LODs
+        mLastLodThresholds = lodThresholds;
 
         const auto lightView   = LightViewFor(mLightDir);
         const Vec3 cameraPos   = Vec3(Inverse(view)[3]);
@@ -1063,7 +1069,9 @@ namespace FREYA_NAMESPACE
         ubo.cameraPos =
             Vec4(cameraPos, pixelPerMeter * mSettings.resolutionScale *
                                 std::exp2(mPoolLodBias));
-        ubo.lod    = Vec4(mSettings.localTexelScale, 0.f, 0.f, 0.f);
+        ubo.lod    = Vec4(mSettings.localTexelScale,
+                          std::max(1.0f, mOptions->meshLodPixelRef),
+                          std::max(1.01f, mOptions->meshLodStep), 0.f);
         ubo.limits = UVec4(VsmEntryCount(mSettings.maxLocalViews),
                            static_cast<std::uint32_t>(mViewMask),
                            static_cast<std::uint32_t>(mViewMask >> 32),

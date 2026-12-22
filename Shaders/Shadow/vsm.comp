@@ -415,6 +415,24 @@ void EmitDraw(uint instance, MeshLodInfo lod, uint level, ivec4 rect)
               0u, 0u);
 }
 
+// Draws the caster with the LOD matching its size on this level, in shadow
+// texels. Depends only on caster and level, so cached pages stay valid as
+// the camera moves.
+void EmitCaster(uint instance, MeshInfo mesh, uint level, ivec4 rect,
+                float texels)
+{
+    uint  lod       = 0u;
+    float threshold = vsm.lod.y;
+    while (lod + 1u < mesh.lodCount && texels < threshold)
+    {
+        ++lod;
+        threshold /= vsm.lod.z;
+    }
+    MeshLodInfo range = lods[mesh.lodBase + lod];
+    if (range.indexCount != 0u)
+        EmitDraw(instance, range, level, rect);
+}
+
 void ModeBegin(uint id)
 {
     bool reset = vsm.control.x != 0u;
@@ -644,26 +662,25 @@ void ModeCull(uint id)
     MeshInfo mesh = meshes[inst.meshId];
     if (mesh.lodCount == 0u)
         return;
-    MeshLodInfo lod = lods[mesh.lodBase];
-    if (lod.indexCount == 0u)
-        return;
 
     if (vsm.lightDir.w > 0.5)
     {
         vec2 lo = vec2(1e30);
         vec2 hi = vec2(-1e30);
         LightBounds(inst.model, mesh, lo, hi);
-        float extent = max(hi.x - lo.x, hi.y - lo.y);
+        float extent   = max(hi.x - lo.x, hi.y - lo.y);
+        float diagonal = length(hi - lo);
         for (uint level = 0u; level < kVsmLevelCount; ++level)
         {
             if (state.dirtyRect[level].x > state.dirtyRect[level].z)
                 continue;
             // Casters smaller than a texel vanish at this level anyway.
-            if (extent < vsmLevels[level].origin.z)
+            float texel = vsmLevels[level].origin.z;
+            if (extent < texel)
                 continue;
             ivec4 rect;
             if (DirectionalPageRect(level, lo, hi, rect))
-                EmitDraw(id, lod, level, rect);
+                EmitCaster(id, mesh, level, rect, diagonal / texel);
         }
     }
 
@@ -693,7 +710,7 @@ void ModeCull(uint id)
                 uvExtent * float(VsmLevelPages(level) * int(kVsmPageSize));
             if (texels < 1.0)
                 continue;
-            EmitDraw(id, lod, level, rect >> int(mip));
+            EmitCaster(id, mesh, level, rect >> int(mip), texels);
         }
     }
 }
