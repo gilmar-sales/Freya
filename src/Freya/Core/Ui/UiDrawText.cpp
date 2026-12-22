@@ -50,8 +50,8 @@ namespace FREYA_NAMESPACE
         }
     } // namespace
 
-    float UiDraw::RichText(const UiRect&              bounds,
-                           std::span<const UiTextRun> runs)
+    float UiDraw::RichText(
+        const UiRect& bounds, std::span<const UiTextRun> runs)
     {
         float height = 0;
         for (const auto& run : runs)
