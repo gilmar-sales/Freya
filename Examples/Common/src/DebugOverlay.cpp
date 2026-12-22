@@ -260,99 +260,12 @@ namespace FreyaExamples
         auto& ui = mUi;
         ui.Begin(dt, fb);
 
-        drawFrameWindow(renderer, options, cpuFrameMs, cpuUpdateMs);
+        mPerformance.Draw(ui, renderer, cpuFrameMs, cpuUpdateMs);
         drawSettingsWindow(renderer, options, lights);
 
         ui.End();
 
         pollCullFrameDump(renderer);
-    }
-
-    void DebugOverlay::drawFrameWindow(
-        fra::Renderer& renderer, const fra::WindowOptions& options,
-        const float cpuFrameMs, const float cpuUpdateMs)
-    {
-        auto& ui = mUi;
-
-        constexpr float   width = 316;
-        fra::UiWindowOpts opts {};
-        opts.defaultPos = { std::max(12.f, ui.LogicalSize().x - width - 12),
-                            12 };
-        if (ui.BeginWindow("freya_frame", "Performance", { width, 308 }, opts))
-        {
-            const auto                area = ui.CurrentParent();
-            fra::FrameGpuTimingSample gpu {};
-            const bool ready = renderer.PollFrameGpuTiming(gpu) && gpu.enabled;
-            ui.BeginColumns("metrics", 3, nullptr);
-            auto metric = [&](std::string_view name, const std::string& value) {
-                ui.LabelColored(name, kMuted, 14);
-                ui.LabelColored(value, kAccent, 23);
-            };
-            metric("FPS", cpuFrameMs > 1e-3f
-                              ? Format("%.0f", 1000.f / cpuFrameMs)
-                              : "--");
-            ui.NextColumn();
-            metric("CPU ms", Format("%.2f", cpuFrameMs));
-            ui.NextColumn();
-            metric("GPU ms", ready ? Format("%.2f", gpu.totalGpuMs) : "--");
-            ui.EndColumns();
-            ui.Label(Format("Update %.2f ms     %u x %u     Index %u of %u",
-                            cpuUpdateMs, options.width, options.height,
-                            renderer.GetCurrentFrameIndex(),
-                            renderer.GetFrameCount()),
-                     15);
-            ui.Separator();
-            ui.BeginColumns("stage_filter", 2, nullptr);
-            ui.LabelColored("GPU stages", kMuted, 16);
-            ui.NextColumn();
-            ui.Checkbox("Show all", &mShowAllStages, { area.w / 2, 20 });
-            ui.EndColumns();
-            const auto  filter = ui.LastItemRect();
-            const float h =
-                std::max(1.f, area.y + area.h - filter.y - filter.h - 5);
-            const bool autoExposure = renderer.IsAutoExposureEnabled();
-            auto       visible = [&](const fra::FrameGpuStageTiming& stage) {
-                // ResetOutput can exceed the timing threshold even when off.
-                return mShowAllStages ||
-                       (stage.gpuMs >= .005f &&
-                        (autoExposure ||
-                         std::string_view(stage.name) != "AutoExposure"));
-            };
-            int rows = 0;
-            for (unsigned i = 0; i < gpu.stageCount; ++i)
-                rows += visible(gpu.stages[i]);
-            if (!ready || !rows)
-                ui.LabelColored(ready ? "No stages match the filter"
-                                      : "Waiting for GPU timestamps",
-                                kMuted, 15);
-            else
-            {
-                ui.BeginScrollView(
-                    mShowAllStages ? "all_stages" : "active_stages",
-                    { area.w, h }, rows * 21.f);
-                for (unsigned i = 0; i < gpu.stageCount; ++i)
-                {
-                    const auto& stage = gpu.stages[i];
-                    if (!visible(stage))
-                        continue;
-                    float widths[] = { area.w * .49f, area.w * .28f,
-                                       area.w * .23f };
-                    ui.BeginColumns("stage", 3, widths);
-                    ui.Label(stage.name, 16);
-                    ui.NextColumn();
-                    ui.ProgressBar(
-                        std::clamp(
-                            stage.gpuMs / std::max(.001f, gpu.totalGpuMs), 0.f,
-                            1.f),
-                        { widths[1] - 10, 10 });
-                    ui.NextColumn();
-                    ui.LabelColored(Format("%.2f ms", stage.gpuMs), kMuted, 16);
-                    ui.EndColumns();
-                }
-                EndScroll(ui, h);
-            }
-        }
-        ui.EndWindow();
     }
 
     void DebugOverlay::drawSettingsWindow(fra::Renderer&      renderer,

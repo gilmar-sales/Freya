@@ -91,9 +91,6 @@ namespace FreyaExamples
       private:
         void applyPendingSwapchainChanges();
         void pollCullFrameDump(fra::Renderer& renderer);
-        void drawFrameWindow(fra::Renderer&            renderer,
-                             const fra::WindowOptions& options,
-                             float cpuFrameMs, float cpuUpdateMs);
         void drawSettingsWindow(fra::Renderer&      renderer,
                                 fra::WindowOptions& options,
                                 fra::LightService*  lights);
@@ -104,14 +101,14 @@ namespace FreyaExamples
         fra::Renderer*              mRenderer    = nullptr;
         skr::Arc<fra::EventManager> mEvents;
 
-        fra::UiContext mUi;
-        fra::FontAtlas mFont;
+        fra::UiContext         mUi;
+        fra::PerformanceWindow mPerformance;
+        fra::FontAtlas         mFont;
         /// Guards the key listener (events have no unsubscribe API yet).
         skr::Arc<bool> mAlive = skr::MakeArc<bool>(true);
 
         int                  mPage = 0;
         std::array<float, 4> mPageHeights {};
-        bool                 mShowAllStages = false;
 
         bool mPendingVSync      = false;
         bool mPendingVSyncValue = false;

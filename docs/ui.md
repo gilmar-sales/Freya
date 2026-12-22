@@ -120,6 +120,24 @@ Resize/destruction stays on the render coordinator between submitted frames:
 `SetActive(false)` only disables future recording; resources stay allocated
 until resize/destruction, so a UI hide cannot invalidate an in-progress frame.
 
+## Performance window (`PerformanceWindow`)
+
+Shows FPS, frame time, GPU time and the GPU time of each frame stage, to find
+what is expensive in a scene. Keep one instance and draw it inside the UI
+frame, with a font set:
+
+```cpp
+// Member: fra::PerformanceWindow mPerformance;
+auto& ui = renderer->GetUiContext();
+ui.Style().font = &mFont;
+ui.Begin(window->GetDeltaTime(), { window->GetWidth(), window->GetHeight() });
+mPerformance.Draw(ui, *renderer, window->GetDeltaTime() * 1000.f);
+ui.End();
+```
+
+"Frame ms" is the time between frames, including waits on the GPU and VSync;
+it is not the CPU cost alone.
+
 ## Thread-safety (widgets)
 
 `UiDraw::Rect` / `Image` / `Text` / `ProgressBar` / `CooldownRadial` may
