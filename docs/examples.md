@@ -176,6 +176,36 @@ cd build/Examples/LightStressShowcase
 ./LightStressShowcase
 ```
 
+## LodShowcase
+
+Location: `Examples/LodShowcase/`
+
+Interactive mesh LOD inspector. Objects: the textured `ally_ship` model, a
+procedural torus knot and rock, and the rock split into two meshes to expose
+cracks between them.
+
+- **Selection** (applies immediately): `meshLodPixelRef`, `meshLodStep`, GPU
+  automatic selection or a forced level, and LOD0 to LOD3 side by side.
+- **Generation** (press the rebuild button): LOD ratios, `targetError`,
+  `uvWeight` and `normalWeight`.
+- **Simplifier** (rebuilds immediately): the engine's builder (`Permissive`,
+  `Prune` and `RegularizeLight`), the same simplifier with only the chosen
+  flags, or
+  meshoptimizer's `Permissive`, `Prune`, both, or `simplifySloppy`, which
+  ignores attributes and topology. `PreserveFolds`, `ErrorClamped` and
+  `RegularizeLight` can be added to every mode but the engine's and `Sloppy`.
+- **View**: distance, orbit, pan towards the screen edge, auto zoom, wireframe
+  coloured by level, and shadows (which always draw LOD0).
+
+In automatic mode the level shown on screen is estimated on the CPU with the
+same formula as `CullFrustum.comp`. Each rebuild leaves the previous geometry
+in `MeshPool`'s buffers, which only grow until the application exits.
+
+```bash
+cd build/Examples/LodShowcase
+./LodShowcase
+```
+
 ## Creating a new example
 
 1. Add `Examples/<Name>/Main.cpp` and an `Examples/<Name>/Resources/`
