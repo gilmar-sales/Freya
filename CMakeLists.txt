@@ -249,13 +249,12 @@ endif ()
 set(FREYA_COPY_RUNTIME_DLLS_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CopyRuntimeDlls.cmake")
 function(freya_copy_runtime_dlls target)
     if (WIN32 AND FREYA_BUILD_SHARED)
-        add_custom_target(${target}_runtime_dlls ALL
+        add_custom_command(TARGET ${target} POST_BUILD
                 COMMAND ${CMAKE_COMMAND}
                 "-DFREYA_RUNTIME_DLLS=$<TARGET_RUNTIME_DLLS:${target}>"
                 "-DFREYA_RUNTIME_DLL_DIR=$<TARGET_FILE_DIR:${target}>"
                 -P "${FREYA_COPY_RUNTIME_DLLS_SCRIPT}"
                 VERBATIM)
-        add_dependencies(${target}_runtime_dlls ${target})
     endif ()
 endfunction()
 
