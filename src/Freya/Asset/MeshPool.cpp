@@ -33,6 +33,7 @@
 #include <assimp/scene.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cassert>
 #include <cmath>
 #include <cstdint>
@@ -55,6 +56,7 @@ namespace FREYA_NAMESPACE
     struct PreparedSubmesh
     {
         std::vector<Vertex>                     vertices;
+        std::vector<std::uint32_t>              indices; ///< LOD0, until built
         std::vector<std::vector<std::uint32_t>> lods;
         unsigned                                materialIndex = 0;
     };
@@ -87,6 +89,8 @@ namespace FREYA_NAMESPACE
 
         // Guards `meshes`, `meshLods` and recycled-slot draining.
         SpinLock lock;
+        // Bumped on every change to the GPU mesh table.
+        std::atomic<std::uint64_t> revision { 0 };
         // Slot index is the GPU mesh index (MeshInfo table, draw meshId).
         SlotMap<Mesh, MeshHandle> meshes { "MeshPool: mesh slots", 0 };
         std::vector<MeshLodInfo>  meshLods;
@@ -310,12 +314,12 @@ namespace FREYA_NAMESPACE
                 aabbMax            = center + Vec3(radius);
             }
 
-            const auto lodBase = static_cast<std::uint32_t>(meshLods.size());
             const auto vertexOffUnits = static_cast<std::int32_t>(
                 vertexOffset / static_cast<std::uint32_t>(sizeof(Vertex)));
 
-            std::uint32_t runningIndexOffset = indexOffset;
-            MeshLodInfo   lod0Info {};
+            std::uint32_t            runningIndexOffset = indexOffset;
+            MeshLodInfo              lod0Info {};
+            std::vector<MeshLodInfo> infos;
             for (std::size_t i = 0; i < lodIndexSets.size(); ++i)
             {
                 const auto count =
@@ -328,21 +332,20 @@ namespace FREYA_NAMESPACE
                     .firstIndex   = first,
                     .vertexOffset = vertexOffUnits,
                 };
-                meshLods.push_back(info);
+                infos.push_back(info);
                 if (i == 0)
                     lod0Info = info;
                 runningIndexOffset +=
                     count * static_cast<std::uint32_t>(sizeof(std::uint32_t));
             }
 
-            const auto mesh = Mesh {
+            auto mesh = Mesh {
                 .vertexBufferOffset = vertexOffset,
                 .indexBufferOffset  = indexOffset,
                 .firstIndex         = lod0Info.firstIndex,
                 .vertexOffset       = lod0Info.vertexOffset,
                 .indexCount         = lod0Info.indexCount,
                 .lodCount    = static_cast<std::uint32_t>(lodIndexSets.size()),
-                .lodBase     = lodBase,
                 .aabbMin     = aabbMin,
                 .aabbMax     = aabbMax,
                 .skinned     = inflateAabb,
@@ -351,7 +354,14 @@ namespace FREYA_NAMESPACE
 
             const auto handle = [&] {
                 SpinLockGuard guard(lock);
-                return meshes.Insert(mesh);
+                recycled->Drain([this](const std::uint32_t index) {
+                    meshes.Recycle(index);
+                });
+                mesh.lodBase = static_cast<std::uint32_t>(meshLods.size());
+                meshLods.insert(meshLods.end(), infos.begin(), infos.end());
+                const auto inserted = meshes.Insert(mesh);
+                ++revision;
+                return inserted;
             }();
             vertexOffset += vertexMemorySize;
             indexOffset = runningIndexOffset;
@@ -361,19 +371,18 @@ namespace FREYA_NAMESPACE
         MeshHandle createMesh(const std::vector<Vertex>&        vertices,
                               const std::vector<std::uint32_t>& indicesIn,
                               const MeshLodBuildOptions&        lodOptions,
-                              const bool inflateAabb = false)
+                              const bool                    inflateAabb = false,
+                              std::span<const std::uint8_t> vertexLock  = {})
         {
-            const auto lods =
-                BuildMeshLodIndexSets(vertices, indicesIn, lodOptions);
+            const auto lods = BuildMeshLodIndexSets(
+                vertices, indicesIn, lodOptions, vertexLock);
             return createMesh(vertices, lods, inflateAabb);
         }
 
-        /// CPU only: vertex and LOD index data for one aiMesh.
-        static PreparedSubmesh buildStaticSubmesh(
-            const aiMesh* mesh, const MeshLodBuildOptions& lodOptions)
+        /// CPU only: vertex and LOD0 index data for one aiMesh.
+        static PreparedSubmesh buildStaticSubmesh(const aiMesh* mesh)
         {
-            PreparedSubmesh            out;
-            std::vector<std::uint32_t> indices;
+            PreparedSubmesh out;
 
             for (auto i = 0u; i < mesh->mNumVertices; ++i)
             {
@@ -406,10 +415,9 @@ namespace FREYA_NAMESPACE
             {
                 const auto& face = mesh->mFaces[i];
                 for (auto j = 0u; j < face.mNumIndices; ++j)
-                    indices.push_back(face.mIndices[j]);
+                    out.indices.push_back(face.mIndices[j]);
             }
 
-            out.lods = BuildMeshLodIndexSets(out.vertices, indices, lodOptions);
             return out;
         }
 
@@ -464,14 +472,41 @@ namespace FREYA_NAMESPACE
 
             walkSceneSubmeshes(
                 scene, [&](const aiMesh* mesh, const unsigned materialIndex) {
-                    auto submesh = buildStaticSubmesh(mesh, lodOptions);
+                    auto submesh          = buildStaticSubmesh(mesh);
                     submesh.materialIndex = materialIndex;
                     model->submeshes.push_back(std::move(submesh));
                 });
 
+            // After the walk: shared borders need every submesh.
+            const auto locks =
+                submeshLocks<PreparedSubmesh>(model->submeshes, lodOptions);
+            for (std::size_t i = 0; i < model->submeshes.size(); ++i)
+            {
+                auto& submesh = model->submeshes[i];
+                submesh.lods  = BuildMeshLodIndexSets(
+                    submesh.vertices, submesh.indices, lodOptions, locks[i]);
+                submesh.indices = {};
+            }
+
             logger->LogTrace("Prepared {} submesh(es) from {}",
                              model->submeshes.size(), label);
             return model;
+        }
+
+        /// One lock list per submesh; all empty when locking does not apply.
+        template <typename Submesh>
+        static std::vector<std::vector<std::uint8_t>> submeshLocks(
+            std::span<const Submesh>   submeshes,
+            const MeshLodBuildOptions& options)
+        {
+            if (!options.enabled || !options.lockSubmeshBorders ||
+                submeshes.size() < 2)
+                return std::vector<std::vector<std::uint8_t>>(submeshes.size());
+
+            std::vector<std::span<const Vertex>> parts;
+            for (const auto& submesh : submeshes)
+                parts.emplace_back(submesh.vertices);
+            return BuildSharedVertexLocks(parts);
         }
 
         /// GPU step: materials, textures and mesh LODs for a prepared model.
@@ -869,14 +904,18 @@ namespace FREYA_NAMESPACE
 
             SkinnedModel out = std::move(prepared.model);
             assert(out.submeshes.size() == prepared.meshes.size());
+            using Data = std::remove_cvref_t<decltype(prepared.meshes.front())>;
+            const auto locks =
+                submeshLocks<Data>(prepared.meshes, prepared.lodOptions);
             for (std::size_t i = 0; i < out.submeshes.size(); ++i)
             {
                 auto&       submesh = out.submeshes[i];
                 const auto& data    = prepared.meshes[i];
                 // Skinned meshes get the inflated AABB: their bounds change
                 // with the pose.
-                submesh.mesh = createMesh(data.vertices, data.indices,
-                                          prepared.lodOptions, submesh.skinned);
+                submesh.mesh =
+                    createMesh(data.vertices, data.indices, prepared.lodOptions,
+                               submesh.skinned, locks[i]);
                 submesh.material = data.materialIndex < materials.size()
                                        ? materials[data.materialIndex]
                                        : MaterialHandle {};
@@ -1150,6 +1189,7 @@ namespace FREYA_NAMESPACE
             SpinLockGuard guard(i.lock);
             if (!i.meshes.Release(mesh))
                 return;
+            ++i.revision;
         }
         // Geometry stays in the mega buffers; only the record is recycled.
         const auto queue = i.recycled;
@@ -1157,6 +1197,11 @@ namespace FREYA_NAMESPACE
         i.device->Retire([queue, index] { queue->Push(index); });
         i.logger->LogTrace("MeshPool::Destroy id={} (geometry retained)",
                            mesh.Index());
+    }
+
+    std::uint64_t MeshPoolGpuAccess::Revision(const MeshPool& pool)
+    {
+        return pool.mImpl->revision.load();
     }
 
     void MeshPoolGpuAccess::FillMeshInfos(const MeshPool&        pool,
@@ -1179,6 +1224,7 @@ namespace FREYA_NAMESPACE
     void MeshPoolGpuAccess::FillMeshLods(const MeshPool&           pool,
                                          std::vector<MeshLodInfo>& out)
     {
+        SpinLockGuard guard(pool.mImpl->lock);
         out = pool.mImpl->meshLods;
     }
 

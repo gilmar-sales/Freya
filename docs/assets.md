@@ -58,6 +58,11 @@ Static `CreateModelFromFile` also auto-builds mesh LODs (meshoptimizer,
 UV-aware). By default the builder also collapses across UV seams and hard
 edges, drops small disconnected parts and favours regular triangles; turn
 these off with `MeshLodBuildOptions::permissive`, `prune` and `regularize`.
+Model imports also keep the vertices that submeshes share in place
+(`lockSubmeshBorders`), so pieces that pick different LODs do not open cracks.
+For your own split meshes use `BuildSharedVertexLocks` or `lockBorder`. A level
+that removes less than 15% of the previous one is dropped, so a mesh may get
+fewer than four.
 Cull picks LOD from screen diameter (`lodPixelRef` / `lodStep`).
 Skinned imports stay LOD0-only unless you pass
 `MeshLodBuildOptions{ .enabled = true }` to `CreateSkinnedModelFromFile`.

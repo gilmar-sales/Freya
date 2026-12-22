@@ -26,7 +26,7 @@ set(FREYA_EXPORT_EXPECT
         ApplyAnimationQuality ApplyBloomQuality ApplyLookAt ApplyShadowQuality
         ApplySsaoQuality ApplyVsmSettings GetVsmSettings BakeClip BillboardDraw
         BlendAdditive BlendLocalPoses
-        BlendMasked BoneMask BuildMeshLodIndexSets Camera
+        BlendMasked BoneMask BuildMeshLodIndexSets BuildSharedVertexLocks Camera
         CancelRootTranslationXZ CapturePoseWorldDebug CaptureSkeletonDebug
         CollectClipEvents CollectFiredClipEvents ConsumeAnimLodTick DebugDraw
         DebugViewNeedsShadowData DebugViewNeedsSsao DrivePlanarLocomotion

@@ -379,12 +379,9 @@ void main()
             occludedByHiZ(projMin, projMax, projNearestZ))
             return;
 
-        // Clamp to the viewport before measuring screen size, so an AABB
-        // that extends past the screen edges doesn't inflate LOD selection.
-        vec2 clampedMin = clamp(projMin, vec2(0.0), vec2(1.0));
-        vec2 clampedMax = clamp(projMax, vec2(0.0), vec2(1.0));
-        screenDiameter =
-            length((clampedMax - clampedMin) * cull.screenSize);
+        // Measure the whole rectangle, not the on-screen part: clamping it
+        // to the viewport made large objects coarse as they left the screen.
+        screenDiameter = length((projMax - projMin) * cull.screenSize);
     }
 
     uint lod = selectLod(screenDiameter, mesh.lodCount);

@@ -430,6 +430,8 @@ namespace FREYA_NAMESPACE
 
     void IndirectDrawSystem::SyncMeshInfo()
     {
+        // Read first: a change racing with the copy is picked up next time.
+        mMeshRevision = MeshPoolGpuAccess::Revision(*mMeshPool);
         MeshPoolGpuAccess::FillMeshInfos(*mMeshPool, mMeshInfos);
         MeshPoolGpuAccess::FillMeshLods(*mMeshPool, mMeshLods);
 
@@ -482,7 +484,6 @@ namespace FREYA_NAMESPACE
             mMeshLodBuffer->Copy(mMeshLods.data(),
                                  sizeof(MeshLodInfo) * mMeshLods.size());
         }
-        mMeshInfoDirty = false;
     }
 
     void IndirectDrawSystem::uploadFrameBuffers()
@@ -534,7 +535,7 @@ namespace FREYA_NAMESPACE
             mFrameSceneVersion[mFrameIndex] == mSceneVersion)
             return;
 
-        if (mMeshInfoDirty || mMeshPool->GetMeshCount() != mMeshInfos.size())
+        if (MeshPoolGpuAccess::Revision(*mMeshPool) != mMeshRevision)
             SyncMeshInfo();
 
         if (mInstanceCount > 0)
@@ -709,7 +710,7 @@ namespace FREYA_NAMESPACE
         mStagingOpen = false;
         beginFrameUpload(frameIndex);
 
-        if (mMeshInfoDirty || mMeshPool->GetMeshCount() != mMeshInfos.size())
+        if (MeshPoolGpuAccess::Revision(*mMeshPool) != mMeshRevision)
             SyncMeshInfo();
 
         finalizeStagingToHost();

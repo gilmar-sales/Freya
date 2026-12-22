@@ -1565,7 +1565,8 @@ namespace FREYA_NAMESPACE
     void Renderer::Impl::prepareCullView()
     {
         const auto cameraPos = Vec3(Inverse(mCurrentProjection.view)[3]);
-        mIndirectDraw->SetCullView(cameraPos, getRenderExtent());
+        // Output size, so LODs do not depend on the upscaler's render scale.
+        mIndirectDraw->SetCullView(cameraPos, getOutputExtent());
         mIndirectDraw->SetMeshLodCull(
             mWindowOptions->meshLodPixelRef, mWindowOptions->meshLodStep);
     }

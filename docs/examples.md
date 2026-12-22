@@ -194,6 +194,8 @@ cracks between them.
   meshoptimizer's `Permissive`, `Prune`, both, or `simplifySloppy`, which
   ignores attributes and topology. `PreserveFolds`, `ErrorClamped` and
   `RegularizeLight` can be added to every mode but the engine's and `Sloppy`.
+- **Lock borders between meshes**: keeps the vertices the two halves of the
+  split rock share, as model imports do; untick it to see the cracks.
 - **Camera**: free flight by default (right mouse to look, WASD, Space/Q up,
   Ctrl/E down). Untick it for orbit sliders, pan towards the screen edge and
   auto rotate / zoom.

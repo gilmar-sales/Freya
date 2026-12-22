@@ -3,6 +3,9 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <set>
+#include <span>
 #include <vector>
 
 namespace
@@ -103,7 +106,7 @@ TEST(MeshLod, PermissiveCollapsesAcrossAttributeSeams)
     for (std::size_t i = 0; i < gridIndices.size(); ++i)
     {
         auto vertex = grid[gridIndices[i]];
-        vertex.texCoord.x += static_cast<float>(i / 3);
+        vertex.texCoord.x += 1e-3f * static_cast<float>((i / 3) % 7);
         indices.push_back(static_cast<std::uint32_t>(verts.size()));
         verts.push_back(vertex);
     }
@@ -116,4 +119,70 @@ TEST(MeshLod, PermissiveCollapsesAcrossAttributeSeams)
     ASSERT_GE(permissive.size(), 2u);
     const auto coarsest = [](const auto& lods) { return lods.back().size(); };
     EXPECT_LT(coarsest(permissive), coarsest(seamBound));
+}
+
+TEST(MeshLod, DropsLevelsThatBarelyReduce)
+{
+    std::vector<fra::Vertex>   verts;
+    std::vector<std::uint32_t> indices;
+    MakeGrid(verts, indices, 32);
+
+    const auto lods = fra::BuildMeshLodIndexSets(
+        verts, indices, { .ratios = { 0.5f, 0.49f, 0.48f } });
+
+    for (std::size_t i = 1; i < lods.size(); ++i)
+        EXPECT_LE(lods[i].size() * 100, lods[i - 1].size() * 85);
+}
+
+TEST(MeshLod, SharedVerticesStayInEveryLod)
+{
+    std::vector<fra::Vertex>   verts;
+    std::vector<std::uint32_t> indices;
+    MakeGrid(verts, indices, 32);
+
+    // Two halves of the grid as separate meshes, split at x = 16.
+    std::vector<fra::Vertex>   part[2];
+    std::vector<std::uint32_t> partIndices[2];
+    for (std::size_t i = 0; i < indices.size(); i += 3)
+    {
+        const float maxX = std::max(
+            { verts[indices[i]].position.x, verts[indices[i + 1]].position.x,
+              verts[indices[i + 2]].position.x });
+        const int side = maxX <= 16.f ? 0 : 1;
+        for (std::size_t k = 0; k < 3; ++k)
+        {
+            partIndices[side].push_back(
+                static_cast<std::uint32_t>(part[side].size()));
+            part[side].push_back(verts[indices[i + k]]);
+        }
+    }
+
+    const std::span<const fra::Vertex> parts[] = { part[0], part[1] };
+    const auto locks = fra::BuildSharedVertexLocks(parts);
+    ASSERT_EQ(locks.size(), 2u);
+
+    for (int side = 0; side < 2; ++side)
+    {
+        const auto lods = fra::BuildMeshLodIndexSets(
+            part[side], partIndices[side], {}, locks[side]);
+        ASSERT_GE(lods.size(), 2u);
+        for (const auto& lod : lods)
+        {
+            std::set<float> borderZ;
+            for (const auto index : lod)
+                if (part[side][index].position.x == 16.f)
+                    borderZ.insert(part[side][index].position.z);
+            EXPECT_EQ(borderZ.size(), 33u);
+        }
+    }
+}
+
+TEST(MeshLod, UnrelatedPartsAreNotLocked)
+{
+    const std::vector<fra::Vertex> a { V(0, 0, 0, 0, 0), V(0, 0, 0, 1, 1) };
+    const std::vector<fra::Vertex> b { V(5, 0, 0, 0, 0) };
+
+    const std::span<const fra::Vertex> parts[] = { a, b };
+    for (const auto& lock : fra::BuildSharedVertexLocks(parts))
+        EXPECT_TRUE(lock.empty());
 }

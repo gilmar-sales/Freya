@@ -25,6 +25,7 @@ namespace
         bool        builderCounted    = false;
         bool        pressureEdgeOnce  = false;
         bool        statsReturnToBase = false;
+        bool        meshSlotReused    = false;
         std::string error;
     };
 
@@ -100,6 +101,8 @@ namespace
                         meshBase.gpuBytes + 3 * sizeof(fra::Vertex) +
                             3 * sizeof(std::uint32_t);
                 meshes->Destroy(mesh);
+                mDestroyed = mesh;
+                mMeshes    = meshes;
 
                 const auto material = fra::MaterialBuilder(materials).Build();
                 gResult.materialCounted =
@@ -132,12 +135,29 @@ namespace
 
         void Update() override
         {
-            if (mDone && mWindow)
-                mWindow->Close();
+            // Frames let the device retire the destroyed mesh's slot.
+            mRenderer->BeginFrame();
+            mRenderer->EndFrame();
+            if (++mFrames < 8 || !mDone || !mWindow)
+                return;
+
+            if (mMeshes)
+            {
+                const std::vector<fra::Vertex>   vertices(3);
+                const std::vector<std::uint32_t> indices { 0, 1, 2 };
+                const auto mesh = mMeshes->CreateMesh(vertices, indices);
+                gResult.meshSlotReused =
+                    mesh.Index() == mDestroyed.Index() && mesh != mDestroyed;
+                mMeshes->Destroy(mesh);
+            }
+            mWindow->Close();
         }
 
       private:
-        bool mDone = false;
+        bool                    mDone   = false;
+        int                     mFrames = 0;
+        skr::Arc<fra::MeshPool> mMeshes;
+        fra::MeshHandle         mDestroyed {};
     };
 } // namespace
 
@@ -191,4 +211,5 @@ TEST(AssetStats, CountsBytesBudgetAndPressureEdges)
     EXPECT_TRUE(gResult.builderCounted);
     EXPECT_TRUE(gResult.pressureEdgeOnce);
     EXPECT_TRUE(gResult.statsReturnToBase);
+    EXPECT_TRUE(gResult.meshSlotReused);
 }

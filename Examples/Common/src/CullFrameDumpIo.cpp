@@ -244,8 +244,8 @@ namespace FreyaExamples
                 static_cast<fra::CullFlags>(pcj.value("reverseZ", 0u));
             pc.hizEnabled =
                 static_cast<fra::CullFlags>(pcj.value("hizEnabled", 0u));
-            pc.lodPixelRef = pcj.value("lodPixelRef", 256.f);
-            pc.lodStep     = pcj.value("lodStep", 2.f);
+            pc.lodPixelRef = pcj.value("lodPixelRef", 128.f);
+            pc.lodStep     = pcj.value("lodStep", 1.75f);
             pc.techniqueFilter =
                 pcj.value("techniqueFilter", fra::kTechniqueFilterAll);
             pc.maxDraws     = pcj.value("maxDraws", 0u);

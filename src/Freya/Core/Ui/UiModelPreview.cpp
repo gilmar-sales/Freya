@@ -580,6 +580,8 @@ namespace FREYA_NAMESPACE
                     CullRequest { viewProj, CullMode::Camera, t };
             }
             indirect->SetCullView(cameraPos, vkExtent);
+            indirect->SetMeshLodCull(
+                options->meshLodPixelRef, options->meshLodStep);
             indirect->DispatchCullBatch(
                 std::span(cameraRequests.data(), cameraRequestCount), reverseZ);
 

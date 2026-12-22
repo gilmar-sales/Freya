@@ -303,7 +303,7 @@ namespace FREYA_NAMESPACE
         std::uint32_t mSingleSidedCount  = 0;
         std::uint32_t mMeshInfoCapacity  = 0;
         std::uint32_t mMeshLodCapacity   = 0;
-        bool          mMeshInfoDirty     = true;
+        std::uint64_t mMeshRevision      = 0;
         std::uint32_t mUsedTechniqueMask = 1u;
         bool          mExpandedThisFrame = false;
 

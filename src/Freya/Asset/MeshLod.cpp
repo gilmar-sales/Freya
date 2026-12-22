@@ -1,7 +1,11 @@
 #include "Freya/Asset/MeshLod.hpp"
 
+#include <algorithm>
+#include <array>
+#include <bit>
 #include <cmath>
 #include <cstddef>
+#include <unordered_map>
 
 #include <meshoptimizer.h>
 
@@ -10,6 +14,29 @@ namespace FREYA_NAMESPACE
     namespace
     {
         constexpr std::size_t kAttrFloats = 5; // uv.xy + normal.xyz
+
+        /// A level must be at most this fraction of the previous one.
+        constexpr double kMaxLevelSize = 0.85;
+
+        using PositionKey = std::array<std::uint32_t, 3>;
+
+        PositionKey positionKey(const Vec3& p)
+        {
+            // + 0.0f folds -0 into +0.
+            return { std::bit_cast<std::uint32_t>(p.x + 0.0f),
+                     std::bit_cast<std::uint32_t>(p.y + 0.0f),
+                     std::bit_cast<std::uint32_t>(p.z + 0.0f) };
+        }
+
+        struct PositionHash
+        {
+            std::size_t operator()(const PositionKey& k) const
+            {
+                return (static_cast<std::size_t>(k[0]) * 73856093u) ^
+                       (static_cast<std::size_t>(k[1]) * 19349663u) ^
+                       (static_cast<std::size_t>(k[2]) * 83492791u);
+            }
+        };
 
         void packAttributes(std::span<const Vertex> vertices,
                             std::vector<float>&     outAttrs)
@@ -31,7 +58,8 @@ namespace FREYA_NAMESPACE
     std::vector<std::vector<std::uint32_t>> BuildMeshLodIndexSets(
         std::span<const Vertex>        vertices,
         std::span<const std::uint32_t> indices,
-        const MeshLodBuildOptions&     options)
+        const MeshLodBuildOptions&     options,
+        std::span<const std::uint8_t>  vertexLock)
     {
         std::vector<std::vector<std::uint32_t>> lods;
         lods.reserve(kMaxLodsPerMesh);
@@ -57,13 +85,28 @@ namespace FREYA_NAMESPACE
             options.normalWeight, options.normalWeight,
         };
 
+        const bool locked =
+            vertexLock.size() == vertices.size() &&
+            std::ranges::any_of(vertexLock, [](auto v) { return v != 0; });
+        std::vector<unsigned char> locks;
+        if (locked)
+        {
+            locks.resize(vertices.size());
+            for (std::size_t i = 0; i < locks.size(); ++i)
+                locks[i] = vertexLock[i] ? meshopt_SimplifyVertex_Lock : 0;
+        }
+
         unsigned int simplifyFlags = 0;
         if (options.permissive)
             simplifyFlags |= meshopt_SimplifyPermissive;
-        if (options.prune)
+        // Pruning drops whole pieces, borders included.
+        if (options.prune && !locked && !options.lockBorder)
             simplifyFlags |= meshopt_SimplifyPrune;
         if (options.regularize)
             simplifyFlags |= meshopt_SimplifyRegularizeLight;
+
+        if (options.lockBorder)
+            simplifyFlags |= meshopt_SimplifyLockBorder;
 
         const auto& lod0 = lods[0];
 
@@ -89,13 +132,15 @@ namespace FREYA_NAMESPACE
                 simplified.data(), lod0.data(), lod0.size(), positions.data(),
                 vertices.size(), sizeof(float) * 3, attrs.data(),
                 sizeof(float) * kAttrFloats, attrWeights, kAttrFloats,
-                /*vertex_lock=*/nullptr, targetCount, options.targetError,
-                simplifyFlags, &resultError);
+                locked ? locks.data() : nullptr, targetCount,
+                options.targetError, simplifyFlags, &resultError);
 
-            if (written < 3 || written >= lod0.size())
+            if (written < 3)
                 break;
-            if (!lods.empty() && written >= lods.back().size())
-                break;
+            // Not worth a level; a later, smaller target may still be.
+            if (static_cast<double>(written) >
+                static_cast<double>(lods.back().size()) * kMaxLevelSize)
+                continue;
 
             simplified.resize(written);
             meshopt_optimizeVertexCache(simplified.data(), simplified.data(),
@@ -105,6 +150,37 @@ namespace FREYA_NAMESPACE
         }
 
         return lods;
+    }
+
+    std::vector<std::vector<std::uint8_t>> BuildSharedVertexLocks(
+        std::span<const std::span<const Vertex>> parts)
+    {
+        // Position -> first part using it, or kShared.
+        constexpr std::size_t kShared = static_cast<std::size_t>(-1);
+        std::unordered_map<PositionKey, std::size_t, PositionHash> owners;
+        for (std::size_t p = 0; p < parts.size(); ++p)
+        {
+            for (const auto& v : parts[p])
+            {
+                const auto [it, added] =
+                    owners.try_emplace(positionKey(v.position), p);
+                if (!added && it->second != p)
+                    it->second = kShared;
+            }
+        }
+
+        std::vector<std::vector<std::uint8_t>> locks(parts.size());
+        for (std::size_t p = 0; p < parts.size(); ++p)
+        {
+            for (std::size_t i = 0; i < parts[p].size(); ++i)
+            {
+                if (owners.at(positionKey(parts[p][i].position)) != kShared)
+                    continue;
+                locks[p].resize(parts[p].size(), 0);
+                locks[p][i] = 1;
+            }
+        }
+        return locks;
     }
 
 } // namespace FREYA_NAMESPACE

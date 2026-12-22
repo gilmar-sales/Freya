@@ -210,11 +210,12 @@ namespace
     std::vector<std::vector<std::uint32_t>> BuildLods(
         const Geometry& g, const fra::MeshLodBuildOptions& options,
         const Simplifier mode, const unsigned extraFlags,
-        std::vector<float>& errors)
+        std::vector<float>& errors, std::span<const std::uint8_t> vertexLock)
     {
         errors.clear();
         if (mode == Simplifier::Engine)
-            return fra::BuildMeshLodIndexSets(g.vertices, g.indices, options);
+            return fra::BuildMeshLodIndexSets(
+                g.vertices, g.indices, options, vertexLock);
 
         unsigned flags = extraFlags;
         if (mode == Simplifier::Permissive ||
@@ -222,6 +223,13 @@ namespace
             flags |= meshopt_SimplifyPermissive;
         if (mode == Simplifier::Prune || mode == Simplifier::PermissivePrune)
             flags |= meshopt_SimplifyPrune;
+
+        const bool locked = vertexLock.size() == g.vertices.size();
+        std::vector<unsigned char> locks(locked ? g.vertices.size() : 0);
+        for (std::size_t i = 0; i < locks.size(); ++i)
+            locks[i] = vertexLock[i] ? meshopt_SimplifyVertex_Lock : 0;
+        if (locked)
+            flags &= ~static_cast<unsigned>(meshopt_SimplifyPrune);
 
         constexpr std::size_t kAttrs = 5; // uv.xy + normal.xyz
         std::vector<float>    attrs;
@@ -253,14 +261,18 @@ namespace
                     ? meshopt_simplifySloppy(
                           out.data(), g.indices.data(), g.indices.size(),
                           positions, g.vertices.size(), sizeof(fra::Vertex),
-                          nullptr, target, options.targetError, &error)
+                          locked ? locks.data() : nullptr, target,
+                          options.targetError, &error)
                     : meshopt_simplifyWithAttributes(
                           out.data(), g.indices.data(), g.indices.size(),
                           positions, g.vertices.size(), sizeof(fra::Vertex),
                           attrs.data(), sizeof(float) * kAttrs, weights, kAttrs,
-                          nullptr, target, options.targetError, flags, &error);
-            if (written < 3 || written >= lods.back().size())
+                          locked ? locks.data() : nullptr, target,
+                          options.targetError, flags, &error);
+            if (written < 3)
                 break;
+            if (written * 100 > lods.back().size() * 85)
+                continue;
             out.resize(written);
             meshopt_optimizeVertexCache(
                 out.data(), out.data(), out.size(), g.vertices.size());
@@ -489,12 +501,21 @@ class MainApp final : public fra::AbstractApplication
             .normalWeight     = mNormalWeight,
         };
 
-        for (auto& g : geometry)
+        std::vector<std::span<const fra::Vertex>> pieces;
+        for (const auto& g : geometry)
+            pieces.emplace_back(g.vertices);
+        auto locks = fra::BuildSharedVertexLocks(pieces);
+        if (!mLockBorders)
+            for (auto& lock : locks)
+                lock.clear();
+
+        for (std::size_t n = 0; n < geometry.size(); ++n)
         {
-            Part part;
+            auto& g = geometry[n];
+            Part  part;
             part.lods =
                 BuildLods(g, options, static_cast<Simplifier>(mSimplifier),
-                          extraFlags(), part.errors);
+                          extraFlags(), part.errors, locks[n]);
             part.autoMesh = mMeshPool->CreateMesh(g.vertices, part.lods);
             for (const auto& lod : part.lods)
                 part.forced.push_back(
@@ -587,8 +608,8 @@ class MainApp final : public fra::AbstractApplication
         const auto include = [&](const fra::Vec4& clip) {
             if (clip.w <= 0.0f)
                 return;
-            const float x = std::clamp(clip.x / clip.w * 0.5f + 0.5f, 0.f, 1.f);
-            const float y = std::clamp(clip.y / clip.w * 0.5f + 0.5f, 0.f, 1.f);
+            const float x = clip.x / clip.w * 0.5f + 0.5f;
+            const float y = clip.y / clip.w * 0.5f + 0.5f;
             lo            = { std::min(lo.x, x), std::min(lo.y, y) };
             hi            = { std::max(hi.x, x), std::max(hi.y, y) };
         };
@@ -759,7 +780,7 @@ class MainApp final : public fra::AbstractApplication
             };
 
             // Taller than the window: scroll with the mouse wheel.
-            ui.BeginScrollView("controls", { width + 8, area.h }, 1500.0f);
+            ui.BeginScrollView("controls", { width + 8, area.h }, 1540.0f);
 
             ui.Heading("Objeto");
             constexpr std::array<std::string_view, 4> shapes = {
@@ -799,6 +820,8 @@ class MainApp final : public fra::AbstractApplication
                 if (ui.Checkbox(name, flag, row))
                     mRebuild = true;
             }
+            if (ui.Checkbox("Travar bordas entre malhas", &mLockBorders, row))
+                mRebuild = true;
             value("##r1", "ratio LOD1: %.3f", mRatios[0], 0.01f, 0.95f);
             value("##r2", "ratio LOD2: %.3f", mRatios[1], 0.01f, 0.95f);
             value("##r3", "ratio LOD3: %.3f", mRatios[2], 0.01f, 0.95f);
@@ -945,7 +968,7 @@ class MainApp final : public fra::AbstractApplication
     float mPixelRef      = 128.0f;
     float mStep          = 1.75f;
     float mRatios[3]     = { 0.22f, 0.08f, 0.03f };
-    float mTargetError   = 0.04f;
+    float mTargetError   = 0.075f;
     float mUvWeight      = 1.0f;
     float mNormalWeight  = 0.5f;
     float mZoom          = 0.15f;
@@ -961,6 +984,7 @@ class MainApp final : public fra::AbstractApplication
     bool  mTextured      = true;
     float mShipRoughness = 3.5f;
     bool  mGroundVisible = true;
+    bool  mLockBorders   = true;
     bool  mFreeCamera    = true;
 
     fra::FontAtlas              mFont;
