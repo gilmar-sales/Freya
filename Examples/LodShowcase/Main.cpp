@@ -3,6 +3,7 @@
 
 #include <FreyaExamples/DebugOverlay.hpp>
 #include <FreyaExamples/ExampleLogging.hpp>
+#include <FreyaExamples/FlyCam.hpp>
 #include <FreyaExamples/GroundMesh.hpp>
 
 #include <assimp/Importer.hpp>
@@ -308,6 +309,7 @@ class MainApp final : public fra::AbstractApplication
         auto windowServices = GetMainServiceProvider();
         mMeshPool           = serviceProvider->GetService<fra::MeshPool>();
         mTexturePool        = serviceProvider->GetService<fra::TexturePool>();
+        mMaterialPool       = serviceProvider->GetService<fra::MaterialPool>();
         mLightService       = windowServices->GetService<fra::LightService>();
         mWindowOptions      = windowServices->GetService<fra::WindowOptions>();
     }
@@ -318,6 +320,14 @@ class MainApp final : public fra::AbstractApplication
             mOverlay.Init(*mRenderer, *mWindow, GetMainServiceProvider());
         mOverlay.SetEnabled(false);
         mOverlay.SetCullDumpExampleName("LodShowcase");
+
+        mCam.window         = mWindow;
+        mCam.flattenForward = false; // W flies where the camera looks
+        mCam.blockMouse     = [this] {
+            return mRenderer->GetUiContext().WantCaptureMouse() ||
+                   mOverlay.WantsCaptureMouse();
+        };
+        mCam.BindInput(*mEventManager);
 
         mFont = fra::FontAtlas::CreateMsdf(
             *mTexturePool, "./Resources/Fonts/NotoSans-Regular.ttf");
@@ -355,7 +365,7 @@ class MainApp final : public fra::AbstractApplication
                 ->SetAlbedo(texture("./Resources/player_ship.png"))
                 .SetNormal(texture("./Resources/player_ship_normal.png"))
                 .SetRoughness(texture("./Resources/player_ship_roughness.png"))
-                .SetRoughnessFactor(1.0f)
+                .SetRoughnessFactor(mShipRoughness)
                 .SetMetalnessFactor(0.0f)
                 .SetFlags(shipFlags)
                 .Build();
@@ -372,7 +382,16 @@ class MainApp final : public fra::AbstractApplication
 
         buildObject();
 
+        // Free flight starts from the default orbit pose.
+        mFreeCamera = false;
+        updateCamera();
+        placeFreeCamera();
+        mFreeCamera    = true;
+        mCam.moveSpeed = 4.0f;
+
         std::cout << "LOD Showcase\n"
+                  << "Botão direito olha | WASD anda | Space/Q sobe | "
+                     "Ctrl/E desce\n"
                   << "Painel à esquerda controla seleção e geração de LOD\n"
                   << "F1: overlay Freya Debug\n";
     }
@@ -388,15 +407,18 @@ class MainApp final : public fra::AbstractApplication
         if (mRebuild)
             buildObject();
 
-        if (mAutoRotate)
+        if (!mFreeCamera && mAutoRotate)
             mYaw = std::fmod(mYaw + dt * 20.0f, 360.0f);
-        if (mAutoZoom)
+        if (!mFreeCamera && mAutoZoom)
         {
             mZoom += dt * 0.08f * mZoomDirection;
             if (mZoom >= 1.0f || mZoom <= 0.0f)
                 mZoomDirection = -mZoomDirection;
             mZoom = std::clamp(mZoom, 0.0f, 1.0f);
         }
+
+        if (mFreeCamera)
+            mCam.Update(dt);
 
         // Read by the renderer on every cull, so changes apply immediately.
         mWindowOptions->meshLodPixelRef = mPixelRef;
@@ -497,57 +519,95 @@ class MainApp final : public fra::AbstractApplication
         return 2.5f * std::pow(48.0f, mZoom); // 2.5 .. 120, logarithmic
     }
 
+    /// Starts free flight from wherever the orbit sliders left the camera.
+    void placeFreeCamera()
+    {
+        const fra::Vec3 dir = fra::Normalize(mTarget - mEye);
+        mCam.cameraPos      = mEye;
+        mCam.pitch          = std::asin(dir.y) * 180.0f / kPi;
+        mCam.yaw            = std::atan2(dir.z, dir.x) * 180.0f / kPi;
+    }
+
     void updateCamera()
     {
-        const float     yaw   = fra::Radians(mYaw);
-        const float     pitch = fra::Radians(mPitch);
-        const fra::Vec3 toEye(std::cos(pitch) * std::sin(yaw), std::sin(pitch),
-                              std::cos(pitch) * std::cos(yaw));
-        const fra::Vec3 right(std::cos(yaw), 0.0f, -std::sin(yaw));
-
-        const float d = distance();
         const float aspect =
             static_cast<float>(std::max(mWindowOptions->width, 1u)) /
             static_cast<float>(std::max(mWindowOptions->height, 1u));
-        // Pan moves the object towards the screen edge (±1 = on the edge).
-        const float halfWidth =
-            d * std::tan(fra::Radians(kFov) * 0.5f) * aspect;
 
         fra::Camera camera {};
-        camera.target     = right * (-mPan * halfWidth);
-        camera.position   = camera.target + toEye * d;
         camera.fovRadians = fra::Radians(kFov);
         camera.farPlane   = 500.0f;
+
+        if (mFreeCamera)
+        {
+            camera.position = mCam.cameraPos;
+            camera.target   = mCam.cameraPos + mCam.Forward();
+        }
+        else
+        {
+            const float     yaw   = fra::Radians(mYaw);
+            const float     pitch = fra::Radians(mPitch);
+            const fra::Vec3 toEye(
+                std::cos(pitch) * std::sin(yaw), std::sin(pitch),
+                std::cos(pitch) * std::cos(yaw));
+            const fra::Vec3 right(std::cos(yaw), 0.0f, -std::sin(yaw));
+            const float     d = distance();
+            // Pan moves the object towards the screen edge (±1 = on it).
+            const float halfWidth =
+                d * std::tan(camera.fovRadians * 0.5f) * aspect;
+            camera.target   = right * (-mPan * halfWidth);
+            camera.position = camera.target + toEye * d;
+        }
         camera.Apply(*mRenderer);
 
-        mEye = camera.position;
+        mEye    = camera.position;
+        mTarget = camera.target;
         mViewProj =
             mRenderer->MakeProjection(
                 camera.fovRadians, aspect, camera.nearPlane, camera.farPlane) *
             fra::LookAt(camera.position, camera.target, camera.up);
     }
 
-    /// CPU copy of the metric in CullFrustum.comp (without near-plane
-    /// clipping, which this orbit camera never needs).
+    /// CPU copy of the metric in CullFrustum.comp: the AABB's screen
+    /// rectangle, with edges clipped at the near plane.
     [[nodiscard]] float screenDiameter(const Part&      part,
                                        const fra::Mat4& model) const
     {
-        const fra::Mat4 mvp = mViewProj * model;
-        fra::Vec2       lo(1e10f);
-        fra::Vec2       hi(-1e10f);
-        for (int i = 0; i < 8; ++i)
-        {
-            const fra::Vec4 clip =
+        const fra::Mat4          mvp = mViewProj * model;
+        std::array<fra::Vec4, 8> corners;
+        for (std::size_t i = 0; i < corners.size(); ++i)
+            corners[i] =
                 mvp *
                 fra::Vec4((i & 1) ? part.aabbMax.x : part.aabbMin.x,
                           (i & 2) ? part.aabbMax.y : part.aabbMin.y,
                           (i & 4) ? part.aabbMax.z : part.aabbMin.z, 1.0f);
+
+        fra::Vec2  lo(1e10f);
+        fra::Vec2  hi(-1e10f);
+        const auto include = [&](const fra::Vec4& clip) {
             if (clip.w <= 0.0f)
-                continue;
+                return;
             const float x = std::clamp(clip.x / clip.w * 0.5f + 0.5f, 0.f, 1.f);
             const float y = std::clamp(clip.y / clip.w * 0.5f + 0.5f, 0.f, 1.f);
             lo            = { std::min(lo.x, x), std::min(lo.y, y) };
             hi            = { std::max(hi.x, x), std::max(hi.y, y) };
+        };
+        // The window is always ReverseZ: the near plane is z = w.
+        for (std::size_t i = 0; i < corners.size(); ++i)
+        {
+            include(corners[i]);
+            for (const std::size_t bit : { 1u, 2u, 4u })
+            {
+                if (i & bit)
+                    continue;
+                const auto& a  = corners[i];
+                const auto& b  = corners[i | bit];
+                const float pa = a.w - a.z;
+                const float pb = b.w - b.z;
+                if ((pa < 0.0f) == (pb < 0.0f) || pa == pb)
+                    continue;
+                include(a + (b - a) * (pa / (pa - pb)));
+            }
         }
         if (hi.x < lo.x)
             return 0.0f;
@@ -699,7 +759,7 @@ class MainApp final : public fra::AbstractApplication
             };
 
             // Taller than the window: scroll with the mouse wheel.
-            ui.BeginScrollView("controls", { width + 8, area.h }, 1450.0f);
+            ui.BeginScrollView("controls", { width + 8, area.h }, 1500.0f);
 
             ui.Heading("Objeto");
             constexpr std::array<std::string_view, 4> shapes = {
@@ -749,16 +809,39 @@ class MainApp final : public fra::AbstractApplication
                 mRebuild = true;
 
             ui.Heading("Câmera");
-            ui.Label(Format("distância: %.1f", distance()), 15);
-            slide("##zoom", mZoom, 0.0f, 1.0f);
-            value("##yaw", "giro: %.0f graus", mYaw, 0.0f, 360.0f);
-            value("##pitch", "elevação: %.0f graus", mPitch, -10.0f, 70.0f);
-            value("##pan", "deslocar para a borda: %.2f", mPan, -1.3f, 1.3f);
-            ui.Checkbox("Girar", &mAutoRotate, row);
-            ui.Checkbox("Aproximar e afastar", &mAutoZoom, row);
+            if (ui.Checkbox("Câmera livre", &mFreeCamera, row) && mFreeCamera)
+                placeFreeCamera();
+            if (mFreeCamera)
+            {
+                ui.Label("Botão direito olha, WASD anda", 14);
+                ui.Label("Space/Q sobe, Ctrl/E desce", 14);
+                value("##speed", "velocidade: %.1f", mCam.moveSpeed, 0.5f,
+                      40.0f);
+                ui.Label(Format("distância: %.1f", fra::Length(mEye)), 15);
+            }
+            else
+            {
+                ui.Label(Format("distância: %.1f", distance()), 15);
+                slide("##zoom", mZoom, 0.0f, 1.0f);
+                value("##yaw", "giro: %.0f graus", mYaw, 0.0f, 360.0f);
+                value("##pitch", "elevação: %.0f graus", mPitch, -10.0f, 70.0f);
+                value("##pan", "deslocar para a borda: %.2f", mPan, -1.3f,
+                      1.3f);
+                ui.Checkbox("Girar", &mAutoRotate, row);
+                ui.Checkbox("Aproximar e afastar", &mAutoZoom, row);
+            }
 
             ui.Heading("Visualização");
             ui.Checkbox("Textura (nave)", &mTextured, row);
+            // The map averages 0.24, a glossy coat that reflects over the
+            // paint; scale it up to matte the hull.
+            ui.Label(Format("roughness da nave: x%.2f", mShipRoughness), 15);
+            const float roughness = mShipRoughness;
+            slide("##rough", mShipRoughness, 0.5f, 5.0f);
+            if (mShipRoughness != roughness)
+                fra::MaterialBuilder::Edit(mMaterialPool, mShipMaterial)
+                    .SetRoughnessFactor(mShipRoughness)
+                    .Apply();
             ui.Checkbox("Wireframe", &mWireframe, row);
             ui.Checkbox("Pintar pela cor do LOD", &mColorByLod, row);
             ui.Checkbox("Chão", &mGroundVisible, row);
@@ -831,6 +914,7 @@ class MainApp final : public fra::AbstractApplication
 
     fra::Ref<fra::MeshPool>      mMeshPool;
     fra::Ref<fra::TexturePool>   mTexturePool;
+    fra::Ref<fra::MaterialPool>  mMaterialPool;
     fra::Ref<fra::LightService>  mLightService;
     fra::Ref<fra::WindowOptions> mWindowOptions;
 
@@ -848,6 +932,7 @@ class MainApp final : public fra::AbstractApplication
     fra::Scene         mScene;
     fra::Mat4          mViewProj { 1.0f };
     fra::Vec3          mEye { 0.0f };
+    fra::Vec3          mTarget { 0.0f };
 
     int   mShape         = 0;
     int   mSimplifier    = 0;
@@ -874,10 +959,13 @@ class MainApp final : public fra::AbstractApplication
     bool  mWireframe     = false;
     bool  mColorByLod    = false;
     bool  mTextured      = true;
+    float mShipRoughness = 3.5f;
     bool  mGroundVisible = true;
+    bool  mFreeCamera    = true;
 
     fra::FontAtlas              mFont;
     FreyaExamples::DebugOverlay mOverlay;
+    FreyaExamples::FlyCam       mCam;
 };
 
 int main(int, const char**)

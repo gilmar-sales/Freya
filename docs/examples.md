@@ -194,8 +194,10 @@ cracks between them.
   meshoptimizer's `Permissive`, `Prune`, both, or `simplifySloppy`, which
   ignores attributes and topology. `PreserveFolds`, `ErrorClamped` and
   `RegularizeLight` can be added to every mode but the engine's and `Sloppy`.
-- **View**: distance, orbit, pan towards the screen edge, auto zoom, wireframe
-  coloured by level, and shadows (which always draw LOD0).
+- **Camera**: free flight by default (right mouse to look, WASD, Space/Q up,
+  Ctrl/E down). Untick it for orbit sliders, pan towards the screen edge and
+  auto rotate / zoom.
+- **View**: wireframe coloured by level, and shadows (which always draw LOD0).
 
 In automatic mode the level shown on screen is estimated on the CPU with the
 same formula as `CullFrustum.comp`. Each rebuild leaves the previous geometry
