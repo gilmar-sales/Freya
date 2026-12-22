@@ -1248,8 +1248,8 @@ namespace FREYA_NAMESPACE
         UploadBoneMatrices(0, bones);
     }
 
-    void Renderer::Impl::UploadBoneMatrices(const std::uint32_t boneOffset,
-                                            const std::span<const Mat4> bones)
+    void Renderer::Impl::UploadBoneMatrices(
+        const std::uint32_t boneOffset, const std::span<const Mat4> bones)
     {
         BeginBoneMatrixUploads();
         ReserveBoneMatrixUploads(1, static_cast<std::uint32_t>(bones.size()));
