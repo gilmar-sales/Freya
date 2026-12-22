@@ -41,7 +41,7 @@ Fetched via `FetchContent` (see `CMakeLists.txt`) unless noted:
 - SDL3 (`release-3.4.16`)
 - Assimp (`v6.0.5`, model loading)
 - Skirnir (`v0.23.3`, IoC container)
-- meshoptimizer (`v0.25`, LOD / mesh optimization)
+- meshoptimizer (`v1.3`, LOD / mesh optimization)
 - stb_image.h / stb_truetype.h (vendored in `src/Freya/Vendor/`)
 - Dear ImGui (`v1.91.8`, examples only via `Examples/Common/`)
 - nlohmann_json (`v3.11.3`, examples and GPU tests)
