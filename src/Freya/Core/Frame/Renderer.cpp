@@ -481,6 +481,13 @@ namespace FREYA_NAMESPACE
             [this](const std::span<const CullRequest> requests) {
                 DispatchCullBatch(requests);
             };
+        ctx.drawImpostors = [this]() {
+            if (!mIndirectDraw || !mDeferredPass || !mSwapChain)
+                return;
+            mDeferredPass->DrawImpostors(
+                mCommandPool, mSwapChain->GetCurrentFrameIndex(),
+                mIndirectDraw->GetImpostorDraw());
+        };
         ctx.buildHiZ = [this]() {
             if (!mIndirectDraw || !mDeferredPass || !mSwapChain)
                 return;

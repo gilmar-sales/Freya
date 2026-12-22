@@ -2,6 +2,7 @@
 
 #include "Freya/Asset/BoneMatrixResources.hpp"
 #include "Freya/Asset/MaterialDescriptorResources.hpp"
+#include "Freya/Core/Gpu/ImpostorGpu.hpp"
 #include "Freya/Core/LightService.hpp"
 #include "Freya/Core/Vulkan/Buffer.hpp"
 #include "Freya/Core/Vulkan/CommandPool.hpp"
@@ -124,6 +125,21 @@ namespace FREYA_NAMESPACE
         }
 
         vk::Pipeline& GetPipeline(std::uint32_t subpass);
+
+        /// Takes ownership of the objects DrawImpostors uses.
+        void SetImpostorPipeline(vk::Pipeline            pipeline,
+                                 vk::PipelineLayout      layout,
+                                 vk::DescriptorSetLayout setLayout)
+        {
+            mImpostorPipeline  = pipeline;
+            mImpostorLayout    = layout;
+            mImpostorSetLayout = setLayout;
+        }
+
+        /// Draws the frame's impostors. Call inside the G-buffer subpass,
+        /// after the meshes.
+        void DrawImpostors(const skr::Arc<CommandPool>& commandPool,
+                           std::uint32_t frameIndex, const ImpostorDraw& draw);
 
         /// HDR scene color (emissive + lighting). Used as composite “opaque”.
         skr::Arc<Image> GetOpaqueImage(std::uint32_t frameIndex) const
@@ -295,6 +311,9 @@ namespace FREYA_NAMESPACE
         void syncEmissiveCopies() const;
 
         /// Per flight slot; empty unless the Emissive debug view is active.
+        vk::Pipeline                         mImpostorPipeline;
+        vk::PipelineLayout                   mImpostorLayout;
+        vk::DescriptorSetLayout              mImpostorSetLayout;
         mutable std::vector<skr::Arc<Image>> mEmissiveCopies;
         EmissiveImageFactory                 mEmissiveFactory;
 

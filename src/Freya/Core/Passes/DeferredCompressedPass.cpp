@@ -89,6 +89,9 @@ namespace FREYA_NAMESPACE
         }
         mGBufferTechniques.clear();
 
+        vkDevice.destroyPipeline(mImpostorPipeline);
+        vkDevice.destroyPipelineLayout(mImpostorLayout);
+        vkDevice.destroyDescriptorSetLayout(mImpostorSetLayout);
         for (auto& pipeline : mPipelines)
             vkDevice.destroyPipeline(pipeline);
 
@@ -226,6 +229,29 @@ namespace FREYA_NAMESPACE
                 &boneSet, 0, nullptr);
         }
         mGeometryDescriptorsBound = true;
+    }
+
+    void DeferredCompressedPass::DrawImpostors(
+        const skr::Arc<CommandPool>& commandPool,
+        const std::uint32_t frameIndex, const ImpostorDraw& draw)
+    {
+        if (!draw.set || !mImpostorPipeline)
+            return;
+
+        auto commandBuffer = commandPool->GetCommandBuffer();
+        commandBuffer.bindPipeline(
+            vk::PipelineBindPoint::eGraphics, mImpostorPipeline);
+        const std::array sets = {
+            mDescriptorSets[frameIndex],
+            mMaterialResources->GetBindlessSet(),
+            draw.set,
+        };
+        commandBuffer.bindDescriptorSets(
+            vk::PipelineBindPoint::eGraphics, mImpostorLayout, 0, sets, {});
+        commandBuffer.drawIndirect(
+            draw.command, 0, 1, sizeof(vk::DrawIndirectCommand));
+        // Set 2 replaced the bone set.
+        mGeometryDescriptorsBound = false;
     }
 
     void DeferredCompressedPass::BindGBufferTechnique(

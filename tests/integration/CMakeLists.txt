@@ -17,6 +17,8 @@ endif ()
 
 add_executable(FreyaGpuTests
         Rendering/GpuCullSpec.cpp
+        Rendering/ImpostorBakeSpec.cpp
+        Rendering/ImpostorDrawSpec.cpp
         Rendering/AssetStatsSpec.cpp
         Rendering/ModelImportSpec.cpp
         Rendering/SkinnedImportSpec.cpp

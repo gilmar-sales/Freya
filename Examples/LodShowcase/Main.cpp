@@ -292,8 +292,10 @@ namespace
         std::vector<float>           errors;
         fra::MeshHandle              autoMesh {};
         std::vector<fra::MeshHandle> forced;
-        fra::Vec3                    aabbMin { 0.0f };
-        fra::Vec3                    aabbMax { 0.0f };
+        /// Copy of the object whose impostor threshold is never reached.
+        fra::MeshHandle impostorMesh {};
+        fra::Vec3       aabbMin { 0.0f };
+        fra::Vec3       aabbMax { 0.0f };
     };
 
     constexpr std::array<fra::Vec4, fra::kMaxLodsPerMesh> kLodColors = { {
@@ -418,6 +420,7 @@ class MainApp final : public fra::AbstractApplication
         // Between frames: replaced meshes are not being recorded.
         if (mRebuild)
             buildObject();
+        updateImpostor();
 
         if (!mFreeCamera && mAutoRotate)
             mYaw = std::fmod(mYaw + dt * 20.0f, 360.0f);
@@ -452,6 +455,9 @@ class MainApp final : public fra::AbstractApplication
     }
 
   private:
+    static constexpr int   kImpostorLod      = fra::kMaxLodsPerMesh;
+    static constexpr float kAlwaysImpostorPx = 1e9f;
+
     struct Shown
     {
         std::size_t part     = 0;
@@ -469,10 +475,12 @@ class MainApp final : public fra::AbstractApplication
             mMeshPool->Destroy(part.autoMesh);
             for (const auto mesh : part.forced)
                 mMeshPool->Destroy(mesh);
+            mMeshPool->Destroy(part.impostorMesh);
         }
         mParts.clear();
         mScene.Clear();
         mShownKey.clear();
+        releaseAtlas(); // destroying the meshes dropped the impostor
 
         std::vector<Geometry> geometry;
         switch (static_cast<Shape>(mShape))
@@ -520,12 +528,83 @@ class MainApp final : public fra::AbstractApplication
             for (const auto& lod : part.lods)
                 part.forced.push_back(
                     mMeshPool->CreateMesh(g.vertices, std::span(&lod, 1)));
+            // Holds LOD3 only, so its shadow is LOD3 like the column before.
+            part.impostorMesh = mMeshPool->CreateMesh(
+                g.vertices, std::span(&part.lods.back(), 1));
             const auto& mesh = mMeshPool->GetMesh(part.autoMesh);
             part.aabbMin     = mesh.aabbMin;
             part.aabbMax     = mesh.aabbMax;
             part.vertices    = std::move(g.vertices);
             mParts.push_back(std::move(part));
         }
+    }
+
+    void releaseAtlas()
+    {
+        if (mAtlas.albedo)
+        {
+            mTexturePool->Destroy(mAtlas.albedo);
+            mTexturePool->Destroy(mAtlas.normalDepth);
+            mTexturePool->Destroy(mAtlas.material);
+        }
+        mAtlas        = {};
+        mRegisteredPx = 0.0f;
+        mBakedKey.clear();
+    }
+
+    [[nodiscard]] fra::MaterialHandle partMaterial(const std::size_t part) const
+    {
+        if (static_cast<Shape>(mShape) == Shape::Ship && mTextured)
+            return mShipMaterial;
+        return part == 0 ? mNeutral : mHalfMaterial;
+    }
+
+    /// Bakes the object's LOD4 when what it shows changes, and registers it.
+    void updateImpostor()
+    {
+        if (mParts.empty())
+            return;
+        const std::vector<float>     key { mTextured ? 1.0f : 0.0f,
+                                           mShipRoughness };
+        std::vector<fra::MeshHandle> autoMeshes;
+        std::vector<fra::MeshHandle> forcedMeshes;
+        for (const auto& part : mParts)
+        {
+            autoMeshes.push_back(part.autoMesh);
+            forcedMeshes.push_back(part.impostorMesh);
+        }
+
+        if (key != mBakedKey)
+        {
+            if (mAtlas.albedo)
+            {
+                mMeshPool->ClearImpostor(autoMeshes.front());
+                mMeshPool->ClearImpostor(forcedMeshes.front());
+                releaseAtlas();
+            }
+            mBakedKey = key;
+
+            std::vector<fra::ImpostorBakePart> bake;
+            for (std::size_t p = 0; p < mParts.size(); ++p)
+                bake.push_back({ .mesh     = mParts[p].autoMesh,
+                                 .material = partMaterial(p) });
+            fra::ImpostorBaker baker(GetMainServiceProvider());
+            const auto         result = baker.Bake(
+                bake, { .mode = fra::ImpostorMode::Sphere, .frameSize = 128 });
+            if (!result)
+                return;
+            mAtlas = result->atlas;
+            mMeshPool->SetImpostor(forcedMeshes, mAtlas, kAlwaysImpostorPx);
+        }
+
+        const float wanted = mImpostor && mAtlas.albedo ? mImpostorPx : 0.0f;
+        if (wanted == mRegisteredPx)
+            return;
+        if (wanted > 0.0f)
+            mMeshPool->SetImpostor(autoMeshes, mAtlas, wanted);
+        else
+            mMeshPool->ClearImpostor(autoMeshes.front());
+        mRegisteredPx = wanted;
     }
 
     [[nodiscard]] unsigned extraFlags() const
@@ -639,6 +718,22 @@ class MainApp final : public fra::AbstractApplication
         return std::sqrt(w * w + h * h);
     }
 
+    /// The impostor switches on the whole object, not on each mesh.
+    [[nodiscard]] float objectDiameter(const fra::Mat4& model) const
+    {
+        if (mParts.empty())
+            return 0.0f;
+        Part whole;
+        whole.aabbMin = mParts.front().aabbMin;
+        whole.aabbMax = mParts.front().aabbMax;
+        for (const auto& part : mParts)
+        {
+            whole.aabbMin = fra::Min(whole.aabbMin, part.aabbMin);
+            whole.aabbMax = fra::Max(whole.aabbMax, part.aabbMax);
+        }
+        return screenDiameter(whole, model);
+    }
+
     [[nodiscard]] int selectLod(const float diameter, const int lodCount) const
     {
         int   lod       = 0;
@@ -654,7 +749,7 @@ class MainApp final : public fra::AbstractApplication
     void updateScene()
     {
         mShown.clear();
-        const int       columns = mSideBySide ? fra::kMaxLodsPerMesh : 1;
+        const int       columns = mSideBySide ? kImpostorLod + 1 : 1;
         const float     yaw     = fra::Radians(mYaw);
         const fra::Vec3 right(std::cos(yaw), 0.0f, -std::sin(yaw));
 
@@ -664,6 +759,7 @@ class MainApp final : public fra::AbstractApplication
                                   static_cast<float>(columns - 1) * 0.5f) *
                                  3.2f;
             const auto  model = fra::Translate(fra::Mat4(1.0f), right * offset);
+            const float groupDiameter = objectDiameter(model);
             for (std::size_t p = 0; p < mParts.size(); ++p)
             {
                 const auto& part  = mParts[p];
@@ -673,19 +769,22 @@ class MainApp final : public fra::AbstractApplication
                     .forced = mSideBySide ? column : mForcedLod - 1,
                     .model  = model,
                 };
-                if (shown.forced >= 0)
+                if (shown.forced >= 0 && shown.forced < kImpostorLod)
                     shown.forced = std::min(shown.forced, count - 1);
                 shown.diameter = screenDiameter(part, model);
-                shown.lod      = shown.forced >= 0
-                                     ? shown.forced
-                                     : selectLod(shown.diameter, count);
+                if (shown.forced >= 0)
+                    shown.lod = shown.forced;
+                else if (mImpostor && groupDiameter < mImpostorPx)
+                    shown.lod = kImpostorLod;
+                else
+                    shown.lod = selectLod(shown.diameter, count);
                 mShown.push_back(shown);
             }
         }
 
         // Rebuild the retained scene only when what it holds changes.
         std::vector<int> key { mColorByLod ? 1 : 0, mGroundVisible ? 1 : 0,
-                               mTextured ? 1 : 0 };
+                               mTextured ? 1 : 0, mFleet ? 1 : 0 };
         for (const auto& s : mShown)
             key.insert(key.end(), { s.forced, mColorByLod ? s.lod : 0 });
         const bool moved = mSideBySide && mYaw != mSceneYaw;
@@ -716,11 +815,29 @@ class MainApp final : public fra::AbstractApplication
             auto        material = s.part == 0 ? mNeutral : mHalfMaterial;
             if (static_cast<Shape>(mShape) == Shape::Ship && mTextured)
                 material = mShipMaterial;
-            if (mColorByLod)
+            // The impostor shows the baked materials, not the LOD colour.
+            if (mColorByLod && s.lod < kImpostorLod)
                 material = mLodMaterials[static_cast<std::size_t>(s.lod)];
-            add(s.forced >= 0 ? part.forced[static_cast<std::size_t>(s.forced)]
-                              : part.autoMesh,
-                material, s.model);
+            auto mesh = part.autoMesh;
+            if (s.forced == kImpostorLod)
+                mesh = part.impostorMesh;
+            else if (s.forced >= 0)
+                mesh = part.forced[static_cast<std::size_t>(s.forced)];
+            add(mesh, material, s.model);
+        }
+
+        // A field of copies behind the object, mostly small on screen.
+        for (int row = 1; mFleet && row <= 40; ++row)
+        {
+            for (int column = -20; column <= 20; ++column)
+            {
+                const auto model = fra::Translate(
+                    fra::Mat4(1.0f),
+                    fra::Vec3(static_cast<float>(column) * 4.0f, 0.0f,
+                              static_cast<float>(row) * -5.0f));
+                for (std::size_t p = 0; p < mParts.size(); ++p)
+                    add(mParts[p].autoMesh, partMaterial(p), model);
+            }
         }
     }
 
@@ -729,6 +846,8 @@ class MainApp final : public fra::AbstractApplication
         auto& dd = mRenderer->GetDebugDraw();
         for (const auto& s : mShown)
         {
+            if (s.lod >= kImpostorLod)
+                continue; // a quad, not the mesh
             const auto& part    = mParts[s.part];
             const auto& indices = part.lods[static_cast<std::size_t>(s.lod)];
             const auto  color   = kLodColors[static_cast<std::size_t>(s.lod)];
@@ -780,7 +899,7 @@ class MainApp final : public fra::AbstractApplication
             };
 
             // Taller than the window: scroll with the mouse wheel.
-            ui.BeginScrollView("controls", { width + 8, area.h }, 1540.0f);
+            ui.BeginScrollView("controls", { width + 8, area.h }, 1640.0f);
 
             ui.Heading("Objeto");
             constexpr std::array<std::string_view, 4> shapes = {
@@ -792,12 +911,16 @@ class MainApp final : public fra::AbstractApplication
             ui.Heading("Seleção (imediato)");
             value("##ref", "pixelRef: %.0f px", mPixelRef, 16.0f, 1024.0f);
             value("##step", "step: %.2f", mStep, 1.01f, 4.0f);
-            constexpr std::array<std::string_view, 5> modes = {
-                "Automático (GPU)", "Forçar LOD0", "Forçar LOD1", "Forçar LOD2",
-                "Forçar LOD3"
+            constexpr std::array<std::string_view, 6> modes = {
+                "Automático (GPU)", "Forçar LOD0", "Forçar LOD1",
+                "Forçar LOD2",      "Forçar LOD3", "Forçar LOD4 (imposter)"
             };
             ui.ComboBox("mode", modes, &mForcedLod, { width, 30 });
-            ui.Checkbox("Lado a lado (LOD0 a LOD3)", &mSideBySide, row);
+            ui.Checkbox("Lado a lado (LOD0 a LOD4)", &mSideBySide, row);
+            ui.Checkbox("Imposter como LOD4", &mImpostor, row);
+            value("##imp", "imposter abaixo de: %.0f px", mImpostorPx, 8.0f,
+                  256.0f);
+            ui.Checkbox("Frota (1640 cópias)", &mFleet, row);
 
             ui.Heading("Geração (reconstrói)");
             constexpr std::array<std::string_view, 6> simplifiers = {
@@ -870,7 +993,7 @@ class MainApp final : public fra::AbstractApplication
             ui.Checkbox("Chão", &mGroundVisible, row);
             bool shadows =
                 mRenderer->GetShadowQuality() != fra::ShadowQuality::Off;
-            if (ui.Checkbox("Sombras (sempre LOD0)", &shadows, row))
+            if (ui.Checkbox("Sombras", &shadows, row))
                 mRenderer->SetShadowQuality(shadows ? fra::ShadowQuality::High
                                                     : fra::ShadowQuality::Off);
             ui.EndScrollView();
@@ -911,12 +1034,16 @@ class MainApp final : public fra::AbstractApplication
                 ui.Label(Format("LOD%d abaixo de %.0f px", i, threshold), 15);
                 threshold /= mStep;
             }
+            if (mImpostor)
+                ui.Label(
+                    Format("LOD4 (imposter) abaixo de %.0f px", mImpostorPx),
+                    15);
             ui.Separator();
             for (std::size_t p = 0; p < mParts.size(); ++p)
             {
                 const int last  = static_cast<int>(mParts[p].lods.size()) - 1;
                 const int asked = mSideBySide ? 3 : mForcedLod - 1;
-                if (asked > last)
+                if (asked > last && asked < kImpostorLod)
                     ui.LabelColored(Format("LOD%d não existe: mostrando LOD%d",
                                            asked, last),
                                     kLodColors[3], 17);
@@ -925,11 +1052,14 @@ class MainApp final : public fra::AbstractApplication
             const std::size_t shownCount =
                 std::min(mShown.size(), mParts.size());
             for (std::size_t i = 0; i < shownCount && !mSideBySide; ++i)
+            {
+                const auto& shown = mShown[i];
                 ui.Label(
-                    Format("diâmetro %.0f px: LOD%d%s", mShown[i].diameter,
-                           mShown[i].lod,
-                           mShown[i].forced < 0 ? " (estimado)" : " (forçado)"),
+                    Format("diâmetro %.0f px: LOD%d%s", shown.diameter,
+                           shown.lod,
+                           shown.forced < 0 ? " (estimado)" : " (forçado)"),
                     17);
+            }
         }
         ui.EndWindow();
         ui.End();
@@ -963,7 +1093,7 @@ class MainApp final : public fra::AbstractApplication
     bool  mErrorClamped  = false;
     bool  mRegularize    = false;
     bool  mRebuild       = false;
-    int   mForcedLod     = 0; ///< 0 = automatic, 1..4 = LOD0..3
+    int   mForcedLod     = 0; ///< 0 = automatic, 1..5 = LOD0..4
     bool  mSideBySide    = false;
     float mPixelRef      = 128.0f;
     float mStep          = 1.75f;
@@ -983,9 +1113,16 @@ class MainApp final : public fra::AbstractApplication
     bool  mColorByLod    = false;
     bool  mTextured      = true;
     float mShipRoughness = 3.5f;
-    bool  mGroundVisible = true;
-    bool  mLockBorders   = true;
-    bool  mFreeCamera    = true;
+    bool  mImpostor      = true;
+    bool  mFleet         = false;
+    float mRegisteredPx  = 0.0f; ///< on the auto mesh; 0 = none
+    float mImpostorPx    = 24.0f;
+
+    fra::ImpostorAtlas mAtlas;
+    std::vector<float> mBakedKey;
+    bool               mGroundVisible = true;
+    bool               mLockBorders   = true;
+    bool               mFreeCamera    = true;
 
     fra::FontAtlas              mFont;
     FreyaExamples::DebugOverlay mOverlay;

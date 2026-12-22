@@ -7,6 +7,7 @@
 #include "Freya/Asset/SceneInstanceUpload.hpp"
 #include "Freya/Asset/SceneTransform.hpp"
 #include "Freya/Core/Gpu/HiZPyramid.hpp"
+#include "Freya/Core/Gpu/ImpostorGpu.hpp"
 #include "Freya/Core/Limits.hpp"
 #include "Freya/Core/Vulkan/Buffer.hpp"
 #include "Freya/Core/Vulkan/CommandPool.hpp"
@@ -38,6 +39,9 @@ namespace FREYA_NAMESPACE
         Mat4          viewProj { 1.0f };
         CullMode      mode            = CullMode::Camera;
         std::uint32_t techniqueFilter = kTechniqueFilterAll;
+        /// Small objects with an impostor go to the impostor draw instead of
+        /// the list. Set only by views that call GetImpostorDraw.
+        bool impostors = false;
     };
 
     /**
@@ -122,6 +126,14 @@ namespace FREYA_NAMESPACE
         void ExecuteDraws(bool bindMaterials, vk::PipelineLayout pipelineLayout,
                           std::uint32_t techniqueFilter = kTechniqueFilterAll,
                           DrawCulling   culling         = DrawCulling::AsBound);
+
+        /// The current frame's impostor draw, filled by the camera culls
+        /// that allow impostors. Empty when there is no scene.
+        [[nodiscard]] ImpostorDraw GetImpostorDraw() const;
+
+        /// Waits for the GPU and returns the instances drawn as impostors.
+        bool ReadbackImpostorSurvivors(std::uint32_t               frameIndex,
+                                       std::vector<std::uint32_t>& outIds);
 
         /// Current frame's GPU scene buffers, for passes that build their
         /// own indirect draws (e.g. the virtual shadow map).
@@ -213,7 +225,10 @@ namespace FREYA_NAMESPACE
             /// [0] main, [1 + t] technique t, [1 + kMaxMaterialTechniques
             /// + s] shadow view s.
             std::array<DrawListResources, kCullSetsPerFrame> lists {};
-            std::uint32_t                                    capacity = 0;
+            skr::Arc<Buffer>                                 impostorCommand;
+            skr::Arc<Buffer>  impostorSurvivors; ///< uvec2 per instance
+            vk::DescriptorSet impostorSet;
+            std::uint32_t     capacity = 0;
         };
 
         struct BatchEntry
@@ -236,7 +251,7 @@ namespace FREYA_NAMESPACE
         void uploadFrameBuffers();
         [[nodiscard]] CullPushConstants makeCullPushConstants(
             const Mat4& viewProj, CullMode mode, bool reverseZ,
-            std::uint32_t techniqueFilter);
+            std::uint32_t techniqueFilter, bool impostors);
         void recordCullBatch(std::span<const BatchEntry> batch);
         void executeList(std::uint32_t list, bool bindMaterials,
                          vk::PipelineLayout pipelineLayout,
@@ -278,6 +293,10 @@ namespace FREYA_NAMESPACE
         skr::Arc<HiZPyramid> mHiZ;
         skr::Arc<Image>      mHizFallbackImage;
 
+        vk::DescriptorSetLayout     mImpostorSetLayout;
+        vk::DescriptorPool          mImpostorPool;
+        skr::Arc<Buffer>            mImpostorBuffer; ///< ImpostorInfo table
+        std::vector<ImpostorInfo>   mImpostorInfos;
         skr::Arc<Buffer>            mMeshInfoBuffer;
         skr::Arc<Buffer>            mMeshLodBuffer;
         skr::Arc<Buffer>            mPrevSourceTransforms;

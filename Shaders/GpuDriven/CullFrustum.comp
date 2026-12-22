@@ -1,12 +1,14 @@
 #version 450
 
+#extension GL_GOOGLE_include_directive : require
+
 layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 
 struct MeshInfo {
     uint lodCount;
     uint lodBase;
-    uint _pad0;
-    uint _pad1;
+    uint impostor;      // 1-based index into impostors, 0 = none
+    uint impostorOwner; // this mesh emits the object's quad
     uint _pad2;
     uint _pad3;
     uint _pad4;
@@ -84,12 +86,33 @@ layout(std430, binding = 6) buffer DrawCountBuffer {
 
 layout(binding = 7) uniform sampler2D hizPyramid;
 
+#include "Include/impostor.inc"
+
+layout(std430, binding = 8) readonly buffer ImpostorBuffer {
+    ImpostorInfo impostors[];
+};
+
+layout(std430, binding = 9) buffer ImpostorCommandBuffer {
+    uint vertexCount;
+    uint instanceCount;
+    uint firstVertex;
+    uint firstInstance;
+} impostorCommand;
+
+layout(std430, binding = 10) writeonly buffer ImpostorSurvivorBuffer {
+    uvec2 impostorSurvivors[]; // instance, impostor
+};
+
 const uint kFlagCastShadows   = 1u;
 const uint kFlagTranslucent   = 2u;
 const uint kFlagSkinned       = 4u;
 const uint kCullModeCamera      = 0u;
 const uint kCullModeShadow      = 1u;
 const uint kCullModeTranslucent = 2u;
+const uint kCullModeMask        = 0xFFu;
+const uint kCullImpostorsBit    = 0x100u;
+
+uint cullMode() { return cull.cullMode & kCullModeMask; }
 
 // Corner index pairs that form the 12 edges of an AABB (used only for
 // near-plane clipping when projecting to screen space).
@@ -243,7 +266,7 @@ bool projectAabb(vec4 corners[8], out vec2 smin, out vec2 smax,
 
 uint selectLod(float screenDiameter, uint lodCount)
 {
-    if (lodCount <= 1u || cull.cullMode == kCullModeShadow)
+    if (lodCount <= 1u || cullMode() == kCullModeShadow)
         return 0u;
 
     float ref = max(cull.lodPixelRef, 1.0);
@@ -320,6 +343,34 @@ bool occludedByHiZ(vec2 smin, vec2 smax, float nearestZ)
     return (nearestZ - occluder) > bias;
 }
 
+// Handles an instance of a mesh with an impostor. All meshes of the object
+// measure the object's bounds, so they switch together: the owner emits the
+// quad and the others drop out. Returns false to draw the mesh as usual.
+bool drawAsImpostor(uint id, SceneInstance inst, MeshInfo mesh)
+{
+    ImpostorInfo imp = impostors[mesh.impostor - 1u];
+    vec4 corners[8];
+    computeClipCorners(cull.viewProj * inst.model, imp.aabbMin.xyz,
+                       imp.aabbMax.xyz, corners);
+    if (aabbOutsideFrustum(corners))
+        return true;
+
+    vec2 smin, smax;
+    float nearestZ;
+    if (!projectAabb(corners, smin, smax, nearestZ))
+        return true;
+    if (length((smax - smin) * cull.screenSize) >= imp.aabbMin.w)
+        return false;
+
+    if (mesh.impostorOwner != 0u && !occludedByHiZ(smin, smax, nearestZ))
+    {
+        uint slot = atomicAdd(impostorCommand.instanceCount, 1u);
+        if (slot < cull.maxDraws)
+            impostorSurvivors[slot] = uvec2(id, mesh.impostor - 1u);
+    }
+    return true;
+}
+
 void main()
 {
     uint id = gl_GlobalInvocationID.x;
@@ -332,18 +383,22 @@ void main()
         inst.techniqueId != cull.techniqueFilter)
         return;
 
-    if (cull.cullMode == kCullModeShadow &&
+    if (cullMode() == kCullModeShadow &&
         (inst.flags & kFlagCastShadows) == 0u)
         return;
-    if (cull.cullMode == kCullModeTranslucent &&
+    if (cullMode() == kCullModeTranslucent &&
         (inst.flags & kFlagTranslucent) == 0u)
         return;
-    if (cull.cullMode == kCullModeCamera &&
+    if (cullMode() == kCullModeCamera &&
         (inst.flags & kFlagTranslucent) != 0u)
         return;
 
     MeshInfo mesh = meshes[inst.meshId];
     if (mesh.lodCount == 0u)
+        return;
+
+    if (mesh.impostor != 0u && (cull.cullMode & kCullImpostorsBit) != 0u &&
+        drawAsImpostor(id, inst, mesh))
         return;
 
     mat4 mvp = cull.viewProj * inst.model;
@@ -367,14 +422,14 @@ void main()
     vec2 projMin, projMax;
     float projNearestZ;
     float screenDiameter = 0.0;
-    if (cull.cullMode != kCullModeShadow)
+    if (cullMode() != kCullModeShadow)
     {
         if (!projectAabb(clipCorners, projMin, projMax, projNearestZ))
             return;
 
         // Skinned AABBs are rest-pose inflated approximations; Hi-Z would
         // false-cull posed silhouette. Match translucent: frustum-only.
-        if (cull.cullMode != kCullModeTranslucent &&
+        if (cullMode() != kCullModeTranslucent &&
             (inst.flags & kFlagSkinned) == 0u &&
             occludedByHiZ(projMin, projMax, projNearestZ))
             return;

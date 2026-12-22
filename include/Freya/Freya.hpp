@@ -25,6 +25,8 @@
 #include "Freya/Asset/AnimationClip.hpp"
 #include "Freya/Asset/BakedAnimation.hpp"
 #include "Freya/Asset/FontAtlas.hpp"
+#include "Freya/Asset/Impostor.hpp"
+#include "Freya/Asset/ImpostorBaker.hpp"
 #include "Freya/Asset/Material.hpp"
 #include "Freya/Asset/MaterialBuilder.hpp"
 #include "Freya/Asset/MaterialPool.hpp"

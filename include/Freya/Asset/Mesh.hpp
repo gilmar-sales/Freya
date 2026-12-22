@@ -31,6 +31,10 @@ namespace FREYA_NAMESPACE
         bool skinned = false;
         /// Vertices in this mesh's range of the shared vertex buffer.
         std::uint32_t vertexCount = 0;
+        /// 1-based impostor of the object this mesh is part of, 0 = none.
+        std::uint32_t impostor = 0;
+        /// This mesh draws the impostor of its object.
+        bool impostorOwner = false;
     };
 
     /**

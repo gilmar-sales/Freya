@@ -7,9 +7,12 @@
 
 #include "Freya/Asset/GpuScene.hpp"
 #include "Freya/Asset/MeshPool.hpp"
+#include "Freya/Core/Gpu/ImpostorGpu.hpp"
 
 #include <cstdint>
 #include <vector>
+
+#include <vulkan/vulkan.hpp>
 
 namespace FREYA_NAMESPACE
 {
@@ -20,6 +23,11 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] static std::uint64_t Revision(const MeshPool& pool);
         static void FillMeshInfos(const MeshPool&        pool,
                                   std::vector<MeshInfo>& out);
+        /// Binds the shared vertex (binding 0) and uint32 index buffers.
+        static void BindGeometry(const MeshPool&   pool,
+                                 vk::CommandBuffer commandBuffer);
+        static void FillImpostors(const MeshPool&            pool,
+                                  std::vector<ImpostorInfo>& out);
         static void FillMeshLods(const MeshPool&           pool,
                                  std::vector<MeshLodInfo>& out);
     };

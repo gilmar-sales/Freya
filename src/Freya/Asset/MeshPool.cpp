@@ -71,6 +71,32 @@ namespace FREYA_NAMESPACE
 
     struct MeshPool::Impl
     {
+        struct ImpostorGroup
+        {
+            std::vector<MeshHandle> meshes; ///< empty = free slot
+            ImpostorInfo            info {};
+        };
+
+        /// Index is Mesh::impostor - 1. Guarded by `lock`.
+        std::vector<ImpostorGroup> impostors;
+
+        /// Caller holds `lock`.
+        void releaseImpostor(const std::uint32_t impostor)
+        {
+            if (impostor == 0 || impostor > impostors.size())
+                return;
+            for (const auto handle : impostors[impostor - 1].meshes)
+            {
+                if (auto* mesh = meshes.Find(handle))
+                {
+                    mesh->impostor      = 0;
+                    mesh->impostorOwner = false;
+                }
+            }
+            impostors[impostor - 1] = {};
+            ++revision;
+        }
+
         skr::Arc<Device>                device;
         skr::Arc<PhysicalDevice>        physicalDevice;
         skr::Arc<TransferCommandPool>   transferPool;
@@ -1187,6 +1213,8 @@ namespace FREYA_NAMESPACE
         auto& i = *mImpl;
         {
             SpinLockGuard guard(i.lock);
+            if (const auto* found = i.meshes.Find(mesh))
+                i.releaseImpostor(found->impostor);
             if (!i.meshes.Release(mesh))
                 return;
             ++i.revision;
@@ -1199,9 +1227,114 @@ namespace FREYA_NAMESPACE
                            mesh.Index());
     }
 
+    bool MeshPool::SetImpostor(const std::span<const MeshHandle> meshes,
+                               const ImpostorAtlas&              atlas,
+                               const float                       pixelSize)
+    {
+        auto& i = *mImpl;
+        if (meshes.empty() || atlas.gridSize < 2 || !atlas.albedo ||
+            !atlas.normalDepth || !atlas.material || !(atlas.radius > 0.0f) ||
+            !(pixelSize > 0.0f))
+        {
+            i.logger->LogWarning("MeshPool::SetImpostor: invalid arguments");
+            return false;
+        }
+
+        SpinLockGuard guard(i.lock);
+        Vec3          lo(std::numeric_limits<float>::max());
+        Vec3          hi(std::numeric_limits<float>::lowest());
+        for (const auto handle : meshes)
+        {
+            const auto* mesh = i.meshes.Find(handle);
+            if (mesh == nullptr)
+            {
+                i.logger->LogWarning("MeshPool::SetImpostor: stale mesh");
+                return false;
+            }
+            lo = Min(lo, mesh->aabbMin);
+            hi = Max(hi, mesh->aabbMax);
+        }
+
+        const float tolerance = atlas.radius * 1e-3f;
+        if (Length((lo + hi) * 0.5f - atlas.center) > tolerance ||
+            std::abs(Length(hi - lo) * 0.5f - atlas.radius) > tolerance)
+        {
+            i.logger->LogWarning("MeshPool::SetImpostor: the atlas was not "
+                                 "baked from these meshes");
+            return false;
+        }
+
+        for (const auto handle : meshes)
+            i.releaseImpostor(i.meshes.Find(handle)->impostor);
+
+        auto slot = std::ranges::find_if(i.impostors, [](const auto& group) {
+            return group.meshes.empty();
+        });
+        if (slot == i.impostors.end())
+        {
+            if (i.impostors.size() >= kMaxImpostors)
+            {
+                i.logger->LogWarning("MeshPool::SetImpostor: table is full");
+                return false;
+            }
+            slot = i.impostors.emplace(i.impostors.end());
+        }
+
+        slot->meshes.assign(meshes.begin(), meshes.end());
+        slot->info = ImpostorInfo {
+            .aabbMin  = Vec4(lo, pixelSize),
+            .aabbMax  = Vec4(hi, atlas.frameHalfExtent),
+            .sphere   = Vec4(atlas.center, atlas.radius),
+            .textures = UVec4(
+                TexturePool::BindlessIndex(atlas.albedo),
+                TexturePool::BindlessIndex(atlas.normalDepth),
+                TexturePool::BindlessIndex(atlas.material), atlas.gridSize),
+            .params = UVec4(atlas.mode == ImpostorMode::Hemisphere ? 1u : 0u,
+                            0u, 0u, 0u),
+        };
+
+        const auto index =
+            static_cast<std::uint32_t>(slot - i.impostors.begin()) + 1u;
+        for (std::size_t n = 0; n < meshes.size(); ++n)
+        {
+            auto* mesh          = i.meshes.Find(meshes[n]);
+            mesh->impostor      = index;
+            mesh->impostorOwner = n == 0;
+        }
+        ++i.revision;
+        return true;
+    }
+
+    void MeshPool::ClearImpostor(const MeshHandle mesh)
+    {
+        auto&         i = *mImpl;
+        SpinLockGuard guard(i.lock);
+        if (const auto* found = i.meshes.Find(mesh))
+            i.releaseImpostor(found->impostor);
+    }
+
+    void MeshPoolGpuAccess::FillImpostors(const MeshPool&            pool,
+                                          std::vector<ImpostorInfo>& out)
+    {
+        SpinLockGuard guard(pool.mImpl->lock);
+        out.clear();
+        for (const auto& group : pool.mImpl->impostors)
+            out.push_back(group.info);
+    }
+
     std::uint64_t MeshPoolGpuAccess::Revision(const MeshPool& pool)
     {
         return pool.mImpl->revision.load();
+    }
+
+    void MeshPoolGpuAccess::BindGeometry(const MeshPool&         pool,
+                                         const vk::CommandBuffer commandBuffer)
+    {
+        constexpr vk::DeviceSize zeroOffset = 0;
+        commandBuffer.bindVertexBuffers(
+            0, 1, &pool.mImpl->vertexBuffer->Get(), &zeroOffset);
+        commandBuffer.bindIndexBuffer(
+            pool.mImpl->indexBuffer->Get(), 0, vk::IndexType::eUint32);
     }
 
     void MeshPoolGpuAccess::FillMeshInfos(const MeshPool&        pool,
@@ -1213,10 +1346,12 @@ namespace FREYA_NAMESPACE
         out.assign(impl.meshes.SlotCount(), MeshInfo {});
         impl.meshes.ForEach([&](MeshHandle handle, const Mesh& mesh) {
             out[handle.Index()] = MeshInfo {
-                .lodCount = mesh.lodCount,
-                .lodBase  = mesh.lodBase,
-                .aabbMin  = Vec4(mesh.aabbMin, 0.0f),
-                .aabbMax  = Vec4(mesh.aabbMax, 0.0f),
+                .lodCount      = mesh.lodCount,
+                .lodBase       = mesh.lodBase,
+                .impostor      = mesh.impostor,
+                .impostorOwner = mesh.impostorOwner ? 1u : 0u,
+                .aabbMin       = Vec4(mesh.aabbMin, 0.0f),
+                .aabbMax       = Vec4(mesh.aabbMax, 0.0f),
             };
         });
     }

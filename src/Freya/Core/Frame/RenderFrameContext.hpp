@@ -120,6 +120,7 @@ namespace FREYA_NAMESPACE
         /// Several culls behind one barrier pair (see DispatchCullBatch).
         std::function<void(std::span<const CullRequest>)> dispatchCullBatch;
         std::function<void()>                             buildHiZ;
+        std::function<void()>                             drawImpostors;
         std::function<void(std::uint32_t, const skr::Arc<Image>&, bool)>
                                           beginComposite;
         std::function<void()>             commitPrevViewProjection;

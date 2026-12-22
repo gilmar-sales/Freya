@@ -64,16 +64,16 @@ namespace FREYA_NAMESPACE
      */
     struct MeshInfo
     {
-        std::uint32_t lodCount = 0;
-        std::uint32_t lodBase  = 0;
-        std::uint32_t _pad0    = 0;
-        std::uint32_t _pad1    = 0;
-        std::uint32_t _pad2    = 0;
-        std::uint32_t _pad3    = 0;
-        std::uint32_t _pad4    = 0;
-        std::uint32_t _pad5    = 0;
-        Vec4          aabbMin  = Vec4(0.0f); ///< xyz = min
-        Vec4          aabbMax  = Vec4(0.0f); ///< xyz = max
+        std::uint32_t lodCount      = 0;
+        std::uint32_t lodBase       = 0;
+        std::uint32_t impostor      = 0; ///< 1-based impostor table index
+        std::uint32_t impostorOwner = 0; ///< this mesh emits the quad
+        std::uint32_t _pad2         = 0;
+        std::uint32_t _pad3         = 0;
+        std::uint32_t _pad4         = 0;
+        std::uint32_t _pad5         = 0;
+        Vec4          aabbMin       = Vec4(0.0f); ///< xyz = min
+        Vec4          aabbMax       = Vec4(0.0f); ///< xyz = max
     };
 
     static_assert(sizeof(MeshInfo) == 64, "MeshInfo must match GLSL std430");

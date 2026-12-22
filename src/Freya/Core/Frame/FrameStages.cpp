@@ -117,7 +117,7 @@ namespace FREYA_NAMESPACE
                 if ((usedMask & (1u << t)) == 0)
                     continue;
                 requests[requestCount++] =
-                    CullRequest { viewProj, CullMode::Camera, t };
+                    CullRequest { viewProj, CullMode::Camera, t, true };
             }
             if (ctx.dispatchCullBatch)
             {
@@ -164,6 +164,8 @@ namespace FREYA_NAMESPACE
                 (*ctx.deferred)
                     ->BindGBufferTechnique(0, ctx.commandPool, ctx.frameIndex);
             }
+            if (ctx.drawImpostors)
+                ctx.drawImpostors();
         }
         else if (currentSubpass == DefGBufferPass)
         {
@@ -176,6 +178,8 @@ namespace FREYA_NAMESPACE
                 if (ctx.ExecuteDraws)
                     ctx.ExecuteDraws(true, t);
             }
+            if (ctx.drawImpostors)
+                ctx.drawImpostors();
         }
 
         (*ctx.deferred)->End(ctx.commandPool);

@@ -1,4 +1,5 @@
 #include "Freya/Builders/DeferredCompressedPassBuilder.hpp"
+#include "Freya/Core/Gpu/ImpostorGpu.hpp"
 #include "Freya/Math/Math.hpp"
 
 #include "Freya/Asset/LightingTechniqueRegistry.hpp"
@@ -740,6 +741,36 @@ namespace FREYA_NAMESPACE
                     mDevice->GetPipelineCache(), gbufferInfo)
                 .value;
 
+        // Impostors: G-buffer subpass, no vertex input, own depth write (the
+        // prepass does not draw them).
+        const auto impostorSetLayout  = CreateImpostorSetLayout(mDevice->Get());
+        const auto impostorSetLayouts = std::array {
+            frameLayouts[0],
+            samplerLayout,
+            impostorSetLayout,
+        };
+        const auto impostorLayout = mDevice->Get().createPipelineLayout(
+            vk::PipelineLayoutCreateInfo().setSetLayouts(impostorSetLayouts));
+        auto impostorVert   = loadShader("Impostor/impostor.vert.spv");
+        auto impostorFrag   = loadShader("Impostor/impostor.frag.spv");
+        auto impostorStages = std::array {
+            makeStage(impostorVert->Get(), vk::ShaderStageFlagBits::eVertex),
+            makeStage(impostorFrag->Get(), vk::ShaderStageFlagBits::eFragment)
+        };
+        auto impostorDepth = gbufferDepthStencil;
+        impostorDepth.setDepthWriteEnable(true);
+        auto impostorInfo = gbufferInfo;
+        impostorInfo.setStages(impostorStages)
+            .setPVertexInputState(&emptyVertexInputInfo)
+            .setPDepthStencilState(&impostorDepth)
+            .setPDynamicState(&dynamicState)
+            .setLayout(impostorLayout);
+        const auto impostorPipeline =
+            mDevice->Get()
+                .createGraphicsPipeline(
+                    mDevice->GetPipelineCache(), impostorInfo)
+                .value;
+
         auto destroyShader = [&](const skr::Arc<ShaderModule>& mod) {
             if (mod)
                 mDevice->Get().destroyShaderModule(mod->Get());
@@ -784,6 +815,8 @@ namespace FREYA_NAMESPACE
                     mDevice->GetPipelineCache(), lightingInfo)
                 .value;
 
+        destroyShader(impostorVert);
+        destroyShader(impostorFrag);
         destroyShader(depthVert);
         destroyShader(depthFrag);
         destroyShader(gbufVert);
@@ -820,7 +853,7 @@ namespace FREYA_NAMESPACE
                     .setLayers(1)));
         }
 
-        return skr::MakeArc<DeferredCompressedPass>(
+        auto pass = skr::MakeArc<DeferredCompressedPass>(
             mDevice, mWindowOptions, mSurface, renderPass, vertexPipelineLayout,
             fullscreenPipelineLayout, depthPipeline,
             std::move(gbufferTechniques), lightingPipeline, uniformBuffer,
@@ -836,6 +869,9 @@ namespace FREYA_NAMESPACE
                     .SetSamples(vk::SampleCountFlagBits::e1)
                     .Build();
             });
+        pass->SetImpostorPipeline(
+            impostorPipeline, impostorLayout, impostorSetLayout);
+        return pass;
     }
 
     LightCullResources DeferredCompressedPassBuilder::createLightCull(
@@ -1072,11 +1108,13 @@ namespace FREYA_NAMESPACE
                 .setSrcStageMask(vk::PipelineStageFlagBits::eLateFragmentTests)
                 .setDstStageMask(
                     vk::PipelineStageFlagBits::eEarlyFragmentTests |
+                    vk::PipelineStageFlagBits::eLateFragmentTests |
                     vk::PipelineStageFlagBits::eFragmentShader)
                 .setSrcAccessMask(
                     vk::AccessFlagBits::eDepthStencilAttachmentWrite)
                 .setDstAccessMask(
                     vk::AccessFlagBits::eDepthStencilAttachmentRead |
+                    vk::AccessFlagBits::eDepthStencilAttachmentWrite |
                     vk::AccessFlagBits::eShaderRead)
                 .setDependencyFlags(vk::DependencyFlagBits::eByRegion),
             vk::SubpassDependency()

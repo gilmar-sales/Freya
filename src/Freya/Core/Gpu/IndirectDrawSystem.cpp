@@ -51,6 +51,28 @@ namespace FREYA_NAMESPACE
         mFrames.resize(mFrameCount);
         mFrameCullDescVersion.assign(mFrameCount, 0);
         mFrameSceneVersion.assign(mFrameCount, 0);
+        auto& vkDevice      = mDevice->Get();
+        mImpostorSetLayout  = CreateImpostorSetLayout(vkDevice);
+        const auto poolSize = vk::DescriptorPoolSize()
+                                  .setType(vk::DescriptorType::eStorageBuffer)
+                                  .setDescriptorCount(3 * mFrameCount);
+        mImpostorPool       = vkDevice.createDescriptorPool(
+            vk::DescriptorPoolCreateInfo().setPoolSizes(poolSize).setMaxSets(
+                mFrameCount));
+        const std::vector<vk::DescriptorSetLayout> layouts(
+            mFrameCount, mImpostorSetLayout);
+        const auto sets = vkDevice.allocateDescriptorSets(
+            vk::DescriptorSetAllocateInfo()
+                .setDescriptorPool(mImpostorPool)
+                .setSetLayouts(layouts));
+        for (std::uint32_t f = 0; f < mFrameCount; ++f)
+            mFrames[f].impostorSet = sets[f];
+        mImpostorBuffer =
+            BufferBuilder(mDevice)
+                .SetUsage(BufferUsage::Storage)
+                .SetSize(sizeof(ImpostorInfo) * kMaxImpostors)
+                .Build();
+
         for (std::uint32_t f = 0; f < mFrameCount; ++f)
             ensureCapacityForFrame(f, kInitialInstanceCapacity);
         ensurePrevCapacity(kInitialInstanceCapacity);
@@ -61,6 +83,8 @@ namespace FREYA_NAMESPACE
     {
         mDevice->WaitIdle();
         auto& vkDevice = mDevice->Get();
+        vkDevice.destroyDescriptorPool(mImpostorPool);
+        vkDevice.destroyDescriptorSetLayout(mImpostorSetLayout);
         vkDevice.destroyPipeline(mCullPipeline);
         vkDevice.destroyPipelineLayout(mCullPipelineLayout);
         vkDevice.destroyDescriptorPool(mCullDescriptorPool);
@@ -226,6 +250,18 @@ namespace FREYA_NAMESPACE
                 .Build();
         for (auto& list : frame.lists)
             list = makeDrawList();
+        frame.impostorCommand =
+            BufferBuilder(mDevice)
+                .SetUsage(BufferUsage::Indirect)
+                .SetSize(sizeof(vk::DrawIndirectCommand))
+                .SetDeviceLocal()
+                .Build();
+        frame.impostorSurvivors =
+            BufferBuilder(mDevice)
+                .SetUsage(BufferUsage::Instance)
+                .SetSize(sizeof(std::uint32_t) * 2 * capacity)
+                .SetDeviceLocal()
+                .Build();
         frame.capacity = capacity;
 
         bumpCullDescVersion();
@@ -293,6 +329,39 @@ namespace FREYA_NAMESPACE
                 .setOffset(0)
                 .setRange(sizeof(MeshLodInfo) * std::max(mMeshLodCapacity, 1u));
 
+        const auto impostorInfo =
+            vk::DescriptorBufferInfo()
+                .setBuffer(mImpostorBuffer->Get())
+                .setRange(VK_WHOLE_SIZE);
+        const auto commandInfo =
+            vk::DescriptorBufferInfo()
+                .setBuffer(frame.impostorCommand->Get())
+                .setRange(VK_WHOLE_SIZE);
+        const auto survivorInfo =
+            vk::DescriptorBufferInfo()
+                .setBuffer(frame.impostorSurvivors->Get())
+                .setRange(VK_WHOLE_SIZE);
+        const auto transformInfo =
+            vk::DescriptorBufferInfo()
+                .setBuffer(frame.sourceTransforms->Get())
+                .setRange(VK_WHOLE_SIZE);
+        const auto storageWrite =
+            [](const vk::DescriptorSet set, const std::uint32_t binding,
+               const vk::DescriptorBufferInfo& info) {
+                return vk::WriteDescriptorSet()
+                    .setDstSet(set)
+                    .setDstBinding(binding)
+                    .setDescriptorType(vk::DescriptorType::eStorageBuffer)
+                    .setDescriptorCount(1)
+                    .setPBufferInfo(&info);
+            };
+        const auto drawWrites = std::array {
+            storageWrite(frame.impostorSet, 0, impostorInfo),
+            storageWrite(frame.impostorSet, 1, survivorInfo),
+            storageWrite(frame.impostorSet, 2, transformInfo),
+        };
+        mDevice->Get().updateDescriptorSets(drawWrites, nullptr);
+
         const bool useHiZ = mHiZ && mHiZ->IsReady() && mHiZ->GetSampledView();
         const auto hizView =
             useHiZ ? mHiZ->GetSampledView() : mHizFallbackImage->GetImageView();
@@ -354,6 +423,9 @@ namespace FREYA_NAMESPACE
                         vk::DescriptorType::eCombinedImageSampler)
                     .setDescriptorCount(1)
                     .setImageInfo(hizInfo),
+                storageWrite(set, 8, impostorInfo),
+                storageWrite(set, 9, commandInfo),
+                storageWrite(set, 10, survivorInfo),
             };
             mDevice->Get().updateDescriptorSets(writes, nullptr);
         };
@@ -434,6 +506,12 @@ namespace FREYA_NAMESPACE
         mMeshRevision = MeshPoolGpuAccess::Revision(*mMeshPool);
         MeshPoolGpuAccess::FillMeshInfos(*mMeshPool, mMeshInfos);
         MeshPoolGpuAccess::FillMeshLods(*mMeshPool, mMeshLods);
+        MeshPoolGpuAccess::FillImpostors(*mMeshPool, mImpostorInfos);
+        if (!mImpostorInfos.empty())
+        {
+            mImpostorBuffer->Copy(mImpostorInfos.data(),
+                                  sizeof(ImpostorInfo) * mImpostorInfos.size());
+        }
 
         const auto meshCount =
             std::max(static_cast<std::uint32_t>(mMeshInfos.size()), 1u);
@@ -531,12 +609,14 @@ namespace FREYA_NAMESPACE
     void IndirectDrawSystem::CommitSceneFrame(const std::uint32_t frameIndex)
     {
         beginFrameUpload(frameIndex);
+        // Before the early return: the mesh table can change (impostors set
+        // or cleared) while the scene does not.
+        if (MeshPoolGpuAccess::Revision(*mMeshPool) != mMeshRevision)
+            SyncMeshInfo();
+
         if (mFrameIndex < mFrameSceneVersion.size() &&
             mFrameSceneVersion[mFrameIndex] == mSceneVersion)
             return;
-
-        if (MeshPoolGpuAccess::Revision(*mMeshPool) != mMeshRevision)
-            SyncMeshInfo();
 
         if (mInstanceCount > 0)
         {
@@ -729,7 +809,7 @@ namespace FREYA_NAMESPACE
 
     CullPushConstants IndirectDrawSystem::makeCullPushConstants(
         const Mat4& viewProj, const CullMode mode, const bool reverseZ,
-        const std::uint32_t techniqueFilter)
+        const std::uint32_t techniqueFilter, const bool impostors)
     {
         if (mode == CullMode::Camera && mHiZMotionSerial != mFrameSerial)
         {
@@ -775,6 +855,9 @@ namespace FREYA_NAMESPACE
             mLastCullPushConstants                 = pc;
             mLastCullPushConstants.techniqueFilter = kTechniqueFilterAll;
         }
+        // Added after the dump copy: replays draw meshes only.
+        if (impostors)
+            pc.cullMode |= kCullImpostorsBit;
         return pc;
     }
 
@@ -808,8 +891,9 @@ namespace FREYA_NAMESPACE
                 usedLists = 0;
             }
             batch[batchSize++] = BatchEntry {
-                .pc = makeCullPushConstants(request.viewProj, request.mode,
-                                            reverseZ, request.techniqueFilter),
+                .pc = makeCullPushConstants(
+                    request.viewProj, request.mode, reverseZ,
+                    request.techniqueFilter, request.impostors),
                 .list = list,
             };
             usedLists |= bit;
@@ -996,6 +1080,7 @@ namespace FREYA_NAMESPACE
         cb.pipelineBarrier(
             vk::PipelineStageFlagBits::eDrawIndirect |
                 vk::PipelineStageFlagBits::eVertexInput |
+                vk::PipelineStageFlagBits::eVertexShader |
                 vk::PipelineStageFlagBits::eComputeShader |
                 vk::PipelineStageFlagBits::eTransfer,
             vk::PipelineStageFlagBits::eTransfer |
@@ -1008,6 +1093,19 @@ namespace FREYA_NAMESPACE
             if (list.drawCount)
                 cb.fillBuffer(list.drawCount->Get(), 0,
                               sizeof(std::uint32_t) * 2, 0);
+        }
+
+        // A camera cull restarts the impostor draw; only those that allow
+        // impostors append to it.
+        const bool camera = std::ranges::any_of(batch, [](const auto& e) {
+            return (e.pc.cullMode & ~kCullImpostorsBit) ==
+                   static_cast<std::uint32_t>(CullMode::Camera);
+        });
+        if (camera)
+        {
+            const vk::DrawIndirectCommand empty { 6, 0, 0, 0 };
+            cb.updateBuffer(frame.impostorCommand->Get(), 0, sizeof(empty),
+                            &empty);
         }
 
         // 2) Counter reset → cull atomics / reads.
@@ -1042,11 +1140,69 @@ namespace FREYA_NAMESPACE
             vk::MemoryBarrier()
                 .setSrcAccessMask(vk::AccessFlagBits::eShaderWrite)
                 .setDstAccessMask(vk::AccessFlagBits::eIndirectCommandRead |
-                                  vk::AccessFlagBits::eVertexAttributeRead);
+                                  vk::AccessFlagBits::eVertexAttributeRead |
+                                  vk::AccessFlagBits::eShaderRead);
         cb.pipelineBarrier(vk::PipelineStageFlagBits::eComputeShader,
                            vk::PipelineStageFlagBits::eDrawIndirect |
-                               vk::PipelineStageFlagBits::eVertexInput,
+                               vk::PipelineStageFlagBits::eVertexInput |
+                               vk::PipelineStageFlagBits::eVertexShader,
                            {}, toDraw, nullptr, nullptr);
+    }
+
+    ImpostorDraw IndirectDrawSystem::GetImpostorDraw() const
+    {
+        if (mInstanceCount == 0)
+            return {};
+        const auto& frame = mFrames[mFrameIndex % mFrameCount];
+        return ImpostorDraw { .set     = frame.impostorSet,
+                              .command = frame.impostorCommand->Get() };
+    }
+
+    bool IndirectDrawSystem::ReadbackImpostorSurvivors(
+        const std::uint32_t frameIndex, std::vector<std::uint32_t>& outIds)
+    {
+        outIds.clear();
+        const auto& frame = mFrames[frameIndex % mFrameCount];
+        if (!frame.impostorCommand)
+            return false;
+
+        const auto survivorBytes =
+            sizeof(std::uint32_t) * 2 *
+            static_cast<std::size_t>(std::max(frame.capacity, 1u));
+        auto command   = BufferBuilder(mDevice)
+                             .SetUsage(BufferUsage::Readback)
+                             .SetSize(sizeof(vk::DrawIndirectCommand))
+                             .Build();
+        auto survivors = BufferBuilder(mDevice)
+                             .SetUsage(BufferUsage::Readback)
+                             .SetSize(survivorBytes)
+                             .Build();
+
+        mDevice->WaitIdle();
+        auto cmd = mCommandPool->CreateCommandBuffer();
+        cmd.begin(vk::CommandBufferBeginInfo().setFlags(
+            vk::CommandBufferUsageFlagBits::eOneTimeSubmit));
+        cmd.copyBuffer(
+            frame.impostorCommand->Get(), command->Get(),
+            vk::BufferCopy().setSize(sizeof(vk::DrawIndirectCommand)));
+        cmd.copyBuffer(frame.impostorSurvivors->Get(), survivors->Get(),
+                       vk::BufferCopy().setSize(survivorBytes));
+        cmd.end();
+        mDevice->SubmitAndWait(mDevice->GetGraphicsQueue(),
+                               vk::SubmitInfo().setCommandBuffers(cmd));
+        mCommandPool->FreeCommandBuffer(cmd);
+
+        command->InvalidateForHostRead();
+        survivors->InvalidateForHostRead();
+        const auto count = std::min(
+            static_cast<const vk::DrawIndirectCommand*>(command->GetMapped())
+                ->instanceCount,
+            frame.capacity);
+        const auto* data =
+            static_cast<const std::uint32_t*>(survivors->GetMapped());
+        for (std::uint32_t i = 0; i < count; ++i)
+            outIds.push_back(data[i * 2]);
+        return true;
     }
 
     void IndirectDrawSystem::CaptureCullInputs(CullFrameSnapshot& out) const

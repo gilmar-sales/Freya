@@ -3,6 +3,7 @@
 #include "Freya/Export.hpp"
 
 #include "Freya/Asset/AssetStats.hpp"
+#include "Freya/Asset/Impostor.hpp"
 #include "Freya/Asset/Material.hpp"
 #include "Freya/Asset/Mesh.hpp"
 #include "Freya/Asset/MeshLod.hpp"
@@ -102,6 +103,27 @@ namespace FREYA_NAMESPACE
         /// Mesh LODs are off by default (see SkinnedImportOptions).
         SkinnedModel CreateSkinnedModelFromFile(
             const std::string& path, const SkinnedImportOptions& options = {});
+
+        /**
+         * @brief Draw an object as its impostor when it is small on screen.
+         *
+         * `meshes` are all the parts of the object, the ones `atlas` was
+         * baked from, with identity bake transforms. The first one draws the
+         * quad: give it an opaque or mask material, and instance every part
+         * with the same transform. Below `pixelSize` (the screen-space
+         * diameter the mesh LODs use) the camera view replaces the parts
+         * with the impostor; shadows and picking keep the meshes. Replaces
+         * any previous impostor of these meshes. The atlas textures must
+         * stay alive until ClearImpostor or Destroy.
+         *
+         * @return false when a handle is stale, the atlas does not match the
+         * meshes' bounds or the impostor table is full.
+         */
+        bool SetImpostor(std::span<const MeshHandle> meshes,
+                         const ImpostorAtlas& atlas, float pixelSize = 24.0f);
+
+        /// Removes the impostor of the object `mesh` is part of, if any.
+        void ClearImpostor(MeshHandle mesh);
 
         [[nodiscard]] bool Contains(MeshHandle mesh) const;
 
