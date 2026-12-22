@@ -62,8 +62,18 @@ namespace FREYA_NAMESPACE
 
     [[nodiscard]] constexpr Mat4 InverseTranspose(const Mat4& m) noexcept
     {
-        // Scalar on purpose: a SIMD inverse followed by the scalar transpose
-        // is slower than doing both in scalar code.
+        if !consteval
+        {
+            // inverse(transpose(m)): the columns of m are the rows to invert,
+            // so no transpose step is needed.
+            using detail::Shuffle;
+            return detail::CofactorInverse(
+                Shuffle<1, 0, 3, 2>(detail::Load(m[0])),
+                Shuffle<1, 0, 3, 2>(detail::Load(m[1])),
+                Shuffle<1, 0, 3, 2>(detail::Load(m[2])),
+                Shuffle<1, 0, 3, 2>(detail::Load(m[3])),
+                { m[0].x, m[1].x, m[2].x, m[3].x });
+        }
         return Transpose(detail::InverseScalar(m));
     }
 

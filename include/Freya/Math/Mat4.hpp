@@ -178,19 +178,17 @@ namespace FREYA_NAMESPACE
         }
     } // namespace detail
 
-    /** @brief General inverse (cofactor expansion); undefined if singular. */
-    [[nodiscard]] constexpr Mat4 Inverse(const Mat4& m) noexcept
+    namespace detail
     {
-        if !consteval
+        /**
+         * @brief SIMD cofactor inverse of a matrix N. @p x is
+         *        (N[1].x, N[0].x, N[3].x, N[2].x), @p y, @p z and @p w follow
+         *        for the other rows, and @p row is N[0].
+         */
+        [[nodiscard]] inline Mat4 CofactorInverse(
+            const Float4& x, const Float4& y, const Float4& z, const Float4& w,
+            const Vec4& row) noexcept
         {
-            using detail::Float4;
-            using detail::Shuffle;
-
-            // x = (m1.x, m0.x, m3.x, m2.x), and so on for y, z, w.
-            Float4 x = detail::Load(m[1]), y = detail::Load(m[0]);
-            Float4 z = detail::Load(m[3]), w = detail::Load(m[2]);
-            detail::Transpose4(x, y, z, w);
-
             const Float4 lx = Shuffle<3, 3, 1, 1>(x),
                          hx = Shuffle<2, 2, 0, 0>(x);
             const Float4 ly = Shuffle<3, 3, 1, 1>(y),
@@ -213,10 +211,22 @@ namespace FREYA_NAMESPACE
             const Float4 c2   = sign * (x * b10 - y * b08 + w * b06);
             const Float4 c3   = -sign * (x * b09 - y * b07 + z * b06);
 
-            const Float4 inv(1.0f / (m[0].x * c0[0] + m[0].y * c1[0] +
-                                     m[0].z * c2[0] + m[0].w * c3[0]));
+            const Float4 inv(1.0f / (row.x * c0[0] + row.y * c1[0] +
+                                     row.z * c2[0] + row.w * c3[0]));
             return { detail::Store(c0 * inv), detail::Store(c1 * inv),
                      detail::Store(c2 * inv), detail::Store(c3 * inv) };
+        }
+    } // namespace detail
+
+    /** @brief General inverse (cofactor expansion); undefined if singular. */
+    [[nodiscard]] constexpr Mat4 Inverse(const Mat4& m) noexcept
+    {
+        if !consteval
+        {
+            auto x = detail::Load(m[1]), y = detail::Load(m[0]);
+            auto z = detail::Load(m[3]), w = detail::Load(m[2]);
+            detail::Transpose4(x, y, z, w);
+            return detail::CofactorInverse(x, y, z, w, m[0]);
         }
         return detail::InverseScalar(m);
     }

@@ -125,3 +125,11 @@ TEST(Math, Mat4SimdInverseMatchesScalar)
     ExpectNear(fra::Inverse(a), expected);
     ExpectNear(a * fra::Inverse(a), fra::Mat4::Identity());
 }
+
+TEST(Math, Mat4SimdInverseTransposeMatchesScalar)
+{
+    constexpr fra::Mat4 expected = fra::InverseTranspose(kSimdA);
+    const fra::Mat4     a        = kSimdA;
+    ExpectNear(fra::InverseTranspose(a), expected);
+    ExpectNear(fra::InverseTranspose(a), fra::Transpose(fra::Inverse(a)));
+}
