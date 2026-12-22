@@ -20,7 +20,8 @@ namespace
 {
     using Clock = std::chrono::steady_clock;
 
-    /// Square render target: the probe reads back every texel.
+    /// Requested window size. The render target is larger on a scaled
+    /// display, so the probe reads whatever extent the renderer uses.
     constexpr std::uint32_t kSize = 256;
     /// Probe call whose frame is copied. Earlier frames let the renderer warm
     /// up its per-slot resources.
@@ -71,15 +72,9 @@ namespace
     {
       public:
         SsrProbeStage(SsrProbeState&               state,
-                      const skr::Arc<fra::Device>& device) : mState(state)
+                      const skr::Arc<fra::Device>& device) :
+            mState(state), mDevice(device)
         {
-            for (auto& buffer : mReadback)
-            {
-                fra::BufferBuilder builder(device);
-                buffer = builder.SetSize(std::uint64_t(kSize) * kSize * 4)
-                             .SetUsage(fra::BufferUsage::Readback)
-                             .Build();
-            }
         }
 
         const char* Name() const override { return "SsrProbe"; }
@@ -91,12 +86,6 @@ namespace
 
             if (mState.captured || !mState.error.empty())
                 return;
-            if (frame.renderExtent.width != kSize ||
-                frame.renderExtent.height != kSize)
-            {
-                mState.error = "render extent is not " + std::to_string(kSize);
-                return;
-            }
 
             // A slot's copy is complete once the renderer comes back to that
             // slot, because the CPU has waited on its fence by then.
@@ -115,6 +104,14 @@ namespace
                 (*frame.deferred)->GetSceneColorImage(frame.frameIndex);
             if (!scene)
                 return;
+            mExtent = vk::Extent2D { frame.renderExtent.width,
+                                     frame.renderExtent.height };
+            fra::BufferBuilder builder(mDevice);
+            mReadback[frame.frameIndex] =
+                builder
+                    .SetSize(std::uint64_t(mExtent.width) * mExtent.height * 4)
+                    .SetUsage(fra::BufferUsage::Readback)
+                    .Build();
             recordCopy(frame, *scene, *mReadback[frame.frameIndex]);
             mPending     = true;
             mPendingSlot = frame.frameIndex;
@@ -162,7 +159,8 @@ namespace
                             .setBaseArrayLayer(0)
                             .setLayerCount(1))
                     .setImageOffset(vk::Offset3D(0, 0, 0))
-                    .setImageExtent(vk::Extent3D(kSize, kSize, 1));
+                    .setImageExtent(
+                        vk::Extent3D(mExtent.width, mExtent.height, 1));
             commandBuffer.copyImageToBuffer(
                 scene.GetImage(), vk::ImageLayout::eTransferSrcOptimal,
                 buffer.Get(), region);
@@ -208,12 +206,12 @@ namespace
             const auto* words =
                 static_cast<const std::uint32_t*>(buffer.GetMapped());
 
-            for (std::uint32_t y = 0; y < kSize; ++y)
+            for (std::uint32_t y = 0; y < mExtent.height; ++y)
             {
-                for (std::uint32_t x = 0; x < kSize; ++x)
+                for (std::uint32_t x = 0; x < mExtent.width; ++x)
                 {
-                    const float v = MaxChannel(words[y * kSize + x]);
-                    if (y < kSize / 2)
+                    const float v = MaxChannel(words[y * mExtent.width + x]);
+                    if (y < mExtent.height / 2)
                     {
                         mState.topMax = std::max(mState.topMax, v);
                         continue;
@@ -227,6 +225,8 @@ namespace
         }
 
         SsrProbeState&                       mState;
+        skr::Arc<fra::Device>                mDevice;
+        vk::Extent2D                         mExtent {};
         std::array<skr::Arc<fra::Buffer>, 3> mReadback {};
         std::uint32_t                        mCalls       = 0;
         bool                                 mPending     = false;
@@ -377,8 +377,7 @@ namespace
                                         .SetWidth(kSize)
                                         .SetHeight(kSize)
                                         .SetVSync(false)
-                                        // The default is fullscreen: the
-                                        // target must be exactly kSize.
+                                        // The default is fullscreen.
                                         .SetFullscreen(false)
                                         // No IBL and no ambient: the mirror is
                                         // black unless SSR adds the emitter.

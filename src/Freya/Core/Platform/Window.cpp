@@ -80,6 +80,19 @@ namespace FREYA_NAMESPACE
         return SDL_GetDisplayContentScale(display_id);
     }
 
+    Extent2D Window::GetPixelSize() const
+    {
+        int width  = 0;
+        int height = 0;
+        if (mImpl->window &&
+            SDL_GetWindowSizeInPixels(mImpl->window, &width, &height))
+        {
+            return { static_cast<std::uint32_t>(width),
+                     static_cast<std::uint32_t>(height) };
+        }
+        return { GetWidth(), GetHeight() };
+    }
+
     void Window::Resize(const std::uint32_t width, const std::uint32_t height)
     {
         mImpl->freyaOptions->width  = width;

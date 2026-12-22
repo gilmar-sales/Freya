@@ -61,8 +61,9 @@ namespace FREYA_NAMESPACE
             return capabilities.currentExtent;
         }
 
-        const auto width  = mWindow->GetWidth();
-        const auto height = mWindow->GetHeight();
+        // Wayland leaves the size to the client. The window options can still
+        // hold the size of an older resize event, so ask for the current one.
+        const auto [width, height] = mWindow->GetPixelSize();
         return vk::Extent2D()
             .setWidth(std::clamp(width, capabilities.minImageExtent.width,
                                  capabilities.maxImageExtent.width))

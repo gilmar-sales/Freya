@@ -32,6 +32,14 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] std::uint32_t GetHeight() const;
         [[nodiscard]] float         GetScale() const;
 
+        /**
+         * @brief Current drawable size in pixels, which differs from window
+         * units on a scaled display. Asks the platform, so it is up to date
+         * even before the resize event is processed. Falls back to
+         * GetWidth()/GetHeight() without a native window.
+         */
+        [[nodiscard]] Extent2D GetPixelSize() const;
+
         void Resize(std::uint32_t width, std::uint32_t height);
 
         [[nodiscard]] bool IsRunning() const;
