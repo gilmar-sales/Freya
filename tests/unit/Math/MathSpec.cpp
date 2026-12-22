@@ -93,3 +93,35 @@ TEST(Math, SlerpEndpointsAndMidpoint)
     const fra::Quat mid = fra::AngleAxis(fra::HalfPi * 0.5f, { 0, 1, 0 });
     EXPECT_NEAR(fra::Dot(fra::Slerp(a, b, 0.5f), mid), 1.0f, kEps);
 }
+
+// Mat4 product and inverse use std::simd at run time and scalar code in
+// constant evaluation; both paths must agree.
+namespace
+{
+    constexpr fra::Mat4 kSimdA { { 7, 1, 2, 0.5f },
+                                 { 0.25f, 6, 1, 1.5f },
+                                 { 2, 0.5f, 8, 0.75f },
+                                 { 3, 4, 5, 9 } };
+    constexpr fra::Mat4 kSimdB { { 1, 2, 3, 4 },
+                                 { -5, 6, -7, 8 },
+                                 { 9, -10, 11, -12 },
+                                 { 0.5f, 0.25f, -0.75f, 1 } };
+} // namespace
+
+TEST(Math, Mat4SimdProductMatchesScalar)
+{
+    constexpr fra::Mat4 expected = kSimdA * kSimdB;
+    fra::Mat4           a = kSimdA, b = kSimdB;
+    ExpectNear(a * b, expected);
+    a *= a; // aliasing
+    constexpr fra::Mat4 squared = kSimdA * kSimdA;
+    ExpectNear(a, squared);
+}
+
+TEST(Math, Mat4SimdInverseMatchesScalar)
+{
+    constexpr fra::Mat4 expected = fra::Inverse(kSimdA);
+    const fra::Mat4     a        = kSimdA;
+    ExpectNear(fra::Inverse(a), expected);
+    ExpectNear(a * fra::Inverse(a), fra::Mat4::Identity());
+}

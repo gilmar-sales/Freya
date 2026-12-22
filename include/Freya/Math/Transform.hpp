@@ -62,7 +62,9 @@ namespace FREYA_NAMESPACE
 
     [[nodiscard]] constexpr Mat4 InverseTranspose(const Mat4& m) noexcept
     {
-        return Transpose(Inverse(m));
+        // Scalar on purpose: a SIMD inverse followed by the scalar transpose
+        // is slower than doing both in scalar code.
+        return Transpose(detail::InverseScalar(m));
     }
 
 } // namespace FREYA_NAMESPACE
