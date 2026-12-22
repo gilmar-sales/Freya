@@ -90,3 +90,30 @@ TEST(MeshLod, DecimatesWithSharedVertices)
             EXPECT_LT(idx, verts.size());
     }
 }
+
+TEST(MeshLod, PermissiveCollapsesAcrossAttributeSeams)
+{
+    std::vector<fra::Vertex>   grid;
+    std::vector<std::uint32_t> gridIndices;
+    MakeGrid(grid, gridIndices, 32);
+
+    // Unshare every triangle and give each its own UV island.
+    std::vector<fra::Vertex>   verts;
+    std::vector<std::uint32_t> indices;
+    for (std::size_t i = 0; i < gridIndices.size(); ++i)
+    {
+        auto vertex = grid[gridIndices[i]];
+        vertex.texCoord.x += static_cast<float>(i / 3);
+        indices.push_back(static_cast<std::uint32_t>(verts.size()));
+        verts.push_back(vertex);
+    }
+
+    const auto seamBound = fra::BuildMeshLodIndexSets(
+        verts, indices,
+        { .permissive = false, .prune = false, .regularize = false });
+    const auto permissive = fra::BuildMeshLodIndexSets(verts, indices, {});
+
+    ASSERT_GE(permissive.size(), 2u);
+    const auto coarsest = [](const auto& lods) { return lods.back().size(); };
+    EXPECT_LT(coarsest(permissive), coarsest(seamBound));
+}

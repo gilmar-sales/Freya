@@ -57,6 +57,14 @@ namespace FREYA_NAMESPACE
             options.normalWeight, options.normalWeight,
         };
 
+        unsigned int simplifyFlags = 0;
+        if (options.permissive)
+            simplifyFlags |= meshopt_SimplifyPermissive;
+        if (options.prune)
+            simplifyFlags |= meshopt_SimplifyPrune;
+        if (options.regularize)
+            simplifyFlags |= meshopt_SimplifyRegularizeLight;
+
         const auto& lod0 = lods[0];
 
         for (std::size_t level = 0;
@@ -82,7 +90,7 @@ namespace FREYA_NAMESPACE
                 vertices.size(), sizeof(float) * 3, attrs.data(),
                 sizeof(float) * kAttrFloats, attrWeights, kAttrFloats,
                 /*vertex_lock=*/nullptr, targetCount, options.targetError,
-                /*options=*/0, &resultError);
+                simplifyFlags, &resultError);
 
             if (written < 3 || written >= lod0.size())
                 break;

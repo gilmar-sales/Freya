@@ -40,13 +40,25 @@ namespace FREYA_NAMESPACE
 
         /// Normal attribute weight (shading continuity).
         float normalWeight = 0.5f;
+
+        /// Allow collapses across attribute discontinuities (UV seams, hard
+        /// edges). Without it, models with many seams stop far above the
+        /// ratios.
+        bool permissive = true;
+
+        /// Remove small disconnected parts while simplifying.
+        bool prune = true;
+
+        /// Favour more regular triangles, at a small cost in accuracy.
+        bool regularize = true;
     };
 
     /**
      * @brief Build index buffers for LOD0..N sharing `vertices`.
      *
      * LOD0 is always a copy of `indices`. Further LODs are decimated with
-     * meshoptimizer attribute-aware simplify (UV + normal weights).
+     * meshoptimizer attribute-aware simplify (UV + normal weights) and the
+     * `permissive`, `prune` and `regularize` options.
      */
     [[nodiscard]] FRA_API std::vector<std::vector<std::uint32_t>>
     BuildMeshLodIndexSets(std::span<const Vertex>        vertices,

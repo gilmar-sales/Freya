@@ -55,7 +55,10 @@ meshPool->CreateMesh(vertices, lodIndexSets);
 ```
 
 Static `CreateModelFromFile` also auto-builds mesh LODs (meshoptimizer,
-UV-aware). Cull picks LOD from screen diameter (`lodPixelRef` / `lodStep`).
+UV-aware). By default the builder also collapses across UV seams and hard
+edges, drops small disconnected parts and favours regular triangles; turn
+these off with `MeshLodBuildOptions::permissive`, `prune` and `regularize`.
+Cull picks LOD from screen diameter (`lodPixelRef` / `lodStep`).
 Skinned imports stay LOD0-only unless you pass
 `MeshLodBuildOptions{ .enabled = true }` to `CreateSkinnedModelFromFile`.
 
