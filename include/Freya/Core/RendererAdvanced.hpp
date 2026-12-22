@@ -58,6 +58,20 @@ namespace FREYA_NAMESPACE
                                              std::uint32_t height);
         void               ClearOutputTarget();
 
+        /**
+         * @brief Copy the next presented frame of the viewport target to the
+         * CPU, without stalling the GPU.
+         * @return false when no viewport target is set. A request made while
+         * another is in progress joins it.
+         */
+        [[nodiscard]] bool RequestViewportCapture();
+
+        /**
+         * @brief Take the requested capture. Poll once per frame: it is ready
+         * when the copied frame retires.
+         */
+        [[nodiscard]] bool TryConsumeViewportCapture(ViewportCapture& out);
+
         [[nodiscard]] GpuAnimationSystem&       GpuAnimation();
         [[nodiscard]] const GpuAnimationSystem& GpuAnimation() const;
 

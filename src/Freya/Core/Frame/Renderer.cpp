@@ -1970,6 +1970,7 @@ namespace FREYA_NAMESPACE
         }
 
         auto commandBuffer = mCommandPool->GetCommandBuffer();
+        recordViewportCapture(commandBuffer);
         recordFrameCapture(commandBuffer);
         commandBuffer.end();
 
@@ -2027,6 +2028,126 @@ namespace FREYA_NAMESPACE
             }
             mCullDumpAwaitingReadback = false;
         }
+    }
+
+    bool Renderer::Impl::RequestViewportCapture()
+    {
+        if (!mOutputTarget)
+            return false;
+        if (!mViewportCaptureBuffer)
+            mViewportCaptureRequested = true;
+        return true;
+    }
+
+    void Renderer::Impl::recordViewportCapture(
+        const vk::CommandBuffer commandBuffer)
+    {
+        if (!mViewportCaptureRequested || !mOutputTarget)
+            return;
+        mViewportCaptureRequested   = false;
+        mViewportCaptureExtent      = mOutputTarget->GetExtent();
+        mViewportCaptureFormat      = mOutputTarget->GetFormat();
+        mViewportCaptureSlot        = mSwapChain->GetCurrentFrameIndex();
+        mViewportCaptureFrameNumber = mFrameNumber;
+        mViewportCaptureBuffer =
+            BufferBuilder(mDevice)
+                .SetUsage(BufferUsage::Readback)
+                .SetSize(vk::DeviceSize { mViewportCaptureExtent.width } *
+                         mViewportCaptureExtent.height * 4)
+                .Build();
+
+        // The composite (and the UI drawn over it) left the target ready for
+        // sampling; the swapchain UI pass may have sampled it since.
+        const auto image = mOutputTarget->GetColorImage()->GetImage();
+        const auto range = vk::ImageSubresourceRange(
+            vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1);
+        const auto toCopy =
+            vk::ImageMemoryBarrier()
+                .setSrcAccessMask(vk::AccessFlagBits::eColorAttachmentWrite)
+                .setDstAccessMask(vk::AccessFlagBits::eTransferRead)
+                .setOldLayout(vk::ImageLayout::eShaderReadOnlyOptimal)
+                .setNewLayout(vk::ImageLayout::eTransferSrcOptimal)
+                .setSrcQueueFamilyIndex(vk::QueueFamilyIgnored)
+                .setDstQueueFamilyIndex(vk::QueueFamilyIgnored)
+                .setImage(image)
+                .setSubresourceRange(range);
+        commandBuffer.pipelineBarrier(
+            vk::PipelineStageFlagBits::eColorAttachmentOutput |
+                vk::PipelineStageFlagBits::eFragmentShader,
+            vk::PipelineStageFlagBits::eTransfer, {}, {}, {}, toCopy);
+
+        const auto region =
+            vk::BufferImageCopy()
+                .setImageSubresource(vk::ImageSubresourceLayers(
+                    vk::ImageAspectFlagBits::eColor, 0, 0, 1))
+                .setImageExtent(vk::Extent3D(mViewportCaptureExtent.width,
+                                             mViewportCaptureExtent.height, 1));
+        commandBuffer.copyImageToBuffer(
+            image, vk::ImageLayout::eTransferSrcOptimal,
+            mViewportCaptureBuffer->Get(), region);
+
+        const auto toSample =
+            vk::ImageMemoryBarrier()
+                .setSrcAccessMask(vk::AccessFlagBits::eTransferRead)
+                .setDstAccessMask(vk::AccessFlagBits::eShaderRead)
+                .setOldLayout(vk::ImageLayout::eTransferSrcOptimal)
+                .setNewLayout(vk::ImageLayout::eShaderReadOnlyOptimal)
+                .setSrcQueueFamilyIndex(vk::QueueFamilyIgnored)
+                .setDstQueueFamilyIndex(vk::QueueFamilyIgnored)
+                .setImage(image)
+                .setSubresourceRange(range);
+        // Color output too: the next frame clears the target again.
+        commandBuffer.pipelineBarrier(
+            vk::PipelineStageFlagBits::eTransfer,
+            vk::PipelineStageFlagBits::eFragmentShader |
+                vk::PipelineStageFlagBits::eColorAttachmentOutput,
+            {}, {}, {}, toSample);
+
+        const auto toHost =
+            vk::BufferMemoryBarrier()
+                .setSrcAccessMask(vk::AccessFlagBits::eTransferWrite)
+                .setDstAccessMask(vk::AccessFlagBits::eHostRead)
+                .setSrcQueueFamilyIndex(vk::QueueFamilyIgnored)
+                .setDstQueueFamilyIndex(vk::QueueFamilyIgnored)
+                .setBuffer(mViewportCaptureBuffer->Get())
+                .setSize(vk::WholeSize);
+        commandBuffer.pipelineBarrier(
+            vk::PipelineStageFlagBits::eTransfer,
+            vk::PipelineStageFlagBits::eHost, {}, {}, toHost, {});
+    }
+
+    bool Renderer::Impl::TryConsumeViewportCapture(ViewportCapture& out)
+    {
+        if (!mViewportCaptureBuffer)
+            return false;
+
+        // Same retirement rule as TryConsumePickResult.
+        const auto slots =
+            std::max<std::uint64_t>(1u, mSwapChain->GetFlightSlotCount());
+        if (mFrameNumber < mViewportCaptureFrameNumber + slots &&
+            !mSwapChain->IsFrameSlotComplete(mViewportCaptureSlot))
+            return false;
+
+        const auto buffer = std::exchange(mViewportCaptureBuffer, nullptr);
+        buffer->InvalidateForHostRead();
+        const auto* pixels =
+            static_cast<const std::uint8_t*>(buffer->GetMapped());
+        if (!pixels)
+            return false;
+
+        const bool bgra = mViewportCaptureFormat == vk::Format::eB8G8R8A8Srgb ||
+                          mViewportCaptureFormat == vk::Format::eB8G8R8A8Unorm;
+        out.width       = mViewportCaptureExtent.width;
+        out.height      = mViewportCaptureExtent.height;
+        out.rgba.resize(std::size_t { out.width } * out.height * 4u);
+        for (std::size_t i = 0; i < out.rgba.size(); i += 4)
+        {
+            out.rgba[i + 0] = pixels[i + (bgra ? 2 : 0)];
+            out.rgba[i + 1] = pixels[i + 1];
+            out.rgba[i + 2] = pixels[i + (bgra ? 0 : 2)];
+            out.rgba[i + 3] = 255;
+        }
+        return true;
     }
 
     void Renderer::Impl::recordFrameCapture(

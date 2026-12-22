@@ -46,7 +46,9 @@ Treat as **app-stable**:
   `NativeCommandBuffer` / `NativeDevice` (opaque `void*` =
   `VkCommandBuffer` / `VkDevice`), `BeginUI` / `EndUI`,
   `GetImGuiNativeHandles`, `GetViewportImage`, `SetViewportTarget` /
-  `ClearOutputTarget` (offscreen viewport + swapchain UI pass; all
+  `ClearOutputTarget`, `RequestViewportCapture` /
+  `TryConsumeViewportCapture` (offscreen viewport, its non-blocking RGBA8
+  readback + swapchain UI pass; all
   Vulkan/SDL handles exposed as opaque `void*`), `GpuAnimation()` cull
   dumps (`RequestCullFrameDump` / `TryConsumeCullFrameDump`)
 - `Renderer::GetBillboardDraw` + `BillboardDraw` (`Quad`, `Quads`,

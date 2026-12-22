@@ -138,6 +138,8 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] ImGuiViewportImage GetViewportImage();
         [[nodiscard]] bool SetViewportTarget(std::uint32_t width,
                                              std::uint32_t height);
+        [[nodiscard]] bool RequestViewportCapture();
+        [[nodiscard]] bool TryConsumeViewportCapture(ViewportCapture& out);
 
         void BeginSceneInstances();
         void ReserveSceneInstances(std::uint32_t count);
@@ -440,6 +442,17 @@ namespace FREYA_NAMESPACE
         skr::Arc<Buffer> mCaptureBuffer;
         vk::Extent2D     mCaptureExtent {};
         bool             mCapturePending = false;
+
+        /// Viewport capture (RequestViewportCapture): the buffer is set from
+        /// the frame that records the copy until the result is consumed.
+        void             recordViewportCapture(vk::CommandBuffer commandBuffer);
+        skr::Arc<Buffer> mViewportCaptureBuffer;
+        vk::Extent2D     mViewportCaptureExtent {};
+        vk::Format       mViewportCaptureFormat      = vk::Format::eUndefined;
+        bool             mViewportCaptureRequested   = false;
+        std::uint32_t    mViewportCaptureSlot        = 0;
+        std::uint64_t    mViewportCaptureFrameNumber = 0;
+
         /// Device recording token for the frame command buffer (0 = none).
         std::uint64_t mRecordingId = 0;
 

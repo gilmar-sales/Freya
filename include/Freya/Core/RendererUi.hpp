@@ -3,6 +3,7 @@
 #include "Freya/Config.hpp"
 
 #include <cstdint>
+#include <vector>
 
 namespace FREYA_NAMESPACE
 {
@@ -48,5 +49,17 @@ namespace FREYA_NAMESPACE
         std::uint32_t width   = 0;       ///< offscreen target width in pixels
         std::uint32_t height  = 0;       ///< offscreen target height in pixels
         bool          valid   = false; ///< false when no viewport target is set
+    };
+
+    /**
+     * @brief CPU copy of the offscreen viewport, see
+     * RendererAdvanced::RequestViewportCapture.
+     */
+    struct ViewportCapture
+    {
+        std::uint32_t width  = 0;
+        std::uint32_t height = 0;
+        /// Tightly packed RGBA8 rows, top row first. Alpha is always 255.
+        std::vector<std::uint8_t> rgba;
     };
 } // namespace FREYA_NAMESPACE

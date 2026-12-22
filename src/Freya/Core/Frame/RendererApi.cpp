@@ -521,6 +521,16 @@ namespace FREYA_NAMESPACE
         mRenderer.ImplPtr()->ClearOutputTarget();
     }
 
+    bool RendererAdvanced::RequestViewportCapture()
+    {
+        return mRenderer.ImplPtr()->RequestViewportCapture();
+    }
+
+    bool RendererAdvanced::TryConsumeViewportCapture(ViewportCapture& out)
+    {
+        return mRenderer.ImplPtr()->TryConsumeViewportCapture(out);
+    }
+
     GpuAnimationSystem& RendererAdvanced::GpuAnimation()
     {
         return mRenderer.ImplPtr()->mGpuAnimSystem;
