@@ -163,7 +163,7 @@ TEST(UiExtended, StyleIniRoundTrip)
 
     auto t = fra::UiStyle::Default();
     EXPECT_TRUE(t.LoadIni(ini));
-    EXPECT_NEAR(t.Color(fra::UiCol::Button).r, 1.f, 1e-4f);
+    EXPECT_NEAR(t.Color(fra::UiCol::Button).x, 1.f, 1e-4f);
     EXPECT_NEAR(t.Var(fra::UiVar::Rounding), 9.f, 1e-4f);
     EXPECT_FALSE(t.LoadIni("BogusKey=1\n"));
 }

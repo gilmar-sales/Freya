@@ -7,7 +7,9 @@
  */
 
 #include "Freya/Math/Constants.hpp"
+#include "Freya/Math/Geometry.hpp"
 #include "Freya/Math/Hash.hpp"
+#include "Freya/Math/Interpolation.hpp"
 #include "Freya/Math/Mat3.hpp"
 #include "Freya/Math/Mat4.hpp"
 #include "Freya/Math/Pack.hpp"

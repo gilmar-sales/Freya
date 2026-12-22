@@ -43,7 +43,7 @@ TEST(UiStyle, DefaultHasExpectedTokens)
 {
     auto s = fra::UiStyle::Default();
     EXPECT_GT(s.Var(fra::UiVar::FontSize), 0.f);
-    EXPECT_GT(s.Color(fra::UiCol::Text).a, 0.f);
+    EXPECT_GT(s.Color(fra::UiCol::Text).w, 0.f);
     EXPECT_GT(s.Var(fra::UiVar::ItemSpacing), 0.f);
 }
 
@@ -64,9 +64,9 @@ TEST(UiContext, StylePushPop)
     fra::UiContext ui(&draw);
     const auto     base = ui.Style().Color(fra::UiCol::Button);
     ui.PushStyleColor(fra::UiCol::Button, { 1, 0, 0, 1 });
-    EXPECT_NEAR(ui.Style().Color(fra::UiCol::Button).r, 1.f, 1e-5f);
+    EXPECT_NEAR(ui.Style().Color(fra::UiCol::Button).x, 1.f, 1e-5f);
     ui.PopStyleColor();
-    EXPECT_NEAR(ui.Style().Color(fra::UiCol::Button).r, base.r, 1e-5f);
+    EXPECT_NEAR(ui.Style().Color(fra::UiCol::Button).x, base.x, 1e-5f);
 }
 
 TEST(UiContext, ScalesLogicalSizeToFramebuffer)
