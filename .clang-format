@@ -15,7 +15,7 @@ BreakBeforeTernaryOperators: true
 BreakConstructorInitializers: AfterColon
 ConstructorInitializerIndentWidth: 4
 Cpp11BracedListStyle: false
-ExperimentalAutoDetectBinPacking: true
+ExperimentalAutoDetectBinPacking: false
 IndentCaseLabels: true
 IndentPPDirectives: BeforeHash
 IndentWidth: 4
