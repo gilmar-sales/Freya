@@ -7,7 +7,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         gcc-16=16.2.0-3ubuntu1 g++-16=16.2.0-3ubuntu1 \
-        ca-certificates curl git make cmake ninja-build ccache pkg-config \
+        ca-certificates curl git make cmake ninja-build ccache pkg-config zstd \
         libvulkan-dev \
         libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
         libxi-dev libxinerama-dev libxxf86vm-dev libxss-dev \

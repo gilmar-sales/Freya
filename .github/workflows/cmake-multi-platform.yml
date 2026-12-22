@@ -151,6 +151,16 @@ jobs:
           max-size: 2G
           evict-old-files: job
 
+      # FetchContent sources and their populate state, so configure skips the
+      # clones. Build outputs are left to ccache.
+      - name: Cache FetchContent sources
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/_deps/*-src
+            build/_deps/*-subbuild
+          key: fetchcontent-${{ matrix.os }}-${{ hashFiles('CMakeLists.txt', 'cmake/Fetch*.cmake', 'Examples/Common/CMakeLists.txt', 'tests/CMakeLists.txt', 'tests/integration/CMakeLists.txt') }}
+
       - name: Configure CMake
         shell: bash
         run: |
