@@ -25,23 +25,17 @@ namespace FREYA_NAMESPACE
         const skr::Arc<CommandPool>&                 commandPool,
         const skr::Arc<MeshPool>&                    meshPool,
         const skr::Arc<MaterialDescriptorResources>& materials,
-        const std::uint32_t                          frameCount,
-        const vk::Pipeline                           cullPipeline,
-        const vk::PipelineLayout                     cullPipelineLayout,
-        const vk::DescriptorSetLayout                cullSetLayout,
-        const vk::DescriptorPool                     cullDescriptorPool,
-        std::vector<vk::DescriptorSet>
-                                      cullDescriptorSets,
-        const vk::Pipeline            expandPipeline,
-        const vk::PipelineLayout      expandPipelineLayout,
-        const vk::DescriptorSetLayout expandSetLayout,
-        const vk::DescriptorPool      expandDescriptorPool,
-        std::vector<vk::DescriptorSet>
-            expandDescriptorSets,
-        skr::Arc<HiZPyramid>
-            hiz,
-        skr::Arc<Image>
-            hizFallbackImage) :
+        const std::uint32_t frameCount, const vk::Pipeline cullPipeline,
+        const vk::PipelineLayout       cullPipelineLayout,
+        const vk::DescriptorSetLayout  cullSetLayout,
+        const vk::DescriptorPool       cullDescriptorPool,
+        std::vector<vk::DescriptorSet> cullDescriptorSets,
+        const vk::Pipeline             expandPipeline,
+        const vk::PipelineLayout       expandPipelineLayout,
+        const vk::DescriptorSetLayout  expandSetLayout,
+        const vk::DescriptorPool       expandDescriptorPool,
+        std::vector<vk::DescriptorSet> expandDescriptorSets,
+        skr::Arc<HiZPyramid> hiz, skr::Arc<Image> hizFallbackImage) :
         mDevice(device), mCommandPool(commandPool), mMeshPool(meshPool),
         mMaterials(materials), mFrameCount(std::max(1u, frameCount)),
         mCullPipeline(cullPipeline), mCullPipelineLayout(cullPipelineLayout),
@@ -503,19 +497,18 @@ namespace FREYA_NAMESPACE
         // Host only uploads scene meta + packed TRS.
         // Chunked so large scenes stream into the mapped buffers from
         // several threads (disjoint byte ranges).
-        ParallelFor(mInstanceCount, kParallelInstanceGrain * 4,
-                    [&](const std::uint32_t begin, const std::uint32_t end,
-                        std::uint32_t) {
-                        const auto n = end - begin;
-                        frame.sceneInstances->Copy(
-                            mSceneInstances.data() + begin,
-                            sizeof(SceneInstance) * n,
-                            sizeof(SceneInstance) * begin);
-                        frame.sourceTransformsTRS->Copy(
-                            mSceneTransforms.data() + begin,
-                            sizeof(SceneTransform) * n,
-                            sizeof(SceneTransform) * begin);
-                    });
+        ParallelFor(
+            mInstanceCount, kParallelInstanceGrain * 4,
+            [&](const std::uint32_t begin, const std::uint32_t end,
+                std::uint32_t) {
+                const auto n = end - begin;
+                frame.sceneInstances->Copy(
+                    mSceneInstances.data() + begin, sizeof(SceneInstance) * n,
+                    sizeof(SceneInstance) * begin);
+                frame.sourceTransformsTRS->Copy(
+                    mSceneTransforms.data() + begin, sizeof(SceneTransform) * n,
+                    sizeof(SceneTransform) * begin);
+            });
         mExpandedThisFrame = false;
     }
 
@@ -1091,10 +1084,8 @@ namespace FREYA_NAMESPACE
     }
 
     bool IndirectDrawSystem::ReadbackCullOutputs(
-        const std::uint32_t        frameIndex,
-        const std::uint32_t        techniqueFilter,
-        std::uint32_t&             outDrawCount,
-        std::vector<CullSurvivor>& outSurvivors)
+        const std::uint32_t frameIndex, const std::uint32_t techniqueFilter,
+        std::uint32_t& outDrawCount, std::vector<CullSurvivor>& outSurvivors)
     {
         outDrawCount = 0;
         outSurvivors.clear();
@@ -1211,8 +1202,7 @@ namespace FREYA_NAMESPACE
     }
 
     bool IndirectDrawSystem::ReadbackCullOutputsAggregated(
-        const std::uint32_t        frameIndex,
-        std::uint32_t&             outDrawCount,
+        const std::uint32_t frameIndex, std::uint32_t& outDrawCount,
         std::vector<CullSurvivor>& outSurvivors)
     {
         outDrawCount = 0;

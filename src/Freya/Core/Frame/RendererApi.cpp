@@ -322,8 +322,8 @@ namespace FREYA_NAMESPACE
         mImpl->ReserveBoneMatrixUploads(uploadCount, totalMatrices);
     }
 
-    void Renderer::UploadBoneMatrixUploads(
-        const std::uint32_t boneOffset, const std::span<const Mat4> bones)
+    void Renderer::UploadBoneMatrixUploads(const std::uint32_t boneOffset,
+                                           const std::span<const Mat4> bones)
     {
         mImpl->UploadBoneMatrixUploads(boneOffset, bones);
     }
@@ -470,8 +470,8 @@ namespace FREYA_NAMESPACE
     bool RendererAdvanced::InsertFrameStage(const char*   beforeName,
                                             FrameStagePtr stage)
     {
-        return mRenderer.ImplPtr()->InsertFrameStage(beforeName,
-                                                     std::move(stage));
+        return mRenderer.ImplPtr()->InsertFrameStage(
+            beforeName, std::move(stage));
     }
 
     bool RendererAdvanced::ReplaceFrameStage(const char*   name,
@@ -652,8 +652,8 @@ namespace FREYA_NAMESPACE
     void GpuAnimationSystem::PinSkeletonSlot(const std::uint32_t slot,
                                              const bool          pinned)
     {
-        static_cast<Renderer::Impl*>(mImpl)->PinGpuAnimSkeletonSlot(slot,
-                                                                    pinned);
+        static_cast<Renderer::Impl*>(mImpl)->PinGpuAnimSkeletonSlot(
+            slot, pinned);
     }
 
     void GpuAnimationSystem::UploadSkeleton(const GpuSkeletonPack& skeleton)
@@ -699,18 +699,16 @@ namespace FREYA_NAMESPACE
     }
 
     void GpuAnimationSystem::UploadRestJoints(
-        const std::uint32_t skeletonSlot,
-        const std::span<const GpuFloatJoint>
-            joints)
+        const std::uint32_t                  skeletonSlot,
+        const std::span<const GpuFloatJoint> joints)
     {
         static_cast<Renderer::Impl*>(mImpl)->UploadGpuAnimRestJoints(
             skeletonSlot, joints);
     }
 
     void GpuAnimationSystem::UploadRestJoints(
-        const std::uint32_t skeletonSlot,
-        const std::span<const GpuQuantJoint>
-            joints)
+        const std::uint32_t                  skeletonSlot,
+        const std::span<const GpuQuantJoint> joints)
     {
         static_cast<Renderer::Impl*>(mImpl)->UploadGpuAnimRestJoints(
             skeletonSlot, joints);
@@ -729,8 +727,7 @@ namespace FREYA_NAMESPACE
 
     bool GpuAnimationSystem::ReadbackBones(const std::uint32_t frameIndex,
                                            const std::uint32_t boneOffset,
-                                           std::span<Mat4>
-                                               out)
+                                           std::span<Mat4>     out)
     {
         return static_cast<Renderer::Impl*>(mImpl)->ReadbackGpuAnimBones(
             frameIndex, boneOffset, out);

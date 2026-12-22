@@ -108,8 +108,7 @@ namespace FREYA_NAMESPACE
     } // namespace
 
     VirtualShadowMap::VirtualShadowMap(
-        const skr::Arc<Device>&                      device,
-        const skr::Arc<WindowOptions>&               options,
+        const skr::Arc<Device>& device, const skr::Arc<WindowOptions>& options,
         const skr::Arc<skr::ServiceProvider>&        serviceProvider,
         const skr::Arc<BoneMatrixResources>&         boneResources,
         const skr::Arc<MaterialDescriptorResources>& materials,
@@ -211,8 +210,8 @@ namespace FREYA_NAMESPACE
                              .SetUsage(BufferUsage::Readback)
                              .SetSize(32 * mFrameCount)
                              .Build();
-        mDrawRecords   = storage(vk::DeviceSize { mMaxDraws } * sizeof(UVec4),
-                                 BufferUsage::Storage);
+        mDrawRecords   = storage(
+            vk::DeviceSize { mMaxDraws } * sizeof(UVec4), BufferUsage::Storage);
     }
 
     void VirtualShadowMap::createPool(std::uint32_t pages)
@@ -662,8 +661,7 @@ namespace FREYA_NAMESPACE
     {
         return vk::DescriptorBufferInfo(
             mLightViewTable->Get(),
-            (frameIndex % mFrameCount) * kLightViewsStride,
-            kLightViewsStride);
+            (frameIndex % mFrameCount) * kLightViewsStride, kLightViewsStride);
     }
 
     std::uint32_t VirtualShadowMap::ActiveLocalViews() const
@@ -910,8 +908,7 @@ namespace FREYA_NAMESPACE
                 const float range = std::max(owner->range, 0.1f);
                 viewProj =
                     Perspective(2.0f * std::atan(tanHalf), 1.0f, 0.05f, range) *
-                    LookAt(owner->position,
-                           owner->position + forward,
+                    LookAt(owner->position, owner->position + forward,
                            UpFor(forward));
                 origin = Vec4(owner->position, range);
                 axis   = Vec4(forward, tanHalf);
@@ -988,11 +985,10 @@ namespace FREYA_NAMESPACE
         mDevice->Get().updateDescriptorSets(writes, nullptr);
     }
 
-    void VirtualShadowMap::dispatch(const vk::CommandBuffer cb,
-                                    const std::uint32_t     mode,
-                                    const std::uint32_t     groupsX,
-                                    const std::uint32_t     groupsY,
-                                    const std::uint32_t     frameIndex) const
+    void VirtualShadowMap::dispatch(
+        const vk::CommandBuffer cb, const std::uint32_t mode,
+        const std::uint32_t groupsX, const std::uint32_t groupsY,
+        const std::uint32_t frameIndex) const
     {
         if (groupsX == 0 || groupsY == 0)
             return;
@@ -1004,16 +1000,11 @@ namespace FREYA_NAMESPACE
     }
 
     void VirtualShadowMap::Render(
-        const skr::Arc<CommandPool>& commandPool,
-        IndirectDrawSystem&          indirect,
-        const skr::Arc<Image>&       depthImage,
-        const skr::Arc<Image>&       normalImage,
-        const LightInputs&           lightInputs,
-        const Mat4&                  view,
-        const Mat4&                  projection,
-        const vk::Extent2D           extent,
-        const bool                   reverseZ,
-        const std::uint32_t          frameIndex)
+        const skr::Arc<CommandPool>& commandPool, IndirectDrawSystem& indirect,
+        const skr::Arc<Image>& depthImage, const skr::Arc<Image>& normalImage,
+        const LightInputs& lightInputs, const Mat4& view,
+        const Mat4& projection, const vk::Extent2D extent, const bool reverseZ,
+        const std::uint32_t frameIndex)
     {
         if (!mPoolPages || !depthImage || !normalImage || extent.width == 0 ||
             extent.height == 0)
@@ -1069,16 +1060,16 @@ namespace FREYA_NAMESPACE
         const float pixelPerMeter =
             2.0f /
             (std::abs(projection[1][1]) * static_cast<float>(extent.height));
-        ubo.cameraPos = Vec4(cameraPos,
-                             pixelPerMeter * mSettings.resolutionScale *
-                                 std::exp2(mPoolLodBias));
-        ubo.lod       = Vec4(mSettings.localTexelScale, 0.f, 0.f, 0.f);
-        ubo.limits    = UVec4(VsmEntryCount(mSettings.maxLocalViews),
-                              static_cast<std::uint32_t>(mViewMask),
-                              static_cast<std::uint32_t>(mViewMask >> 32),
-                              mSettings.maxLocalViews);
-        ubo.info      = UVec4(++mFrameCounter, kVsmPoolPagesPerRow, mLightId,
-                              reverseZ ? 1u : 0u);
+        ubo.cameraPos =
+            Vec4(cameraPos, pixelPerMeter * mSettings.resolutionScale *
+                                std::exp2(mPoolLodBias));
+        ubo.lod    = Vec4(mSettings.localTexelScale, 0.f, 0.f, 0.f);
+        ubo.limits = UVec4(VsmEntryCount(mSettings.maxLocalViews),
+                           static_cast<std::uint32_t>(mViewMask),
+                           static_cast<std::uint32_t>(mViewMask >> 32),
+                           mSettings.maxLocalViews);
+        ubo.info   = UVec4(++mFrameCounter, kVsmPoolPagesPerRow, mLightId,
+                           reverseZ ? 1u : 0u);
         ubo.extent =
             UVec4(extent.width, extent.height, instanceCount, mMaxDraws);
         ubo.bias = Vec4(1.5f, 1.0f, 1.0f,

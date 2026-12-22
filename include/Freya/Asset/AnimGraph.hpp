@@ -372,10 +372,9 @@ namespace FREYA_NAMESPACE
 
         AnimGraphBuilder& Entry(std::string_view stateName);
 
-        AnimGraphBuilder& Transition(std::string_view from,
-                                     std::string_view to,
-                                     AnimCondition    condition,
-                                     float            blendDuration = 0.2f);
+        AnimGraphBuilder& Transition(std::string_view from, std::string_view to,
+                                     AnimCondition condition,
+                                     float         blendDuration = 0.2f);
 
         AnimGraph Build();
 

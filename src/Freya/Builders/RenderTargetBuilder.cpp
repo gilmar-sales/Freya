@@ -5,8 +5,7 @@
 namespace FREYA_NAMESPACE
 {
     RenderTargetBuilder::RenderTargetBuilder(
-        const skr::Arc<Device>&               device,
-        const skr::Arc<Surface>&              surface,
+        const skr::Arc<Device>& device, const skr::Arc<Surface>& surface,
         const skr::Arc<skr::ServiceProvider>& serviceProvider) :
         mDevice(device), mSurface(surface), mServiceProvider(serviceProvider)
     {
@@ -51,14 +50,8 @@ namespace FREYA_NAMESPACE
                 .setAddressModeV(vk::SamplerAddressMode::eClampToEdge)
                 .setAddressModeW(vk::SamplerAddressMode::eClampToEdge));
 
-        return skr::MakeArc<RenderTarget>(
-            mDevice,
-            colorImage,
-            extent,
-            format,
-            renderPass,
-            framebuffer,
-            sampler);
+        return skr::MakeArc<RenderTarget>(mDevice, colorImage, extent, format,
+                                          renderPass, framebuffer, sampler);
     }
 
     vk::RenderPass RenderTargetBuilder::createRenderPass(

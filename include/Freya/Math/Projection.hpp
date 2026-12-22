@@ -12,8 +12,8 @@
  */
 namespace FREYA_NAMESPACE
 {
-    [[nodiscard]] inline Mat4 Perspective(
-        float fovyRadians, float aspect, float zNear, float zFar) noexcept
+    [[nodiscard]] inline Mat4 Perspective(float fovyRadians, float aspect,
+                                          float zNear, float zFar) noexcept
     {
         const float tanHalf = std::tan(fovyRadians * 0.5f);
         Mat4        r { 0.0f };
@@ -25,11 +25,8 @@ namespace FREYA_NAMESPACE
         return r;
     }
 
-    [[nodiscard]] constexpr Mat4 Ortho(float left,
-                                       float right,
-                                       float bottom,
-                                       float top,
-                                       float zNear,
+    [[nodiscard]] constexpr Mat4 Ortho(float left, float right, float bottom,
+                                       float top, float zNear,
                                        float zFar) noexcept
     {
         Mat4 r  = Mat4::Identity();

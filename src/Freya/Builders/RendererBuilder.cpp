@@ -19,8 +19,7 @@
 namespace FREYA_NAMESPACE
 {
     RendererBuilder::RendererBuilder(
-        const skr::Arc<Instance>&             instance,
-        const skr::Arc<Surface>&              surface,
+        const skr::Arc<Instance>& instance, const skr::Arc<Surface>& surface,
         const skr::Arc<PhysicalDevice>&       physicalDevice,
         const skr::Arc<Device>&               device,
         const skr::Arc<CommandPool>&          commandPool,
@@ -76,24 +75,10 @@ namespace FREYA_NAMESPACE
         auto pickPass     = mServiceProvider->GetService<PickPass>();
 
         return skr::MakeArc<Renderer>(std::make_unique<Renderer::Impl>(
-            mInstance,
-            mSurface,
-            mPhysicalDevice,
-            mDevice,
-            mSwapChain,
-            deferredPass,
-            bloomPass,
-            ssaoPass,
-            compositePass,
-            debugDrawPass,
-            gpuAnimPass,
-            mCommandPool,
-            lightService,
-            shadowPass,
-            pickPass,
-            mServiceProvider,
-            mWindowOptions,
-            mEventManager));
+            mInstance, mSurface, mPhysicalDevice, mDevice, mSwapChain,
+            deferredPass, bloomPass, ssaoPass, compositePass, debugDrawPass,
+            gpuAnimPass, mCommandPool, lightService, shadowPass, pickPass,
+            mServiceProvider, mWindowOptions, mEventManager));
     }
 
 } // namespace FREYA_NAMESPACE

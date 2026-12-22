@@ -81,12 +81,9 @@ namespace FREYA_NAMESPACE
     class MemoryAllocator
     {
       public:
-        MemoryAllocator(VkInstance       instance,
-                        VkPhysicalDevice physicalDevice,
-                        VkDevice         device,
-                        std::uint32_t    apiVersion,
-                        bool             memoryPriorityExt,
-                        bool             memoryBudgetExt);
+        MemoryAllocator(VkInstance instance, VkPhysicalDevice physicalDevice,
+                        VkDevice device, std::uint32_t apiVersion,
+                        bool memoryPriorityExt, bool memoryBudgetExt);
 
         ~MemoryAllocator();
 
@@ -107,9 +104,8 @@ namespace FREYA_NAMESPACE
         void DestroyBuffer(VkBuffer buffer, MemoryAllocation allocation);
         void DestroyImage(VkImage image, MemoryAllocation allocation);
 
-        void Flush(MemoryAllocation allocation,
-                   VkDeviceSize     offset,
-                   VkDeviceSize     size);
+        void Flush(MemoryAllocation allocation, VkDeviceSize offset,
+                   VkDeviceSize size);
         void Invalidate(MemoryAllocation allocation, VkDeviceSize offset,
                         VkDeviceSize size);
         [[nodiscard]] void* Map(MemoryAllocation allocation);

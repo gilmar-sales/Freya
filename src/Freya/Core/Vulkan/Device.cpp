@@ -15,13 +15,10 @@ namespace FREYA_NAMESPACE
     } // namespace
 
     Device::Device(const skr::Arc<PhysicalDevice>& physicalDevice,
-                   const vk::Device                device,
-                   const vk::Queue                 graphicsQueue,
-                   const vk::Queue                 presentQueue,
-                   const vk::Queue                 transferQueue,
-                   const QueueFamilyIndices&       queueFamilyIndices,
-                   skr::Arc<MemoryAllocator>
-                       allocator) :
+                   const vk::Device device, const vk::Queue graphicsQueue,
+                   const vk::Queue presentQueue, const vk::Queue transferQueue,
+                   const QueueFamilyIndices& queueFamilyIndices,
+                   skr::Arc<MemoryAllocator> allocator) :
         mPhysicalDevice(physicalDevice), mDevice(device),
         mGraphicsQueue(graphicsQueue), mPresentQueue(presentQueue),
         mTransferQueue(transferQueue), mQueueFamilyIndices(queueFamilyIndices),
@@ -52,8 +49,7 @@ namespace FREYA_NAMESPACE
         BeginDebugLabel(cmd, name, kNeutralLabelColor);
     }
 
-    void Device::BeginDebugLabel(const vk::CommandBuffer&    cmd,
-                                 const char*                 name,
+    void Device::BeginDebugLabel(const vk::CommandBuffer& cmd, const char* name,
                                  const std::array<float, 4>& color) const
     {
 #ifndef NDEBUG
@@ -161,8 +157,7 @@ namespace FREYA_NAMESPACE
         bool HasTimelineSubmitInfo(const void* pNext)
         {
             for (auto* node = static_cast<const VkBaseInStructure*>(pNext);
-                 node != nullptr;
-                 node = node->pNext)
+                 node != nullptr; node = node->pNext)
             {
                 if (node->sType ==
                     VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO)
@@ -172,9 +167,8 @@ namespace FREYA_NAMESPACE
         }
     } // namespace
 
-    vk::Result Device::Submit(vk::Queue             queue,
-                              const vk::SubmitInfo& submitInfo,
-                              vk::Fence             fence) const
+    vk::Result Device::Submit(vk::Queue queue, const vk::SubmitInfo& submitInfo,
+                              vk::Fence fence) const
     {
         return mQueueHostAccess.WithLock([&] {
             // Graphics-queue submits also signal the retirement timeline.

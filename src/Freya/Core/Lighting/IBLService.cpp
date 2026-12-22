@@ -29,8 +29,7 @@ namespace FREYA_NAMESPACE
             const float phi   = u * 2.0f * kPi;
             const float theta = v * kPi;
             const float sinT  = std::sin(theta);
-            return Normalize(Vec3(sinT * std::cos(phi),
-                                  std::cos(theta),
+            return Normalize(Vec3(sinT * std::cos(phi), std::cos(theta),
                                   sinT * std::sin(phi)));
         }
 
@@ -493,10 +492,8 @@ namespace FREYA_NAMESPACE
                 const float sinT  = std::sin(theta);
 
                 // Stretch lobe with roughness; slight view-dependent skew.
-                const float m00 =
-                    std::clamp(invA + (1.0f - NdotV) * invA * 0.35f,
-                               1.0f,
-                               100.0f);
+                const float m00 = std::clamp(
+                    invA + (1.0f - NdotV) * invA * 0.35f, 1.0f, 100.0f);
                 const float m20 = sinT * (1.0f - alpha) * 0.15f;
                 const float m02 = -m20 * 0.5f;
                 const float m22 =
@@ -612,9 +609,8 @@ namespace FREYA_NAMESPACE
                     return Vec4(data[i], data[i + 1], data[i + 2], data[i + 3]);
                 };
 
-                const Vec4        c = Mix(Mix(fetch(x0, y0), fetch(x1, y0), fx),
-                                          Mix(fetch(x0, y1), fetch(x1, y1), fx),
-                                          fy);
+                const Vec4 c = Mix(Mix(fetch(x0, y0), fetch(x1, y0), fx),
+                                   Mix(fetch(x0, y1), fetch(x1, y1), fx), fy);
                 const std::size_t i =
                     (static_cast<std::size_t>(y) * dstW + x) * 4;
                 dst[i]     = c.x;

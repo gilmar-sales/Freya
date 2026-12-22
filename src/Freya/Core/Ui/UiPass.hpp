@@ -36,13 +36,10 @@ namespace FREYA_NAMESPACE
                vk::DescriptorSetLayout                      setLayout,
                vk::DescriptorPool                           descriptorPool,
                const std::vector<vk::DescriptorSet>&        instanceSets,
-               std::vector<skr::Arc<Buffer>>
-                            instanceBuffers,
-               vk::Pipeline swapchainPipeline,
-               vk::Pipeline offscreenPipeline,
-               std::vector<vk::Framebuffer>
-                             framebuffers,
-               std::uint32_t maxQuads);
+               std::vector<skr::Arc<Buffer>>                instanceBuffers,
+               vk::Pipeline swapchainPipeline, vk::Pipeline offscreenPipeline,
+               std::vector<vk::Framebuffer> framebuffers,
+               std::uint32_t                maxQuads);
 
         ~UiPass();
 

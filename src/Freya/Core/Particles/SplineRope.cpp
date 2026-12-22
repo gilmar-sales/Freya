@@ -35,9 +35,8 @@ namespace FREYA_NAMESPACE
         }
     } // namespace
 
-    void SplineRope::Submit(BillboardDraw& draw,
-                            const Vec3&    camRight,
-                            const Vec3&    camUp) const
+    void SplineRope::Submit(BillboardDraw& draw, const Vec3& camRight,
+                            const Vec3& camUp) const
     {
         if (controlPoints.size() < 2 || growT <= 0.0f || segments == 0)
             return;

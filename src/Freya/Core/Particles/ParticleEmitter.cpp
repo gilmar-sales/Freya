@@ -113,9 +113,8 @@ namespace FREYA_NAMESPACE
         mBurstPending += count;
     }
 
-    void ParticleEmitter::Tick(const float    dt,
-                               BillboardDraw& draw,
-                               const Vec3     cameraPos)
+    void ParticleEmitter::Tick(const float dt, BillboardDraw& draw,
+                               const Vec3 cameraPos)
     {
         if (dt <= 0.f)
             return;

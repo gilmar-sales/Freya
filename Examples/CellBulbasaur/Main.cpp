@@ -486,8 +486,8 @@ class MainApp final : public fra::AbstractApplication
         auto prepared = fra::PrepareSkinnedModelFromFile(
             "./Resources/Models/bulbasaur.glb",
             fra::MeshLodBuildOptions { .enabled = true });
-        mSkinned = mMeshPool->CommitSkinnedModel(std::move(prepared),
-                                                 fra::MaterialImport::Skip);
+        mSkinned = mMeshPool->CommitSkinnedModel(
+            std::move(prepared), fra::MaterialImport::Skip);
         if (mSkinned.submeshes.empty() || mSkinned.skeleton.JointCount() == 0)
         {
             std::cerr << "Failed to load bulbasaur.glb as a skinned model\n";
@@ -743,10 +743,8 @@ class MainApp final : public fra::AbstractApplication
             if (mVineTime >= kExtend && mVineTime < kRetract)
             {
                 const float wt = mVineTime * 9.0f;
-                mVineWhip.controlPoints.back() +=
-                    fra::Vec3(0.0f,
-                              0.10f * std::sin(wt),
-                              0.07f * std::cos(wt * 0.7f));
+                mVineWhip.controlPoints.back() += fra::Vec3(
+                    0.0f, 0.10f * std::sin(wt), 0.07f * std::cos(wt * 0.7f));
             }
             // Camera vectors for seamless Screen-aligned rope quads
             const float     yr = fra::Radians(mCam.yaw);

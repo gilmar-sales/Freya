@@ -45,11 +45,9 @@ namespace FREYA_NAMESPACE
          */
         std::optional<TextureHandle> CreateTextureFromFile(std::string path);
 
-        TextureHandle CreateTextureFromMemory(const void*   pixels,
-                                              std::uint32_t width,
-                                              std::uint32_t height,
-                                              std::uint32_t channels  = 4,
-                                              std::uint32_t mipLevels = 0);
+        TextureHandle CreateTextureFromMemory(
+            const void* pixels, std::uint32_t width, std::uint32_t height,
+            std::uint32_t channels = 4, std::uint32_t mipLevels = 0);
 
         /**
          * @brief Decode an encoded image (PNG, JPEG, ...) held in memory and
@@ -70,10 +68,9 @@ namespace FREYA_NAMESPACE
          * @return nullopt when the size or mip count is invalid, or the device
          *         cannot sample @p format (e.g. BC without the GPU feature).
          */
-        std::optional<TextureHandle> CreateTexture(TextureFormat format,
-                                                   std::uint32_t width,
-                                                   std::uint32_t height,
-                                                   std::uint32_t mipLevels);
+        std::optional<TextureHandle> CreateTexture(
+            TextureFormat format, std::uint32_t width, std::uint32_t height,
+            std::uint32_t mipLevels);
 
         /// True when CreateTexture can use @p format on this device.
         [[nodiscard]] bool SupportsFormat(TextureFormat format) const;
@@ -112,8 +109,7 @@ namespace FREYA_NAMESPACE
          * @param imageView Opaque vk::ImageView / VkImageView
          * @param sampler   Opaque vk::Sampler / VkSampler
          */
-        TextureHandle RegisterExternalImage(void*         imageView,
-                                            void*         sampler,
+        TextureHandle RegisterExternalImage(void* imageView, void* sampler,
                                             std::uint32_t width,
                                             std::uint32_t height);
 

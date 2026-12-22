@@ -13,26 +13,23 @@ namespace FREYA_NAMESPACE
     GpuAnimPass::Impl::Impl(
         const skr::Arc<Device>&              device,
         const skr::Arc<BoneMatrixResources>& boneResources,
-        const vk::PipelineLayout             pipelineLayout,
-        const vk::Pipeline                   pipeline,
-        const vk::DescriptorSetLayout        animSetLayout,
-        const vk::DescriptorPool             animPool,
-        const vk::DescriptorSet              animSet,
-        const skr::Arc<Buffer>&              parentsBuffer,
-        const skr::Arc<Buffer>&              invBindBuffer,
-        const skr::Arc<Buffer>&              skeletonHeaderBuffer,
-        const skr::Arc<Buffer>&              clipHeaderBuffer,
-        const skr::Arc<Buffer>&              jointsBuffer,
-        const skr::Arc<Buffer>&              instanceBuffer,
-        const skr::Arc<Buffer>&              boneMaskBuffer,
-        const skr::Arc<Buffer>&              restJointsBuffer,
-        const skr::Arc<Buffer>&              localScratchBuffer,
-        const skr::Arc<Buffer>&              globalScratchBuffer,
-        const skr::Arc<Buffer>&              readbackBuffer,
-        const skr::Arc<Buffer>&              extractRingBuffer,
-        const std::uint32_t                  frameCount,
-        const bool                           quantizedJoints,
-        const GpuAnimCacheLayout&            cacheLayout) :
+        const vk::PipelineLayout pipelineLayout, const vk::Pipeline pipeline,
+        const vk::DescriptorSetLayout animSetLayout,
+        const vk::DescriptorPool animPool, const vk::DescriptorSet animSet,
+        const skr::Arc<Buffer>& parentsBuffer,
+        const skr::Arc<Buffer>& invBindBuffer,
+        const skr::Arc<Buffer>& skeletonHeaderBuffer,
+        const skr::Arc<Buffer>& clipHeaderBuffer,
+        const skr::Arc<Buffer>& jointsBuffer,
+        const skr::Arc<Buffer>& instanceBuffer,
+        const skr::Arc<Buffer>& boneMaskBuffer,
+        const skr::Arc<Buffer>& restJointsBuffer,
+        const skr::Arc<Buffer>& localScratchBuffer,
+        const skr::Arc<Buffer>& globalScratchBuffer,
+        const skr::Arc<Buffer>& readbackBuffer,
+        const skr::Arc<Buffer>& extractRingBuffer,
+        const std::uint32_t frameCount, const bool quantizedJoints,
+        const GpuAnimCacheLayout& cacheLayout) :
         mDevice(device), mBoneResources(boneResources),
         mPipelineLayout(pipelineLayout), mPipeline(pipeline),
         mAnimSetLayout(animSetLayout), mAnimPool(animPool), mAnimSet(animSet),
@@ -109,8 +106,7 @@ namespace FREYA_NAMESPACE
     }
 
     void GpuAnimPass::Impl::writeTimestamp(
-        const vk::CommandBuffer         commandBuffer,
-        const std::uint32_t             queryIndex,
+        const vk::CommandBuffer commandBuffer, const std::uint32_t queryIndex,
         const vk::PipelineStageFlagBits stage) const
     {
         if (!mTimestampPool)
@@ -148,10 +144,9 @@ namespace FREYA_NAMESPACE
     }
 
     bool GpuAnimPass::Impl::PollJointExtract(
-        const std::uint32_t frameIndex,
-        const std::span<GpuJointExtractSample>
-                       out,
-        std::uint32_t* outCount) const
+        const std::uint32_t                    frameIndex,
+        const std::span<GpuJointExtractSample> out,
+        std::uint32_t*                         outCount) const
     {
         if (outCount)
             *outCount = 0;
@@ -340,8 +335,7 @@ namespace FREYA_NAMESPACE
                 inv[i] = skeleton.inverseBind[i];
         }
         mInvBindBuffer->Copy(
-            inv.data(),
-            static_cast<std::uint32_t>(inv.size() * sizeof(Mat4)),
+            inv.data(), static_cast<std::uint32_t>(inv.size() * sizeof(Mat4)),
             static_cast<std::uint64_t>(skelBase) * sizeof(Mat4));
 
         WriteSkeletonHeaderUnlocked(slot, jc, resolvedRoot);
@@ -923,9 +917,8 @@ namespace FREYA_NAMESPACE
     }
 
     void GpuAnimPass::Impl::UploadRestJoints(
-        const std::uint32_t skeletonSlot,
-        const std::span<const GpuFloatJoint>
-            joints)
+        const std::uint32_t                  skeletonSlot,
+        const std::span<const GpuFloatJoint> joints)
     {
         if (mQuantizedJoints || !mRestJointsBuffer || joints.empty() ||
             skeletonSlot >= GpuAnimPass::kMaxSkeletons)
@@ -941,9 +934,8 @@ namespace FREYA_NAMESPACE
     }
 
     void GpuAnimPass::Impl::UploadRestJoints(
-        const std::uint32_t skeletonSlot,
-        const std::span<const GpuQuantJoint>
-            joints)
+        const std::uint32_t                  skeletonSlot,
+        const std::span<const GpuQuantJoint> joints)
     {
         if (!mQuantizedJoints || !mRestJointsBuffer || joints.empty() ||
             skeletonSlot >= GpuAnimPass::kMaxSkeletons)
@@ -1146,8 +1138,8 @@ namespace FREYA_NAMESPACE
             // Sparse LOD: seed GPU-owned spans from the previous FiF slot so
             // instances omitted this frame keep a continuous pose. CPU Upload
             // spans stay untouched (see BoneMatrixResources::mGpuOwned).
-            mBoneResources->RecordCarryBonesFromPreviousFrame(commandBuffer,
-                                                              frameIndex);
+            mBoneResources->RecordCarryBonesFromPreviousFrame(
+                commandBuffer, frameIndex);
             mBoneResources->RecordCopyCurrentToPrev(commandBuffer, frameIndex);
             writeTimestamp(commandBuffer, qBase + 1,
                            vk::PipelineStageFlagBits::eTransfer);
@@ -1205,9 +1197,9 @@ namespace FREYA_NAMESPACE
         // Frame graph callers have waited for this flight slot's fence;
         // DispatchImmediate waits for the entire device before this copy.
         const auto instanceOffset = mInstanceLayout.Offset(frameIndex);
-        mInstanceBuffer->Copy(mInstanceStaging.data(),
-                              mInstanceCount * sizeof(GpuAnimInstance),
-                              instanceOffset);
+        mInstanceBuffer->Copy(
+            mInstanceStaging.data(), mInstanceCount * sizeof(GpuAnimInstance),
+            instanceOffset);
         // Scratch is shared across dispatches. Submission order alone does
         // not prevent overlapping compute writes from adjacent frames.
         commandBuffer.pipelineBarrier(
@@ -1264,8 +1256,8 @@ namespace FREYA_NAMESPACE
         if (n == 0)
             return;
 
-        mExtractMeta[slot].assign(mExtractRequests.begin(),
-                                  mExtractRequests.begin() + n);
+        mExtractMeta[slot].assign(
+            mExtractRequests.begin(), mExtractRequests.begin() + n);
         mExtractCounts[slot]      = n;
         mExtractSourceFrame[slot] = frameIndex;
         // Valid for Poll only after GPU finishes this FiF slot (next wrap).
@@ -1333,11 +1325,8 @@ namespace FREYA_NAMESPACE
 
     bool GpuAnimPass::Impl::ReadbackBones(
         const skr::Arc<CommandPool>& commandPool,
-        const std::uint32_t          frameIndex,
-        const std::uint32_t          boneOffset,
-        const std::uint32_t          count,
-        const std::span<Mat4>
-            out) const
+        const std::uint32_t frameIndex, const std::uint32_t boneOffset,
+        const std::uint32_t count, const std::span<Mat4> out) const
     {
         if (!mBoneResources || !mReadbackBuffer || count == 0 ||
             out.size() < count || mJointCount == 0)

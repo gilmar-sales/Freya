@@ -184,16 +184,12 @@ namespace FREYA_NAMESPACE
 
         void UpdateProjection(ProjectionUniformBuffer& projectionUniformBuffer);
 
-        void UpdateCamera(const Vec3& position,
-                          const Vec3& target,
+        void UpdateCamera(const Vec3& position, const Vec3& target,
                           const Vec3& up);
 
-        void UpdateCamera(const Vec3& position,
-                          const Vec3& target,
-                          const Vec3& up,
-                          float       fovRadians,
-                          float       nearPlane,
-                          float       farPlane);
+        void UpdateCamera(const Vec3& position, const Vec3& target,
+                          const Vec3& up, float fovRadians, float nearPlane,
+                          float farPlane);
 
         void SetAmbient(const Vec3& color, float intensity);
 
@@ -202,10 +198,9 @@ namespace FREYA_NAMESPACE
 
         void RebuildGpuAnimPass();
 
-        bool ReadbackGpuAnimBones(std::uint32_t frameIndex,
-                                  std::uint32_t boneOffset,
-                                  std::span<Mat4>
-                                      out);
+        bool ReadbackGpuAnimBones(std::uint32_t   frameIndex,
+                                  std::uint32_t   boneOffset,
+                                  std::span<Mat4> out);
 
         bool DispatchGpuAnimImmediate(
             std::span<const GpuAnimInstance> instances,

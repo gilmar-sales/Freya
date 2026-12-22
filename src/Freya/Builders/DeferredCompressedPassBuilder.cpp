@@ -47,8 +47,7 @@ namespace FREYA_NAMESPACE
         }
 
         vk::AttachmentDescription colorAttachment(
-            vk::Format           format,
-            vk::ImageLayout      finalLayout,
+            vk::Format format, vk::ImageLayout finalLayout,
             vk::AttachmentLoadOp loadOp = vk::AttachmentLoadOp::eClear)
         {
             return vk::AttachmentDescription()
@@ -440,8 +439,7 @@ namespace FREYA_NAMESPACE
                 .setImageLayout(vk::ImageLayout::eShaderReadOnlyOptimal);
 
         for (std::uint32_t frameIndex = 0;
-             frameIndex < mWindowOptions->frameCount;
-             ++frameIndex)
+             frameIndex < mWindowOptions->frameCount; ++frameIndex)
         {
             const auto set = lightingSets[frameIndex];
 

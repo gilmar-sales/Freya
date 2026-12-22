@@ -28,9 +28,8 @@ namespace FREYA_NAMESPACE
          * @param frameCount Frames in flight.
          */
         [[nodiscard]] skr::Arc<SharpenPass> Build(
-            const std::vector<skr::Arc<Image>>& inputs,
-            Extent2D                            extent,
-            std::uint32_t                       frameCount);
+            const std::vector<skr::Arc<Image>>& inputs, Extent2D extent,
+            std::uint32_t frameCount);
 
       private:
         skr::Arc<Device>      mDevice;

@@ -26,9 +26,8 @@ namespace FREYA_NAMESPACE
 
         mLogger->LogTrace("\tSize:{}x{}", mWindowOptions->width,
                           mWindowOptions->height);
-        mLogger->LogTrace(
-            "\tVSync: {}",
-            HasFlag(mWindowOptions->windowFlags, WindowFlags::VSync));
+        mLogger->LogTrace("\tVSync: {}", HasFlag(mWindowOptions->windowFlags,
+                                                 WindowFlags::VSync));
         mLogger->LogTrace(
             "\tFullscreen: {}",
             (bool) (SDL_GetWindowFlags(nativeWindow) & SDL_WINDOW_FULLSCREEN));

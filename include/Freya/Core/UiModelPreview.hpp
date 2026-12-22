@@ -111,8 +111,7 @@ namespace FREYA_NAMESPACE
     {
       public:
         UiModelPreview(const skr::Arc<skr::ServiceProvider>& serviceProvider,
-                       TexturePool&                          texturePool,
-                       UVec2 extent = { 512, 512 });
+                       TexturePool& texturePool, UVec2 extent = { 512, 512 });
 
         ~UiModelPreview();
 

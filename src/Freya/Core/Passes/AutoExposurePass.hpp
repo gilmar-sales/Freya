@@ -60,11 +60,9 @@ namespace FREYA_NAMESPACE
          */
         void Execute(const skr::Arc<CommandPool>& commandPool,
                      std::uint32_t                frameIndex,
-                     const skr::Arc<Image>&       sceneImage,
-                     vk::Sampler                  sampler,
-                     vk::Extent2D                 extent,
-                     const AutoExposureParams&    params,
-                     float                        deltaSeconds);
+                     const skr::Arc<Image>& sceneImage, vk::Sampler sampler,
+                     vk::Extent2D extent, const AutoExposureParams& params,
+                     float deltaSeconds);
 
         /**
          * @brief Records the "disabled" output: multiplier 1.0 for this frame
@@ -80,8 +78,7 @@ namespace FREYA_NAMESPACE
 
       private:
         void bindScene(std::uint32_t          frameIndex,
-                       const skr::Arc<Image>& sceneImage,
-                       vk::Sampler            sampler);
+                       const skr::Arc<Image>& sceneImage, vk::Sampler sampler);
 
         skr::Arc<Device>      mDevice;
         std::uint32_t         mFrameCount = 0;

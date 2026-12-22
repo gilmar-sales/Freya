@@ -11,17 +11,14 @@ namespace FREYA_NAMESPACE
         const skr::Arc<WindowOptions>&       freyaOptions,
         const skr::Arc<BoneMatrixResources>& boneResources,
         const vk::RenderPass                 renderPass,
-        const vk::PipelineLayout             pipelineLayout,
-        const vk::Pipeline                   pipeline,
-        const vk::DescriptorSetLayout        descriptorSetLayout,
-        const vk::DescriptorPool             descriptorPool,
-        const vk::DescriptorSet              descriptorSet,
-        const skr::Arc<Buffer>&              uniformBuffer,
-        const skr::Arc<Buffer>&              stagingBuffer,
-        const skr::Arc<Image>&               colorImage,
-        const skr::Arc<Image>&               depthImage,
-        const vk::Framebuffer                framebuffer,
-        const vk::Extent2D                   extent) :
+        const vk::PipelineLayout pipelineLayout, const vk::Pipeline pipeline,
+        const vk::DescriptorSetLayout descriptorSetLayout,
+        const vk::DescriptorPool      descriptorPool,
+        const vk::DescriptorSet       descriptorSet,
+        const skr::Arc<Buffer>&       uniformBuffer,
+        const skr::Arc<Buffer>&       stagingBuffer,
+        const skr::Arc<Image>& colorImage, const skr::Arc<Image>& depthImage,
+        const vk::Framebuffer framebuffer, const vk::Extent2D extent) :
         mDevice(device), mPhysicalDevice(physicalDevice),
         mWindowOptions(freyaOptions), mBoneResources(boneResources),
         mRenderPass(renderPass), mPipelineLayout(pipelineLayout),
@@ -154,25 +151,15 @@ namespace FREYA_NAMESPACE
         commandBuffer.beginRenderPass(beginInfo, vk::SubpassContents::eInline);
         commandBuffer.bindPipeline(vk::PipelineBindPoint::eGraphics, mPipeline);
         commandBuffer.bindDescriptorSets(
-            vk::PipelineBindPoint::eGraphics,
-            mPipelineLayout,
-            0,
-            1,
-            &mDescriptorSet,
-            0,
-            nullptr);
+            vk::PipelineBindPoint::eGraphics, mPipelineLayout, 0, 1,
+            &mDescriptorSet, 0, nullptr);
 
         if (mBoneResources)
         {
             auto boneSet = mBoneResources->GetSet(frameIndex);
             commandBuffer.bindDescriptorSets(
-                vk::PipelineBindPoint::eGraphics,
-                mPipelineLayout,
-                1,
-                1,
-                &boneSet,
-                0,
-                nullptr);
+                vk::PipelineBindPoint::eGraphics, mPipelineLayout, 1, 1,
+                &boneSet, 0, nullptr);
         }
 
         const auto viewport =
@@ -199,16 +186,12 @@ namespace FREYA_NAMESPACE
                                 const std::uint32_t          entityId) const
     {
         commandPool->GetCommandBuffer().pushConstants(
-            mPipelineLayout,
-            vk::ShaderStageFlagBits::eVertex,
-            0,
-            sizeof(std::uint32_t),
-            &entityId);
+            mPipelineLayout, vk::ShaderStageFlagBits::eVertex, 0,
+            sizeof(std::uint32_t), &entityId);
     }
 
     void PickPass::CopyPixel(const skr::Arc<CommandPool>& commandPool,
-                             const std::uint32_t          x,
-                             const std::uint32_t          y)
+                             const std::uint32_t x, const std::uint32_t y)
     {
         if (!mColorImage || !mStagingBuffer || mExtent.width == 0 ||
             mExtent.height == 0)
@@ -244,14 +227,8 @@ namespace FREYA_NAMESPACE
 
         commandBuffer.pipelineBarrier(
             vk::PipelineStageFlagBits::eColorAttachmentOutput,
-            vk::PipelineStageFlagBits::eTransfer,
-            vk::DependencyFlags {},
-            0,
-            nullptr,
-            0,
-            nullptr,
-            1,
-            &toTransfer);
+            vk::PipelineStageFlagBits::eTransfer, vk::DependencyFlags {}, 0,
+            nullptr, 0, nullptr, 1, &toTransfer);
 
         const auto region =
             vk::BufferImageCopy()
@@ -264,18 +241,14 @@ namespace FREYA_NAMESPACE
                         .setMipLevel(0)
                         .setBaseArrayLayer(0)
                         .setLayerCount(1))
-                .setImageOffset(vk::Offset3D(
-                    static_cast<std::int32_t>(clampedX),
-                    static_cast<std::int32_t>(clampedY),
-                    0))
+                .setImageOffset(
+                    vk::Offset3D(static_cast<std::int32_t>(clampedX),
+                                 static_cast<std::int32_t>(clampedY), 0))
                 .setImageExtent(vk::Extent3D(1, 1, 1));
 
         commandBuffer.copyImageToBuffer(
-            mColorImage->GetImage(),
-            vk::ImageLayout::eTransferSrcOptimal,
-            mStagingBuffer->Get(),
-            1,
-            &region);
+            mColorImage->GetImage(), vk::ImageLayout::eTransferSrcOptimal,
+            mStagingBuffer->Get(), 1, &region);
 
         // Read on the host once the frame fence signals (no device idle).
         const auto toHost =

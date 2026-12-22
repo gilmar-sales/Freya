@@ -29,10 +29,9 @@ namespace FREYA_NAMESPACE
     } // namespace
 
     std::vector<std::vector<std::uint32_t>> BuildMeshLodIndexSets(
-        std::span<const Vertex> vertices,
-        std::span<const std::uint32_t>
-                                   indices,
-        const MeshLodBuildOptions& options)
+        std::span<const Vertex>        vertices,
+        std::span<const std::uint32_t> indices,
+        const MeshLodBuildOptions&     options)
     {
         std::vector<std::vector<std::uint32_t>> lods;
         lods.reserve(kMaxLodsPerMesh);

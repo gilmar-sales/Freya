@@ -49,19 +49,14 @@ namespace FREYA_NAMESPACE
             float jitterY;
         };
 
-        MotionBlurPass(const skr::Arc<Device>& device,
-                       vk::Extent2D            extent,
-                       vk::RenderPass          renderPass,
-                       vk::PipelineLayout      pipelineLayout,
-                       vk::Pipeline            pipeline,
-                       vk::DescriptorSetLayout setLayout,
-                       vk::DescriptorPool      descriptorPool,
-                       std::vector<vk::DescriptorSet>
-                           sets,
-                       std::vector<skr::Arc<Image>>
-                                   copyImages,
-                       vk::Sampler linearSampler,
-                       vk::Sampler nearestSampler);
+        MotionBlurPass(const skr::Arc<Device>& device, vk::Extent2D extent,
+                       vk::RenderPass     renderPass,
+                       vk::PipelineLayout pipelineLayout, vk::Pipeline pipeline,
+                       vk::DescriptorSetLayout        setLayout,
+                       vk::DescriptorPool             descriptorPool,
+                       std::vector<vk::DescriptorSet> sets,
+                       std::vector<skr::Arc<Image>>   copyImages,
+                       vk::Sampler linearSampler, vk::Sampler nearestSampler);
 
         ~MotionBlurPass();
 
@@ -71,10 +66,9 @@ namespace FREYA_NAMESPACE
         /// Blurs `scene` in place using `velocity` (both of frame
         /// `frameIndex`).
         void Apply(const skr::Arc<CommandPool>& commandPool,
-                   std::uint32_t                frameIndex,
-                   const skr::Arc<Image>&       scene,
-                   const skr::Arc<Image>&       velocity,
-                   const MotionBlurParams&      params);
+                   std::uint32_t frameIndex, const skr::Arc<Image>& scene,
+                   const skr::Arc<Image>&  velocity,
+                   const MotionBlurParams& params);
 
       private:
         void ensureFramebuffer(std::uint32_t          slot,

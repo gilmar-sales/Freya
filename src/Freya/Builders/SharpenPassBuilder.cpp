@@ -11,18 +11,16 @@
 namespace FREYA_NAMESPACE
 {
     SharpenPassBuilder::SharpenPassBuilder(
-        const skr::Arc<Device>& device,
-        const std::string&      shaderRoot,
-        skr::ServiceProvider&   serviceProvider) :
+        const skr::Arc<Device>& device, const std::string& shaderRoot,
+        skr::ServiceProvider& serviceProvider) :
         mDevice(device), mShaderRoot(shaderRoot),
         mServiceProvider(serviceProvider)
     {
     }
 
     skr::Arc<SharpenPass> SharpenPassBuilder::Build(
-        const std::vector<skr::Arc<Image>>& inputs,
-        const Extent2D                      extent,
-        const std::uint32_t                 frameCount)
+        const std::vector<skr::Arc<Image>>& inputs, const Extent2D extent,
+        const std::uint32_t frameCount)
     {
         const auto shader =
             mServiceProvider.GetService<ShaderModuleBuilder>()
@@ -81,18 +79,18 @@ namespace FREYA_NAMESPACE
                 .value;
 
         const auto poolSizes = std::array {
-            vk::DescriptorPoolSize(vk::DescriptorType::eSampledImage,
-                                   frameCount),
-            vk::DescriptorPoolSize(vk::DescriptorType::eStorageImage,
-                                   frameCount),
+            vk::DescriptorPoolSize(
+                vk::DescriptorType::eSampledImage, frameCount),
+            vk::DescriptorPoolSize(
+                vk::DescriptorType::eStorageImage, frameCount),
         };
         const auto pool = device.createDescriptorPool(
             vk::DescriptorPoolCreateInfo()
                 .setMaxSets(frameCount)
                 .setPoolSizes(poolSizes));
 
-        const std::vector<vk::DescriptorSetLayout> layouts(frameCount,
-                                                           setLayout);
+        const std::vector<vk::DescriptorSetLayout> layouts(
+            frameCount, setLayout);
         auto sets = device.allocateDescriptorSets(
             vk::DescriptorSetAllocateInfo()
                 .setDescriptorPool(pool)

@@ -231,9 +231,8 @@ namespace
             if (!fra::RendererAdvanced(*mRenderer)
                      .InsertFrameStage(
                          // After the volume compute, before lighting reads it.
-                         "Lighting",
-                         skr::MakeArc<VolumetricProbeStage>(
-                             *gVolumetricState, device)))
+                         "Lighting", skr::MakeArc<VolumetricProbeStage>(
+                                         *gVolumetricState, device)))
                 gVolumetricState->error = "Failed to insert probe stage";
             mStart = Clock::now();
         }

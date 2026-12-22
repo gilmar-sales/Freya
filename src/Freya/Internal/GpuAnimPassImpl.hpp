@@ -27,26 +27,22 @@ namespace FREYA_NAMESPACE
       public:
         Impl(const skr::Arc<Device>&              device,
              const skr::Arc<BoneMatrixResources>& boneResources,
-             vk::PipelineLayout                   pipelineLayout,
-             vk::Pipeline                         pipeline,
-             vk::DescriptorSetLayout              animSetLayout,
-             vk::DescriptorPool                   animPool,
-             vk::DescriptorSet                    animSet,
-             const skr::Arc<Buffer>&              parentsBuffer,
-             const skr::Arc<Buffer>&              invBindBuffer,
-             const skr::Arc<Buffer>&              skeletonHeaderBuffer,
-             const skr::Arc<Buffer>&              clipHeaderBuffer,
-             const skr::Arc<Buffer>&              jointsBuffer,
-             const skr::Arc<Buffer>&              instanceBuffer,
-             const skr::Arc<Buffer>&              boneMaskBuffer,
-             const skr::Arc<Buffer>&              restJointsBuffer,
-             const skr::Arc<Buffer>&              localScratchBuffer,
-             const skr::Arc<Buffer>&              globalScratchBuffer,
-             const skr::Arc<Buffer>&              readbackBuffer,
-             const skr::Arc<Buffer>&              extractRingBuffer,
-             std::uint32_t                        frameCount,
-             bool                                 quantizedJoints,
-             const GpuAnimCacheLayout&            cacheLayout);
+             vk::PipelineLayout pipelineLayout, vk::Pipeline pipeline,
+             vk::DescriptorSetLayout animSetLayout, vk::DescriptorPool animPool,
+             vk::DescriptorSet animSet, const skr::Arc<Buffer>& parentsBuffer,
+             const skr::Arc<Buffer>& invBindBuffer,
+             const skr::Arc<Buffer>& skeletonHeaderBuffer,
+             const skr::Arc<Buffer>& clipHeaderBuffer,
+             const skr::Arc<Buffer>& jointsBuffer,
+             const skr::Arc<Buffer>& instanceBuffer,
+             const skr::Arc<Buffer>& boneMaskBuffer,
+             const skr::Arc<Buffer>& restJointsBuffer,
+             const skr::Arc<Buffer>& localScratchBuffer,
+             const skr::Arc<Buffer>& globalScratchBuffer,
+             const skr::Arc<Buffer>& readbackBuffer,
+             const skr::Arc<Buffer>& extractRingBuffer,
+             std::uint32_t frameCount, bool quantizedJoints,
+             const GpuAnimCacheLayout& cacheLayout);
 
         ~Impl();
 
@@ -100,10 +96,9 @@ namespace FREYA_NAMESPACE
         }
 
         void SetJointExtractList(std::span<const GpuJointExtractRequest> reqs);
-        bool PollJointExtract(std::uint32_t frameIndex,
-                              std::span<GpuJointExtractSample>
-                                             out,
-                              std::uint32_t* outCount) const;
+        bool PollJointExtract(std::uint32_t                    frameIndex,
+                              std::span<GpuJointExtractSample> out,
+                              std::uint32_t*                   outCount) const;
         bool PollTiming(std::uint32_t        frameIndex,
                         GpuAnimTimingSample& out) const;
         [[nodiscard]] bool HasTimestampQueries() const
@@ -157,8 +152,7 @@ namespace FREYA_NAMESPACE
             std::uint64_t key) const;
         void TouchSkeletonSlotUnlocked(std::uint32_t slot);
         void EvictSkeletonSlotUnlocked(std::uint32_t slot);
-        bool UploadSkeletonSlotUnlocked(std::uint32_t          slot,
-                                        std::uint64_t          key,
+        bool UploadSkeletonSlotUnlocked(std::uint32_t slot, std::uint64_t key,
                                         const GpuSkeletonPack& skeleton,
                                         std::uint32_t          rootJoint);
         void WriteSkeletonHeaderUnlocked(std::uint32_t slot,
@@ -189,11 +183,8 @@ namespace FREYA_NAMESPACE
         void DispatchImmediate(const skr::Arc<CommandPool>& commandPool,
                                std::uint32_t                frameIndex) const;
         bool ReadbackBones(const skr::Arc<CommandPool>& commandPool,
-                           std::uint32_t                frameIndex,
-                           std::uint32_t                boneOffset,
-                           std::uint32_t                count,
-                           std::span<Mat4>
-                               out) const;
+                           std::uint32_t frameIndex, std::uint32_t boneOffset,
+                           std::uint32_t count, std::span<Mat4> out) const;
 
         void recordCompute(vk::CommandBuffer commandBuffer,
                            std::uint32_t     frameIndex) const;

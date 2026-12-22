@@ -20,12 +20,9 @@ namespace FREYA_NAMESPACE
     class Image
     {
       public:
-        Image(const skr::Arc<Device>& device,
-              const vk::Image         image,
-              const vk::ImageView     imageView,
-              const MemoryAllocation  allocation,
-              const vk::Format        format,
-              const std::uint32_t     mipLevels = 1) :
+        Image(const skr::Arc<Device>& device, const vk::Image image,
+              const vk::ImageView imageView, const MemoryAllocation allocation,
+              const vk::Format format, const std::uint32_t mipLevels = 1) :
             mDevice(device), mImage(image), mImageView(imageView),
             mAllocation(allocation), mFormat(format), mMipLevels(mipLevels)
         {

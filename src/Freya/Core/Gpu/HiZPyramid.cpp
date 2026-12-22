@@ -9,16 +9,13 @@
 namespace FREYA_NAMESPACE
 {
     HiZPyramid::HiZPyramid(
-        const skr::Arc<Device>&       device,
-        const vk::Pipeline            copyPipeline,
-        const vk::PipelineLayout      copyLayout,
-        const vk::Pipeline            reducePipeline,
+        const skr::Arc<Device>& device, const vk::Pipeline copyPipeline,
+        const vk::PipelineLayout copyLayout, const vk::Pipeline reducePipeline,
         const vk::PipelineLayout      reduceLayout,
         const vk::DescriptorSetLayout copySetLayout,
         const vk::DescriptorSetLayout reduceSetLayout,
-        const vk::DescriptorPool      descriptorPool,
-        const vk::Sampler             depthSampler,
-        const std::uint32_t           frameCount) :
+        const vk::DescriptorPool descriptorPool, const vk::Sampler depthSampler,
+        const std::uint32_t frameCount) :
         mDevice(device), mCopyPipeline(copyPipeline), mCopyLayout(copyLayout),
         mReducePipeline(reducePipeline), mReduceLayout(reduceLayout),
         mCopySetLayout(copySetLayout), mReduceSetLayout(reduceSetLayout),
@@ -27,8 +24,8 @@ namespace FREYA_NAMESPACE
     {
         auto& vkDevice = mDevice->Get();
 
-        std::vector<vk::DescriptorSetLayout> copyLayouts(mFrameCount,
-                                                         mCopySetLayout);
+        std::vector<vk::DescriptorSetLayout> copyLayouts(
+            mFrameCount, mCopySetLayout);
         mCopySets = vkDevice.allocateDescriptorSets(
             vk::DescriptorSetAllocateInfo()
                 .setDescriptorPool(mDescriptorPool)
@@ -36,8 +33,8 @@ namespace FREYA_NAMESPACE
 
         const auto reducePerFrame = kMaxMipLevels - 1u;
         const auto reduceTotal    = mFrameCount * reducePerFrame;
-        std::vector<vk::DescriptorSetLayout> reduceLayouts(reduceTotal,
-                                                           mReduceSetLayout);
+        std::vector<vk::DescriptorSetLayout> reduceLayouts(
+            reduceTotal, mReduceSetLayout);
         mReduceSets = vkDevice.allocateDescriptorSets(
             vk::DescriptorSetAllocateInfo()
                 .setDescriptorPool(mDescriptorPool)
@@ -242,8 +239,7 @@ namespace FREYA_NAMESPACE
 
     void HiZPyramid::Build(const skr::Arc<CommandPool>& commandPool,
                            const skr::Arc<Image>&       depthImage,
-                           const bool                   reverseZ,
-                           const std::uint32_t          frameIndex)
+                           const bool reverseZ, const std::uint32_t frameIndex)
     {
         if (!mImage || !depthImage || mMipLevels == 0 || mCopySets.empty())
             return;
@@ -541,11 +537,9 @@ namespace FREYA_NAMESPACE
         return true;
     }
 
-    bool HiZPyramid::UploadMips(const skr::Arc<CommandPool>& commandPool,
-                                const std::uint32_t          width,
-                                const std::uint32_t          height,
-                                const std::span<const float>
-                                    pixels)
+    bool HiZPyramid::UploadMips(
+        const skr::Arc<CommandPool>& commandPool, const std::uint32_t width,
+        const std::uint32_t height, const std::span<const float> pixels)
     {
         if (!commandPool || width == 0 || height == 0 || pixels.empty())
             return false;

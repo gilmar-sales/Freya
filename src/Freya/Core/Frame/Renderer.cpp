@@ -40,11 +40,9 @@ namespace FREYA_NAMESPACE
     } // namespace
 
     Renderer::Impl::Impl(
-        const skr::Arc<Instance>&               instance,
-        const skr::Arc<Surface>&                surface,
-        const skr::Arc<PhysicalDevice>&         physicalDevice,
-        const skr::Arc<Device>&                 device,
-        const skr::Arc<SwapChain>&              swapChain,
+        const skr::Arc<Instance>& instance, const skr::Arc<Surface>& surface,
+        const skr::Arc<PhysicalDevice>& physicalDevice,
+        const skr::Arc<Device>& device, const skr::Arc<SwapChain>& swapChain,
         const skr::Arc<DeferredCompressedPass>& deferredPass,
         const skr::Arc<BloomPass>&              bloomPass,
         const skr::Arc<SsaoPass>&               ssaoPass,
@@ -173,8 +171,7 @@ namespace FREYA_NAMESPACE
     }
 
     void Renderer::Impl::writeFrameTimestamp(
-        const vk::CommandBuffer         commandBuffer,
-        const std::uint32_t             queryIndex,
+        const vk::CommandBuffer commandBuffer, const std::uint32_t queryIndex,
         const vk::PipelineStageFlagBits stage) const
     {
         if (!mFrameTimestampPool)
@@ -359,9 +356,8 @@ namespace FREYA_NAMESPACE
         }
 
         GpuImageRef MakeGpuImageRef(const skr::Arc<Image>& image,
-                                    std::uint32_t          width,
-                                    std::uint32_t          height,
-                                    vk::Sampler            sampler = {})
+                                    std::uint32_t width, std::uint32_t height,
+                                    vk::Sampler sampler = {})
         {
             if (!image)
                 return {};
@@ -370,8 +366,7 @@ namespace FREYA_NAMESPACE
                 VkHandlePtr(static_cast<VkImageView>(image->GetImageView())),
                 sampler ? VkHandlePtr(static_cast<VkSampler>(sampler))
                         : nullptr,
-                width,
-                height);
+                width, height);
         }
     } // namespace
 
@@ -787,11 +782,10 @@ namespace FREYA_NAMESPACE
 
         if (mOutputTarget)
         {
-            mCompositePass->Begin(mOutputTarget->GetRenderPass(),
-                                  mOutputTarget->GetFramebuffer(),
-                                  mOutputTarget->GetExtent(),
-                                  mCommandPool,
-                                  ToVkClearValue(mWindowOptions->clearColor));
+            mCompositePass->Begin(
+                mOutputTarget->GetRenderPass(), mOutputTarget->GetFramebuffer(),
+                mOutputTarget->GetExtent(), mCommandPool,
+                ToVkClearValue(mWindowOptions->clearColor));
         }
         else
         {
@@ -945,8 +939,7 @@ namespace FREYA_NAMESPACE
     }
 
     Mat4 Renderer::Impl::MakeProjection(const float fovRadians,
-                                        const float aspect,
-                                        const float near,
+                                        const float aspect, const float near,
                                         const float far) const
     {
         const bool reverseZ =
@@ -976,14 +969,12 @@ namespace FREYA_NAMESPACE
         const auto far  = mWindowOptions->drawDistance;
 
         auto projectionUniformBuffer = ProjectionUniformBuffer {
-            .view       = LookAt(cameraPosition,
-                                 cameraPosition + cameraForward,
+            .view       = LookAt(cameraPosition, cameraPosition + cameraForward,
                                  cameraUp),
             .projection = MakeProjection(Radians(45.0f),
                                          static_cast<float>(extent.width) /
                                              static_cast<float>(extent.height),
-                                         near,
-                                         far),
+                                         near, far),
             .ambientLight = Vec4(mWindowOptions->ambientColor,
                                  mWindowOptions->ambientIntensity)
         };
@@ -1004,8 +995,7 @@ namespace FREYA_NAMESPACE
         return MakeProjection(Radians(75.0f),
                               static_cast<float>(extent.width) /
                                   static_cast<float>(extent.height),
-                              near,
-                              far);
+                              near, far);
     }
 
     ProjectionUniformBuffer Renderer::Impl::prepareDeferredProjection(
@@ -1162,8 +1152,7 @@ namespace FREYA_NAMESPACE
         mUnjitteredProjection.ambientLight = Vec4(color, intensity);
         mCurrentProjection.ambientLight    = Vec4(color, intensity);
         for (std::uint32_t frameIndex = 0;
-             frameIndex < mWindowOptions->frameCount;
-             ++frameIndex)
+             frameIndex < mWindowOptions->frameCount; ++frameIndex)
         {
             mDeferredPass->UpdateProjection(
                 prepareDeferredProjection(mCurrentProjection), frameIndex);
@@ -1200,11 +1189,7 @@ namespace FREYA_NAMESPACE
     {
         auto layout = GetActivePipelineLayout();
         mCommandPool->GetCommandBuffer().pushConstants(
-            layout,
-            vk::ShaderStageFlagBits::eVertex,
-            0,
-            sizeof(model),
-            &model);
+            layout, vk::ShaderStageFlagBits::eVertex, 0, sizeof(model), &model);
     }
 
     void Renderer::Impl::BeginSceneInstances()
@@ -1248,8 +1233,8 @@ namespace FREYA_NAMESPACE
         UploadBoneMatrices(0, bones);
     }
 
-    void Renderer::Impl::UploadBoneMatrices(
-        const std::uint32_t boneOffset, const std::span<const Mat4> bones)
+    void Renderer::Impl::UploadBoneMatrices(const std::uint32_t boneOffset,
+                                            const std::span<const Mat4> bones)
     {
         BeginBoneMatrixUploads();
         ReserveBoneMatrixUploads(1, static_cast<std::uint32_t>(bones.size()));
@@ -1308,10 +1293,9 @@ namespace FREYA_NAMESPACE
             mGpuAnimPass->SetEnabled(wasEnabled);
     }
 
-    bool Renderer::Impl::ReadbackGpuAnimBones(const std::uint32_t frameIndex,
-                                              const std::uint32_t boneOffset,
-                                              const std::span<Mat4>
-                                                  out)
+    bool Renderer::Impl::ReadbackGpuAnimBones(const std::uint32_t   frameIndex,
+                                              const std::uint32_t   boneOffset,
+                                              const std::span<Mat4> out)
     {
         if (!mGpuAnimPass)
             return false;
@@ -1354,8 +1338,8 @@ namespace FREYA_NAMESPACE
         out = {};
         if (!mGpuAnimPass)
             return false;
-        return mGpuAnimPass->PollTiming(mSwapChain->GetCurrentFrameIndex(),
-                                        out);
+        return mGpuAnimPass->PollTiming(
+            mSwapChain->GetCurrentFrameIndex(), out);
     }
 
     void Renderer::Impl::SetGpuAnimCopyPrevBones(const bool enabled)
@@ -1536,18 +1520,16 @@ namespace FREYA_NAMESPACE
     }
 
     void Renderer::Impl::UploadGpuAnimRestJoints(
-        const std::uint32_t skeletonSlot,
-        const std::span<const GpuFloatJoint>
-            joints)
+        const std::uint32_t                  skeletonSlot,
+        const std::span<const GpuFloatJoint> joints)
     {
         if (mGpuAnimPass)
             mGpuAnimPass->UploadRestJoints(skeletonSlot, joints);
     }
 
     void Renderer::Impl::UploadGpuAnimRestJoints(
-        const std::uint32_t skeletonSlot,
-        const std::span<const GpuQuantJoint>
-            joints)
+        const std::uint32_t                  skeletonSlot,
+        const std::span<const GpuQuantJoint> joints)
     {
         if (mGpuAnimPass)
             mGpuAnimPass->UploadRestJoints(skeletonSlot, joints);
@@ -1584,12 +1566,11 @@ namespace FREYA_NAMESPACE
     {
         const auto cameraPos = Vec3(Inverse(mCurrentProjection.view)[3]);
         mIndirectDraw->SetCullView(cameraPos, getRenderExtent());
-        mIndirectDraw->SetMeshLodCull(mWindowOptions->meshLodPixelRef,
-                                      mWindowOptions->meshLodStep);
+        mIndirectDraw->SetMeshLodCull(
+            mWindowOptions->meshLodPixelRef, mWindowOptions->meshLodStep);
     }
 
-    void Renderer::Impl::DispatchCull(const Mat4&         viewProj,
-                                      const CullMode      mode,
+    void Renderer::Impl::DispatchCull(const Mat4& viewProj, const CullMode mode,
                                       const std::uint32_t techniqueFilter)
     {
         const CullRequest request { viewProj, mode, techniqueFilter };
@@ -1838,10 +1819,9 @@ namespace FREYA_NAMESPACE
             frameIndex < mFrameTimingSlotPending.size() &&
             mFrameTimingSlotPending[frameIndex])
         {
-            const auto base = frameTimestampBase(frameIndex);
-            const auto stageCount =
-                std::min(mFrameTimingSlotStageCount[frameIndex],
-                         kMaxFrameGpuStages);
+            const auto base       = frameTimestampBase(frameIndex);
+            const auto stageCount = std::min(
+                mFrameTimingSlotStageCount[frameIndex], kMaxFrameGpuStages);
             if (stageCount > 0)
             {
                 const auto queryCount = stageCount * kTimestampsPerStage;
@@ -1914,8 +1894,8 @@ namespace FREYA_NAMESPACE
         for (std::uint32_t i = 0; i < mFrameStages.size(); ++i)
         {
             auto& stage = mFrameStages[i];
-            mDevice->BeginDebugLabel(commandBuffer,
-                                     DebugLabel::ForStage(stage->Name()));
+            mDevice->BeginDebugLabel(
+                commandBuffer, DebugLabel::ForStage(stage->Name()));
             if (i < timedStages)
             {
                 writeFrameTimestamp(

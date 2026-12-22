@@ -20,9 +20,7 @@ namespace FREYA_NAMESPACE
             c { { d, 0, 0, 0 }, { 0, d, 0, 0 }, { 0, 0, d, 0 }, { 0, 0, 0, d } }
         {
         }
-        constexpr Mat4(const Vec4& c0,
-                       const Vec4& c1,
-                       const Vec4& c2,
+        constexpr Mat4(const Vec4& c0, const Vec4& c1, const Vec4& c2,
                        const Vec4& c3) noexcept : c { c0, c1, c2, c3 }
         {
         }

@@ -27,8 +27,8 @@ namespace FREYA_NAMESPACE
     {
         PoseWorldDebugSnapshot out;
         const auto             globals = LocalToGlobal(skeleton, local);
-        const auto n = std::min(skeleton.JointCount(),
-                                static_cast<std::uint32_t>(globals.size()));
+        const auto             n       = std::min(
+            skeleton.JointCount(), static_cast<std::uint32_t>(globals.size()));
         out.joints.resize(n);
         for (std::uint32_t i = 0; i < n; ++i)
         {

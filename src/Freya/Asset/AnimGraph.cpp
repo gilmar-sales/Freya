@@ -805,10 +805,9 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
-    AnimGraphBuilder& AnimGraphBuilder::ParamFloat(std::string name,
-                                                   const float defaultValue,
-                                                   const float minValue,
-                                                   const float maxValue)
+    AnimGraphBuilder& AnimGraphBuilder::ParamFloat(
+        std::string name, const float defaultValue, const float minValue,
+        const float maxValue)
     {
         AnimGraph::FloatParam p;
         p.defaultValue = defaultValue;
@@ -833,10 +832,9 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
-    AnimGraphBuilder& AnimGraphBuilder::State(std::string          name,
-                                              const AnimationClip& clip,
-                                              const bool           loop,
-                                              const float playbackSpeed)
+    AnimGraphBuilder& AnimGraphBuilder::State(
+        std::string name, const AnimationClip& clip, const bool loop,
+        const float playbackSpeed)
     {
         AnimGraph::State s;
         s.name          = std::move(name);
@@ -885,10 +883,9 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
-    AnimGraphBuilder& AnimGraphBuilder::Blend2DState(std::string name,
-                                                     std::string paramX,
-                                                     std::string paramY,
-                                                     const bool  syncPhase)
+    AnimGraphBuilder& AnimGraphBuilder::Blend2DState(
+        std::string name, std::string paramX, std::string paramY,
+        const bool syncPhase)
     {
         AnimGraph::State s;
         s.name        = std::move(name);
@@ -932,10 +929,9 @@ namespace FREYA_NAMESPACE
         return mGraph.mLayers[static_cast<std::uint32_t>(mLastLayer)];
     }
 
-    AnimGraphBuilder& AnimGraphBuilder::Layer(std::string          name,
-                                              const AnimationClip& clip,
-                                              const bool           loop,
-                                              const float playbackSpeed)
+    AnimGraphBuilder& AnimGraphBuilder::Layer(
+        std::string name, const AnimationClip& clip, const bool loop,
+        const float playbackSpeed)
     {
         AnimGraph::Layer layer;
         layer.name          = std::move(name);

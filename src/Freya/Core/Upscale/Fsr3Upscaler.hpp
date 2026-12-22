@@ -28,9 +28,8 @@ namespace FREYA_NAMESPACE
          * @param frameCount  Output images, one per frame in flight.
          */
         Fsr3Upscaler(const skr::Arc<Device>& device,
-                     skr::ServiceProvider&   serviceProvider,
-                     bool                    reverseZ,
-                     std::uint32_t           frameCount);
+                     skr::ServiceProvider& serviceProvider, bool reverseZ,
+                     std::uint32_t frameCount);
         ~Fsr3Upscaler() override;
 
         Fsr3Upscaler(const Fsr3Upscaler&)            = delete;

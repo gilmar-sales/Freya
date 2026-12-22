@@ -107,8 +107,7 @@ namespace FREYA_NAMESPACE
             mImpl->pushData.resize(mImpl->pushConstantSize);
         std::memcpy(mImpl->pushData.data(), data, copy);
         if (copy < mImpl->pushConstantSize)
-            std::memset(mImpl->pushData.data() + copy,
-                        0,
+            std::memset(mImpl->pushData.data() + copy, 0,
                         mImpl->pushConstantSize - copy);
     }
 
@@ -186,9 +185,8 @@ namespace FREYA_NAMESPACE
     }
 
     skr::Arc<Image> PostProcess::Impl::resolveInput(
-        const PostProcessInput    input,
-        const RenderFrameContext& ctx,
-        const skr::Arc<Image>&    hdr) const
+        const PostProcessInput input, const RenderFrameContext& ctx,
+        const skr::Arc<Image>& hdr) const
     {
         if (!ctx.deferred || !*ctx.deferred)
             return {};
@@ -345,9 +343,8 @@ namespace FREYA_NAMESPACE
                 .setDescriptorPool(mImpl->descriptorPool)
                 .setSetLayouts(inputLayouts));
 
-        auto maskLayouts =
-            std::vector<vk::DescriptorSetLayout>(frameCount,
-                                                 mImpl->maskSetLayout);
+        auto maskLayouts = std::vector<vk::DescriptorSetLayout>(
+            frameCount, mImpl->maskSetLayout);
         mImpl->maskDescriptorSets = vkDevice.allocateDescriptorSets(
             vk::DescriptorSetAllocateInfo()
                 .setDescriptorPool(mImpl->descriptorPool)
@@ -558,8 +555,8 @@ namespace FREYA_NAMESPACE
         mImpl->device->Get().updateDescriptorSets(writes, nullptr);
 
         auto commandBuffer = ctx.commandPool->GetCommandBuffer();
-        mImpl->device->BeginDebugLabel(commandBuffer,
-                                       DebugLabel::ForStage(Name()));
+        mImpl->device->BeginDebugLabel(
+            commandBuffer, DebugLabel::ForStage(Name()));
 
         auto viewport =
             vk::Viewport()
@@ -579,17 +576,13 @@ namespace FREYA_NAMESPACE
                 .setRenderArea(scissor),
             vk::SubpassContents::eInline);
 
-        commandBuffer.bindPipeline(vk::PipelineBindPoint::eGraphics,
-                                   mImpl->pipeline);
+        commandBuffer.bindPipeline(
+            vk::PipelineBindPoint::eGraphics, mImpl->pipeline);
         auto boundSets = std::array { mImpl->descriptorSets[frameIndex],
                                       mImpl->maskDescriptorSets[frameIndex] };
         commandBuffer.bindDescriptorSets(
-            vk::PipelineBindPoint::eGraphics,
-            mImpl->pipelineLayout,
-            0,
-            static_cast<std::uint32_t>(boundSets.size()),
-            boundSets.data(),
-            0,
+            vk::PipelineBindPoint::eGraphics, mImpl->pipelineLayout, 0,
+            static_cast<std::uint32_t>(boundSets.size()), boundSets.data(), 0,
             nullptr);
         commandBuffer.setViewport(0, 1, &viewport);
         commandBuffer.setScissor(0, 1, &scissor);
@@ -597,11 +590,8 @@ namespace FREYA_NAMESPACE
         if (mImpl->pushConstantSize > 0 && !mImpl->pushData.empty())
         {
             commandBuffer.pushConstants(
-                mImpl->pipelineLayout,
-                vk::ShaderStageFlagBits::eFragment,
-                0,
-                mImpl->pushConstantSize,
-                mImpl->pushData.data());
+                mImpl->pipelineLayout, vk::ShaderStageFlagBits::eFragment, 0,
+                mImpl->pushConstantSize, mImpl->pushData.data());
         }
 
         commandBuffer.draw(3, 1, 0, 0);
@@ -628,10 +618,7 @@ namespace FREYA_NAMESPACE
         commandBuffer.pipelineBarrier(
             vk::PipelineStageFlagBits::eFragmentShader |
                 vk::PipelineStageFlagBits::eColorAttachmentOutput,
-            vk::PipelineStageFlagBits::eTransfer,
-            {},
-            nullptr,
-            nullptr,
+            vk::PipelineStageFlagBits::eTransfer, {}, nullptr, nullptr,
             dstToTransfer);
 
         const auto w = static_cast<std::int32_t>(mImpl->extent.width);
@@ -656,11 +643,8 @@ namespace FREYA_NAMESPACE
         blit.setDstOffsets(srcOffsets);
 
         commandBuffer.blitImage(
-            mImpl->output->GetImage(),
-            vk::ImageLayout::eTransferSrcOptimal,
-            hdr->GetImage(),
-            vk::ImageLayout::eTransferDstOptimal,
-            blit,
+            mImpl->output->GetImage(), vk::ImageLayout::eTransferSrcOptimal,
+            hdr->GetImage(), vk::ImageLayout::eTransferDstOptimal, blit,
             vk::Filter::eNearest);
 
         auto dstToSampled =
@@ -674,10 +658,7 @@ namespace FREYA_NAMESPACE
 
         commandBuffer.pipelineBarrier(
             vk::PipelineStageFlagBits::eTransfer,
-            vk::PipelineStageFlagBits::eFragmentShader,
-            {},
-            nullptr,
-            nullptr,
+            vk::PipelineStageFlagBits::eFragmentShader, {}, nullptr, nullptr,
             dstToSampled);
 
         mImpl->device->EndDebugLabel(commandBuffer);

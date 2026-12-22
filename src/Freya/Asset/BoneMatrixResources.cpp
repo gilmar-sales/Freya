@@ -191,15 +191,14 @@ namespace FREYA_NAMESPACE
     }
 
     void BoneMatrixResources::uploadUnlocked(const std::uint32_t frameIndex,
-                                             const std::span<const Mat4>
-                                                                 bones,
+                                             const std::span<const Mat4> bones,
                                              const std::uint32_t boneOffset)
     {
         if (bones.empty() || boneOffset >= mCapacity)
             return;
 
-        const auto count = std::min(static_cast<std::uint32_t>(bones.size()),
-                                    mCapacity - boneOffset);
+        const auto count = std::min(
+            static_cast<std::uint32_t>(bones.size()), mCapacity - boneOffset);
         if (count == 0)
             return;
 
@@ -228,10 +227,9 @@ namespace FREYA_NAMESPACE
                     static_cast<std::size_t>(byteCount));
     }
 
-    void BoneMatrixResources::Upload(const std::uint32_t frameIndex,
-                                     const std::span<const Mat4>
-                                                         bones,
-                                     const std::uint32_t boneOffset)
+    void BoneMatrixResources::Upload(const std::uint32_t         frameIndex,
+                                     const std::span<const Mat4> bones,
+                                     const std::uint32_t         boneOffset)
     {
         SpinLockGuard lock(mLock);
         uploadUnlocked(frameIndex, bones, boneOffset);
@@ -313,10 +311,8 @@ namespace FREYA_NAMESPACE
     }
 
     void BoneMatrixResources::recordOwnedCopies(
-        const vk::CommandBuffer      commandBuffer,
-        const vk::DeviceSize         srcBase,
-        const vk::DeviceSize         dstBase,
-        const vk::DeviceSize         barrierOffset,
+        const vk::CommandBuffer commandBuffer, const vk::DeviceSize srcBase,
+        const vk::DeviceSize dstBase, const vk::DeviceSize barrierOffset,
         const vk::DeviceSize         barrierSize,
         const vk::PipelineStageFlags dstStages,
         const vk::AccessFlags        dstAccess) const

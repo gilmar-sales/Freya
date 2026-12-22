@@ -28,18 +28,11 @@ namespace FREYA_NAMESPACE
     } // namespace
 
     MotionBlurPass::MotionBlurPass(
-        const skr::Arc<Device>& device,
-        vk::Extent2D            extent,
-        vk::RenderPass          renderPass,
-        vk::PipelineLayout      pipelineLayout,
-        vk::Pipeline            pipeline,
-        vk::DescriptorSetLayout setLayout,
-        vk::DescriptorPool      descriptorPool,
-        std::vector<vk::DescriptorSet>
-            sets,
-        std::vector<skr::Arc<Image>>
-                    copyImages,
-        vk::Sampler linearSampler,
+        const skr::Arc<Device>& device, vk::Extent2D extent,
+        vk::RenderPass renderPass, vk::PipelineLayout pipelineLayout,
+        vk::Pipeline pipeline, vk::DescriptorSetLayout setLayout,
+        vk::DescriptorPool descriptorPool, std::vector<vk::DescriptorSet> sets,
+        std::vector<skr::Arc<Image>> copyImages, vk::Sampler linearSampler,
         vk::Sampler nearestSampler) :
         mDevice(device), mExtent(extent), mRenderPass(renderPass),
         mPipelineLayout(pipelineLayout), mPipeline(pipeline),
@@ -97,11 +90,10 @@ namespace FREYA_NAMESPACE
         mFramebufferViews[slot] = view;
     }
 
-    void MotionBlurPass::Apply(const skr::Arc<CommandPool>& commandPool,
-                               const std::uint32_t          frameIndex,
-                               const skr::Arc<Image>&       scene,
-                               const skr::Arc<Image>&       velocity,
-                               const MotionBlurParams&      params)
+    void MotionBlurPass::Apply(
+        const skr::Arc<CommandPool>& commandPool,
+        const std::uint32_t frameIndex, const skr::Arc<Image>& scene,
+        const skr::Arc<Image>& velocity, const MotionBlurParams& params)
     {
         const auto slot = static_cast<std::uint32_t>(frameIndex % mSets.size());
         const auto& copy = mCopyImages[slot];

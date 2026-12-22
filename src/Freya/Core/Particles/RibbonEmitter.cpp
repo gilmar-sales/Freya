@@ -13,10 +13,8 @@ namespace FREYA_NAMESPACE
         mLastPos = Vec3(std::numeric_limits<float>::max());
     }
 
-    void RibbonEmitter::Tick(const float    dt,
-                             BillboardDraw& draw,
-                             const Vec3&    cameraRight,
-                             const Vec3&    cameraUp)
+    void RibbonEmitter::Tick(const float dt, BillboardDraw& draw,
+                             const Vec3& cameraRight, const Vec3& cameraUp)
     {
         if (dt <= 0.f)
             return;

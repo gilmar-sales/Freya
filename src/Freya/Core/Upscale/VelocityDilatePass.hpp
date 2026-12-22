@@ -33,16 +33,12 @@ namespace FREYA_NAMESPACE
     class VelocityDilatePass
     {
       public:
-        VelocityDilatePass(const skr::Arc<Device>& device,
-                           vk::PipelineLayout      pipelineLayout,
-                           vk::Pipeline            pipeline,
-                           vk::DescriptorSetLayout setLayout,
-                           vk::DescriptorPool      descriptorPool,
-                           std::vector<vk::DescriptorSet>
-                               sets,
-                           std::vector<skr::Arc<Image>>
-                                    outputs,
-                           Extent2D extent);
+        VelocityDilatePass(
+            const skr::Arc<Device>& device, vk::PipelineLayout pipelineLayout,
+            vk::Pipeline pipeline, vk::DescriptorSetLayout setLayout,
+            vk::DescriptorPool             descriptorPool,
+            std::vector<vk::DescriptorSet> sets,
+            std::vector<skr::Arc<Image>> outputs, Extent2D extent);
         ~VelocityDilatePass();
 
         VelocityDilatePass(const VelocityDilatePass&)            = delete;
@@ -55,13 +51,11 @@ namespace FREYA_NAMESPACE
          * @brief Records the dilation of one frame.
          * @param reverseZ True when the depth buffer is inverted.
          */
-        void Execute(vk::CommandBuffer      commandBuffer,
-                     std::uint32_t          frameIndex,
+        void Execute(vk::CommandBuffer commandBuffer, std::uint32_t frameIndex,
                      const skr::Arc<Image>& depth,
                      const skr::Arc<Image>& velocity,
                      const skr::Arc<Image>& translucentVelocity,
-                     const skr::Arc<Image>& coverage,
-                     bool                   reverseZ) const;
+                     const skr::Arc<Image>& coverage, bool reverseZ) const;
 
       private:
         skr::Arc<Device>               mDevice;

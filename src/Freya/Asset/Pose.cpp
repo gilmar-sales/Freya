@@ -49,8 +49,7 @@ namespace FREYA_NAMESPACE
         {
             JointTRS j;
             j.translation = Vec3(m[3]);
-            j.scale       = Vec3(Length(Vec3(m[0])),
-                                 Length(Vec3(m[1])),
+            j.scale       = Vec3(Length(Vec3(m[0])), Length(Vec3(m[1])),
                                  Length(Vec3(m[2])));
             const Mat3 rotMat(Vec3(m[0]) / std::max(j.scale.x, 1e-8f),
                               Vec3(m[1]) / std::max(j.scale.y, 1e-8f),
@@ -658,12 +657,9 @@ namespace FREYA_NAMESPACE
         }
     }
 
-    LocalPose EvaluateBlend2D(const Skeleton& skeleton,
-                              const std::span<const Blend2DSample>
-                                  samples,
-                              const std::span<float>
-                                         times,
-                              const Vec2 param)
+    LocalPose EvaluateBlend2D(const Skeleton&                      skeleton,
+                              const std::span<const Blend2DSample> samples,
+                              const std::span<float> times, const Vec2 param)
     {
         if (samples.empty())
             return RestLocalPose(skeleton);
@@ -761,9 +757,8 @@ namespace FREYA_NAMESPACE
         return skin;
     }
 
-    void PoseToSkinMatricesInto(const Skeleton&    skeleton,
-                                const LocalPose&   local,
-                                std::vector<Mat4>& out)
+    void PoseToSkinMatricesInto(const Skeleton&  skeleton,
+                                const LocalPose& local, std::vector<Mat4>& out)
     {
         LocalToGlobalInto(skeleton, local, out);
         const auto n = skeleton.JointCount();

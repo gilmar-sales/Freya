@@ -25,27 +25,21 @@ namespace FREYA_NAMESPACE
     class SsaoPass
     {
       public:
-        SsaoPass(const skr::Arc<Device>&               device,
-                 const skr::Arc<WindowOptions>&        freyaOptions,
-                 vk::PipelineLayout                    ssaoPipelineLayout,
-                 vk::Pipeline                          ssaoPipeline,
-                 vk::PipelineLayout                    blurPipelineLayout,
-                 vk::Pipeline                          blurPipeline,
-                 vk::DescriptorSetLayout               ssaoSetLayout,
-                 vk::DescriptorSetLayout               blurSetLayout,
-                 vk::DescriptorPool                    descriptorPool,
-                 vk::DescriptorSet                     ssaoSet,
-                 vk::DescriptorSet                     blurSetH,
-                 vk::DescriptorSet                     blurSetV,
-                 const skr::Arc<Buffer>&               cameraBuffer,
-                 vk::Sampler                           nearestSampler,
-                 vk::Sampler                           noiseSampler,
-                 vk::Sampler                           linearSampler,
-                 const skr::Arc<Image>&                ssaoRawImage,
-                 const std::array<skr::Arc<Image>, 2>& blurImages,
-                 const skr::Arc<Image>&                noiseImage,
-                 vk::Extent2D                          fullExtent,
-                 vk::Extent2D                          ssaoExtent);
+        SsaoPass(
+            const skr::Arc<Device>&        device,
+            const skr::Arc<WindowOptions>& freyaOptions,
+            vk::PipelineLayout ssaoPipelineLayout, vk::Pipeline ssaoPipeline,
+            vk::PipelineLayout blurPipelineLayout, vk::Pipeline blurPipeline,
+            vk::DescriptorSetLayout ssaoSetLayout,
+            vk::DescriptorSetLayout blurSetLayout,
+            vk::DescriptorPool descriptorPool, vk::DescriptorSet ssaoSet,
+            vk::DescriptorSet blurSetH, vk::DescriptorSet blurSetV,
+            const skr::Arc<Buffer>& cameraBuffer, vk::Sampler nearestSampler,
+            vk::Sampler noiseSampler, vk::Sampler linearSampler,
+            const skr::Arc<Image>&                ssaoRawImage,
+            const std::array<skr::Arc<Image>, 2>& blurImages,
+            const skr::Arc<Image>& noiseImage, vk::Extent2D fullExtent,
+            vk::Extent2D ssaoExtent);
 
         ~SsaoPass();
 
@@ -57,27 +51,21 @@ namespace FREYA_NAMESPACE
 
         void Dispatch(const skr::Arc<CommandPool>& commandPool,
                       const skr::Arc<Image>&       depthImage,
-                      const skr::Arc<Image>&       normalImage,
-                      const Mat4&                  view,
-                      const Mat4&                  projection,
-                      bool                         reverseZ,
-                      float                        radius    = 0.5f,
-                      float                        bias      = 0.025f,
-                      float                        power     = 1.5f,
-                      float                        intensity = 0.5f) const;
+                      const skr::Arc<Image>& normalImage, const Mat4& view,
+                      const Mat4& projection, bool reverseZ,
+                      float radius = 0.5f, float bias = 0.025f,
+                      float power = 1.5f, float intensity = 0.5f) const;
 
       private:
         void ensureDescriptors(const skr::Arc<Image>& depthImage,
                                const skr::Arc<Image>& normalImage) const;
 
         void barrierColor(const skr::Arc<CommandPool>& commandPool,
-                          vk::Image                    image,
-                          vk::ImageLayout              oldLayout,
-                          vk::ImageLayout              newLayout,
-                          vk::AccessFlags              srcAccess,
-                          vk::AccessFlags              dstAccess,
-                          vk::PipelineStageFlags       srcStage,
-                          vk::PipelineStageFlags       dstStage) const;
+                          vk::Image image, vk::ImageLayout oldLayout,
+                          vk::ImageLayout newLayout, vk::AccessFlags srcAccess,
+                          vk::AccessFlags        dstAccess,
+                          vk::PipelineStageFlags srcStage,
+                          vk::PipelineStageFlags dstStage) const;
 
         skr::Arc<Device>        mDevice;
         skr::Arc<WindowOptions> mWindowOptions;

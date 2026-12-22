@@ -181,16 +181,12 @@ namespace FREYA_NAMESPACE
         void ClearProjections();
         Mat4 CalculateProjectionMatrix(float near, float far) const;
 
-        void UpdateCamera(const Vec3& position,
-                          const Vec3& target,
+        void UpdateCamera(const Vec3& position, const Vec3& target,
                           const Vec3& up);
 
-        void UpdateCamera(const Vec3& position,
-                          const Vec3& target,
-                          const Vec3& up,
-                          float       fovRadians,
-                          float       nearPlane,
-                          float       farPlane);
+        void UpdateCamera(const Vec3& position, const Vec3& target,
+                          const Vec3& up, float fovRadians, float nearPlane,
+                          float farPlane);
 
         void SetAmbient(const Vec3& color, float intensity);
 

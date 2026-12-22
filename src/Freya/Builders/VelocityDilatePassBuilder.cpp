@@ -11,9 +11,8 @@
 namespace FREYA_NAMESPACE
 {
     VelocityDilatePassBuilder::VelocityDilatePassBuilder(
-        const skr::Arc<Device>& device,
-        const std::string&      shaderRoot,
-        skr::ServiceProvider&   serviceProvider) :
+        const skr::Arc<Device>& device, const std::string& shaderRoot,
+        skr::ServiceProvider& serviceProvider) :
         mDevice(device), mShaderRoot(shaderRoot),
         mServiceProvider(serviceProvider)
     {
@@ -95,18 +94,18 @@ namespace FREYA_NAMESPACE
 
         // Four sampled images and one storage image per frame.
         const auto poolSizes = std::array {
-            vk::DescriptorPoolSize(vk::DescriptorType::eSampledImage,
-                                   4 * frameCount),
-            vk::DescriptorPoolSize(vk::DescriptorType::eStorageImage,
-                                   frameCount),
+            vk::DescriptorPoolSize(
+                vk::DescriptorType::eSampledImage, 4 * frameCount),
+            vk::DescriptorPoolSize(
+                vk::DescriptorType::eStorageImage, frameCount),
         };
         const auto pool = device.createDescriptorPool(
             vk::DescriptorPoolCreateInfo()
                 .setMaxSets(frameCount)
                 .setPoolSizes(poolSizes));
 
-        const std::vector<vk::DescriptorSetLayout> layouts(frameCount,
-                                                           setLayout);
+        const std::vector<vk::DescriptorSetLayout> layouts(
+            frameCount, setLayout);
         auto sets = device.allocateDescriptorSets(
             vk::DescriptorSetAllocateInfo()
                 .setDescriptorPool(pool)

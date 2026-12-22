@@ -97,9 +97,8 @@ namespace FREYA_NAMESPACE
 
         auto descriptorPool = mDevice->Get().createDescriptorPool(poolInfo);
 
-        auto setLayouts =
-            std::vector<vk::DescriptorSetLayout>(mWindowOptions->frameCount,
-                                                 descriptorSetLayout);
+        auto setLayouts = std::vector<vk::DescriptorSetLayout>(
+            mWindowOptions->frameCount, descriptorSetLayout);
 
         auto allocInfo = vk::DescriptorSetAllocateInfo()
                              .setDescriptorPool(descriptorPool)
@@ -218,16 +217,9 @@ namespace FREYA_NAMESPACE
         }
 
         auto pass = skr::MakeArc<CompositePass>(
-            mDevice,
-            mWindowOptions,
-            mSurface,
-            renderPass,
-            pipelineLayout,
-            compositePipeline,
-            framebuffers,
-            descriptorPool,
-            descriptorSetLayout,
-            descriptorSets);
+            mDevice, mWindowOptions, mSurface, renderPass, pipelineLayout,
+            compositePipeline, framebuffers, descriptorPool,
+            descriptorSetLayout, descriptorSets);
 
         // 1.0 fallback: the composite is neutral until auto exposure binds
         // its own factor (see CompositeFrameStage::Rebuild).

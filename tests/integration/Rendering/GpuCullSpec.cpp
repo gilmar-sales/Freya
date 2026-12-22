@@ -71,8 +71,7 @@ namespace
     // reports mismatches through `error` instead of using assertions.
     bool AssertExpected(const fra::CullFrameExpected&         expected,
                         const std::vector<fra::CullSurvivor>& survivors,
-                        const std::uint32_t                   drawCount,
-                        std::string&                          error)
+                        const std::uint32_t drawCount, std::string& error)
     {
         std::unordered_set<std::uint32_t> live;
         for (const auto& s : survivors)

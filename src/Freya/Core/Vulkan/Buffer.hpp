@@ -41,10 +41,8 @@ namespace FREYA_NAMESPACE
     class Buffer
     {
       public:
-        Buffer(const skr::Arc<Device>&    device,
-               const BufferUsage          usage,
-               const std::uint64_t        size,
-               const vk::Buffer           buffer,
+        Buffer(const skr::Arc<Device>& device, const BufferUsage usage,
+               const std::uint64_t size, const vk::Buffer buffer,
                const MemoryAllocation     allocation,
                const BufferAllocationInfo info,
                const bool                 hostCoherent = true) :
@@ -96,8 +94,7 @@ namespace FREYA_NAMESPACE
          * @note Only copies if size fits within buffer and data is not null.
          *       Uses the persistent map when available.
          */
-        void Copy(const void*   data,
-                  std::uint64_t size,
+        void Copy(const void* data, std::uint64_t size,
                   std::uint64_t offset = 0);
 
         /**

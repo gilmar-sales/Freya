@@ -32,17 +32,12 @@ namespace FREYA_NAMESPACE
     {
       public:
         SharpenPass(const skr::Arc<Device>& device,
-                    vk::PipelineLayout      pipelineLayout,
-                    vk::Pipeline            pipeline,
-                    vk::DescriptorSetLayout setLayout,
-                    vk::DescriptorPool      descriptorPool,
-                    std::vector<vk::DescriptorSet>
-                        sets,
-                    std::vector<skr::Arc<Image>>
-                        inputs,
-                    std::vector<skr::Arc<Image>>
-                             outputs,
-                    Extent2D extent);
+                    vk::PipelineLayout pipelineLayout, vk::Pipeline pipeline,
+                    vk::DescriptorSetLayout        setLayout,
+                    vk::DescriptorPool             descriptorPool,
+                    std::vector<vk::DescriptorSet> sets,
+                    std::vector<skr::Arc<Image>>   inputs,
+                    std::vector<skr::Arc<Image>> outputs, Extent2D extent);
         ~SharpenPass();
 
         SharpenPass(const SharpenPass&)            = delete;
@@ -55,9 +50,8 @@ namespace FREYA_NAMESPACE
          * @brief Records the sharpen of one frame.
          * @param sharpness 0 copies the input; 1 is the strongest lobe.
          */
-        void Execute(vk::CommandBuffer commandBuffer,
-                     std::uint32_t     frameIndex,
-                     float             sharpness) const;
+        void Execute(vk::CommandBuffer commandBuffer, std::uint32_t frameIndex,
+                     float sharpness) const;
 
       private:
         skr::Arc<Device>               mDevice;

@@ -108,12 +108,8 @@ namespace FREYA_NAMESPACE
      * @p smoothTime is roughly the time to reach the target.
      */
     [[nodiscard]] inline float SmoothDamp(
-        float  current,
-        float  target,
-        float& velocity,
-        float  smoothTime,
-        float  dt,
-        float  maxSpeed = INFINITY) noexcept
+        float current, float target, float& velocity, float smoothTime,
+        float dt, float maxSpeed = INFINITY) noexcept
     {
         smoothTime    = std::max(0.0001f, smoothTime);
         const float w = 2.0f / smoothTime;
@@ -139,12 +135,8 @@ namespace FREYA_NAMESPACE
     }
 
     [[nodiscard]] inline Vec3 SmoothDamp(
-        const Vec3& current,
-        const Vec3& target,
-        Vec3&       velocity,
-        float       smoothTime,
-        float       dt,
-        float       maxSpeed = INFINITY) noexcept
+        const Vec3& current, const Vec3& target, Vec3& velocity,
+        float smoothTime, float dt, float maxSpeed = INFINITY) noexcept
     {
         return { SmoothDamp(current.x, target.x, velocity.x, smoothTime, dt,
                             maxSpeed),

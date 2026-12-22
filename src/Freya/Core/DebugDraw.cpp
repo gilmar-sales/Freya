@@ -188,9 +188,8 @@ namespace FREYA_NAMESPACE
     }
 
     void DebugDraw::DrawSkeleton(const Skeleton&  skeleton,
-                                 const LocalPose& local,
-                                 const Mat4&      modelWorld,
-                                 const Vec4&      color)
+                                 const LocalPose& local, const Mat4& modelWorld,
+                                 const Vec4& color)
     {
         const auto global = LocalToGlobal(skeleton, local);
         const auto n      = skeleton.JointCount();

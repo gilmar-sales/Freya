@@ -2068,8 +2068,7 @@ namespace FREYA_NAMESPACE
                 if (mDraw)
                 {
                     if (static_cast<int>(i) == *selected || rowHovered)
-                        mDraw->Rect(row,
-                                    mStyle.Color(UiCol::ListSelected),
+                        mDraw->Rect(row, mStyle.Color(UiCol::ListSelected),
                                     mStyle.Var(UiVar::Rounding));
                     if (mStyle.font)
                         mDraw->Text(

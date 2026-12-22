@@ -53,9 +53,8 @@ namespace FREYA_NAMESPACE
          *
          * No-op when @c controlPoints.size() < 2 or @c growT <= 0.
          */
-        void Submit(BillboardDraw& draw,
-                    const Vec3&    camRight,
-                    const Vec3&    camUp) const;
+        void Submit(BillboardDraw& draw, const Vec3& camRight,
+                    const Vec3& camUp) const;
     };
 
 } // namespace FREYA_NAMESPACE

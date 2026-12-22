@@ -70,8 +70,7 @@ namespace FREYA_NAMESPACE
             {
                 const float u   = (static_cast<float>(x) + 0.5f) / width;
                 const float phi = (u - 0.5f) * 2.0f * kPi;
-                const Vec3  n(std::cos(lat) * std::cos(phi),
-                              std::sin(lat),
+                const Vec3  n(std::cos(lat) * std::cos(phi), std::sin(lat),
                               std::cos(lat) * std::sin(phi));
 
                 const auto basis = IrradianceShDetail::Basis(n);

@@ -24,8 +24,8 @@ namespace FREYA_NAMESPACE
     }
 
     /** @brief Returns @p m * R(radians, axis); @p axis is normalized here. */
-    [[nodiscard]] inline Mat4 Rotate(
-        const Mat4& m, float radians, const Vec3& axis) noexcept
+    [[nodiscard]] inline Mat4 Rotate(const Mat4& m, float radians,
+                                     const Vec3& axis) noexcept
     {
         const float c    = std::cos(radians);
         const float s    = std::sin(radians);
@@ -43,8 +43,8 @@ namespace FREYA_NAMESPACE
     }
 
     /** @brief Right-handed view matrix looking from @p eye to @p center. */
-    [[nodiscard]] inline Mat4 LookAt(
-        const Vec3& eye, const Vec3& center, const Vec3& up) noexcept
+    [[nodiscard]] inline Mat4 LookAt(const Vec3& eye, const Vec3& center,
+                                     const Vec3& up) noexcept
     {
         const Vec3 f = Normalize(center - eye);
         const Vec3 s = Normalize(Cross(f, up));

@@ -102,8 +102,7 @@ namespace FREYA_NAMESPACE
         resources.volumeSets      = std::move(volumeSets);
         resources.sampler         = sampler;
 
-        return skr::MakeArc<VolumetricPass>(mDevice,
-                                            std::move(resources),
-                                            frameCount);
+        return skr::MakeArc<VolumetricPass>(
+            mDevice, std::move(resources), frameCount);
     }
 } // namespace FREYA_NAMESPACE

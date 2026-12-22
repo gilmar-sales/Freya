@@ -19,23 +19,20 @@ namespace FREYA_NAMESPACE
         };
     } // namespace
 
-    UiPass::UiPass(
-        const skr::Arc<Device>&                      device,
-        const skr::Arc<WindowOptions>&               freyaOptions,
-        const skr::Arc<MaterialDescriptorResources>& materials,
-        const vk::RenderPass                         swapchainRenderPass,
-        const vk::RenderPass                         offscreenRenderPass,
-        const vk::PipelineLayout                     pipelineLayout,
-        const vk::DescriptorSetLayout                setLayout,
-        const vk::DescriptorPool                     descriptorPool,
-        const std::vector<vk::DescriptorSet>&        instanceSets,
-        std::vector<skr::Arc<Buffer>>
-                           instanceBuffers,
-        const vk::Pipeline swapchainPipeline,
-        const vk::Pipeline offscreenPipeline,
-        std::vector<vk::Framebuffer>
-                            framebuffers,
-        const std::uint32_t maxQuads) :
+    UiPass::UiPass(const skr::Arc<Device>&                      device,
+                   const skr::Arc<WindowOptions>&               freyaOptions,
+                   const skr::Arc<MaterialDescriptorResources>& materials,
+                   const vk::RenderPass                  swapchainRenderPass,
+                   const vk::RenderPass                  offscreenRenderPass,
+                   const vk::PipelineLayout              pipelineLayout,
+                   const vk::DescriptorSetLayout         setLayout,
+                   const vk::DescriptorPool              descriptorPool,
+                   const std::vector<vk::DescriptorSet>& instanceSets,
+                   std::vector<skr::Arc<Buffer>>         instanceBuffers,
+                   const vk::Pipeline                    swapchainPipeline,
+                   const vk::Pipeline                    offscreenPipeline,
+                   std::vector<vk::Framebuffer>          framebuffers,
+                   const std::uint32_t                   maxQuads) :
         mDevice(device), mWindowOptions(freyaOptions), mMaterials(materials),
         mSwapchainRenderPass(swapchainRenderPass),
         mOffscreenRenderPass(offscreenRenderPass),
@@ -235,15 +232,13 @@ namespace FREYA_NAMESPACE
                 .setClearValueCount(0),
             vk::SubpassContents::eInline);
 
-        cmd.setViewport(
-            0,
-            vk::Viewport()
-                .setX(0)
-                .setY(0)
-                .setWidth(static_cast<float>(drawExtent.width))
-                .setHeight(static_cast<float>(drawExtent.height))
-                .setMinDepth(0.f)
-                .setMaxDepth(1.f));
+        cmd.setViewport(0, vk::Viewport()
+                               .setX(0)
+                               .setY(0)
+                               .setWidth(static_cast<float>(drawExtent.width))
+                               .setHeight(static_cast<float>(drawExtent.height))
+                               .setMinDepth(0.f)
+                               .setMaxDepth(1.f));
 
         auto bindless = mMaterials->GetBindlessSet();
         cmd.bindDescriptorSets(
@@ -279,10 +274,9 @@ namespace FREYA_NAMESPACE
                 if (x1 <= x0 || y1 <= y0)
                     continue;
                 cmd.setScissor(
-                    0,
-                    vk::Rect2D({ x0, y0 },
-                               { static_cast<std::uint32_t>(x1 - x0),
-                                 static_cast<std::uint32_t>(y1 - y0) }));
+                    0, vk::Rect2D({ x0, y0 },
+                                  { static_cast<std::uint32_t>(x1 - x0),
+                                    static_cast<std::uint32_t>(y1 - y0) }));
             }
             else
             {

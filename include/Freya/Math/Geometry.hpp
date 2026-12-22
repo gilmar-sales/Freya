@@ -383,9 +383,8 @@ namespace FREYA_NAMESPACE
      * @param invViewProj  Inverse of projection * view.
      * @param reverseZ     True when the projection maps near to depth 1.
      */
-    [[nodiscard]] inline Ray ScreenRay(const Vec2& ndc,
-                                       const Mat4& invViewProj,
-                                       bool        reverseZ = false) noexcept
+    [[nodiscard]] inline Ray ScreenRay(const Vec2& ndc, const Mat4& invViewProj,
+                                       bool reverseZ = false) noexcept
     {
         const auto unproject = [&](float z) {
             const Vec4 p = invViewProj * Vec4 { ndc.x, ndc.y, z, 1.0f };

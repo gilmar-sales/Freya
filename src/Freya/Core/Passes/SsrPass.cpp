@@ -18,11 +18,10 @@ namespace FREYA_NAMESPACE
                 .setLayerCount(1);
         }
 
-        vk::ImageMemoryBarrier ImageBarrier(const vk::Image       image,
-                                            const vk::ImageLayout oldLayout,
-                                            const vk::ImageLayout newLayout,
-                                            const vk::AccessFlags srcAccess,
-                                            const vk::AccessFlags dstAccess)
+        vk::ImageMemoryBarrier ImageBarrier(
+            const vk::Image image, const vk::ImageLayout oldLayout,
+            const vk::ImageLayout newLayout, const vk::AccessFlags srcAccess,
+            const vk::AccessFlags dstAccess)
         {
             return vk::ImageMemoryBarrier()
                 .setOldLayout(oldLayout)
@@ -97,8 +96,8 @@ namespace FREYA_NAMESPACE
 
         const auto sets =
             std::array { lightingSet, mResources.traceSets[frameIndex] };
-        commandBuffer.bindPipeline(vk::PipelineBindPoint::eCompute,
-                                   mResources.traceCompute);
+        commandBuffer.bindPipeline(
+            vk::PipelineBindPoint::eCompute, mResources.traceCompute);
         commandBuffer.bindDescriptorSets(vk::PipelineBindPoint::eCompute,
                                          mResources.traceLayout, 0, sets, {});
         commandBuffer.pushConstants(

@@ -25,10 +25,9 @@ namespace FREYA_NAMESPACE
     {
       public:
         SwapChainBuilder(
-            const skr::Arc<Instance>&                      instance,
-            const skr::Arc<PhysicalDevice>&                physicalDevice,
-            const skr::Arc<Device>&                        device,
-            const skr::Arc<Surface>&                       surface,
+            const skr::Arc<Instance>&       instance,
+            const skr::Arc<PhysicalDevice>& physicalDevice,
+            const skr::Arc<Device>& device, const skr::Arc<Surface>& surface,
             const skr::Arc<WindowOptions>&                 freyaOptions,
             const skr::Arc<skr::Logger<SwapChainBuilder>>& logger,
             const skr::Arc<skr::ServiceProvider>&          serviceProvider) :

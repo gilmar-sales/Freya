@@ -45,8 +45,7 @@ namespace FREYA_NAMESPACE
     }
 
     InstanceBuilder& InstanceBuilder::SetApplicationVersion(
-        const std::uint32_t major,
-        const std::uint32_t minor,
+        const std::uint32_t major, const std::uint32_t minor,
         const std::uint32_t patch)
     {
         mApplicationVersion = VK_MAKE_VERSION(major, minor, patch);
@@ -54,8 +53,7 @@ namespace FREYA_NAMESPACE
     }
 
     InstanceBuilder& InstanceBuilder::SetVulkanVersion(
-        const std::uint32_t major,
-        const std::uint32_t minor,
+        const std::uint32_t major, const std::uint32_t minor,
         const std::uint32_t patch)
     {
         mVulkanVersion = VK_MAKE_VERSION(major, minor, patch);
@@ -150,8 +148,7 @@ namespace FREYA_NAMESPACE
 
         vk::DebugUtilsMessengerEXT debugMessenger;
 
-        if (std::ranges::find_if(mLayers.begin(),
-                                 mLayers.end(),
+        if (std::ranges::find_if(mLayers.begin(), mLayers.end(),
                                  isValidationLayer) != mLayers.end())
         {
             auto debugUtilsCreateInfo =
@@ -181,8 +178,7 @@ namespace FREYA_NAMESPACE
             func(static_cast<VkInstance>(instance),
                  reinterpret_cast<VkDebugUtilsMessengerCreateInfoEXT*>(
                      &debugUtilsCreateInfo),
-                 nullptr,
-                 &nativeDebugMessenger);
+                 nullptr, &nativeDebugMessenger);
 
             debugMessenger = vk::DebugUtilsMessengerEXT(nativeDebugMessenger);
 
@@ -192,8 +188,7 @@ namespace FREYA_NAMESPACE
 
         mLogger->LogTrace("Building 'fra::Instance':");
 
-        mLogger->LogTrace("\tApplication: {}@{}.{}.{}",
-                          mApplicationName,
+        mLogger->LogTrace("\tApplication: {}@{}.{}.{}", mApplicationName,
                           VK_API_VERSION_MAJOR(mApplicationVersion),
                           VK_API_VERSION_MINOR(mApplicationVersion),
                           VK_API_VERSION_PATCH(mApplicationVersion));

@@ -17,8 +17,7 @@ namespace FREYA_NAMESPACE
 
     bool PhysicalDevice::TryQueryCompatibleMemoryType(
         const std::uint32_t           typeFilter,
-        const vk::MemoryPropertyFlags properties,
-        std::uint32_t&                outIndex) const
+        const vk::MemoryPropertyFlags properties, std::uint32_t& outIndex) const
     {
         const auto memoryProperties = mPhysicalDevice.getMemoryProperties();
 
@@ -111,8 +110,7 @@ namespace FREYA_NAMESPACE
         filteredExtensions.reserve(requestedExtensions.size());
 
         std::ranges::copy_if(
-            requestedExtensions,
-            std::back_inserter(filteredExtensions),
+            requestedExtensions, std::back_inserter(filteredExtensions),
             [&](const char* extension) {
                 return std::ranges::find_if(
                            supportedExtensions,

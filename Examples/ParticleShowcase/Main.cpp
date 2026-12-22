@@ -308,9 +308,9 @@ class MainApp final : public fra::AbstractApplication
         mBurstEmitter.Tick(dt, bb, camPos);
 
         // [6] Ribbon — follows a sine-wave path in XZ plane
-        mRibbon.origin = fra::Vec3(3.5f * std::sin(mTime * 0.8f),
-                                   1.5f + 0.6f * std::sin(mTime * 2.1f),
-                                   -3.5f + 3.5f * std::cos(mTime * 0.6f));
+        mRibbon.origin = fra::Vec3(
+            3.5f * std::sin(mTime * 0.8f), 1.5f + 0.6f * std::sin(mTime * 2.1f),
+            -3.5f + 3.5f * std::cos(mTime * 0.6f));
         mRibbon.Tick(dt, bb, camRight, camUp);
 
         // [7] Sparks

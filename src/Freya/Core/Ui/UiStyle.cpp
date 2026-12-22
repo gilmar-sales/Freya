@@ -194,8 +194,7 @@ namespace FREYA_NAMESPACE
                 }
                 bool found = false;
                 for (std::size_t i = 0;
-                     i < static_cast<std::size_t>(UiCol::COUNT);
-                     ++i)
+                     i < static_cast<std::size_t>(UiCol::COUNT); ++i)
                 {
                     if (name == ColName(static_cast<UiCol>(i)))
                     {
@@ -218,8 +217,7 @@ namespace FREYA_NAMESPACE
                 }
                 bool found = false;
                 for (std::size_t i = 0;
-                     i < static_cast<std::size_t>(UiVar::COUNT);
-                     ++i)
+                     i < static_cast<std::size_t>(UiVar::COUNT); ++i)
                 {
                     if (name == VarName(static_cast<UiVar>(i)))
                     {

@@ -257,8 +257,8 @@ namespace FREYA_NAMESPACE
                 .setRange(sizeof(MaterialGPU) * maxMaterialSets);
 
         // Fill entire bindless heap with white (slot 1 = black override below).
-        std::vector<vk::DescriptorImageInfo> heapInfos(kMaxBindlessTextures,
-                                                       whiteImageInfo);
+        std::vector<vk::DescriptorImageInfo> heapInfos(
+            kMaxBindlessTextures, whiteImageInfo);
         heapInfos[kBindlessBlackTexture] = blackImageInfo;
 
         auto texturesWrite =

@@ -183,10 +183,9 @@ namespace FREYA_NAMESPACE
         mFreeHeaders.erase(it);
     }
 
-    void ClipResidencyTable::ActivateEntry(const std::uint32_t header,
-                                           const Request&      request,
-                                           const std::uint32_t sampleBase,
-                                           const bool          keepPin)
+    void ClipResidencyTable::ActivateEntry(
+        const std::uint32_t header, const Request& request,
+        const std::uint32_t sampleBase, const bool keepPin)
     {
         auto& e      = mEntries[header];
         e.key        = request.key;
@@ -206,10 +205,8 @@ namespace FREYA_NAMESPACE
     }
 
     bool ClipResidencyTable::PlanVictims(
-        const std::uint32_t         need,
-        const bool                  allowEviction,
-        const bool                  includeLeased,
-        std::vector<std::uint32_t>& victims) const
+        const std::uint32_t need, const bool allowEviction,
+        const bool includeLeased, std::vector<std::uint32_t>& victims) const
     {
         victims.clear();
         Runs        runs        = mFreeRuns;

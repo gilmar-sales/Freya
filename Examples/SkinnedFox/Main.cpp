@@ -38,9 +38,8 @@ namespace
         Crowd
     };
 
-    std::int32_t findJointAny(const fra::Skeleton& skeleton,
-                              std::initializer_list<const char*>
-                                  needles)
+    std::int32_t findJointAny(const fra::Skeleton&               skeleton,
+                              std::initializer_list<const char*> needles)
     {
         for (const char* n : needles)
         {
@@ -328,9 +327,9 @@ class MainApp final : public fra::AbstractApplication
                 .SetRoughnessFactor(0.9f)
                 .Build();
 
-        auto key = fra::MakeDirectionalLight(fra::Vec3(-0.35f, -1.0f, -0.25f),
-                                             fra::Vec3(1.0f, 0.97f, 0.92f),
-                                             1.2f);
+        auto key =
+            fra::MakeDirectionalLight(fra::Vec3(-0.35f, -1.0f, -0.25f),
+                                      fra::Vec3(1.0f, 0.97f, 0.92f), 1.2f);
         fra::SetFlag(key.flags, fra::LightFlags::CastShadows, true);
         mLightService->AddLight(key);
 
@@ -1486,8 +1485,8 @@ class MainApp final : public fra::AbstractApplication
 
     void syncFoxLayers(FoxActor& fox) const
     {
-        fox.graph.SetLayerEnabled("Upper",
-                                  mEnableUpperMask && fox.useUpperLayer);
+        fox.graph.SetLayerEnabled(
+            "Upper", mEnableUpperMask && fox.useUpperLayer);
         fox.graph.SetLayerEnabled(
             "AddIdle", mEnableAdditive && fox.useAdditiveLayer);
     }

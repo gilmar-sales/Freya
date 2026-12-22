@@ -106,10 +106,10 @@ namespace FREYA_NAMESPACE
             vk::DescriptorPoolCreateInfo().setPoolSizes(poolSizes).setMaxSets(
                 frameCount * 2));
 
-        std::vector<vk::DescriptorSetLayout> traceLayouts(frameCount,
-                                                          traceSetLayout);
-        std::vector<vk::DescriptorSetLayout> applyLayouts(frameCount,
-                                                          applySetLayout);
+        std::vector<vk::DescriptorSetLayout> traceLayouts(
+            frameCount, traceSetLayout);
+        std::vector<vk::DescriptorSetLayout> applyLayouts(
+            frameCount, applySetLayout);
         auto traceSets = vkDevice.allocateDescriptorSets(
             vk::DescriptorSetAllocateInfo()
                 .setDescriptorPool(descriptorPool)

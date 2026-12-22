@@ -94,17 +94,12 @@ namespace FREYA_NAMESPACE
         // still read the old MeshInfo.
         skr::Arc<SlotRecycleQueue> recycled = skr::MakeArc<SlotRecycleQueue>();
 
-        Impl(skr::Arc<Device> inDevice,
-             skr::Arc<PhysicalDevice>
-                 inPhysicalDevice,
-             skr::Arc<TransferCommandPool>
-                 inTransferPool,
-             skr::Arc<skr::Logger<MeshPool>>
-                 inLogger,
-             skr::Arc<MaterialPool>
-                 inMaterialPool,
-             skr::Arc<TexturePool>
-                 inTexturePool) :
+        Impl(skr::Arc<Device>                inDevice,
+             skr::Arc<PhysicalDevice>        inPhysicalDevice,
+             skr::Arc<TransferCommandPool>   inTransferPool,
+             skr::Arc<skr::Logger<MeshPool>> inLogger,
+             skr::Arc<MaterialPool>          inMaterialPool,
+             skr::Arc<TexturePool>           inTexturePool) :
             device(std::move(inDevice)),
             physicalDevice(std::move(inPhysicalDevice)),
             transferPool(std::move(inTransferPool)),
@@ -196,10 +191,10 @@ namespace FREYA_NAMESPACE
             buffer = std::move(newBuffer);
         }
 
-        MeshHandle createMesh(const std::vector<Vertex>& vertices,
-                              std::span<const std::vector<std::uint32_t>>
-                                         lodIndexSetsIn,
-                              const bool inflateAabb = false)
+        MeshHandle createMesh(
+            const std::vector<Vertex>&                  vertices,
+            std::span<const std::vector<std::uint32_t>> lodIndexSetsIn,
+            const bool                                  inflateAabb = false)
         {
             SpinLockGuard stagingGuard { stagingLock };
             std::vector<std::vector<std::uint32_t>> lodIndexSets;
@@ -425,8 +420,8 @@ namespace FREYA_NAMESPACE
             // Without KEEP_HIERARCHY, PreTransformVertices collapses every
             // submesh into one — Blend materials (e.g. lamp bulb) cannot be
             // assigned and disappear into the opaque body draw.
-            model->importer.SetPropertyBool(AI_CONFIG_PP_PTV_KEEP_HIERARCHY,
-                                            true);
+            model->importer.SetPropertyBool(
+                AI_CONFIG_PP_PTV_KEEP_HIERARCHY, true);
             model->scene = model->importer.ReadFile(path, kAssimpStaticFlags);
             model->directory = normalizeSlashes(parentDirectory(path));
             return model;
@@ -442,8 +437,8 @@ namespace FREYA_NAMESPACE
                 return nullptr;
             }
             auto model = std::make_unique<PreparedModel::Impl>();
-            model->importer.SetPropertyBool(AI_CONFIG_PP_PTV_KEEP_HIERARCHY,
-                                            true);
+            model->importer.SetPropertyBool(
+                AI_CONFIG_PP_PTV_KEEP_HIERARCHY, true);
             model->scene = model->importer.ReadFileFromMemory(
                 data.data(), data.size(), kAssimpStaticFlags,
                 formatHint.c_str());
@@ -517,9 +512,8 @@ namespace FREYA_NAMESPACE
             return path;
         }
 
-        static bool tryTexturePath(const aiMaterial* mat,
-                                   aiTextureType     type,
-                                   aiString&         out)
+        static bool tryTexturePath(const aiMaterial* mat, aiTextureType type,
+                                   aiString& out)
         {
             return mat->GetTextureCount(type) > 0 &&
                    mat->GetTexture(type, 0, &out) == AI_SUCCESS &&
@@ -527,8 +521,7 @@ namespace FREYA_NAMESPACE
         }
 
         std::optional<TextureHandle> loadAssimpTexture(
-            const aiScene*                                  scene,
-            const std::string&                              directory,
+            const aiScene* scene, const std::string& directory,
             const aiString&                                 texPath,
             std::unordered_map<std::string, TextureHandle>& cache)
         {
@@ -602,11 +595,9 @@ namespace FREYA_NAMESPACE
         }
 
         std::optional<TextureHandle> loadFirstTexture(
-            const aiMaterial*  mat,
-            const aiScene*     scene,
-            const std::string& directory,
-            std::initializer_list<aiTextureType>
-                                                            types,
+            const aiMaterial* mat, const aiScene* scene,
+            const std::string&                              directory,
+            std::initializer_list<aiTextureType>            types,
             std::unordered_map<std::string, TextureHandle>& cache,
             aiString* matchedPath = nullptr)
         {
@@ -629,8 +620,7 @@ namespace FREYA_NAMESPACE
         }
 
         MaterialHandle importAssimpMaterial(
-            const aiMaterial*                               mat,
-            const aiScene*                                  scene,
+            const aiMaterial* mat, const aiScene* scene,
             const std::string&                              directory,
             std::unordered_map<std::string, TextureHandle>& cache)
         {
@@ -990,9 +980,9 @@ namespace FREYA_NAMESPACE
         return MeshHandle { mImpl->createMesh(vertices, indices, lodOptions) };
     }
 
-    MeshHandle MeshPool::CreateMesh(const std::vector<Vertex>& vertices,
-                                    std::span<const std::vector<std::uint32_t>>
-                                        lodIndexSets)
+    MeshHandle MeshPool::CreateMesh(
+        const std::vector<Vertex>&                  vertices,
+        std::span<const std::vector<std::uint32_t>> lodIndexSets)
     {
         return MeshHandle { mImpl->createMesh(vertices, lodIndexSets) };
     }

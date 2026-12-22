@@ -143,9 +143,8 @@ namespace FREYA_NAMESPACE
             const ShaderCompileOptions&  options = {}) const;
 
         /// Write @p spirv to @p path as a binary `.spv` file.
-        static bool WriteSpirv(const std::filesystem::path& path,
-                               std::span<const std::uint32_t>
-                                   spirv);
+        static bool WriteSpirv(const std::filesystem::path&   path,
+                               std::span<const std::uint32_t> spirv);
 
       private:
         struct Impl;

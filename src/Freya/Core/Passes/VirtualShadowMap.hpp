@@ -139,13 +139,11 @@ namespace FREYA_NAMESPACE
         void initPoolLayout(skr::ServiceProvider& serviceProvider);
         void createDescriptors();
         void createPipelines(skr::ServiceProvider& serviceProvider);
-        void writeFrameDescriptors(IndirectDrawSystem&    indirect,
-                                   const skr::Arc<Image>& depthImage,
-                                   const skr::Arc<Image>& normalImage,
-                                   const LightInputs&     lightInputs,
-                                   std::uint32_t          frameIndex);
-        void writeLevels(const Vec2&   cameraLight,
-                         const Mat4&   lightView,
+        void writeFrameDescriptors(
+            IndirectDrawSystem& indirect, const skr::Arc<Image>& depthImage,
+            const skr::Arc<Image>& normalImage, const LightInputs& lightInputs,
+            std::uint32_t frameIndex);
+        void writeLevels(const Vec2& cameraLight, const Mat4& lightView,
                          std::uint32_t frameIndex);
         void dispatch(vk::CommandBuffer cb, std::uint32_t mode,
                       std::uint32_t groupsX, std::uint32_t groupsY,

@@ -86,8 +86,7 @@ namespace FREYA_NAMESPACE
 
     /// Confidence of a hit: product of the fades and the intensity, clamped
     /// to [0, 1]. A miss has confidence 0 and keeps the IBL reflection.
-    [[nodiscard]] inline float SsrConfidence(Vec2  hitUv,
-                                             float roughness,
+    [[nodiscard]] inline float SsrConfidence(Vec2 hitUv, float roughness,
                                              float hitDistance,
                                              const SsrPushConstants& push)
     {

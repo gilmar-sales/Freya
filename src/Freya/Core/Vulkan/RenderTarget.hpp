@@ -18,12 +18,9 @@ namespace FREYA_NAMESPACE
     {
       public:
         RenderTarget(const skr::Arc<Device>& device,
-                     const skr::Arc<Image>&  colorImage,
-                     vk::Extent2D            extent,
-                     vk::Format              format,
-                     vk::RenderPass          renderPass,
-                     vk::Framebuffer         framebuffer,
-                     vk::Sampler             sampler);
+                     const skr::Arc<Image>& colorImage, vk::Extent2D extent,
+                     vk::Format format, vk::RenderPass renderPass,
+                     vk::Framebuffer framebuffer, vk::Sampler sampler);
 
         ~RenderTarget();
 

@@ -61,23 +61,17 @@ namespace FREYA_NAMESPACE
             const skr::Arc<CommandPool>&                 commandPool,
             const skr::Arc<MeshPool>&                    meshPool,
             const skr::Arc<MaterialDescriptorResources>& materials,
-            std::uint32_t                                frameCount,
-            vk::Pipeline                                 cullPipeline,
-            vk::PipelineLayout                           cullPipelineLayout,
-            vk::DescriptorSetLayout                      cullSetLayout,
-            vk::DescriptorPool                           cullDescriptorPool,
-            std::vector<vk::DescriptorSet>
-                                    cullDescriptorSets,
-            vk::Pipeline            expandPipeline,
-            vk::PipelineLayout      expandPipelineLayout,
-            vk::DescriptorSetLayout expandSetLayout,
-            vk::DescriptorPool      expandDescriptorPool,
-            std::vector<vk::DescriptorSet>
-                expandDescriptorSets,
-            skr::Arc<HiZPyramid>
-                hiz,
-            skr::Arc<Image>
-                hizFallbackImage);
+            std::uint32_t frameCount, vk::Pipeline cullPipeline,
+            vk::PipelineLayout             cullPipelineLayout,
+            vk::DescriptorSetLayout        cullSetLayout,
+            vk::DescriptorPool             cullDescriptorPool,
+            std::vector<vk::DescriptorSet> cullDescriptorSets,
+            vk::Pipeline                   expandPipeline,
+            vk::PipelineLayout             expandPipelineLayout,
+            vk::DescriptorSetLayout        expandSetLayout,
+            vk::DescriptorPool             expandDescriptorPool,
+            std::vector<vk::DescriptorSet> expandDescriptorSets,
+            skr::Arc<HiZPyramid> hiz, skr::Arc<Image> hizFallbackImage);
 
         ~IndirectDrawSystem();
 
@@ -125,8 +119,7 @@ namespace FREYA_NAMESPACE
          * enable VK_DYNAMIC_STATE_CULL_MODE; the cull mode is left at
          * eNone afterwards.
          */
-        void ExecuteDraws(bool               bindMaterials,
-                          vk::PipelineLayout pipelineLayout,
+        void ExecuteDraws(bool bindMaterials, vk::PipelineLayout pipelineLayout,
                           std::uint32_t techniqueFilter = kTechniqueFilterAll,
                           DrawCulling   culling         = DrawCulling::AsBound);
 
@@ -157,8 +150,7 @@ namespace FREYA_NAMESPACE
                                  std::vector<CullSurvivor>& outSurvivors);
 
         bool ReadbackCullOutputsAggregated(
-            std::uint32_t              frameIndex,
-            std::uint32_t&             outDrawCount,
+            std::uint32_t frameIndex, std::uint32_t& outDrawCount,
             std::vector<CullSurvivor>& outSurvivors);
 
         bool CaptureHiZ(CullHiZDump& out);

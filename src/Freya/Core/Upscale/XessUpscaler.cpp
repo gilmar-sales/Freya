@@ -49,11 +49,10 @@ namespace FREYA_NAMESPACE
         }
     } // namespace
 
-    XessUpscaler::XessUpscaler(const skr::Arc<Device>& device,
-                               skr::ServiceProvider&   serviceProvider,
-                               const bool              reverseZ,
-                               const std::uint32_t     frameCount,
-                               const UpscalerQuality   quality) :
+    XessUpscaler::XessUpscaler(
+        const skr::Arc<Device>& device, skr::ServiceProvider& serviceProvider,
+        const bool reverseZ, const std::uint32_t frameCount,
+        const UpscalerQuality quality) :
         mDevice(device), mServiceProvider(&serviceProvider),
         mReverseZ(reverseZ), mFrameCount(frameCount == 0 ? 1 : frameCount),
         mQuality(quality)
@@ -232,10 +231,8 @@ namespace FREYA_NAMESPACE
         xess_vk_execute_params_t params {};
         params.colorTexture = ViewInfo(
             inputs.sceneColor, VK_IMAGE_ASPECT_COLOR_BIT, inputs.renderExtent);
-        params.velocityTexture =
-            ViewInfo(inputs.velocity,
-                     VK_IMAGE_ASPECT_COLOR_BIT,
-                     inputs.renderExtent);
+        params.velocityTexture = ViewInfo(
+            inputs.velocity, VK_IMAGE_ASPECT_COLOR_BIT, inputs.renderExtent);
         params.depthTexture = ViewInfo(
             inputs.depth, VK_IMAGE_ASPECT_DEPTH_BIT, inputs.renderExtent);
         params.outputTexture =
@@ -265,10 +262,8 @@ namespace FREYA_NAMESPACE
         params.inputWidth    = inputs.renderExtent.width;
         params.inputHeight   = inputs.renderExtent.height;
 
-        const auto ret =
-            api->execute(mContext,
-                         static_cast<VkCommandBuffer>(commandBuffer),
-                         &params);
+        const auto ret = api->execute(
+            mContext, static_cast<VkCommandBuffer>(commandBuffer), &params);
         mResetHistory = ret != XESS_RESULT_SUCCESS;
 
         // Hand the output to the sampling passes (composite, bloom).

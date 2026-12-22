@@ -21,8 +21,7 @@ namespace FREYA_NAMESPACE
     {
       public:
         ShadowPass(const skr::Arc<WindowOptions>& freyaOptions,
-                   skr::Arc<VirtualShadowMap>
-                       virtualShadowMap);
+                   skr::Arc<VirtualShadowMap>     virtualShadowMap);
 
         ShadowPass(const ShadowPass&)            = delete;
         ShadowPass& operator=(const ShadowPass&) = delete;

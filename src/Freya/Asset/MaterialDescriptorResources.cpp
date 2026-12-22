@@ -7,15 +7,14 @@ namespace FREYA_NAMESPACE
         const vk::DescriptorSetLayout bindlessLayout,
         const vk::DescriptorPool      bindlessPool,
         const vk::DescriptorSet       bindlessSet,
-        const skr::Arc<Buffer>&       materialsBuffer,
-        const vk::Image               fallbackImage,
-        const MemoryAllocation        fallbackImageMemory,
-        const vk::ImageView           fallbackImageView,
-        const vk::Sampler             fallbackSampler,
-        const vk::Image               emissiveFallbackImage,
-        const MemoryAllocation        emissiveFallbackMemory,
-        const vk::ImageView           emissiveFallbackImageView,
-        const vk::Sampler             emissiveFallbackSampler) :
+        const skr::Arc<Buffer>& materialsBuffer, const vk::Image fallbackImage,
+        const MemoryAllocation fallbackImageMemory,
+        const vk::ImageView    fallbackImageView,
+        const vk::Sampler      fallbackSampler,
+        const vk::Image        emissiveFallbackImage,
+        const MemoryAllocation emissiveFallbackMemory,
+        const vk::ImageView    emissiveFallbackImageView,
+        const vk::Sampler      emissiveFallbackSampler) :
         mDevice(device), mBindlessLayout(bindlessLayout),
         mBindlessPool(bindlessPool), mBindlessSet(bindlessSet),
         mMaterialsBuffer(materialsBuffer), mFallbackImage(fallbackImage),
@@ -37,8 +36,7 @@ namespace FREYA_NAMESPACE
         vkDevice.destroySampler(mFallbackSampler);
         vkDevice.destroyImageView(mFallbackImageView);
         mDevice->GetAllocator()->DestroyImage(
-            static_cast<VkImage>(mFallbackImage),
-            mFallbackImageMemory);
+            static_cast<VkImage>(mFallbackImage), mFallbackImageMemory);
         mFallbackImageMemory = {};
 
         vkDevice.destroySampler(mEmissiveFallbackSampler);
@@ -55,9 +53,8 @@ namespace FREYA_NAMESPACE
     }
 
     void MaterialDescriptorResources::WriteBindlessTexture(
-        const std::uint32_t heapIndex,
-        const vk::ImageView imageView,
-        const vk::Sampler   sampler)
+        const std::uint32_t heapIndex, const vk::ImageView imageView,
+        const vk::Sampler sampler)
     {
         if (heapIndex >= kMaxBindlessTextures)
             return;
@@ -87,9 +84,8 @@ namespace FREYA_NAMESPACE
         if (materialId >= mMaterialCapacity || !mMaterialsBuffer)
             return;
 
-        mMaterialsBuffer->Copy(&gpu,
-                               sizeof(MaterialGPU),
-                               materialId * sizeof(MaterialGPU));
+        mMaterialsBuffer->Copy(
+            &gpu, sizeof(MaterialGPU), materialId * sizeof(MaterialGPU));
 
         if (mDoubleSided.size() <= materialId)
             mDoubleSided.resize(materialId + 1u, 1u);

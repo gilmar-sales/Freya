@@ -23,8 +23,7 @@ namespace FREYA_NAMESPACE
       public:
         Surface(const skr::Arc<Instance>&       instance,
                 const skr::Arc<PhysicalDevice>& physicalDevice,
-                const skr::Arc<Window>&         window,
-                const vk::SurfaceKHR            surface) :
+                const skr::Arc<Window>& window, const vk::SurfaceKHR surface) :
             mInstance(instance), mPhysicalDevice(physicalDevice),
             mSurface(surface), mWindow(window)
         {

@@ -13,16 +13,10 @@ namespace FREYA_NAMESPACE
     } // namespace
 
     VelocityDilatePass::VelocityDilatePass(
-        const skr::Arc<Device>& device,
-        vk::PipelineLayout      pipelineLayout,
-        vk::Pipeline            pipeline,
-        vk::DescriptorSetLayout setLayout,
-        vk::DescriptorPool      descriptorPool,
-        std::vector<vk::DescriptorSet>
-            sets,
-        std::vector<skr::Arc<Image>>
-                 outputs,
-        Extent2D extent) :
+        const skr::Arc<Device>& device, vk::PipelineLayout pipelineLayout,
+        vk::Pipeline pipeline, vk::DescriptorSetLayout setLayout,
+        vk::DescriptorPool descriptorPool, std::vector<vk::DescriptorSet> sets,
+        std::vector<skr::Arc<Image>> outputs, Extent2D extent) :
         mDevice(device), mPipelineLayout(pipelineLayout), mPipeline(pipeline),
         mSetLayout(setLayout), mDescriptorPool(descriptorPool),
         mSets(std::move(sets)), mOutputs(std::move(outputs)), mExtent(extent)
@@ -49,13 +43,10 @@ namespace FREYA_NAMESPACE
     }
 
     void VelocityDilatePass::Execute(
-        vk::CommandBuffer      commandBuffer,
-        const std::uint32_t    frameIndex,
-        const skr::Arc<Image>& depth,
-        const skr::Arc<Image>& velocity,
+        vk::CommandBuffer commandBuffer, const std::uint32_t frameIndex,
+        const skr::Arc<Image>& depth, const skr::Arc<Image>& velocity,
         const skr::Arc<Image>& translucentVelocity,
-        const skr::Arc<Image>& coverage,
-        const bool             reverseZ) const
+        const skr::Arc<Image>& coverage, const bool reverseZ) const
     {
         if (frameIndex >= mOutputs.size() || frameIndex >= mSets.size())
             return;
@@ -179,8 +170,7 @@ namespace FREYA_NAMESPACE
             mPipelineLayout, vk::ShaderStageFlagBits::eCompute, 0, sizeof(push),
             &push);
         commandBuffer.dispatch((mExtent.width + kTileSize - 1) / kTileSize,
-                               (mExtent.height + kTileSize - 1) / kTileSize,
-                               1);
+                               (mExtent.height + kTileSize - 1) / kTileSize, 1);
 
         const auto toSampled =
             vk::ImageMemoryBarrier()

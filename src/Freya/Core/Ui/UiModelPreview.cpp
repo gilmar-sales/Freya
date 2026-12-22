@@ -581,8 +581,7 @@ namespace FREYA_NAMESPACE
             }
             indirect->SetCullView(cameraPos, vkExtent);
             indirect->DispatchCullBatch(
-                std::span(cameraRequests.data(), cameraRequestCount),
-                reverseZ);
+                std::span(cameraRequests.data(), cameraRequestCount), reverseZ);
 
             deferred->Begin(sc, cmdPool);
             SetFullViewport(cmdPool, vkExtent);
@@ -657,9 +656,9 @@ namespace FREYA_NAMESPACE
 
             fogFallback->Execute(cmdPool, frameIndex,
                                  deferred->GetLightingSet(frameIndex), {});
-            deferred->SetVolumetricImage(frameIndex,
-                                         fogFallback->GetOutputView(frameIndex),
-                                         fogFallback->GetSampler());
+            deferred->SetVolumetricImage(
+                frameIndex, fogFallback->GetOutputView(frameIndex),
+                fogFallback->GetSampler());
             deferred->BeginLighting(cmdPool, ssaoImage, maskImage, frameIndex);
             SetFullViewport(cmdPool, vkExtent);
             deferred->DrawLighting(cmdPool, frameIndex, 0);

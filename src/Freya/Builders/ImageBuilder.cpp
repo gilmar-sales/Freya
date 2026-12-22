@@ -210,10 +210,8 @@ namespace FREYA_NAMESPACE
                                 .setImageExtent({ mipW, mipH, 1 });
 
                         commandBuffer.copyBufferToImage(
-                            mStagingBuffer->Get(),
-                            image,
-                            vk::ImageLayout::eTransferDstOptimal,
-                            region);
+                            mStagingBuffer->Get(), image,
+                            vk::ImageLayout::eTransferDstOptimal, region);
 
                         bufferOffset +=
                             static_cast<std::uint64_t>(mipW) * mipH * mChannels;
@@ -262,10 +260,8 @@ namespace FREYA_NAMESPACE
                 };
 
                 commandBuffer.copyBufferToImage(
-                    mStagingBuffer->Get(),
-                    image,
-                    vk::ImageLayout::eTransferDstOptimal,
-                    imageBufferCopy);
+                    mStagingBuffer->Get(), image,
+                    vk::ImageLayout::eTransferDstOptimal, imageBufferCopy);
 
                 // 3. Generate remaining mip levels via vkCmdBlitImage
                 for (std::uint32_t i = 1; i < mMipLevels; ++i)
@@ -473,12 +469,7 @@ namespace FREYA_NAMESPACE
         auto imageView = mDevice->Get().createImageView(imageViewInfo);
 
         return skr::MakeArc<Image>(
-            mDevice,
-            image,
-            imageView,
-            imageAllocation,
-            mFormat,
-            mMipLevels);
+            mDevice, image, imageView, imageAllocation, mFormat, mMipLevels);
     }
 
     vk::Format ImageBuilder::chooseFormat()
@@ -542,12 +533,9 @@ namespace FREYA_NAMESPACE
     }
 
     void ImageBuilder::transitionLayout(
-        const skr::Arc<CommandPool>& commandPool,
-        const vk::Image              image,
-        const vk::ImageLayout        oldLayout,
-        const vk::ImageLayout        newLayout,
-        const std::uint32_t          baseMipLevel,
-        const std::uint32_t          levelCount) const
+        const skr::Arc<CommandPool>& commandPool, const vk::Image image,
+        const vk::ImageLayout oldLayout, const vk::ImageLayout newLayout,
+        const std::uint32_t baseMipLevel, const std::uint32_t levelCount) const
     {
         const auto commandBuffer = commandPool->CreateCommandBuffer();
 
@@ -592,15 +580,8 @@ namespace FREYA_NAMESPACE
         }
 
         commandBuffer.pipelineBarrier(
-            srcStage,
-            dstStage,
-            vk::DependencyFlags(),
-            0,
-            nullptr,
-            0,
-            nullptr,
-            1,
-            &imageMemoryBarrier);
+            srcStage, dstStage, vk::DependencyFlags(), 0, nullptr, 0, nullptr,
+            1, &imageMemoryBarrier);
 
         commandBuffer.end();
 

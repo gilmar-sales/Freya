@@ -42,8 +42,8 @@ TEST(DebugDraw, CircleIsClosedAndStaysOnRequestedPlane)
         EXPECT_NEAR(fra::Length(vertex.position - center), 2.f, 1e-5f);
         EXPECT_NEAR(vertex.position.z, center.z, 1e-5f);
     }
-    fra::test::ExpectVecNear(vertices.front().position,
-                             vertices.back().position);
+    fra::test::ExpectVecNear(
+        vertices.front().position, vertices.back().position);
 }
 
 TEST(DebugDraw, InvalidCircleParametersDoNotEmitGeometry)

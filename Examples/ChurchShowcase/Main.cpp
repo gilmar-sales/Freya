@@ -268,9 +268,7 @@ class MainApp final : public fra::AbstractApplication
 
     // ── Scene instance helper ──────────────────────────────────────────────
     void addInst(
-        fra::MeshHandle         mesh,
-        fra::MaterialHandle     mat,
-        const fra::Mat4&        xf,
+        fra::MeshHandle mesh, fra::MaterialHandle mat, const fra::Mat4& xf,
         fra::SceneInstanceFlags flags = fra::SceneInstanceFlags::CastShadows,
         fra::Mobility           mob   = fra::Mobility::Static)
     {
@@ -310,9 +308,8 @@ class MainApp final : public fra::AbstractApplication
 
         // Arch beams spanning x = [-3.5, +3.5] at each pillar row
         {
-            const auto beam = BuildBox(*mMeshPool,
-                                       { -3.5f, 7.8f, -0.25f },
-                                       { 3.5f, 8.3f, 0.25f });
+            const auto beam = BuildBox(
+                *mMeshPool, { -3.5f, 7.8f, -0.25f }, { 3.5f, 8.3f, 0.25f });
             for (float bz : { 4.f, 9.f, 14.f, 19.f })
             {
                 addInst(beam, mStoneMat,
@@ -343,8 +340,7 @@ class MainApp final : public fra::AbstractApplication
         // Candlestick bases on altar (decorative boxes)
         for (float cx : { -1.f, 1.f })
         {
-            addInst(BuildBox(*mMeshPool,
-                             { cx - 0.06f, 0.90f, 21.8f },
+            addInst(BuildBox(*mMeshPool, { cx - 0.06f, 0.90f, 21.8f },
                              { cx + 0.06f, 1.25f, 21.92f }),
                     mDarkStoneMat, fra::Mat4(1.f));
         }
@@ -393,8 +389,7 @@ class MainApp final : public fra::AbstractApplication
         {
             auto sun = fra::MakeDirectionalLight(
                 fra::Normalize(fra::Vec3(-1.f, -1.f, 0.12f)),
-                fra::Vec3(1.f, 0.93f, 0.78f),
-                1.8f);
+                fra::Vec3(1.f, 0.93f, 0.78f), 1.8f);
             fra::SetFlag(sun.flags, fra::LightFlags::CastShadows, true);
             mSunHandle = mLightService->AddLight(sun);
         }
@@ -414,11 +409,8 @@ class MainApp final : public fra::AbstractApplication
             auto spot = fra::MakeSpotLight(
                 fra::Vec3(0.f, 9.5f, 22.f),
                 fra::Normalize(fra::Vec3(0.f, -1.f, -0.12f)),
-                fra::Vec3(1.f, 0.88f, 0.55f),
-                14.f,
-                fra::Radians(18.f),
-                fra::Radians(30.f),
-                5.5f);
+                fra::Vec3(1.f, 0.88f, 0.55f), 14.f, fra::Radians(18.f),
+                fra::Radians(30.f), 5.5f);
             fra::SetFlag(spot.flags, fra::LightFlags::CastShadows, true);
             mAltarSpotHandle = mLightService->AddLight(spot);
         }
@@ -426,8 +418,7 @@ class MainApp final : public fra::AbstractApplication
         // Cool skylight fill — very dim, no shadows
         {
             auto fill = fra::MakeDirectionalLight(
-                fra::Vec3(0.f, -1.f, 0.f),
-                fra::Vec3(0.50f, 0.60f, 0.80f),
+                fra::Vec3(0.f, -1.f, 0.f), fra::Vec3(0.50f, 0.60f, 0.80f),
                 0.07f);
             fra::SetFlag(fill.flags, fra::LightFlags::CastShadows, false);
             mLightService->AddLight(fill);

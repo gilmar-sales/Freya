@@ -92,8 +92,8 @@ namespace FREYA_NAMESPACE
             vk::DescriptorPoolCreateInfo().setPoolSizes(poolSize).setMaxSets(
                 frameCount));
 
-        const std::vector<vk::DescriptorSetLayout> layouts(frameCount,
-                                                           setLayout);
+        const std::vector<vk::DescriptorSetLayout> layouts(
+            frameCount, setLayout);
         auto sets = vkDevice.allocateDescriptorSets(
             vk::DescriptorSetAllocateInfo()
                 .setDescriptorPool(descriptorPool)

@@ -145,9 +145,8 @@ namespace
 
     /// Runs the renderer through the resize sequence with the given backend.
     /// Errors are stored in state.error for the caller to assert on.
-    void RunUpscalerSmoke(UpscalerState&          state,
-                          const fra::UpscalerKind kind,
-                          const char*             title)
+    void RunUpscalerSmoke(UpscalerState& state, const fra::UpscalerKind kind,
+                          const char* title)
     {
         state.expected = kind;
         gUpscalerState = &state;

@@ -25,28 +25,21 @@ namespace FREYA_NAMESPACE
         const skr::Arc<Device>&                      device,
         const skr::Arc<WindowOptions>&               freyaOptions,
         const skr::Arc<MaterialDescriptorResources>& materials,
-        const vk::RenderPass                         hdrRenderPass,
-        const vk::RenderPass                         ldrRenderPass,
-        const vk::RenderPass                         offscreenLdrRenderPass,
-        const vk::PipelineLayout                     pipelineLayout,
-        const vk::DescriptorSetLayout                setLayout,
-        const vk::DescriptorPool                     descriptorPool,
-        const std::vector<vk::DescriptorSet>&        instanceSets,
-        std::vector<skr::Arc<Buffer>>
-            instanceBuffers,
-        std::vector<skr::Arc<Buffer>>
-                        connectedBuffers,
-        const Pipelines hdrPipelines,
-        const Pipelines ldrPipelines,
-        const Pipelines offscreenLdrPipelines,
-        const Pipelines hdrConnectedPipelines,
-        const Pipelines ldrConnectedPipelines,
-        const Pipelines offscreenLdrConnectedPipelines,
-        std::vector<vk::Framebuffer>
-                            ldrFramebuffers,
-        const vk::Extent2D  extent,
-        const std::uint32_t maxQuads,
-        const std::uint32_t maxConnectedQuads,
+        const vk::RenderPass hdrRenderPass, const vk::RenderPass ldrRenderPass,
+        const vk::RenderPass                  offscreenLdrRenderPass,
+        const vk::PipelineLayout              pipelineLayout,
+        const vk::DescriptorSetLayout         setLayout,
+        const vk::DescriptorPool              descriptorPool,
+        const std::vector<vk::DescriptorSet>& instanceSets,
+        std::vector<skr::Arc<Buffer>>         instanceBuffers,
+        std::vector<skr::Arc<Buffer>>         connectedBuffers,
+        const Pipelines hdrPipelines, const Pipelines ldrPipelines,
+        const Pipelines              offscreenLdrPipelines,
+        const Pipelines              hdrConnectedPipelines,
+        const Pipelines              ldrConnectedPipelines,
+        const Pipelines              offscreenLdrConnectedPipelines,
+        std::vector<vk::Framebuffer> ldrFramebuffers, const vk::Extent2D extent,
+        const std::uint32_t maxQuads, const std::uint32_t maxConnectedQuads,
         DepthInputResources depthInput) :
         mDevice(device), mWindowOptions(freyaOptions), mMaterials(materials),
         mHdrRenderPass(hdrRenderPass), mLdrRenderPass(ldrRenderPass),
@@ -461,8 +454,8 @@ namespace FREYA_NAMESPACE
         {
             const auto connectedBytes =
                 connectedPacked.size() * sizeof(ConnectedBillboardGpuInstance);
-            mConnectedBuffers[frameIndex]->Copy(connectedPacked.data(),
-                                                connectedBytes);
+            mConnectedBuffers[frameIndex]->Copy(
+                connectedPacked.data(), connectedBytes);
         }
 
         const auto extent =

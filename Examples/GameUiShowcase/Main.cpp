@@ -871,9 +871,8 @@ class MainApp final : public fra::AbstractApplication
 
         if (eq && ui.IsItemHovered())
         {
-            if (ui.BeginDragDropSource("equip_item",
-                                       static_cast<std::uint64_t>(idx),
-                                       eq->icon))
+            if (ui.BeginDragDropSource(
+                    "equip_item", static_cast<std::uint64_t>(idx), eq->icon))
             {
             }
             if (ui.BeginTooltip("equip_tip"))
@@ -969,9 +968,9 @@ class MainApp final : public fra::AbstractApplication
 
                 if (slot && ui.IsItemHovered())
                 {
-                    if (ui.BeginDragDropSource("inv_item",
-                                               static_cast<std::uint64_t>(i),
-                                               slot->icon))
+                    if (ui.BeginDragDropSource(
+                            "inv_item", static_cast<std::uint64_t>(i),
+                            slot->icon))
                     {
                     }
                     if (ui.BeginTooltip("tip"))
@@ -1759,9 +1758,8 @@ class MainApp final : public fra::AbstractApplication
                 mDnDLog = "Clicked " + slot->name + ".";
             if (slot && ui.IsItemHovered())
             {
-                if (ui.BeginDragDropSource("show_item",
-                                           static_cast<std::uint64_t>(i),
-                                           slot->icon))
+                if (ui.BeginDragDropSource(
+                        "show_item", static_cast<std::uint64_t>(i), slot->icon))
                 {
                 }
                 if (ui.BeginTooltip("show_tip"))

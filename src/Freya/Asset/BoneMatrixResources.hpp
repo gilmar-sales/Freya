@@ -160,18 +160,15 @@ namespace FREYA_NAMESPACE
         void addOwnedInterval(std::uint32_t begin, std::uint32_t end);
         void removeOwnedInterval(std::uint32_t begin, std::uint32_t end);
 
-        void uploadUnlocked(std::uint32_t frameIndex,
-                            std::span<const Mat4>
-                                          bones,
-                            std::uint32_t boneOffset);
+        void uploadUnlocked(std::uint32_t         frameIndex,
+                            std::span<const Mat4> bones,
+                            std::uint32_t         boneOffset);
 
-        void recordOwnedCopies(vk::CommandBuffer      commandBuffer,
-                               vk::DeviceSize         srcBase,
-                               vk::DeviceSize         dstBase,
-                               vk::DeviceSize         barrierOffset,
-                               vk::DeviceSize         barrierSize,
-                               vk::PipelineStageFlags dstStages,
-                               vk::AccessFlags        dstAccess) const;
+        void recordOwnedCopies(
+            vk::CommandBuffer commandBuffer, vk::DeviceSize srcBase,
+            vk::DeviceSize dstBase, vk::DeviceSize barrierOffset,
+            vk::DeviceSize barrierSize, vk::PipelineStageFlags dstStages,
+            vk::AccessFlags dstAccess) const;
 
         struct StagingJob
         {

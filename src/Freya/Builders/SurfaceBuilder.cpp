@@ -12,10 +12,8 @@ namespace FREYA_NAMESPACE
             "Could not build 'fra::Surface' with an invalid 'fra::Instance'");
 
         VkSurfaceKHR cSurface;
-        SDL_Vulkan_CreateSurface(WindowNative::Get(*mWindow),
-                                 mInstance->Get(),
-                                 nullptr,
-                                 &cSurface);
+        SDL_Vulkan_CreateSurface(
+            WindowNative::Get(*mWindow), mInstance->Get(), nullptr, &cSurface);
 
         auto surface = vk::SurfaceKHR { cSurface };
         mLogger->Assert(surface, "Failed to create SDL3 surface.");

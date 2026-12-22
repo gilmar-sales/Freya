@@ -40,8 +40,7 @@ namespace FreyaExamples
          * (`GetMainServiceProvider()`), used to resolve EventManager and
          * TexturePool.
          */
-        bool Init(fra::Renderer&                        renderer,
-                  fra::Window&                          window,
+        bool Init(fra::Renderer& renderer, fra::Window& window,
                   const skr::Arc<skr::ServiceProvider>& services);
 
         void Shutdown();
@@ -54,11 +53,9 @@ namespace FreyaExamples
          * @brief Draw debug panels. Call after scene upload / before EndFrame.
          * @param cpuUpdateMs Wall time of the example Update body so far.
          */
-        void Draw(fra::Renderer&      renderer,
-                  fra::WindowOptions& options,
-                  float               cpuFrameMs,
-                  float               cpuUpdateMs,
-                  fra::LightService*  lights = nullptr);
+        void Draw(fra::Renderer& renderer, fra::WindowOptions& options,
+                  float cpuFrameMs, float cpuUpdateMs,
+                  fra::LightService* lights = nullptr);
 
         /** @brief Present the frame (Renderer::EndFrame). */
         void EndFrame(fra::Renderer& renderer);
@@ -96,8 +93,7 @@ namespace FreyaExamples
         void pollCullFrameDump(fra::Renderer& renderer);
         void drawFrameWindow(fra::Renderer&            renderer,
                              const fra::WindowOptions& options,
-                             float                     cpuFrameMs,
-                             float                     cpuUpdateMs);
+                             float cpuFrameMs, float cpuUpdateMs);
         void drawSettingsWindow(fra::Renderer&      renderer,
                                 fra::WindowOptions& options,
                                 fra::LightService*  lights);

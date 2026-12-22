@@ -53,8 +53,7 @@ namespace FREYA_NAMESPACE
     {
       public:
         VolumetricPass(const skr::Arc<Device>& device,
-                       VolumetricResources     resources,
-                       std::uint32_t           frameCount);
+                       VolumetricResources resources, std::uint32_t frameCount);
 
         ~VolumetricPass();
 
@@ -72,9 +71,8 @@ namespace FREYA_NAMESPACE
          *        camera, lights and virtual shadow maps.
          */
         void Execute(const skr::Arc<CommandPool>& commandPool,
-                     std::uint32_t                frameIndex,
-                     vk::DescriptorSet            lightingSet,
-                     const VolumetricParams&      params);
+                     std::uint32_t frameIndex, vk::DescriptorSet lightingSet,
+                     const VolumetricParams& params);
 
         /// The frame's volume, sampled by the lighting pass (binding 28).
         [[nodiscard]] vk::ImageView GetOutputView(

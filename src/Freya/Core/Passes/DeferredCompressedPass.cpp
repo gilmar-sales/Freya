@@ -9,13 +9,11 @@ namespace FREYA_NAMESPACE
     DeferredCompressedPass::DeferredCompressedPass(
         const skr::Arc<Device>&        device,
         const skr::Arc<WindowOptions>& freyaOptions,
-        const skr::Arc<Surface>&       surface,
-        const vk::RenderPass           renderPass,
-        const vk::PipelineLayout       vertexPipelineLayout,
-        const vk::PipelineLayout       fullscreenPipelineLayout,
-        const vk::Pipeline             depthPrepassPipeline,
-        std::vector<vk::Pipeline>
-                                                     gbufferTechniques,
+        const skr::Arc<Surface>& surface, const vk::RenderPass renderPass,
+        const vk::PipelineLayout                     vertexPipelineLayout,
+        const vk::PipelineLayout                     fullscreenPipelineLayout,
+        const vk::Pipeline                           depthPrepassPipeline,
+        std::vector<vk::Pipeline>                    gbufferTechniques,
         const vk::Pipeline                           lightingPipeline,
         const skr::Arc<Buffer>&                      uniformBuffer,
         const std::vector<vk::DescriptorSetLayout>&  descriptorSetLayouts,
@@ -30,10 +28,8 @@ namespace FREYA_NAMESPACE
         const std::vector<vk::DescriptorSet>&        lightingSets,
         const skr::Arc<MaterialDescriptorResources>& materialResources,
         const skr::Arc<BoneMatrixResources>&         boneResources,
-        const vk::Sampler                            gbufferSampler,
-        const vk::Extent2D                           extent,
-        LightCullResources                           lightCull,
-        EmissiveImageFactory                         emissiveFactory) :
+        const vk::Sampler gbufferSampler, const vk::Extent2D extent,
+        LightCullResources lightCull, EmissiveImageFactory emissiveFactory) :
         mDevice(device), mWindowOptions(freyaOptions), mSurface(surface),
         mRenderPass(renderPass), mVertexPipelineLayout(vertexPipelineLayout),
         mFullscreenPipelineLayout(fullscreenPipelineLayout),
@@ -144,9 +140,8 @@ namespace FREYA_NAMESPACE
 
         const auto fbIndex =
             !mFramebuffers.empty()
-                ? std::min(
-                      frameIndex,
-                      static_cast<std::uint32_t>(mFramebuffers.size() - 1u))
+                ? std::min(frameIndex, static_cast<std::uint32_t>(
+                                           mFramebuffers.size() - 1u))
                 : 0u;
 
         commandBuffer.beginRenderPass(
@@ -172,9 +167,8 @@ namespace FREYA_NAMESPACE
     }
 
     void DeferredCompressedPass::BindPipeline(
-        const std::uint32_t          subpass,
-        const skr::Arc<CommandPool>& commandPool,
-        const std::uint32_t          frameIndex) const
+        const std::uint32_t subpass, const skr::Arc<CommandPool>& commandPool,
+        const std::uint32_t frameIndex) const
     {
         auto commandBuffer = commandPool->GetCommandBuffer();
 
@@ -183,8 +177,8 @@ namespace FREYA_NAMESPACE
             mDevice->EndDebugLabel(commandBuffer);
         }
 
-        commandBuffer.bindPipeline(vk::PipelineBindPoint::eGraphics,
-                                   mPipelines[subpass]);
+        commandBuffer.bindPipeline(
+            vk::PipelineBindPoint::eGraphics, mPipelines[subpass]);
 
         if (subpass != DefLightingPass)
             commandBuffer.setCullMode(vk::CullModeFlagBits::eNone);
@@ -204,13 +198,8 @@ namespace FREYA_NAMESPACE
         if (subpass == DefLightingPass)
         {
             commandBuffer.bindDescriptorSets(
-                vk::PipelineBindPoint::eGraphics,
-                mFullscreenPipelineLayout,
-                0,
-                1,
-                &mLightingSets[frameIndex],
-                0,
-                nullptr);
+                vk::PipelineBindPoint::eGraphics, mFullscreenPipelineLayout, 0,
+                1, &mLightingSets[frameIndex], 0, nullptr);
         }
         else
         {
@@ -254,14 +243,14 @@ namespace FREYA_NAMESPACE
         if (mLabelActive && mCurrentSubpass != DefGBufferPass)
         {
             mDevice->EndDebugLabel(commandBuffer);
-            mDevice->BeginDebugLabel(commandBuffer,
-                                     GetSubpassRegion(DefGBufferPass));
+            mDevice->BeginDebugLabel(
+                commandBuffer, GetSubpassRegion(DefGBufferPass));
             mLabelActive = true;
         }
         else if (!mLabelActive)
         {
-            mDevice->BeginDebugLabel(commandBuffer,
-                                     GetSubpassRegion(DefGBufferPass));
+            mDevice->BeginDebugLabel(
+                commandBuffer, GetSubpassRegion(DefGBufferPass));
             mLabelActive = true;
         }
 
@@ -273,9 +262,8 @@ namespace FREYA_NAMESPACE
     }
 
     void DeferredCompressedPass::AdvanceSubpass(
-        const std::uint32_t          subpass,
-        const skr::Arc<CommandPool>& commandPool,
-        const std::uint32_t          frameIndex) const
+        const std::uint32_t subpass, const skr::Arc<CommandPool>& commandPool,
+        const std::uint32_t frameIndex) const
     {
         NextSubpass(commandPool);
         BindPipeline(subpass, commandPool, frameIndex);
@@ -417,9 +405,8 @@ namespace FREYA_NAMESPACE
 
         const auto lightingFbIndex =
             !mLightingFramebuffers.empty()
-                ? std::min(frameIndex,
-                           static_cast<std::uint32_t>(
-                               mLightingFramebuffers.size() - 1u))
+                ? std::min(frameIndex, static_cast<std::uint32_t>(
+                                           mLightingFramebuffers.size() - 1u))
                 : 0u;
 
         recordLightingDebugInputs(commandBuffer, frameIndex);
@@ -609,8 +596,8 @@ namespace FREYA_NAMESPACE
                 (mCullPerspective[frameIndex] ? 2u : 0u),
         };
 
-        commandBuffer.bindPipeline(vk::PipelineBindPoint::eCompute,
-                                   mLightCull.pipeline);
+        commandBuffer.bindPipeline(
+            vk::PipelineBindPoint::eCompute, mLightCull.pipeline);
         commandBuffer.bindDescriptorSets(
             vk::PipelineBindPoint::eCompute, mLightCull.pipelineLayout, 0, 1,
             &mLightCull.sets[frameIndex], 0, nullptr);

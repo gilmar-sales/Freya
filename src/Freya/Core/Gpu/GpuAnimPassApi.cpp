@@ -87,8 +87,7 @@ namespace FREYA_NAMESPACE
     }
 
     bool GpuAnimPass::PollJointExtract(const std::uint32_t frameIndex,
-                                       std::span<GpuJointExtractSample>
-                                                      out,
+                                       std::span<GpuJointExtractSample> out,
                                        std::uint32_t* outCount) const
     {
         return mImpl->PollJointExtract(frameIndex, out, outCount);
@@ -229,16 +228,16 @@ namespace FREYA_NAMESPACE
         mImpl->UploadRestJoints(joints);
     }
 
-    void GpuAnimPass::UploadRestJoints(const std::uint32_t skeletonSlot,
-                                       const std::span<const GpuFloatJoint>
-                                           joints)
+    void GpuAnimPass::UploadRestJoints(
+        const std::uint32_t                  skeletonSlot,
+        const std::span<const GpuFloatJoint> joints)
     {
         mImpl->UploadRestJoints(skeletonSlot, joints);
     }
 
-    void GpuAnimPass::UploadRestJoints(const std::uint32_t skeletonSlot,
-                                       const std::span<const GpuQuantJoint>
-                                           joints)
+    void GpuAnimPass::UploadRestJoints(
+        const std::uint32_t                  skeletonSlot,
+        const std::span<const GpuQuantJoint> joints)
     {
         mImpl->UploadRestJoints(skeletonSlot, joints);
     }
@@ -288,12 +287,10 @@ namespace FREYA_NAMESPACE
         mImpl->DispatchImmediate(commandPool, frameIndex);
     }
 
-    bool GpuAnimPass::ReadbackBones(const skr::Arc<CommandPool>& commandPool,
-                                    const std::uint32_t          frameIndex,
-                                    const std::uint32_t          boneOffset,
-                                    const std::uint32_t          count,
-                                    std::span<Mat4>
-                                        out) const
+    bool GpuAnimPass::ReadbackBones(
+        const skr::Arc<CommandPool>& commandPool,
+        const std::uint32_t frameIndex, const std::uint32_t boneOffset,
+        const std::uint32_t count, std::span<Mat4> out) const
     {
         return mImpl->ReadbackBones(
             commandPool, frameIndex, boneOffset, count, out);

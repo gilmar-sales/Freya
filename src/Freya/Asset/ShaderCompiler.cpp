@@ -124,10 +124,9 @@ namespace FREYA_NAMESPACE
             {
             }
 
-            shaderc_include_result* GetInclude(const char* requestedSource,
-                                               shaderc_include_type type,
-                                               const char* requestingSource,
-                                               size_t /*includeDepth*/) override
+            shaderc_include_result* GetInclude(
+                const char* requestedSource, shaderc_include_type type,
+                const char* requestingSource, size_t /*includeDepth*/) override
             {
                 auto           data = std::make_unique<IncludeData>();
                 const fs::path requested(requestedSource);
@@ -224,8 +223,8 @@ namespace FREYA_NAMESPACE
 
             shaderc::CompileOptions compileOptions;
             compileOptions.SetSourceLanguage(shaderc_source_language_glsl);
-            compileOptions.SetTargetEnvironment(shaderc_target_env_vulkan,
-                                                shaderc_env_version_vulkan_1_3);
+            compileOptions.SetTargetEnvironment(
+                shaderc_target_env_vulkan, shaderc_env_version_vulkan_1_3);
             compileOptions.SetOptimizationLevel(
                 ToOptimizationLevel(options.optimization));
             if (options.debugInfo)
@@ -237,8 +236,8 @@ namespace FREYA_NAMESPACE
                 if (define.value.empty())
                     compileOptions.AddMacroDefinition(define.name);
                 else
-                    compileOptions.AddMacroDefinition(define.name,
-                                                      define.value);
+                    compileOptions.AddMacroDefinition(
+                        define.name, define.value);
             }
             compileOptions.SetIncluder(std::make_unique<FileIncluder>(
                 options.includeDirs, &result.dependencies));

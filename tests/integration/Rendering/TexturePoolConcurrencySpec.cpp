@@ -64,10 +64,7 @@ namespace
                                     pixels[1] = static_cast<std::uint8_t>(n);
                                     const auto h =
                                         texturePool->CreateTextureFromMemory(
-                                            pixels.data(),
-                                            4,
-                                            4,
-                                            4);
+                                            pixels.data(), 4, 4, 4);
                                     if (!h.IsValid() ||
                                         !texturePool->Contains(h))
                                     {
@@ -225,8 +222,8 @@ namespace
                 // Expect a std::runtime_error once the heap is full.
                 for (;;)
                 {
-                    texturePool
-                        ->CreateTextureFromMemory(pixels.data(), 4, 4, 4);
+                    texturePool->CreateTextureFromMemory(
+                        pixels.data(), 4, 4, 4);
                     ++gCreated;
                     if (gCreated > kExpectedCapacity + 8)
                         break;
@@ -319,10 +316,7 @@ namespace
 
                 std::vector<std::uint8_t> pixels(4 * 4 * 4, 128);
                 const auto tex = texturePool->CreateTextureFromMemory(
-                    pixels.data(),
-                    4,
-                    4,
-                    4);
+                    pixels.data(), 4, 4, 4);
 
                 // With validation off these are no-ops; they must not fail.
                 texturePool->SetDebugName(tex, "probe texture");

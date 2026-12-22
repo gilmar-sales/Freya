@@ -42,9 +42,8 @@ namespace FREYA_NAMESPACE
 
         DeviceBuilder& AddExtensions(const std::vector<const char*>& extensions)
         {
-            mDeviceExtensions.insert(mDeviceExtensions.end(),
-                                     extensions.begin(),
-                                     extensions.end());
+            mDeviceExtensions.insert(
+                mDeviceExtensions.end(), extensions.begin(), extensions.end());
             return *this;
         }
 

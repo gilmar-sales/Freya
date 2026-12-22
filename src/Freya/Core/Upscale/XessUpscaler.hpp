@@ -36,10 +36,8 @@ namespace FREYA_NAMESPACE
          *                    extent passed to Resize.
          */
         XessUpscaler(const skr::Arc<Device>& device,
-                     skr::ServiceProvider&   serviceProvider,
-                     bool                    reverseZ,
-                     std::uint32_t           frameCount,
-                     UpscalerQuality         quality);
+                     skr::ServiceProvider& serviceProvider, bool reverseZ,
+                     std::uint32_t frameCount, UpscalerQuality quality);
         ~XessUpscaler() override;
 
         XessUpscaler(const XessUpscaler&)            = delete;

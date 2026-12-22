@@ -16,16 +16,15 @@ namespace FREYA_NAMESPACE
     class CompositePass
     {
       public:
-        CompositePass(const skr::Arc<Device>&               device,
-                      const skr::Arc<WindowOptions>&        freyaOptions,
-                      const skr::Arc<Surface>&              surface,
-                      vk::RenderPass                        renderPass,
-                      vk::PipelineLayout                    pipelineLayout,
-                      vk::Pipeline                          compositePipeline,
-                      const std::vector<vk::Framebuffer>&   framebuffers,
-                      vk::DescriptorPool                    descriptorPool,
-                      const vk::DescriptorSetLayout         descriptorSetLayout,
-                      const std::vector<vk::DescriptorSet>& descriptorSets);
+        CompositePass(
+            const skr::Arc<Device>&        device,
+            const skr::Arc<WindowOptions>& freyaOptions,
+            const skr::Arc<Surface>& surface, vk::RenderPass renderPass,
+            vk::PipelineLayout pipelineLayout, vk::Pipeline compositePipeline,
+            const std::vector<vk::Framebuffer>&   framebuffers,
+            vk::DescriptorPool                    descriptorPool,
+            const vk::DescriptorSetLayout         descriptorSetLayout,
+            const std::vector<vk::DescriptorSet>& descriptorSets);
 
         ~CompositePass();
 
@@ -51,8 +50,7 @@ namespace FREYA_NAMESPACE
          * @param framebuffer Destination framebuffer
          * @param extent      Render area extent
          */
-        void Begin(vk::RenderPass               renderPass,
-                   vk::Framebuffer              framebuffer,
+        void Begin(vk::RenderPass renderPass, vk::Framebuffer framebuffer,
                    vk::Extent2D                 extent,
                    const skr::Arc<CommandPool>& commandPool,
                    const vk::ClearValue&        clearColor,
@@ -75,12 +73,11 @@ namespace FREYA_NAMESPACE
 
         void End(const skr::Arc<CommandPool> commandPool) const;
 
-        void UpdateDescriptorSet(std::uint32_t          frameIndex,
-                                 const skr::Arc<Image>& sceneImage,
-                                 const skr::Arc<Image>& bloomImage,
-                                 vk::Sampler            sampler,
-                                 const skr::Arc<Image>& depthImage   = {},
-                                 vk::Sampler            depthSampler = {});
+        void UpdateDescriptorSet(
+            std::uint32_t frameIndex, const skr::Arc<Image>& sceneImage,
+            const skr::Arc<Image>& bloomImage, vk::Sampler sampler,
+            const skr::Arc<Image>& depthImage   = {},
+            vk::Sampler            depthSampler = {});
 
         /**
          * @brief Binds the auto exposure multiplier (one float) of a frame.

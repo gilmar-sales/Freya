@@ -5,10 +5,9 @@
 
 namespace FreyaExamples
 {
-    fra::MeshHandle CreateGroundPlane(fra::MeshPool&  meshPool,
-                                      const float     halfExtent,
-                                      const fra::Vec3 tint,
-                                      const bool      windingCCW)
+    fra::MeshHandle CreateGroundPlane(
+        fra::MeshPool& meshPool, const float halfExtent, const fra::Vec3 tint,
+        const bool windingCCW)
     {
         const auto up  = fra::Vec3(0.0f, 1.0f, 0.0f);
         const auto tan = fra::Vec3(1.0f, 0.0f, 0.0f);

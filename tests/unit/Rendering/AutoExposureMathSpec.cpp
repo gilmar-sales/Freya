@@ -57,11 +57,7 @@ TEST(AutoExposureMathSpec, UniformSceneAveragesToItsLuminance)
 {
     const float log2Lum = std::log2(0.5f);
     const auto  average = AutoExposureAverageLog2Luminance(
-        UniformScene(log2Lum, 1000),
-        kMinL,
-        kMaxL,
-        0.5f,
-        0.95f);
+        UniformScene(log2Lum, 1000), kMinL, kMaxL, 0.5f, 0.95f);
     EXPECT_NEAR(average, log2Lum, kBinWidth);
 }
 
@@ -156,9 +152,7 @@ TEST(AutoExposureMathSpec, ConvergesToTargetInAFewSeconds)
     const float log2Lum   = std::log2(0.045f);
     const auto  histogram = UniformScene(log2Lum, 4096);
     const float centre    = AutoExposureBinLog2Luminance(
-        AutoExposureBin(log2Lum, kMinL, kMaxL),
-        kMinL,
-        kMaxL);
+        AutoExposureBin(log2Lum, kMinL, kMaxL), kMinL, kMaxL);
     const float expected =
         AutoExposureFactor(std::log2(kAutoExposureKey) - centre);
 

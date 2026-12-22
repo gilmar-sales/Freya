@@ -213,16 +213,13 @@ namespace FREYA_NAMESPACE
             return;
 
         (*ctx.ssaoPass)
-            ->Dispatch(ctx.commandPool,
-                       (*ctx.deferred)->GetDepthImage(ctx.frameIndex),
-                       (*ctx.deferred)->GetNormalImage(ctx.frameIndex),
-                       ctx.projection->view,
-                       ctx.projection->projection,
-                       HasFlag(ctx.options->renderFlags, RenderFlags::ReverseZ),
-                       ctx.options->ssaoRadius,
-                       ctx.options->ssaoBias,
-                       ctx.options->ssaoPower,
-                       ctx.options->ssaoIntensity);
+            ->Dispatch(
+                ctx.commandPool, (*ctx.deferred)->GetDepthImage(ctx.frameIndex),
+                (*ctx.deferred)->GetNormalImage(ctx.frameIndex),
+                ctx.projection->view, ctx.projection->projection,
+                HasFlag(ctx.options->renderFlags, RenderFlags::ReverseZ),
+                ctx.options->ssaoRadius, ctx.options->ssaoBias,
+                ctx.options->ssaoPower, ctx.options->ssaoIntensity);
     }
 
     void LightCullFrameStage::Execute(StageContext& stageCtx)
@@ -347,9 +344,9 @@ namespace FREYA_NAMESPACE
         // Resize is a no-op unless the extent or the enabled state changed.
         pass->Resize(ctx.VkExtent(), enabled);
         (*ctx.deferred)
-            ->SetVolumetricImage(ctx.frameIndex,
-                                 pass->GetOutputView(ctx.frameIndex),
-                                 pass->GetSampler());
+            ->SetVolumetricImage(
+                ctx.frameIndex, pass->GetOutputView(ctx.frameIndex),
+                pass->GetSampler());
 
         const auto       settings = (*ctx.lights)->GetVolumetricFogSettings();
         VolumetricParams params;

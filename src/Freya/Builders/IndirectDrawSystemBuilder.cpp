@@ -191,8 +191,8 @@ namespace FREYA_NAMESPACE
                 .setPoolSizes(expandPoolSizes)
                 .setMaxSets(frameCount));
 
-        std::vector<vk::DescriptorSetLayout> expandLayouts(frameCount,
-                                                           expandSetLayout);
+        std::vector<vk::DescriptorSetLayout> expandLayouts(
+            frameCount, expandSetLayout);
         auto expandDescriptorSets = mDevice->Get().allocateDescriptorSets(
             vk::DescriptorSetAllocateInfo()
                 .setDescriptorPool(expandDescriptorPool)

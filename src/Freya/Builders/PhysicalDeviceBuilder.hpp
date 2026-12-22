@@ -47,12 +47,10 @@ namespace FREYA_NAMESPACE
         {
             mPhysicalDeviceTypePriorities.erase(
                 std::remove(mPhysicalDeviceTypePriorities.begin(),
-                            mPhysicalDeviceTypePriorities.end(),
-                            type),
+                            mPhysicalDeviceTypePriorities.end(), type),
                 mPhysicalDeviceTypePriorities.end());
             mPhysicalDeviceTypePriorities.insert(
-                mPhysicalDeviceTypePriorities.begin(),
-                type);
+                mPhysicalDeviceTypePriorities.begin(), type);
             return *this;
         }
 

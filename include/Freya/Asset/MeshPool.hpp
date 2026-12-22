@@ -54,9 +54,9 @@ namespace FREYA_NAMESPACE
 
         /// Explicit LOD index sets (LOD0 first). Empty sets are skipped.
         /// Clamped to `kMaxLodsPerMesh`. Shares one vertex buffer.
-        MeshHandle CreateMesh(const std::vector<Vertex>& vertices,
-                              std::span<const std::vector<std::uint32_t>>
-                                  lodIndexSets);
+        MeshHandle CreateMesh(
+            const std::vector<Vertex>&                  vertices,
+            std::span<const std::vector<std::uint32_t>> lodIndexSets);
 
         /// CPU-only import of a static model. Builds the vertex data and
         /// LOD index sets (meshoptimizer) but creates no GPU objects, so it
@@ -69,8 +69,7 @@ namespace FREYA_NAMESPACE
         /// a file extension such as "glb" or "fbx". Only embedded textures
         /// resolve; external texture paths are skipped with a warning.
         [[nodiscard]] PreparedModel PrepareModelFromMemory(
-            std::span<const std::byte> data,
-            const std::string&         formatHint,
+            std::span<const std::byte> data, const std::string& formatHint,
             const MeshLodBuildOptions& lodOptions = {}) const;
 
         /// GPU step: creates materials, textures and mesh LODs for a prepared
@@ -85,8 +84,7 @@ namespace FREYA_NAMESPACE
 
         /// Static model import from memory; see PrepareModelFromMemory.
         std::vector<ModelSubmesh> CreateModelFromMemory(
-            std::span<const std::byte> data,
-            const std::string&         formatHint,
+            std::span<const std::byte> data, const std::string& formatHint,
             const MeshLodBuildOptions& lodOptions = {});
 
         /// GPU step for a skinned import: materials and one mesh per submesh.
@@ -129,9 +127,8 @@ namespace FREYA_NAMESPACE
         void Draw(const skr::Arc<CommandPool>& commandPool, MeshHandle mesh);
 
         void DrawInstanced(const skr::Arc<CommandPool>& commandPool,
-                           MeshHandle                   mesh,
-                           size_t                       instanceCount,
-                           size_t                       firstInstance = 0);
+                           MeshHandle mesh, size_t instanceCount,
+                           size_t firstInstance = 0);
 
         struct Impl;
         std::unique_ptr<Impl> mImpl;

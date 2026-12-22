@@ -15,8 +15,7 @@ namespace FREYA_NAMESPACE
     {
       public:
         RenderTargetBuilder(
-            const skr::Arc<Device>&               device,
-            const skr::Arc<Surface>&              surface,
+            const skr::Arc<Device>& device, const skr::Arc<Surface>& surface,
             const skr::Arc<skr::ServiceProvider>& serviceProvider);
 
         RenderTargetBuilder& SetWidth(const std::uint32_t width)

@@ -60,10 +60,9 @@ namespace FREYA_NAMESPACE
     namespace
     {
         // Bytes of the first `levels` mip levels of a width x height image.
-        std::uint64_t mipChainBytes(const TextureFormat format,
-                                    const std::uint32_t width,
-                                    const std::uint32_t height,
-                                    const std::uint32_t levels)
+        std::uint64_t mipChainBytes(
+            const TextureFormat format, const std::uint32_t width,
+            const std::uint32_t height, const std::uint32_t levels)
         {
             std::uint64_t total = 0;
             for (std::uint32_t level = 0; level < levels; ++level)
@@ -451,10 +450,9 @@ namespace FREYA_NAMESPACE
         return handle;
     }
 
-    UploadTicket TexturePool::UploadMipAsync(const TextureHandle id,
-                                             const std::uint32_t level,
-                                             const void*         data,
-                                             const std::size_t   size)
+    UploadTicket TexturePool::UploadMipAsync(
+        const TextureHandle id, const std::uint32_t level, const void* data,
+        const std::size_t size)
     {
         auto& i = *mImpl;
 
@@ -564,10 +562,9 @@ namespace FREYA_NAMESPACE
         return ticket.Status() == UploadStatus::Ready;
     }
 
-    TextureHandle TexturePool::RegisterExternalImage(void*         imageView,
-                                                     void*         sampler,
-                                                     std::uint32_t width,
-                                                     std::uint32_t height)
+    TextureHandle TexturePool::RegisterExternalImage(
+        void* imageView, void* sampler, std::uint32_t width,
+        std::uint32_t height)
     {
         auto& i = *mImpl;
         i.logger->Assert(imageView != nullptr && sampler != nullptr,
@@ -666,9 +663,8 @@ namespace FREYA_NAMESPACE
     }
 
     void TexturePool::Impl::retireSlot(const TextureHandle id,
-                                       skr::Arc<Image>
-                                                         released,
-                                       const vk::Sampler ownedSampler)
+                                       skr::Arc<Image>     released,
+                                       const vk::Sampler   ownedSampler)
     {
         const auto materials = materialsRes;
         const auto heapIndex =

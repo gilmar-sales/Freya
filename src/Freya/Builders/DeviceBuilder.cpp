@@ -166,9 +166,9 @@ namespace FREYA_NAMESPACE
         auto optionalExtensions =
             mPhysicalDevice->FilterSupportedExtensions(OptionalExtensions);
 
-        mDeviceExtensions.insert(mDeviceExtensions.end(),
-                                 optionalExtensions.begin(),
-                                 optionalExtensions.end());
+        mDeviceExtensions.insert(
+            mDeviceExtensions.end(), optionalExtensions.begin(),
+            optionalExtensions.end());
 
         // XeSS prerequisites are part of device creation, so they are requested
         // whenever libxess.dll is present, not only when XeSS is the startup
@@ -247,13 +247,8 @@ namespace FREYA_NAMESPACE
             memoryPriorityEnabled, memoryBudgetEnabled);
 
         auto built = skr::MakeArc<Device>(
-            mPhysicalDevice,
-            device,
-            graphicsQueue,
-            presentQueue,
-            transferQueue,
-            indices,
-            std::move(allocator));
+            mPhysicalDevice, device, graphicsQueue, presentQueue, transferQueue,
+            indices, std::move(allocator));
         switch (built->LoadPipelineCache(mPipelineCacheData))
         {
             case Device::PipelineCacheLoad::Seeded:

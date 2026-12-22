@@ -6,8 +6,7 @@
 namespace FREYA_NAMESPACE
 {
     ShadowPass::ShadowPass(const skr::Arc<WindowOptions>& freyaOptions,
-                           skr::Arc<VirtualShadowMap>
-                               virtualShadowMap) :
+                           skr::Arc<VirtualShadowMap>     virtualShadowMap) :
         mWindowOptions(freyaOptions), mVsm(std::move(virtualShadowMap))
     {
     }

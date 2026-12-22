@@ -54,8 +54,7 @@ namespace FREYA_NAMESPACE
          * @param serviceProvider Service provider reference
          */
         explicit ImageBuilder(
-            const skr::Arc<Surface>&                   surface,
-            const skr::Arc<Device>&                    device,
+            const skr::Arc<Surface>& surface, const skr::Arc<Device>& device,
             const skr::Arc<skr::Logger<ImageBuilder>>& logger,
             const skr::Arc<WindowOptions>&             freyaOptions,
             const skr::Arc<skr::ServiceProvider>&      serviceProvider) :

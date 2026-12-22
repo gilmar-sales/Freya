@@ -136,8 +136,7 @@ namespace FreyaExamples
         Shutdown();
     }
 
-    bool DebugOverlay::Init(fra::Renderer&                        renderer,
-                            fra::Window&                          window,
+    bool DebugOverlay::Init(fra::Renderer& renderer, fra::Window& window,
                             const skr::Arc<skr::ServiceProvider>& services)
     {
         (void) window;
@@ -236,10 +235,8 @@ namespace FreyaExamples
     }
 
     void DebugOverlay::Draw(fra::Renderer&      renderer,
-                            fra::WindowOptions& options,
-                            const float         cpuFrameMs,
-                            const float         cpuUpdateMs,
-                            fra::LightService*  lights)
+                            fra::WindowOptions& options, const float cpuFrameMs,
+                            const float cpuUpdateMs, fra::LightService* lights)
     {
         if (!mInitialized || !mEnabled)
             return;
@@ -271,10 +268,9 @@ namespace FreyaExamples
         pollCullFrameDump(renderer);
     }
 
-    void DebugOverlay::drawFrameWindow(fra::Renderer&            renderer,
-                                       const fra::WindowOptions& options,
-                                       const float               cpuFrameMs,
-                                       const float               cpuUpdateMs)
+    void DebugOverlay::drawFrameWindow(
+        fra::Renderer& renderer, const fra::WindowOptions& options,
+        const float cpuFrameMs, const float cpuUpdateMs)
     {
         auto& ui = mUi;
 
@@ -391,8 +387,7 @@ namespace FreyaExamples
             const float     w = area.w;
             const fra::Vec2 sliderSize { w, 14 };
             const float     viewHeight = std::max(1.f, area.h - 34);
-            ui.BeginScrollView(Format("settings_%d", mPage),
-                               { w, viewHeight },
+            ui.BeginScrollView(Format("settings_%d", mPage), { w, viewHeight },
                                mPageHeights[mPage]);
             if (mPage == 0)
             {

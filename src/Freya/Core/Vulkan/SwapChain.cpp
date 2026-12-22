@@ -33,10 +33,9 @@ namespace FREYA_NAMESPACE
 
     void SwapChain::WaitNextFrame()
     {
-        if (mDevice->Get().waitForFences(1,
-                                         &mInFlightFences[mCurrentFrameIndex],
-                                         true,
-                                         UINT64_MAX) != vk::Result::eSuccess)
+        if (mDevice->Get().waitForFences(
+                1, &mInFlightFences[mCurrentFrameIndex], true, UINT64_MAX) !=
+            vk::Result::eSuccess)
             throw std::runtime_error("failed to wait for fences!");
     }
 
@@ -50,8 +49,8 @@ namespace FREYA_NAMESPACE
 
     void SwapChain::BeginNextFrame()
     {
-        if (mDevice->Get().resetFences(1,
-                                       &mInFlightFences[mCurrentFrameIndex]) !=
+        if (mDevice->Get().resetFences(
+                1, &mInFlightFences[mCurrentFrameIndex]) !=
             vk::Result::eSuccess)
             throw std::runtime_error("failed to reset fences!");
     }

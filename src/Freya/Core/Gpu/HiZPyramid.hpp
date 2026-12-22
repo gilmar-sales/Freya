@@ -30,16 +30,13 @@ namespace FREYA_NAMESPACE
         static constexpr std::uint32_t kMinMipExtent      = 8;
         static constexpr std::uint32_t kResolutionDivisor = 2;
 
-        HiZPyramid(const skr::Arc<Device>& device,
-                   vk::Pipeline            copyPipeline,
-                   vk::PipelineLayout      copyLayout,
-                   vk::Pipeline            reducePipeline,
+        HiZPyramid(const skr::Arc<Device>& device, vk::Pipeline copyPipeline,
+                   vk::PipelineLayout copyLayout, vk::Pipeline reducePipeline,
                    vk::PipelineLayout      reduceLayout,
                    vk::DescriptorSetLayout copySetLayout,
                    vk::DescriptorSetLayout reduceSetLayout,
-                   vk::DescriptorPool      descriptorPool,
-                   vk::Sampler             depthSampler,
-                   std::uint32_t           frameCount);
+                   vk::DescriptorPool descriptorPool, vk::Sampler depthSampler,
+                   std::uint32_t frameCount);
 
         ~HiZPyramid();
 
@@ -62,9 +59,8 @@ namespace FREYA_NAMESPACE
          * @param frameIndex Frame-in-flight index used for descriptor sets
          */
         void Build(const skr::Arc<CommandPool>& commandPool,
-                   const skr::Arc<Image>&       depthImage,
-                   bool                         reverseZ,
-                   std::uint32_t                frameIndex);
+                   const skr::Arc<Image>& depthImage, bool reverseZ,
+                   std::uint32_t frameIndex);
 
         [[nodiscard]] bool IsValid() const
         {

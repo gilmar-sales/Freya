@@ -17,11 +17,9 @@ namespace FREYA_NAMESPACE
         const vk::PipelineLayout       pipelineLayout,
         const vk::Pipeline             swapchainPipeline,
         const vk::Pipeline             offscreenPipeline,
-        std::vector<vk::Framebuffer>
-            framebuffers,
-        std::vector<skr::Arc<Buffer>>
-                            vertexBuffers,
-        const std::uint32_t maxVertices) :
+        std::vector<vk::Framebuffer>   framebuffers,
+        std::vector<skr::Arc<Buffer>>  vertexBuffers,
+        const std::uint32_t            maxVertices) :
         mDevice(device), mWindowOptions(freyaOptions),
         mSwapchainRenderPass(swapchainRenderPass),
         mOffscreenRenderPass(offscreenRenderPass),
@@ -109,10 +107,9 @@ namespace FREYA_NAMESPACE
                 .setLayers(1));
     }
 
-    void DebugDrawPass::Draw(const skr::Arc<SwapChain>&   swapChain,
-                             const skr::Arc<CommandPool>& commandPool,
-                             const std::span<const DebugDrawVertex>
-                                         verts,
+    void DebugDrawPass::Draw(const skr::Arc<SwapChain>&             swapChain,
+                             const skr::Arc<CommandPool>&           commandPool,
+                             const std::span<const DebugDrawVertex> verts,
                              const Mat4& viewProj) const
     {
         if (verts.empty() || verts.size() < 2 || !swapChain || !commandPool)
@@ -153,15 +150,13 @@ namespace FREYA_NAMESPACE
                 .setClearValueCount(0),
             vk::SubpassContents::eInline);
 
-        cmd.setViewport(
-            0,
-            vk::Viewport()
-                .setX(0)
-                .setY(0)
-                .setWidth(static_cast<float>(mExtent.width))
-                .setHeight(static_cast<float>(mExtent.height))
-                .setMinDepth(0.f)
-                .setMaxDepth(1.f));
+        cmd.setViewport(0, vk::Viewport()
+                               .setX(0)
+                               .setY(0)
+                               .setWidth(static_cast<float>(mExtent.width))
+                               .setHeight(static_cast<float>(mExtent.height))
+                               .setMinDepth(0.f)
+                               .setMaxDepth(1.f));
         cmd.setScissor(0, vk::Rect2D({ 0, 0 }, mExtent));
 
         cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, pipeline);

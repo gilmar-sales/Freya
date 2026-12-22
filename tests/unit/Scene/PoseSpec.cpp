@@ -149,10 +149,9 @@ TEST(Pose, MaskedBlendMultipliesMaskByLayerWeight)
     const auto result = fra::BlendMasked(base, overlay, mask, 0.5f);
     ASSERT_EQ(result.Size(), 4u);
     for (int i = 0; i < 4; ++i)
-        EXPECT_FLOAT_EQ(result.joints[i].translation.x,
-                        (i == 0   ? 0.f
-                         : i == 1 ? 2.f
-                                  : 4.f));
+        EXPECT_FLOAT_EQ(result.joints[i].translation.x, (i == 0   ? 0.f
+                                                         : i == 1 ? 2.f
+                                                                  : 4.f));
 }
 
 TEST(Pose, AdditiveBlendAppliesDifferenceFromReference)

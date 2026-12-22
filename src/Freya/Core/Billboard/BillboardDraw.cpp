@@ -90,8 +90,7 @@ namespace FREYA_NAMESPACE
     {
         /// 2D screen-space normal of a world delta, or zero when the
         /// projection degenerates (segment pointing at the camera).
-        Vec2 screenNormal(const Vec3& delta,
-                          const Vec3& camRight,
+        Vec2 screenNormal(const Vec3& delta, const Vec3& camRight,
                           const Vec3& camUp)
         {
             const Vec2  t(Dot(delta, camRight), Dot(delta, camUp));
@@ -104,9 +103,8 @@ namespace FREYA_NAMESPACE
     } // namespace
 
     void BillboardDraw::Strip(const std::span<const StripPoint> points,
-                              const StripStyle&                 style,
-                              const Vec3&                       camRight,
-                              const Vec3&                       camUp)
+                              const StripStyle& style, const Vec3& camRight,
+                              const Vec3& camUp)
     {
         const std::size_t count = points.size();
         if (count < 2)

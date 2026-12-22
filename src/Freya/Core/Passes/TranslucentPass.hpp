@@ -37,40 +37,27 @@ namespace FREYA_NAMESPACE
             vk::RenderPass                               accumulateRenderPass,
             vk::RenderPass                               resolveRenderPass,
             vk::PipelineLayout                           accumulateLayout,
-            vk::PipelineLayout                           resolveLayout,
-            vk::Pipeline                                 accumulatePipeline,
-            vk::Pipeline                                 resolvePipeline,
-            const skr::Arc<Buffer>&                      uniformBuffer,
-            vk::DescriptorSetLayout                      cameraSetLayout,
-            vk::DescriptorPool                           cameraDescriptorPool,
-            const std::vector<vk::DescriptorSet>&        cameraSets,
-            vk::DescriptorSetLayout                      glassSetLayout,
-            vk::DescriptorPool                           glassDescriptorPool,
-            const std::vector<vk::DescriptorSet>&        glassSets,
-            vk::DescriptorSetLayout                      resolveSetLayout,
-            vk::DescriptorPool                           resolveDescriptorPool,
-            const std::vector<vk::DescriptorSet>&        resolveSets,
-            std::vector<skr::Arc<Image>>
-                oitAccum,
-            std::vector<skr::Arc<Image>>
-                oitReveal,
-            std::vector<skr::Arc<Image>>
-                sceneWithTranslucency,
-            std::vector<skr::Arc<Image>>
-                reactiveMask,
-            std::vector<skr::Arc<Image>>
-                oitVelocityAccum,
-            std::vector<skr::Arc<Image>>
-                translucentVelocity,
-            std::vector<skr::Arc<Image>>
-                transparencyComposition,
-            std::vector<vk::Framebuffer>
-                accumulateFramebuffers,
-            std::vector<vk::Framebuffer>
-                         resolveFramebuffers,
-            vk::Sampler  sampler,
-            vk::Format   depthFormat,
-            vk::Extent2D extent);
+            vk::PipelineLayout resolveLayout, vk::Pipeline accumulatePipeline,
+            vk::Pipeline resolvePipeline, const skr::Arc<Buffer>& uniformBuffer,
+            vk::DescriptorSetLayout               cameraSetLayout,
+            vk::DescriptorPool                    cameraDescriptorPool,
+            const std::vector<vk::DescriptorSet>& cameraSets,
+            vk::DescriptorSetLayout               glassSetLayout,
+            vk::DescriptorPool                    glassDescriptorPool,
+            const std::vector<vk::DescriptorSet>& glassSets,
+            vk::DescriptorSetLayout               resolveSetLayout,
+            vk::DescriptorPool                    resolveDescriptorPool,
+            const std::vector<vk::DescriptorSet>& resolveSets,
+            std::vector<skr::Arc<Image>>          oitAccum,
+            std::vector<skr::Arc<Image>>          oitReveal,
+            std::vector<skr::Arc<Image>>          sceneWithTranslucency,
+            std::vector<skr::Arc<Image>>          reactiveMask,
+            std::vector<skr::Arc<Image>>          oitVelocityAccum,
+            std::vector<skr::Arc<Image>>          translucentVelocity,
+            std::vector<skr::Arc<Image>>          transparencyComposition,
+            std::vector<vk::Framebuffer>          accumulateFramebuffers,
+            std::vector<vk::Framebuffer>          resolveFramebuffers,
+            vk::Sampler sampler, vk::Format depthFormat, vk::Extent2D extent);
 
         ~TranslucentPass();
 

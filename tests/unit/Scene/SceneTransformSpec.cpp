@@ -5,8 +5,8 @@
 
 TEST(SceneTransform, DefaultAndIdentityMatrixAreIdentity)
 {
-    fra::test::ExpectMatrixNear(fra::SceneTransform {}.ToMatrix(),
-                                fra::Mat4(1.f));
+    fra::test::ExpectMatrixNear(
+        fra::SceneTransform {}.ToMatrix(), fra::Mat4(1.f));
     fra::test::ExpectMatrixNear(
         fra::SceneTransform::FromMatrix(fra::Mat4(1.f)).ToMatrix(),
         fra::Mat4(1.f));
@@ -19,8 +19,7 @@ TEST(SceneTransform, MatrixCompositionUsesTrsOrder)
     transform.scale    = { 2, 3, 4 };
     transform.rotation = fra::AngleAxis(fra::Radians(90.f), fra::Vec3(0, 0, 1));
     fra::test::ExpectVecNear(
-        fra::Vec3(transform.ToMatrix() * fra::Vec4(1, 0, 0, 1)),
-        { 3, 6, 5 });
+        fra::Vec3(transform.ToMatrix() * fra::Vec4(1, 0, 0, 1)), { 3, 6, 5 });
 }
 
 TEST(SceneTransform, PositiveNonuniformScaleRoundTripsAcrossRotations)

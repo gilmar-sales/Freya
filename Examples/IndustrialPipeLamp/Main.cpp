@@ -111,13 +111,11 @@ class MainApp final : public fra::AbstractApplication
         mRenderer->ClearProjections();
 
         // Two full-size lamps on the ground plane + the plane itself.
-        mModelMatrix[0] =
-            fra::Scale(fra::Translate(fra::Mat4(1), fra::Vec3(-3, -6, 0)),
-                       fra::Vec3(28));
+        mModelMatrix[0] = fra::Scale(
+            fra::Translate(fra::Mat4(1), fra::Vec3(-3, -6, 0)), fra::Vec3(28));
 
-        mModelMatrix[1] =
-            fra::Scale(fra::Translate(fra::Mat4(1), fra::Vec3(3, -6, 0)),
-                       fra::Vec3(28));
+        mModelMatrix[1] = fra::Scale(
+            fra::Translate(fra::Mat4(1), fra::Vec3(3, -6, 0)), fra::Vec3(28));
 
         // Slightly below the lamp bases so the plane is not z-fighting.
         mModelMatrix[2] = fra::Translate(fra::Mat4(1), fra::Vec3(0, -6.05f, 0));
@@ -180,9 +178,9 @@ class MainApp final : public fra::AbstractApplication
         // Fill lights stay dim so local casters dominate when diagnosed.
         // castShadows is toggled one-at-a-time (spots all share mode 4).
         {
-            auto key = fra::MakeDirectionalLight(fra::Vec3(-0.4f, -1.0f, -0.3f),
-                                                 fra::Vec3(1.0f, 0.96f, 0.9f),
-                                                 0.35f);
+            auto key =
+                fra::MakeDirectionalLight(fra::Vec3(-0.4f, -1.0f, -0.3f),
+                                          fra::Vec3(1.0f, 0.96f, 0.9f), 0.35f);
             fra::SetFlag(key.flags, fra::LightFlags::CastShadows, false);
             mDirectionalHandle = mLightService->AddLight(key);
         }
@@ -196,11 +194,9 @@ class MainApp final : public fra::AbstractApplication
             warm.phaseOffset  = 0.0f;
             warm.radiusOffset = 1.5f;
             warm.kind         = AnimatedLightKind::Point;
-            auto point        = fra::MakePointLight(
-                fra::Vec3(10.0f, 12.0f, 0.0f),
-                fra::Vec3(1.0f, 0.45f, 0.3f),
-                48.0f,
-                8.0f);
+            auto point =
+                fra::MakePointLight(fra::Vec3(10.0f, 12.0f, 0.0f),
+                                    fra::Vec3(1.0f, 0.45f, 0.3f), 48.0f, 8.0f);
             fra::SetFlag(point.flags, fra::LightFlags::CastShadows, false);
             warm.handle      = mLightService->AddLight(point);
             mWarmPointHandle = warm.handle;
@@ -213,11 +209,9 @@ class MainApp final : public fra::AbstractApplication
             cool.phaseOffset  = 2.1f;
             cool.radiusOffset = 2.0f;
             cool.kind         = AnimatedLightKind::Point;
-            auto point        = fra::MakePointLight(
-                fra::Vec3(-10.0f, 12.0f, 0.0f),
-                fra::Vec3(0.3f, 0.5f, 1.0f),
-                48.0f,
-                8.0f);
+            auto point =
+                fra::MakePointLight(fra::Vec3(-10.0f, 12.0f, 0.0f),
+                                    fra::Vec3(0.3f, 0.5f, 1.0f), 48.0f, 8.0f);
             fra::SetFlag(point.flags, fra::LightFlags::CastShadows, false);
             cool.handle      = mLightService->AddLight(point);
             mCoolPointHandle = cool.handle;
@@ -247,12 +241,8 @@ class MainApp final : public fra::AbstractApplication
             spotAnim.kind         = AnimatedLightKind::Spot;
 
             auto spot = fra::MakeSpotLight(
-                fra::Vec3(0.0f, 12.0f, 10.0f),
-                fra::Vec3(0.0f, -1.0f, -0.5f),
-                seed.color,
-                50.0f,
-                fra::Radians(14.0f),
-                fra::Radians(24.0f),
+                fra::Vec3(0.0f, 12.0f, 10.0f), fra::Vec3(0.0f, -1.0f, -0.5f),
+                seed.color, 50.0f, fra::Radians(14.0f), fra::Radians(24.0f),
                 7.0f);
             fra::SetFlag(spot.flags, fra::LightFlags::CastShadows, false);
             spotAnim.handle = mLightService->AddLight(spot);
@@ -262,26 +252,18 @@ class MainApp final : public fra::AbstractApplication
 
         // Soft rectangular fill — keep mild so it doesn't wash out casters.
         mLightService->AddLight(fra::MakeAreaLight(
-            fra::Vec3(0.0f, 10.0f, 0.0f),
-            fra::Vec3(0.0f, -1.0f, 0.0f),
-            fra::Vec3(1.0f, 0.0f, 0.0f),
-            4.0f,
-            2.5f,
-            fra::Vec3(1.0f, 0.92f, 0.85f),
-            1.5f));
+            fra::Vec3(0.0f, 10.0f, 0.0f), fra::Vec3(0.0f, -1.0f, 0.0f),
+            fra::Vec3(1.0f, 0.0f, 0.0f), 4.0f, 2.5f,
+            fra::Vec3(1.0f, 0.92f, 0.85f), 1.5f));
 
         // One warm spot per lamp bulb (follow mModelMatrix each frame).
         mBulbSpotHandles.clear();
         for (std::uint32_t i = 0; i < 2; ++i)
         {
             auto spot = fra::MakeSpotLight(
-                fra::Vec3(0.0f),
-                fra::Vec3(0.0f, -1.0f, 0.0f),
-                fra::Vec3(1.0f, 0.82f, 0.55f),
-                28.0f,
-                fra::Radians(28.0f),
-                fra::Radians(48.0f),
-                22.0f);
+                fra::Vec3(0.0f), fra::Vec3(0.0f, -1.0f, 0.0f),
+                fra::Vec3(1.0f, 0.82f, 0.55f), 28.0f, fra::Radians(28.0f),
+                fra::Radians(48.0f), 22.0f);
             fra::SetFlag(spot.flags, fra::LightFlags::CastShadows, false);
             mBulbSpotHandles.push_back(mLightService->AddLight(spot));
         }
@@ -362,11 +344,10 @@ class MainApp final : public fra::AbstractApplication
             constexpr float kOrbitRadius = 4.0f;
             constexpr float kOrbitSpeed  = 0.9f;
             const float     angle        = kOrbitSpeed * mCurrentTime;
-            const fra::Vec3 pos(kOrbitRadius * std::cos(angle),
-                                -6.0f,
+            const fra::Vec3 pos(kOrbitRadius * std::cos(angle), -6.0f,
                                 kOrbitRadius * std::sin(angle));
-            mModelMatrix[0] = fra::Scale(fra::Translate(fra::Mat4(1.0f), pos),
-                                         fra::Vec3(28.0f));
+            mModelMatrix[0] = fra::Scale(
+                fra::Translate(fra::Mat4(1.0f), pos), fra::Vec3(28.0f));
         }
 
         updateBulbSpots();

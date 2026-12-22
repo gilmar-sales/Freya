@@ -214,8 +214,8 @@ namespace FREYA_NAMESPACE
             lightingSet,
             mResources.volumeSets[frameIndex],
         };
-        commandBuffer.bindPipeline(vk::PipelineBindPoint::eCompute,
-                                   mResources.pipeline);
+        commandBuffer.bindPipeline(
+            vk::PipelineBindPoint::eCompute, mResources.pipeline);
         commandBuffer.bindDescriptorSets(
             vk::PipelineBindPoint::eCompute, mResources.pipelineLayout, 0,
             static_cast<std::uint32_t>(sets.size()), sets.data(), 0, nullptr);

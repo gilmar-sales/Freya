@@ -89,8 +89,8 @@ namespace FREYA_NAMESPACE
     std::vector<Mat4> EvaluateSkeletonPose(
         const Skeleton& skeleton, const AnimationClip& clip, float timeSec)
     {
-        return PoseToSkinMatrices(skeleton,
-                                  SampleClip(skeleton, clip, timeSec, true));
+        return PoseToSkinMatrices(
+            skeleton, SampleClip(skeleton, clip, timeSec, true));
     }
 
 } // namespace FREYA_NAMESPACE

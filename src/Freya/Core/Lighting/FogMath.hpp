@@ -24,21 +24,16 @@ namespace FREYA_NAMESPACE
      * Shaders/Include/fog.inc.
      */
     [[nodiscard]] inline float FogOpticalDepth(
-        float density,
-        float heightFalloff,
-        float baseHeight,
-        float originY,
-        float dirY,
-        float distance)
+        float density, float heightFalloff, float baseHeight, float originY,
+        float dirY, float distance)
     {
         if (distance <= 0.0f || density <= 0.0f)
             return 0.0f;
 
         const float a =
             density * std::exp(-heightFalloff * (originY - baseHeight));
-        const float x = std::clamp(heightFalloff * dirY * distance,
-                                   -kFogMaxExponent,
-                                   kFogMaxExponent);
+        const float x = std::clamp(
+            heightFalloff * dirY * distance, -kFogMaxExponent, kFogMaxExponent);
         const float f =
             std::abs(x) < 1e-4f ? 1.0f - 0.5f * x : (1.0f - std::exp(-x)) / x;
         return a * distance * f;

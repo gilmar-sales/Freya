@@ -31,26 +31,16 @@ namespace FREYA_NAMESPACE
         const vk::DescriptorSetLayout                resolveSetLayout,
         const vk::DescriptorPool                     resolveDescriptorPool,
         const std::vector<vk::DescriptorSet>&        resolveSets,
-        std::vector<skr::Arc<Image>>
-            oitAccum,
-        std::vector<skr::Arc<Image>>
-            oitReveal,
-        std::vector<skr::Arc<Image>>
-            sceneWithTranslucency,
-        std::vector<skr::Arc<Image>>
-            reactiveMask,
-        std::vector<skr::Arc<Image>>
-            oitVelocityAccum,
-        std::vector<skr::Arc<Image>>
-            translucentVelocity,
-        std::vector<skr::Arc<Image>>
-            transparencyComposition,
-        std::vector<vk::Framebuffer>
-            accumulateFramebuffers,
-        std::vector<vk::Framebuffer>
-                           resolveFramebuffers,
-        const vk::Sampler  sampler,
-        const vk::Format   depthFormat,
+        std::vector<skr::Arc<Image>>                 oitAccum,
+        std::vector<skr::Arc<Image>>                 oitReveal,
+        std::vector<skr::Arc<Image>>                 sceneWithTranslucency,
+        std::vector<skr::Arc<Image>>                 reactiveMask,
+        std::vector<skr::Arc<Image>>                 oitVelocityAccum,
+        std::vector<skr::Arc<Image>>                 translucentVelocity,
+        std::vector<skr::Arc<Image>>                 transparencyComposition,
+        std::vector<vk::Framebuffer>                 accumulateFramebuffers,
+        std::vector<vk::Framebuffer>                 resolveFramebuffers,
+        const vk::Sampler sampler, const vk::Format depthFormat,
         const vk::Extent2D extent) :
         mDevice(device), mWindowOptions(freyaOptions),
         mMaterialResources(materialResources), mBoneResources(boneResources),
@@ -183,8 +173,8 @@ namespace FREYA_NAMESPACE
                 .setClearValues(clears),
             vk::SubpassContents::eInline);
 
-        commandBuffer.bindPipeline(vk::PipelineBindPoint::eGraphics,
-                                   mAccumulatePipeline);
+        commandBuffer.bindPipeline(
+            vk::PipelineBindPoint::eGraphics, mAccumulatePipeline);
         commandBuffer.bindDescriptorSets(
             vk::PipelineBindPoint::eGraphics, mAccumulateLayout, 0, 1,
             &mCameraSets[frameIndex], 0, nullptr);
@@ -258,8 +248,8 @@ namespace FREYA_NAMESPACE
                 .setClearValueCount(0),
             vk::SubpassContents::eInline);
 
-        commandBuffer.bindPipeline(vk::PipelineBindPoint::eGraphics,
-                                   mResolvePipeline);
+        commandBuffer.bindPipeline(
+            vk::PipelineBindPoint::eGraphics, mResolvePipeline);
         commandBuffer.bindDescriptorSets(
             vk::PipelineBindPoint::eGraphics, mResolveLayout, 0, 1,
             &mResolveSets[frameIndex], 0, nullptr);

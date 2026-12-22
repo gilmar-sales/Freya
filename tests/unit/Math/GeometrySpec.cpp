@@ -97,10 +97,10 @@ TEST(Geometry, OverlapTests)
     const fra::Aabb a { { 0, 0, 0 }, { 1, 1, 1 } };
     EXPECT_TRUE(fra::Overlaps(a, fra::Aabb { { 1, 1, 1 }, { 2, 2, 2 } }));
     EXPECT_FALSE(fra::Overlaps(a, fra::Aabb { { 1.1f, 0, 0 }, { 2, 1, 1 } }));
-    EXPECT_TRUE(fra::Overlaps(fra::Sphere { { 0, 0, 0 }, 1 },
-                              fra::Sphere { { 1.5f, 0, 0 }, 1 }));
-    EXPECT_FALSE(fra::Overlaps(fra::Sphere { { 0, 0, 0 }, 1 },
-                               fra::Sphere { { 2.5f, 0, 0 }, 1 }));
+    EXPECT_TRUE(fra::Overlaps(
+        fra::Sphere { { 0, 0, 0 }, 1 }, fra::Sphere { { 1.5f, 0, 0 }, 1 }));
+    EXPECT_FALSE(fra::Overlaps(
+        fra::Sphere { { 0, 0, 0 }, 1 }, fra::Sphere { { 2.5f, 0, 0 }, 1 }));
     EXPECT_TRUE(fra::Overlaps(a, fra::Sphere { { 1.5f, 0.5f, 0.5f }, 0.6f }));
     EXPECT_FALSE(fra::Overlaps(a, fra::Sphere { { 2, 2, 2 }, 1.0f }));
 }

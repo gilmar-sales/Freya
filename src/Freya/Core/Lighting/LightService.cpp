@@ -107,12 +107,11 @@ namespace FREYA_NAMESPACE
         /// Packs the live, enabled lights: directional / area first (they
         /// reach every pixel), then point / spot (tile-culled). Returns the
         /// global count.
-        std::uint32_t PackLights(const std::vector<Light>&        lights,
-                                 const std::vector<std::uint8_t>& alive,
-                                 const std::uint32_t              maxPacked,
-                                 const RenderFlags                renderFlags,
-                                 const LightFlags                 typeFlags[4],
-                                 std::vector<GpuLight>&           out)
+        std::uint32_t PackLights(
+            const std::vector<Light>&        lights,
+            const std::vector<std::uint8_t>& alive,
+            const std::uint32_t maxPacked, const RenderFlags renderFlags,
+            const LightFlags typeFlags[4], std::vector<GpuLight>& out)
         {
             const bool shadowsEnabled =
                 HasFlag(renderFlags, RenderFlags::Shadows);
@@ -121,8 +120,7 @@ namespace FREYA_NAMESPACE
 
             const auto pack = [&](const bool globalPass) {
                 for (std::uint32_t n = 0;
-                     n < lights.size() && out.size() < maxPacked;
-                     ++n)
+                     n < lights.size() && out.size() < maxPacked; ++n)
                 {
                     if (n >= alive.size() || !alive[n])
                         continue;
@@ -402,8 +400,7 @@ namespace FREYA_NAMESPACE
         header.fogEnabled = HasFlag(i.mRenderFlags, RenderFlags::Fog) ? 1u : 0u;
         header.volumeParams = Vec4(
             HasFlag(i.mRenderFlags, RenderFlags::VolumetricFog) ? 1.0f : 0.0f,
-            kVolumetricNear,
-            VolumetricFarDepth(i.mVolumetric.maxDistance),
+            kVolumetricNear, VolumetricFarDepth(i.mVolumetric.maxDistance),
             static_cast<float>(kVolumetricSlices));
         header.globalLightCount =
             PackLights(i.mLights, i.mAlive, i.mMaxLights, i.mRenderFlags,

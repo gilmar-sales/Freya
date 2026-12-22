@@ -28,18 +28,16 @@ namespace FREYA_NAMESPACE
                  const skr::Arc<PhysicalDevice>&      physicalDevice,
                  const skr::Arc<WindowOptions>&       freyaOptions,
                  const skr::Arc<BoneMatrixResources>& boneResources,
-                 vk::RenderPass                       renderPass,
-                 vk::PipelineLayout                   pipelineLayout,
-                 vk::Pipeline                         pipeline,
-                 vk::DescriptorSetLayout              descriptorSetLayout,
-                 vk::DescriptorPool                   descriptorPool,
-                 vk::DescriptorSet                    descriptorSet,
-                 const skr::Arc<Buffer>&              uniformBuffer,
-                 const skr::Arc<Buffer>&              stagingBuffer,
-                 const skr::Arc<Image>&               colorImage,
-                 const skr::Arc<Image>&               depthImage,
-                 vk::Framebuffer                      framebuffer,
-                 vk::Extent2D                         extent);
+                 vk::RenderPass renderPass, vk::PipelineLayout pipelineLayout,
+                 vk::Pipeline            pipeline,
+                 vk::DescriptorSetLayout descriptorSetLayout,
+                 vk::DescriptorPool      descriptorPool,
+                 vk::DescriptorSet       descriptorSet,
+                 const skr::Arc<Buffer>& uniformBuffer,
+                 const skr::Arc<Buffer>& stagingBuffer,
+                 const skr::Arc<Image>&  colorImage,
+                 const skr::Arc<Image>& depthImage, vk::Framebuffer framebuffer,
+                 vk::Extent2D extent);
 
         ~PickPass();
 
@@ -50,8 +48,7 @@ namespace FREYA_NAMESPACE
          * @brief Swaps in resized color/depth images and rebuilds the
          * framebuffer.
          */
-        void Resize(vk::Extent2D           extent,
-                    const skr::Arc<Image>& colorImage,
+        void Resize(vk::Extent2D extent, const skr::Arc<Image>& colorImage,
                     const skr::Arc<Image>& depthImage);
 
         /**
@@ -76,8 +73,7 @@ namespace FREYA_NAMESPACE
          * @brief Copies one texel from the ID image into the staging buffer.
          */
         void CopyPixel(const skr::Arc<CommandPool>& commandPool,
-                       std::uint32_t                x,
-                       std::uint32_t                y);
+                       std::uint32_t x, std::uint32_t y);
 
         /**
          * @brief Maps the staging buffer and returns the last copied ID.

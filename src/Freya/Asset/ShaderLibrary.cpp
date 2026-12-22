@@ -28,8 +28,7 @@ namespace FREYA_NAMESPACE
         }
 
         bool ReadSpirvFile(const fs::path&             path,
-                           std::vector<std::uint32_t>& out,
-                           std::string&                error)
+                           std::vector<std::uint32_t>& out, std::string& error)
         {
             std::ifstream file(path, std::ios::binary | std::ios::ate);
             if (!file)

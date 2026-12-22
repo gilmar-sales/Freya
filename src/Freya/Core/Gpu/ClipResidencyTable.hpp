@@ -90,8 +90,7 @@ namespace FREYA_NAMESPACE
          * (least recently used first) when @p allowEviction is true.
          * @param evicted Optional; receives the headers evicted on success.
          */
-        Placement Ensure(const Request&              request,
-                         bool                        allowEviction,
+        Placement Ensure(const Request& request, bool allowEviction,
                          std::vector<std::uint32_t>* evicted = nullptr);
 
         /**

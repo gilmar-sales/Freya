@@ -22,12 +22,9 @@ namespace FREYA_NAMESPACE
      * @param quality       Quality preset (XeSS fixes its scale from it).
      */
     [[nodiscard]] skr::Arc<IUpscaler> CreateUpscaler(
-        UpscalerKind            kind,
-        const skr::Arc<Device>& device,
-        skr::ServiceProvider&   serviceProvider,
-        bool                    reverseZ,
-        std::uint32_t           frameCount,
-        UpscalerQuality         quality);
+        UpscalerKind kind, const skr::Arc<Device>& device,
+        skr::ServiceProvider& serviceProvider, bool reverseZ,
+        std::uint32_t frameCount, UpscalerQuality quality);
 
     /**
      * @brief True when the backend for kind can run on this machine. When

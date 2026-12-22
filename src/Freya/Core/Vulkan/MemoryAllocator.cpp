@@ -13,12 +13,9 @@ namespace FREYA_NAMESPACE
         bool         budgetExt = false;
     };
 
-    MemoryAllocator::MemoryAllocator(VkInstance       instance,
-                                     VkPhysicalDevice physicalDevice,
-                                     VkDevice         device,
-                                     std::uint32_t    apiVersion,
-                                     bool             memoryPriorityExt,
-                                     bool             memoryBudgetExt)
+    MemoryAllocator::MemoryAllocator(
+        VkInstance instance, VkPhysicalDevice physicalDevice, VkDevice device,
+        std::uint32_t apiVersion, bool memoryPriorityExt, bool memoryBudgetExt)
     {
         // Owned by unique_ptr so a throw below releases it: a constructor that
         // throws never runs the destructor.
@@ -103,9 +100,9 @@ namespace FREYA_NAMESPACE
             throw vk::SystemError(vk::Result::eErrorOutOfDeviceMemory,
                                   "VMA failed to create buffer.");
         VmaAllocationInfo vmaInfo {};
-        vmaGetAllocationInfo(mImpl->allocator,
-                             static_cast<VmaAllocation>(out.allocation.mHandle),
-                             &vmaInfo);
+        vmaGetAllocationInfo(
+            mImpl->allocator,
+            static_cast<VmaAllocation>(out.allocation.mHandle), &vmaInfo);
         out.info.mappedData = vmaInfo.pMappedData;
         VkMemoryPropertyFlags properties {};
         vmaGetAllocationMemoryProperties(

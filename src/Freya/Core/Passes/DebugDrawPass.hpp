@@ -33,11 +33,9 @@ namespace FREYA_NAMESPACE
                       vk::PipelineLayout             pipelineLayout,
                       vk::Pipeline                   swapchainPipeline,
                       vk::Pipeline                   offscreenPipeline,
-                      std::vector<vk::Framebuffer>
-                          framebuffers,
-                      std::vector<skr::Arc<Buffer>>
-                                    vertexBuffers,
-                      std::uint32_t maxVertices);
+                      std::vector<vk::Framebuffer>   framebuffers,
+                      std::vector<skr::Arc<Buffer>>  vertexBuffers,
+                      std::uint32_t                  maxVertices);
 
         ~DebugDrawPass();
 
@@ -51,11 +49,10 @@ namespace FREYA_NAMESPACE
         /**
          * @brief Upload lines and draw into the active target.
          */
-        void Draw(const skr::Arc<SwapChain>&   swapChain,
-                  const skr::Arc<CommandPool>& commandPool,
-                  std::span<const DebugDrawVertex>
-                              verts,
-                  const Mat4& viewProj) const;
+        void Draw(const skr::Arc<SwapChain>&       swapChain,
+                  const skr::Arc<CommandPool>&     commandPool,
+                  std::span<const DebugDrawVertex> verts,
+                  const Mat4&                      viewProj) const;
 
       private:
         void destroyFramebuffers();

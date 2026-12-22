@@ -6,12 +6,10 @@
 namespace FREYA_NAMESPACE
 {
     CompositePass::CompositePass(
-        const skr::Arc<Device>&               device,
-        const skr::Arc<WindowOptions>&        freyaOptions,
-        const skr::Arc<Surface>&              surface,
-        vk::RenderPass                        renderPass,
-        vk::PipelineLayout                    pipelineLayout,
-        vk::Pipeline                          compositePipeline,
+        const skr::Arc<Device>&        device,
+        const skr::Arc<WindowOptions>& freyaOptions,
+        const skr::Arc<Surface>& surface, vk::RenderPass renderPass,
+        vk::PipelineLayout pipelineLayout, vk::Pipeline compositePipeline,
         const std::vector<vk::Framebuffer>&   framebuffers,
         vk::DescriptorPool                    descriptorPool,
         const vk::DescriptorSetLayout         descriptorSetLayout,
@@ -63,12 +61,10 @@ namespace FREYA_NAMESPACE
             vk::SubpassContents::eInline);
     }
 
-    void CompositePass::Begin(const vk::RenderPass         renderPass,
-                              const vk::Framebuffer        framebuffer,
-                              const vk::Extent2D           extent,
-                              const skr::Arc<CommandPool>& commandPool,
-                              const vk::ClearValue&        clearColor,
-                              const DebugRegion&           region) const
+    void CompositePass::Begin(
+        const vk::RenderPass renderPass, const vk::Framebuffer framebuffer,
+        const vk::Extent2D extent, const skr::Arc<CommandPool>& commandPool,
+        const vk::ClearValue& clearColor, const DebugRegion& region) const
     {
         auto commandBuffer = commandPool->GetCommandBuffer();
         auto clearValues   = std::vector<vk::ClearValue> { clearColor };
@@ -89,17 +85,12 @@ namespace FREYA_NAMESPACE
                                      const std::uint32_t frameIndex) const
     {
         auto commandBuffer = commandPool->GetCommandBuffer();
-        commandBuffer.bindPipeline(vk::PipelineBindPoint::eGraphics,
-                                   mCompositePipeline);
+        commandBuffer.bindPipeline(
+            vk::PipelineBindPoint::eGraphics, mCompositePipeline);
 
         commandBuffer.bindDescriptorSets(
-            vk::PipelineBindPoint::eGraphics,
-            mPipelineLayout,
-            0,
-            1,
-            &mDescriptorSets[frameIndex],
-            0,
-            nullptr);
+            vk::PipelineBindPoint::eGraphics, mPipelineLayout, 0, 1,
+            &mDescriptorSets[frameIndex], 0, nullptr);
     }
 
     void CompositePass::DrawFullscreenTriangle(

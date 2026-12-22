@@ -132,8 +132,7 @@ namespace FREYA_NAMESPACE
         void ForEach(Fn&& fn)
         {
             for (std::uint32_t index = 0;
-                 index < static_cast<std::uint32_t>(mSlots.size());
-                 ++index)
+                 index < static_cast<std::uint32_t>(mSlots.size()); ++index)
             {
                 auto& slot = mSlots[index];
                 if (slot.alive)
@@ -145,8 +144,7 @@ namespace FREYA_NAMESPACE
         void ForEach(Fn&& fn) const
         {
             for (std::uint32_t index = 0;
-                 index < static_cast<std::uint32_t>(mSlots.size());
-                 ++index)
+                 index < static_cast<std::uint32_t>(mSlots.size()); ++index)
             {
                 const auto& slot = mSlots[index];
                 if (slot.alive)

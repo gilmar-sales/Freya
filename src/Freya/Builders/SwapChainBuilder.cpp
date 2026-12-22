@@ -136,14 +136,8 @@ namespace FREYA_NAMESPACE
         }
 
         auto chain = skr::MakeArc<SwapChain>(
-            mDevice,
-            mInstance,
-            mSurface,
-            swapChain,
-            frames,
-            imageAvailableSemaphores,
-            renderFinishedSemaphores,
-            inFlightFences);
+            mDevice, mInstance, mSurface, swapChain, frames,
+            imageAvailableSemaphores, renderFinishedSemaphores, inFlightFences);
         chain->SetRetiredPredecessor(previous);
         return chain;
     }
@@ -156,8 +150,7 @@ namespace FREYA_NAMESPACE
 
         if (mPreferredPresentMode)
         {
-            if (std::ranges::find(presentModes.begin(),
-                                  presentModes.end(),
+            if (std::ranges::find(presentModes.begin(), presentModes.end(),
                                   *mPreferredPresentMode) != presentModes.end())
             {
                 return *mPreferredPresentMode;
@@ -181,8 +174,7 @@ namespace FREYA_NAMESPACE
 
         for (const auto& presentMode : presentModesByPriotiry)
         {
-            if (std::ranges::find(presentModes.begin(),
-                                  presentModes.end(),
+            if (std::ranges::find(presentModes.begin(), presentModes.end(),
                                   presentMode) != presentModes.end())
             {
                 return presentMode;

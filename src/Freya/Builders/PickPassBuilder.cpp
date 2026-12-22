@@ -247,8 +247,8 @@ namespace FREYA_NAMESPACE
                 .setBasePipelineHandle(nullptr);
 
         auto pipeline = mDevice->Get()
-                            .createGraphicsPipeline(mDevice->GetPipelineCache(),
-                                                    pipelineInfo)
+                            .createGraphicsPipeline(
+                                mDevice->GetPipelineCache(), pipelineInfo)
                             .value;
 
         mDevice->Get().destroyShaderModule(vertShader->Get());
@@ -286,21 +286,10 @@ namespace FREYA_NAMESPACE
         auto framebuffer = mDevice->Get().createFramebuffer(fbInfo);
 
         return skr::MakeArc<PickPass>(
-            mDevice,
-            mPhysicalDevice,
-            mWindowOptions,
-            mBoneResources,
-            renderPass,
-            pipelineLayout,
-            pipeline,
-            descriptorSetLayout,
-            descriptorPool,
-            descriptorSet,
-            uniformBuffer,
-            stagingBuffer,
-            colorImage,
-            depthImage,
-            framebuffer,
+            mDevice, mPhysicalDevice, mWindowOptions, mBoneResources,
+            renderPass, pipelineLayout, pipeline, descriptorSetLayout,
+            descriptorPool, descriptorSet, uniformBuffer, stagingBuffer,
+            colorImage, depthImage, framebuffer,
             vk::Extent2D { width, height });
     }
 

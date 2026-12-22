@@ -33,13 +33,11 @@ namespace FREYA_NAMESPACE
 
         constexpr std::uint32_t kHistogramGroupSize = 16;
 
-        void storageBarrier(const vk::CommandBuffer& cb,
-                            vk::PipelineStageFlags   srcStage,
-                            vk::AccessFlags          srcAccess,
-                            vk::PipelineStageFlags   dstStage,
-                            vk::AccessFlags          dstAccess,
-                            const vk::Buffer*        buffers,
-                            std::uint32_t            count)
+        void storageBarrier(
+            const vk::CommandBuffer& cb, vk::PipelineStageFlags srcStage,
+            vk::AccessFlags srcAccess, vk::PipelineStageFlags dstStage,
+            vk::AccessFlags dstAccess, const vk::Buffer* buffers,
+            std::uint32_t count)
         {
             std::array<vk::BufferMemoryBarrier, 4> barriers {};
             for (std::uint32_t i = 0; i < count && i < barriers.size(); ++i)
@@ -114,12 +112,9 @@ namespace FREYA_NAMESPACE
 
     void AutoExposurePass::Execute(
         const skr::Arc<CommandPool>& commandPool,
-        const std::uint32_t          frameIndex,
-        const skr::Arc<Image>&       sceneImage,
-        const vk::Sampler            sampler,
-        const vk::Extent2D           extent,
-        const AutoExposureParams&    params,
-        const float                  deltaSeconds)
+        const std::uint32_t frameIndex, const skr::Arc<Image>& sceneImage,
+        const vk::Sampler sampler, const vk::Extent2D extent,
+        const AutoExposureParams& params, const float deltaSeconds)
     {
         if (frameIndex >= mFrameCount || extent.width == 0 ||
             extent.height == 0)
@@ -157,8 +152,7 @@ namespace FREYA_NAMESPACE
                          sizeof(histogramPush), &histogramPush);
         cb.dispatch(
             (extent.width + kHistogramGroupSize - 1) / kHistogramGroupSize,
-            (extent.height + kHistogramGroupSize - 1) / kHistogramGroupSize,
-            1);
+            (extent.height + kHistogramGroupSize - 1) / kHistogramGroupSize, 1);
 
         storageBarrier(cb, vk::PipelineStageFlagBits::eComputeShader,
                        vk::AccessFlagBits::eShaderWrite,

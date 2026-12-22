@@ -343,9 +343,9 @@ namespace
 
             // Camera above the floor, looking down at the mirror where the
             // emitter's reflection falls.
-            mRenderer->UpdateCamera(fra::Vec3(0.0f, 1.0f, 6.0f),
-                                    fra::Vec3(0.0f, 0.0f, 0.0f),
-                                    fra::Vec3(0.0f, 1.0f, 0.0f));
+            mRenderer->UpdateCamera(
+                fra::Vec3(0.0f, 1.0f, 6.0f), fra::Vec3(0.0f, 0.0f, 0.0f),
+                fra::Vec3(0.0f, 1.0f, 0.0f));
             mRenderer->BeginFrame();
             mScene.Upload(*mRenderer);
             mRenderer->EndFrame();
@@ -358,9 +358,8 @@ namespace
     };
 
     /// Runs the scene once with SSR on or off and returns what the probe saw.
-    SsrProbeState RunScene(
-        const bool                   ssr,
-        const fra::DeferredDebugView view = fra::DeferredDebugView::None)
+    SsrProbeState RunScene(const bool ssr, const fra::DeferredDebugView view =
+                                               fra::DeferredDebugView::None)
     {
         SsrProbeState state;
         gSsrState = &state;

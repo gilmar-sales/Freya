@@ -132,8 +132,7 @@ namespace FREYA_NAMESPACE
 
     std::size_t UiDraw::MeasureLines(std::string_view utf8,
                                      const FontAtlas& font,
-                                     const float      heightPx,
-                                     const float      wrapW)
+                                     const float heightPx, const float wrapW)
     {
         if (heightPx <= 0.f || utf8.empty())
             return 0;

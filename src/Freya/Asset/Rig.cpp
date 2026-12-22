@@ -29,8 +29,7 @@ namespace FREYA_NAMESPACE
 
         Mat4 parentWorld(const Skeleton&          skeleton,
                          const std::vector<Mat4>& global,
-                         const std::uint32_t      joint,
-                         const Mat4&              modelWorld)
+                         const std::uint32_t joint, const Mat4& modelWorld)
         {
             if (joint >= skeleton.parents.size())
                 return modelWorld;
@@ -245,9 +244,8 @@ namespace FREYA_NAMESPACE
         return true;
     }
 
-    Mat4 IntegrateRootMotion(const Mat4&            model,
-                             const RootMotionDelta& delta,
-                             const bool             planar)
+    Mat4 IntegrateRootMotion(const Mat4& model, const RootMotionDelta& delta,
+                             const bool planar)
     {
         Vec3 t = delta.translation;
         if (planar)
@@ -279,10 +277,8 @@ namespace FREYA_NAMESPACE
         t.z     = 0.f;
     }
 
-    Mat4 DrivePlanarLocomotion(const Mat4& model,
-                               const float metersPerSec,
-                               const float dt,
-                               const Vec3  localForward)
+    Mat4 DrivePlanarLocomotion(const Mat4& model, const float metersPerSec,
+                               const float dt, const Vec3 localForward)
     {
         if (metersPerSec == 0.f || dt <= 0.f)
             return model;

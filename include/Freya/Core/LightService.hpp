@@ -175,9 +175,8 @@ namespace FREYA_NAMESPACE
         void UploadLightUploads(std::span<const LightUpload> uploads);
         void EndLightUploads();
 
-        void Update(std::uint32_t frameIndex,
-                    const Vec3&   viewPosition,
-                    const Vec3&   cameraForward);
+        void Update(std::uint32_t frameIndex, const Vec3& viewPosition,
+                    const Vec3& cameraForward);
 
         [[nodiscard]] std::uint32_t GetLightCount() const;
         [[nodiscard]] std::uint32_t GetMaxLights() const;

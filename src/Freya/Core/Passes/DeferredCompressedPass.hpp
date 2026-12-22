@@ -87,15 +87,13 @@ namespace FREYA_NAMESPACE
         DeferredCompressedPass(
             const skr::Arc<Device>&        device,
             const skr::Arc<WindowOptions>& freyaOptions,
-            const skr::Arc<Surface>&       surface,
-            const vk::RenderPass           renderPass,
-            const vk::PipelineLayout       vertexPipelineLayout,
-            const vk::PipelineLayout       fullscreenPipelineLayout,
-            const vk::Pipeline             depthPrepassPipeline,
-            std::vector<vk::Pipeline>
-                                                         gbufferTechniques,
-            const vk::Pipeline                           lightingPipeline,
-            const skr::Arc<Buffer>&                      uniformBuffer,
+            const skr::Arc<Surface>& surface, const vk::RenderPass renderPass,
+            const vk::PipelineLayout  vertexPipelineLayout,
+            const vk::PipelineLayout  fullscreenPipelineLayout,
+            const vk::Pipeline        depthPrepassPipeline,
+            std::vector<vk::Pipeline> gbufferTechniques,
+            const vk::Pipeline        lightingPipeline,
+            const skr::Arc<Buffer>&   uniformBuffer,
             const std::vector<vk::DescriptorSetLayout>&  descriptorSetLayouts,
             const std::vector<vk::DescriptorSet>&        descriptorSets,
             const vk::DescriptorPool                     descriptorPool,
@@ -108,10 +106,8 @@ namespace FREYA_NAMESPACE
             const std::vector<vk::DescriptorSet>&        lightingSets,
             const skr::Arc<MaterialDescriptorResources>& materialResources,
             const skr::Arc<BoneMatrixResources>&         boneResources,
-            const vk::Sampler                            gbufferSampler,
-            vk::Extent2D                                 extent,
-            LightCullResources                           lightCull,
-            EmissiveImageFactory                         emissiveFactory);
+            const vk::Sampler gbufferSampler, vk::Extent2D extent,
+            LightCullResources lightCull, EmissiveImageFactory emissiveFactory);
 
         ~DeferredCompressedPass();
 

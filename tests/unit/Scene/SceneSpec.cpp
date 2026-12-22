@@ -75,12 +75,12 @@ TEST(Scene, TransformSettersAndMutableGetUpdateStoredInstance)
     transform.rotation = fra::AngleAxis(0.5f, fra::Vec3(0, 1, 0));
     scene.SetTransform(id, transform);
     ASSERT_NE(scene.Get(id), nullptr);
-    fra::test::ExpectMatrixNear(scene.Get(id)->transform.ToMatrix(),
-                                transform.ToMatrix());
+    fra::test::ExpectMatrixNear(
+        scene.Get(id)->transform.ToMatrix(), transform.ToMatrix());
     transform.position.x = 20.f;
     scene.SetTransform(id, transform.ToMatrix());
-    fra::test::ExpectMatrixNear(scene.Get(id)->transform.ToMatrix(),
-                                transform.ToMatrix());
+    fra::test::ExpectMatrixNear(
+        scene.Get(id)->transform.ToMatrix(), transform.ToMatrix());
     scene.Get(id)->entityId = 99;
     EXPECT_EQ(std::as_const(scene).Get(id)->entityId, 99u);
 }

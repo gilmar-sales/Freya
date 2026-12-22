@@ -19,17 +19,14 @@ namespace FREYA_NAMESPACE
         MaterialDescriptorResources(
             const skr::Arc<Device>& device,
             vk::DescriptorSetLayout bindlessLayout,
-            vk::DescriptorPool      bindlessPool,
-            vk::DescriptorSet       bindlessSet,
-            const skr::Arc<Buffer>& materialsBuffer,
-            vk::Image               fallbackImage,
-            MemoryAllocation        fallbackImageMemory,
-            vk::ImageView           fallbackImageView,
-            vk::Sampler             fallbackSampler,
-            vk::Image               emissiveFallbackImage,
-            MemoryAllocation        emissiveFallbackMemory,
-            vk::ImageView           emissiveFallbackImageView,
-            vk::Sampler             emissiveFallbackSampler);
+            vk::DescriptorPool bindlessPool, vk::DescriptorSet bindlessSet,
+            const skr::Arc<Buffer>& materialsBuffer, vk::Image fallbackImage,
+            MemoryAllocation fallbackImageMemory,
+            vk::ImageView fallbackImageView, vk::Sampler fallbackSampler,
+            vk::Image        emissiveFallbackImage,
+            MemoryAllocation emissiveFallbackMemory,
+            vk::ImageView    emissiveFallbackImageView,
+            vk::Sampler      emissiveFallbackSampler);
 
         ~MaterialDescriptorResources();
 
@@ -53,8 +50,7 @@ namespace FREYA_NAMESPACE
          * the write with Device::Retire when releasing a texture.
          */
         void WriteBindlessTexture(std::uint32_t heapIndex,
-                                  vk::ImageView imageView,
-                                  vk::Sampler   sampler);
+                                  vk::ImageView imageView, vk::Sampler sampler);
 
         void WriteMaterial(std::uint32_t materialId, const MaterialGPU& gpu);
 

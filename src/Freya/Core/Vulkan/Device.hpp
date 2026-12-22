@@ -78,12 +78,10 @@ namespace FREYA_NAMESPACE
     {
       public:
         Device(const skr::Arc<PhysicalDevice>& physicalDevice,
-               const vk::Device                device,
-               const vk::Queue                 graphicsQueue,
-               const vk::Queue                 presentQueue,
-               const vk::Queue                 transferQueue,
-               const QueueFamilyIndices&       queueFamilyIndices,
-               skr::Arc<MemoryAllocator>       allocator = nullptr);
+               const vk::Device device, const vk::Queue graphicsQueue,
+               const vk::Queue presentQueue, const vk::Queue transferQueue,
+               const QueueFamilyIndices& queueFamilyIndices,
+               skr::Arc<MemoryAllocator> allocator = nullptr);
 
         ~Device();
 
@@ -207,8 +205,7 @@ namespace FREYA_NAMESPACE
         /**
          * @brief Begins a colored Vulkan debug-utils label.
          */
-        void BeginDebugLabel(const vk::CommandBuffer&    cmd,
-                             const char*                 name,
+        void BeginDebugLabel(const vk::CommandBuffer& cmd, const char* name,
                              const std::array<float, 4>& color) const;
 
         /**

@@ -82,8 +82,8 @@ namespace FREYA_NAMESPACE
         std::vector<skr::Arc<Image>> transparencyComposition(frameCount);
         for (std::uint32_t i = 0; i < frameCount; ++i)
         {
-            oitAccum[i] = createImage(ImageUsage::GBufferSceneColor,
-                                      RenderFormats::HdrScene);
+            oitAccum[i] = createImage(
+                ImageUsage::GBufferSceneColor, RenderFormats::HdrScene);
             oitReveal[i] =
                 createImage(ImageUsage::Color, RenderFormats::OitReveal);
             sceneWithTranslucency[i] = createImage(

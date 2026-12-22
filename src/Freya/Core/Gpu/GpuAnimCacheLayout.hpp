@@ -32,10 +32,9 @@ namespace FREYA_NAMESPACE
      * that instances use for inactive or unresolved channels.
      */
     [[nodiscard]] std::expected<GpuAnimCacheLayout, std::string>
-    ResolveGpuAnimCacheLayout(std::uint32_t clipCapacity,
-                              std::uint64_t bakeBytes,
-                              std::uint32_t sampleStride,
-                              std::uint32_t headerStride,
-                              std::uint64_t maxStorageRange);
+    ResolveGpuAnimCacheLayout(
+        std::uint32_t clipCapacity, std::uint64_t bakeBytes,
+        std::uint32_t sampleStride, std::uint32_t headerStride,
+        std::uint64_t maxStorageRange);
 
 } // namespace FREYA_NAMESPACE

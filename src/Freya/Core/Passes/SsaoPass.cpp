@@ -4,27 +4,22 @@
 namespace FREYA_NAMESPACE
 {
     SsaoPass::SsaoPass(
-        const skr::Arc<Device>&               device,
-        const skr::Arc<WindowOptions>&        freyaOptions,
-        const vk::PipelineLayout              ssaoPipelineLayout,
-        const vk::Pipeline                    ssaoPipeline,
-        const vk::PipelineLayout              blurPipelineLayout,
-        const vk::Pipeline                    blurPipeline,
-        const vk::DescriptorSetLayout         ssaoSetLayout,
-        const vk::DescriptorSetLayout         blurSetLayout,
-        const vk::DescriptorPool              descriptorPool,
-        const vk::DescriptorSet               ssaoSet,
-        const vk::DescriptorSet               blurSetH,
-        const vk::DescriptorSet               blurSetV,
-        const skr::Arc<Buffer>&               cameraBuffer,
-        const vk::Sampler                     nearestSampler,
-        const vk::Sampler                     noiseSampler,
-        const vk::Sampler                     linearSampler,
-        const skr::Arc<Image>&                ssaoRawImage,
+        const skr::Arc<Device>&        device,
+        const skr::Arc<WindowOptions>& freyaOptions,
+        const vk::PipelineLayout       ssaoPipelineLayout,
+        const vk::Pipeline             ssaoPipeline,
+        const vk::PipelineLayout       blurPipelineLayout,
+        const vk::Pipeline             blurPipeline,
+        const vk::DescriptorSetLayout  ssaoSetLayout,
+        const vk::DescriptorSetLayout  blurSetLayout,
+        const vk::DescriptorPool       descriptorPool,
+        const vk::DescriptorSet ssaoSet, const vk::DescriptorSet blurSetH,
+        const vk::DescriptorSet blurSetV, const skr::Arc<Buffer>& cameraBuffer,
+        const vk::Sampler nearestSampler, const vk::Sampler noiseSampler,
+        const vk::Sampler linearSampler, const skr::Arc<Image>& ssaoRawImage,
         const std::array<skr::Arc<Image>, 2>& blurImages,
-        const skr::Arc<Image>&                noiseImage,
-        const vk::Extent2D                    fullExtent,
-        const vk::Extent2D                    ssaoExtent) :
+        const skr::Arc<Image>& noiseImage, const vk::Extent2D fullExtent,
+        const vk::Extent2D ssaoExtent) :
         mDevice(device), mWindowOptions(freyaOptions),
         mSsaoPipelineLayout(ssaoPipelineLayout), mSsaoPipeline(ssaoPipeline),
         mBlurPipelineLayout(blurPipelineLayout), mBlurPipeline(blurPipeline),
@@ -62,12 +57,9 @@ namespace FREYA_NAMESPACE
     }
 
     void SsaoPass::barrierColor(
-        const skr::Arc<CommandPool>& commandPool,
-        const vk::Image              image,
-        const vk::ImageLayout        oldLayout,
-        const vk::ImageLayout        newLayout,
-        const vk::AccessFlags        srcAccess,
-        const vk::AccessFlags        dstAccess,
+        const skr::Arc<CommandPool>& commandPool, const vk::Image image,
+        const vk::ImageLayout oldLayout, const vk::ImageLayout newLayout,
+        const vk::AccessFlags srcAccess, const vk::AccessFlags dstAccess,
         const vk::PipelineStageFlags srcStage,
         const vk::PipelineStageFlags dstStage) const
     {
@@ -241,15 +233,10 @@ namespace FREYA_NAMESPACE
 
     void SsaoPass::Dispatch(
         const skr::Arc<CommandPool>& commandPool,
-        const skr::Arc<Image>&       depthImage,
-        const skr::Arc<Image>&       normalImage,
-        const Mat4&                  view,
-        const Mat4&                  projection,
-        const bool                   reverseZ,
-        const float                  radius,
-        const float                  bias,
-        const float                  power,
-        const float                  intensity) const
+        const skr::Arc<Image>& depthImage, const skr::Arc<Image>& normalImage,
+        const Mat4& view, const Mat4& projection, const bool reverseZ,
+        const float radius, const float bias, const float power,
+        const float intensity) const
     {
         auto commandBuffer = commandPool->GetCommandBuffer();
         mDevice->BeginDebugLabel(commandBuffer, DebugLabel::Ssao);
@@ -261,8 +248,7 @@ namespace FREYA_NAMESPACE
         cam.params        = Vec4(radius, bias, power, intensity);
         cam.res           = Vec4(1.0f / static_cast<float>(mSsaoExtent.width),
                                  1.0f / static_cast<float>(mSsaoExtent.height),
-                                 reverseZ ? 1.0f : 0.0f,
-                                 0.0f);
+                                 reverseZ ? 1.0f : 0.0f, 0.0f);
         mCameraBuffer->Copy(&cam, sizeof(SsaoCameraBuffer), 0);
 
         ensureDescriptors(depthImage, normalImage);
@@ -271,30 +257,25 @@ namespace FREYA_NAMESPACE
         const auto groupsY = (mSsaoExtent.height + 7) / 8;
 
         mDevice->BeginDebugLabel(commandBuffer, DebugLabel::SsaoAoCompute);
-        barrierColor(commandPool,
-                     mSsaoRawImage->GetImage(),
-                     vk::ImageLayout::eUndefined,
-                     vk::ImageLayout::eGeneral,
-                     {},
-                     vk::AccessFlagBits::eShaderWrite,
-                     vk::PipelineStageFlagBits::eTopOfPipe,
-                     vk::PipelineStageFlagBits::eComputeShader);
+        barrierColor(
+            commandPool, mSsaoRawImage->GetImage(), vk::ImageLayout::eUndefined,
+            vk::ImageLayout::eGeneral, {}, vk::AccessFlagBits::eShaderWrite,
+            vk::PipelineStageFlagBits::eTopOfPipe,
+            vk::PipelineStageFlagBits::eComputeShader);
 
-        commandBuffer.bindPipeline(vk::PipelineBindPoint::eCompute,
-                                   mSsaoPipeline);
+        commandBuffer.bindPipeline(
+            vk::PipelineBindPoint::eCompute, mSsaoPipeline);
         commandBuffer.bindDescriptorSets(
             vk::PipelineBindPoint::eCompute, mSsaoPipelineLayout, 0, 1,
             &mSsaoSet, 0, nullptr);
         commandBuffer.dispatch(groupsX, groupsY, 1);
 
-        barrierColor(commandPool,
-                     mSsaoRawImage->GetImage(),
-                     vk::ImageLayout::eGeneral,
-                     vk::ImageLayout::eShaderReadOnlyOptimal,
-                     vk::AccessFlagBits::eShaderWrite,
-                     vk::AccessFlagBits::eShaderRead,
-                     vk::PipelineStageFlagBits::eComputeShader,
-                     vk::PipelineStageFlagBits::eComputeShader);
+        barrierColor(
+            commandPool, mSsaoRawImage->GetImage(), vk::ImageLayout::eGeneral,
+            vk::ImageLayout::eShaderReadOnlyOptimal,
+            vk::AccessFlagBits::eShaderWrite, vk::AccessFlagBits::eShaderRead,
+            vk::PipelineStageFlagBits::eComputeShader,
+            vk::PipelineStageFlagBits::eComputeShader);
         mDevice->EndDebugLabel(commandBuffer);
 
         struct BlurPush
@@ -308,25 +289,20 @@ namespace FREYA_NAMESPACE
             Mat4  invProjection;
         };
 
-        auto runBlur = [&](const vk::DescriptorSet      set,
-                           const skr::Arc<Image>&       dst,
-                           const float                  dirX,
-                           const float                  dirY,
-                           const DebugRegion&           region,
+        auto runBlur = [&](const vk::DescriptorSet set,
+                           const skr::Arc<Image>& dst, const float dirX,
+                           const float dirY, const DebugRegion& region,
                            const vk::PipelineStageFlags dstStage) {
             mDevice->BeginDebugLabel(commandBuffer, region);
 
-            barrierColor(commandPool,
-                         dst->GetImage(),
-                         vk::ImageLayout::eUndefined,
-                         vk::ImageLayout::eGeneral,
-                         {},
-                         vk::AccessFlagBits::eShaderWrite,
-                         vk::PipelineStageFlagBits::eTopOfPipe,
-                         vk::PipelineStageFlagBits::eComputeShader);
+            barrierColor(
+                commandPool, dst->GetImage(), vk::ImageLayout::eUndefined,
+                vk::ImageLayout::eGeneral, {}, vk::AccessFlagBits::eShaderWrite,
+                vk::PipelineStageFlagBits::eTopOfPipe,
+                vk::PipelineStageFlagBits::eComputeShader);
 
-            commandBuffer.bindPipeline(vk::PipelineBindPoint::eCompute,
-                                       mBlurPipeline);
+            commandBuffer.bindPipeline(
+                vk::PipelineBindPoint::eCompute, mBlurPipeline);
             commandBuffer.bindDescriptorSets(
                 vk::PipelineBindPoint::eCompute, mBlurPipelineLayout, 0, 1,
                 &set, 0, nullptr);
@@ -346,14 +322,12 @@ namespace FREYA_NAMESPACE
                 sizeof(BlurPush), &push);
             commandBuffer.dispatch(groupsX, groupsY, 1);
 
-            barrierColor(commandPool,
-                         dst->GetImage(),
-                         vk::ImageLayout::eGeneral,
-                         vk::ImageLayout::eShaderReadOnlyOptimal,
-                         vk::AccessFlagBits::eShaderWrite,
-                         vk::AccessFlagBits::eShaderRead,
-                         vk::PipelineStageFlagBits::eComputeShader,
-                         dstStage);
+            barrierColor(
+                commandPool, dst->GetImage(), vk::ImageLayout::eGeneral,
+                vk::ImageLayout::eShaderReadOnlyOptimal,
+                vk::AccessFlagBits::eShaderWrite,
+                vk::AccessFlagBits::eShaderRead,
+                vk::PipelineStageFlagBits::eComputeShader, dstStage);
 
             mDevice->EndDebugLabel(commandBuffer);
         };

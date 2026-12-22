@@ -114,8 +114,7 @@ class MainApp final : public fra::AbstractApplication
         // Sun — steep angle through the atrium's open roof.
         auto sun = fra::MakeDirectionalLight(
             fra::Normalize(fra::Vec3(-0.35f, -1.f, 0.2f)),
-            fra::Vec3(1.f, 0.95f, 0.85f),
-            3.f);
+            fra::Vec3(1.f, 0.95f, 0.85f), 3.f);
         fra::SetFlag(sun.flags, fra::LightFlags::CastShadows, true);
         mLightService->AddLight(sun);
     }

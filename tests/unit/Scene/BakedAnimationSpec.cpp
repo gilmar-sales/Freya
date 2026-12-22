@@ -93,6 +93,5 @@ TEST(BakedAnimation, EmptyOrIncompatibleBakeFallsBackToRestPose)
     auto baked       = fra::BakeClip(skeleton, MakeLinearClip());
     baked.jointCount = 1;
     EXPECT_FLOAT_EQ(
-        fra::SampleBaked(skeleton, baked, 0.f).joints[0].translation.x,
-        7.f);
+        fra::SampleBaked(skeleton, baked, 0.f).joints[0].translation.x, 7.f);
 }
