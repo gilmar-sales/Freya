@@ -1,10 +1,10 @@
 #pragma once
 
-#include "Freya/EngineOptions.hpp"
 #include "Freya/Asset/BoneMatrixResources.hpp"
 #include "Freya/Core/Passes/PickPass.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/PhysicalDevice.hpp"
+#include "Freya/EngineOptions.hpp"
 #include "Freya/WindowOptions.hpp"
 
 namespace FREYA_NAMESPACE
@@ -21,13 +21,13 @@ namespace FREYA_NAMESPACE
       public:
         PickPassBuilder(const skr::Arc<Device>&               device,
                         const skr::Arc<PhysicalDevice>&       physicalDevice,
-                        const skr::Arc<WindowOptions>&         freyaOptions,
-                        const skr::Arc<EngineOptions>& engineOptions,
+                        const skr::Arc<WindowOptions>&        freyaOptions,
+                        const skr::Arc<EngineOptions>&        engineOptions,
                         const skr::Arc<skr::ServiceProvider>& serviceProvider,
                         const skr::Arc<BoneMatrixResources>&  boneResources) :
             mDevice(device), mPhysicalDevice(physicalDevice),
-            mWindowOptions(freyaOptions), mEngineOptions(engineOptions), mServiceProvider(serviceProvider),
-            mBoneResources(boneResources)
+            mWindowOptions(freyaOptions), mEngineOptions(engineOptions),
+            mServiceProvider(serviceProvider), mBoneResources(boneResources)
         {
         }
 
@@ -41,8 +41,8 @@ namespace FREYA_NAMESPACE
 
         skr::Arc<Device>               mDevice;
         skr::Arc<PhysicalDevice>       mPhysicalDevice;
-        skr::Arc<WindowOptions>         mWindowOptions;
-        skr::Arc<EngineOptions> mEngineOptions;
+        skr::Arc<WindowOptions>        mWindowOptions;
+        skr::Arc<EngineOptions>        mEngineOptions;
         skr::Arc<skr::ServiceProvider> mServiceProvider;
         skr::Arc<BoneMatrixResources>  mBoneResources;
     };

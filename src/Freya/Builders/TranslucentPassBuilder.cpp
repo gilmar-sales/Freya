@@ -21,17 +21,18 @@ namespace FREYA_NAMESPACE
         const skr::Arc<Device>&                      device,
         const skr::Arc<PhysicalDevice>&              physicalDevice,
         const skr::Arc<Surface>&                     surface,
-        const skr::Arc<WindowOptions>&                freyaOptions,
-        const skr::Arc<EngineOptions>& engineOptions,
+        const skr::Arc<WindowOptions>&               freyaOptions,
+        const skr::Arc<EngineOptions>&               engineOptions,
         const skr::Arc<MaterialDescriptorResources>& materialResources,
         const skr::Arc<BoneMatrixResources>&         boneResources,
         const skr::Arc<LightService>&                lightService,
         const skr::Arc<IBLService>&                  iblService,
         const skr::Arc<skr::ServiceProvider>&        serviceProvider) :
         mDevice(device), mPhysicalDevice(physicalDevice), mSurface(surface),
-        mWindowOptions(freyaOptions), mEngineOptions(engineOptions), mMaterialResources(materialResources),
-        mBoneResources(boneResources), mLightService(lightService),
-        mIblService(iblService), mServiceProvider(serviceProvider)
+        mWindowOptions(freyaOptions), mEngineOptions(engineOptions),
+        mMaterialResources(materialResources), mBoneResources(boneResources),
+        mLightService(lightService), mIblService(iblService),
+        mServiceProvider(serviceProvider)
     {
     }
 

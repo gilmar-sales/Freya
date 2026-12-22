@@ -27,7 +27,7 @@ namespace FREYA_NAMESPACE
         const skr::Arc<SwapChain>&            swapChain,
         const skr::Arc<EventManager>&         eventManager,
         const skr::Arc<Window>&               window,
-        const skr::Arc<WindowOptions>&         freyaOptions,
+        const skr::Arc<WindowOptions>&        freyaOptions,
         const skr::Arc<skr::ServiceProvider>& serviceProvider) :
         mInstance(instance), mSurface(surface), mPhysicalDevice(physicalDevice),
         mDevice(device), mCommandPool(commandPool), mSwapChain(swapChain),

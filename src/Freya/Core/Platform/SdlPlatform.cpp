@@ -48,7 +48,7 @@ namespace FREYA_NAMESPACE
     }
 
     void* SdlPlatform::CreateNativeWindow(const NativeWindowDesc& desc,
-                                          WindowOptions&           options)
+                                          WindowOptions&          options)
     {
         auto windowFlags = SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE |
                            SDL_WINDOW_HIGH_PIXEL_DENSITY;

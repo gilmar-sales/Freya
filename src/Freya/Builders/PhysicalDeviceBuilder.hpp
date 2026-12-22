@@ -27,7 +27,7 @@ namespace FREYA_NAMESPACE
     {
       public:
         PhysicalDeviceBuilder(
-            const skr::Arc<Instance>& instance,
+            const skr::Arc<Instance>&                           instance,
             const skr::Arc<skr::Logger<PhysicalDeviceBuilder>>& logger) :
             mInstance(instance), mLogger(logger),
             mPhysicalDeviceTypePriorities(

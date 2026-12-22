@@ -27,7 +27,7 @@ namespace FREYA_NAMESPACE
         SdlPlatform& operator=(const SdlPlatform&) = delete;
 
         void* CreateNativeWindow(const NativeWindowDesc& desc,
-                                 WindowOptions&           options) override;
+                                 WindowOptions&          options) override;
 
         void DestroyNativeWindow(void* nativeWindow) override;
 

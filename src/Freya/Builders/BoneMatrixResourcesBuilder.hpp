@@ -1,8 +1,8 @@
 #pragma once
 
-#include "Freya/EngineOptions.hpp"
 #include "Freya/Asset/BoneMatrixResources.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
+#include "Freya/EngineOptions.hpp"
 #include "Freya/WindowOptions.hpp"
 
 namespace FREYA_NAMESPACE
@@ -10,8 +10,9 @@ namespace FREYA_NAMESPACE
     class BoneMatrixResourcesBuilder
     {
       public:
-        BoneMatrixResourcesBuilder(const skr::Arc<Device>&       device,
-                                   const skr::Arc<WindowOptions>& freyaOptions) :
+        BoneMatrixResourcesBuilder(
+            const skr::Arc<Device>&        device,
+            const skr::Arc<WindowOptions>& freyaOptions) :
             mDevice(device), mWindowOptions(freyaOptions)
         {
         }
@@ -24,7 +25,7 @@ namespace FREYA_NAMESPACE
         }
 
       private:
-        skr::Arc<Device>       mDevice;
+        skr::Arc<Device>        mDevice;
         skr::Arc<WindowOptions> mWindowOptions;
     };
 

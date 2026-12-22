@@ -10,11 +10,11 @@ namespace FREYA_NAMESPACE
 {
     AutoExposurePassBuilder::AutoExposurePassBuilder(
         const skr::Arc<Device>&               device,
-        const skr::Arc<WindowOptions>&         freyaOptions,
-        const skr::Arc<EngineOptions>& engineOptions,
+        const skr::Arc<WindowOptions>&        freyaOptions,
+        const skr::Arc<EngineOptions>&        engineOptions,
         const skr::Arc<skr::ServiceProvider>& serviceProvider) :
-        mDevice(device), mWindowOptions(freyaOptions), mEngineOptions(engineOptions),
-        mServiceProvider(serviceProvider)
+        mDevice(device), mWindowOptions(freyaOptions),
+        mEngineOptions(engineOptions), mServiceProvider(serviceProvider)
     {
     }
 

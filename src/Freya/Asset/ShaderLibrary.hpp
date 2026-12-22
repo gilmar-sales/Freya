@@ -35,7 +35,7 @@ namespace FREYA_NAMESPACE
     {
       public:
         ShaderLibrary(const skr::Arc<ShaderCompiler>&             compiler,
-                      const skr::Arc<EngineOptions>&       options,
+                      const skr::Arc<EngineOptions>&              options,
                       const skr::Arc<skr::Logger<ShaderLibrary>>& logger);
 
         /**

@@ -17,7 +17,7 @@ namespace FREYA_NAMESPACE
     struct PostProcess::Impl
     {
         skr::Arc<Device>               device;
-        skr::Arc<WindowOptions>         options;
+        skr::Arc<WindowOptions>        options;
         skr::Arc<skr::ServiceProvider> serviceProvider;
         std::string                    name;
         std::string                    fragmentRelative;

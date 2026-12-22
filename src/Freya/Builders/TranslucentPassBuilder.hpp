@@ -1,6 +1,5 @@
 #pragma once
 
-#include "Freya/EngineOptions.hpp"
 #include "Freya/Asset/BoneMatrixResources.hpp"
 #include "Freya/Asset/MaterialDescriptorResources.hpp"
 #include "Freya/Core/LightService.hpp"
@@ -11,6 +10,7 @@
 #include "Freya/Core/Vulkan/PhysicalDevice.hpp"
 #include "Freya/Core/Vulkan/Surface.hpp"
 #include "Freya/Core/Vulkan/SwapChain.hpp"
+#include "Freya/EngineOptions.hpp"
 #include "Freya/WindowOptions.hpp"
 
 namespace FREYA_NAMESPACE
@@ -22,8 +22,8 @@ namespace FREYA_NAMESPACE
             const skr::Arc<Device>&                      device,
             const skr::Arc<PhysicalDevice>&              physicalDevice,
             const skr::Arc<Surface>&                     surface,
-            const skr::Arc<WindowOptions>&                freyaOptions,
-            const skr::Arc<EngineOptions>& engineOptions,
+            const skr::Arc<WindowOptions>&               freyaOptions,
+            const skr::Arc<EngineOptions>&               engineOptions,
             const skr::Arc<MaterialDescriptorResources>& materialResources,
             const skr::Arc<BoneMatrixResources>&         boneResources,
             const skr::Arc<LightService>&                lightService,
@@ -41,8 +41,8 @@ namespace FREYA_NAMESPACE
         skr::Arc<Device>                      mDevice;
         skr::Arc<PhysicalDevice>              mPhysicalDevice;
         skr::Arc<Surface>                     mSurface;
-        skr::Arc<WindowOptions>                mWindowOptions;
-        skr::Arc<EngineOptions> mEngineOptions;
+        skr::Arc<WindowOptions>               mWindowOptions;
+        skr::Arc<EngineOptions>               mEngineOptions;
         skr::Arc<MaterialDescriptorResources> mMaterialResources;
         skr::Arc<BoneMatrixResources>         mBoneResources;
         skr::Arc<LightService>                mLightService;

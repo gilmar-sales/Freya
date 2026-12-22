@@ -16,7 +16,7 @@ namespace FREYA_NAMESPACE
     {
       public:
         WindowBuilder(const skr::Arc<EventManager>&               eventManager,
-                      const skr::Arc<WindowOptions>&               freyaOptions,
+                      const skr::Arc<WindowOptions>&              freyaOptions,
                       const skr::Arc<IPlatform>&                  platform,
                       const skr::Arc<skr::Logger<WindowBuilder>>& logger,
                       const skr::Arc<skr::Logger<Window>>& windowLogger) :
@@ -33,7 +33,7 @@ namespace FREYA_NAMESPACE
 
       private:
         skr::Arc<EventManager>               mEventManager;
-        skr::Arc<WindowOptions>               mWindowOptions;
+        skr::Arc<WindowOptions>              mWindowOptions;
         skr::Arc<IPlatform>                  mPlatform;
         skr::Arc<skr::Logger<WindowBuilder>> mLogger;
         skr::Arc<skr::Logger<Window>>        mWindowLogger;

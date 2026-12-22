@@ -89,7 +89,7 @@ namespace FREYA_NAMESPACE
 
     ShaderLibrary::ShaderLibrary(
         const skr::Arc<ShaderCompiler>&             compiler,
-        const skr::Arc<EngineOptions>&       options,
+        const skr::Arc<EngineOptions>&              options,
         const skr::Arc<skr::Logger<ShaderLibrary>>& logger) :
         mCompiler(compiler), mLogger(logger)
     {

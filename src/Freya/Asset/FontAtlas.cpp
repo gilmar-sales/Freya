@@ -5,12 +5,12 @@
 
 #include "Freya/Asset/MaterialDescriptorResources.hpp"
 
-#include <msdfgen.h>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <fstream>
 #include <iostream>
+#include <msdfgen.h>
 #include <vector>
 
 namespace FREYA_NAMESPACE
@@ -40,41 +40,45 @@ namespace FREYA_NAMESPACE
         {
             using namespace msdfgen;
             Shape shape;
-            shape.inverseYAxis = true;
+            shape.inverseYAxis     = true;
             stbtt_vertex* vertices = nullptr;
-            int count = stbtt_GetGlyphShape(&info, glyph, &vertices);
-            auto point = [&](int x, int y) {
+            int           count = stbtt_GetGlyphShape(&info, glyph, &vertices);
+            auto          point = [&](int x, int y) {
                 return Point2(x * scale - left, y * scale + top + h);
             };
             Point2 last;
             for (int i = 0; i < count; ++i)
             {
-                auto& v = vertices[i];
+                auto&  v   = vertices[i];
                 Point2 end = point(v.x, v.y);
                 if (v.type == STBTT_vmove)
                     shape.addContour();
                 else if (v.type == STBTT_vline && end != last)
                     shape.contours.back().addEdge(EdgeHolder(last, end));
                 else if (v.type == STBTT_vcurve)
-                    shape.contours.back().addEdge(EdgeHolder(last, point(v.cx,v.cy),end));
+                    shape.contours.back().addEdge(
+                        EdgeHolder(last, point(v.cx, v.cy), end));
                 else if (v.type == STBTT_vcubic)
-                    shape.contours.back().addEdge(EdgeHolder(last,point(v.cx,v.cy),point(v.cx1,v.cy1),end));
+                    shape.contours.back().addEdge(EdgeHolder(
+                        last, point(v.cx, v.cy), point(v.cx1, v.cy1), end));
                 last = end;
             }
             stbtt_FreeShape(&info, vertices);
-            if (!shape.edgeCount() || !shape.validate()) return false;
+            if (!shape.edgeCount() || !shape.validate())
+                return false;
             shape.normalize();
             shape.orientContours();
             edgeColoringSimple(shape, 3.0);
-            Bitmap<float,3> bitmap(w,h);
-            generateMSDF(bitmap,shape,Projection(),Range(2.0*pad));
-            for (int y=0;y<h;++y)
-                for (int x=0;x<w;++x)
+            Bitmap<float, 3> bitmap(w, h);
+            generateMSDF(bitmap, shape, Projection(), Range(2.0 * pad));
+            for (int y = 0; y < h; ++y)
+                for (int x = 0; x < w; ++x)
                 {
-                    auto pixel=dst+y*stride+4*x;
-                    for (int c=0;c<3;++c)
-                        pixel[c]=static_cast<unsigned char>(255*std::clamp(bitmap(x,y)[c],0.f,1.f)+.5f);
-                    pixel[3]=255;
+                    auto pixel = dst + y * stride + 4 * x;
+                    for (int c = 0; c < 3; ++c)
+                        pixel[c] = static_cast<unsigned char>(
+                            255 * std::clamp(bitmap(x, y)[c], 0.f, 1.f) + .5f);
+                    pixel[3] = 255;
                 }
             return true;
         }
@@ -99,21 +103,25 @@ namespace FREYA_NAMESPACE
                                 const float         pixelHeight,
                                 const std::uint32_t padding)
     {
-        return Bake(textures,path,pixelHeight,padding,false);
+        return Bake(textures, path, pixelHeight, padding, false);
     }
 
-    FontAtlas FontAtlas::CreateMsdf(TexturePool& textures, const std::string& path,
-                                      float pixelHeight, std::uint32_t padding)
+    FontAtlas FontAtlas::CreateMsdf(TexturePool&       textures,
+                                    const std::string& path, float pixelHeight,
+                                    std::uint32_t padding)
     {
-        return Bake(textures,path,pixelHeight,padding,true);
+        return Bake(textures, path, pixelHeight, padding, true);
     }
 
     FontAtlas FontAtlas::Bake(TexturePool& textures, const std::string& path,
-                               float pixelHeight, std::uint32_t padding, bool msdf)
+                              float pixelHeight, std::uint32_t padding,
+                              bool msdf)
     {
         FontAtlas atlas;
-        if (!(pixelHeight > 0 && pixelHeight <= kAtlasSize) || padding >= kAtlasSize/2) return atlas;
-        atlas.mMsdf = msdf;
+        if (!(pixelHeight > 0 && pixelHeight <= kAtlasSize) ||
+            padding >= kAtlasSize / 2)
+            return atlas;
+        atlas.mMsdf        = msdf;
         atlas.mPixelHeight = pixelHeight;
         atlas.mPadding     = static_cast<float>(std::max(1u, padding));
 
@@ -138,8 +146,9 @@ namespace FREYA_NAMESPACE
         const float         distScale =
             static_cast<float>(onEdge) / static_cast<float>(pad);
 
-        const int channels = msdf ? 4 : 1;
-        std::vector<unsigned char> atlasPixels(kAtlasSize * kAtlasSize * channels, 0);
+        const int                  channels = msdf ? 4 : 1;
+        std::vector<unsigned char> atlasPixels(
+            kAtlasSize * kAtlasSize * channels, 0);
 
         int packX = 1;
         int packY = 1;
@@ -175,31 +184,38 @@ namespace FREYA_NAMESPACE
             FontGlyph g {};
             g.advance = (advance * scale) / pixelHeight;
 
-            int xoff,yoff,right,bottom;
-            stbtt_GetGlyphBitmapBox(&info,glyph,scale,scale,&xoff,&yoff,&right,&bottom);
-            if (right>xoff && bottom>yoff)
+            int xoff, yoff, right, bottom;
+            stbtt_GetGlyphBitmapBox(
+                &info, glyph, scale, scale, &xoff, &yoff, &right, &bottom);
+            if (right > xoff && bottom > yoff)
             {
-                int w=right-xoff+2*pad,h=bottom-yoff+2*pad;
-                xoff-=pad;
-                yoff-=pad;
-                int px=0,py=0;
-                if (w+2>int(kAtlasSize) || !tryPack(w,h,px,py))
+                int w = right - xoff + 2 * pad, h = bottom - yoff + 2 * pad;
+                xoff -= pad;
+                yoff -= pad;
+                int px = 0, py = 0;
+                if (w + 2 > int(kAtlasSize) || !tryPack(w, h, px, py))
                 {
-                    std::cerr<<"FontAtlas: atlas overflow\n";
+                    std::cerr << "FontAtlas: atlas overflow\n";
                     return;
                 }
-                auto dst=atlasPixels.data()+(py*kAtlasSize+px)*channels;
+                auto dst =
+                    atlasPixels.data() + (py * kAtlasSize + px) * channels;
                 if (msdf)
                 {
-                    if (!BakeMsdf(info,glyph,scale,pad,xoff,yoff,w,h,dst,kAtlasSize*channels)) return;
+                    if (!BakeMsdf(info, glyph, scale, pad, xoff, yoff, w, h,
+                                  dst, kAtlasSize * channels))
+                        return;
                 }
                 else
                 {
-                    unsigned char* sdf=stbtt_GetGlyphSDF(&info,scale,glyph,pad,onEdge,distScale,&w,&h,&xoff,&yoff);
-                    if (!sdf) return;
-                    for(int row=0;row<h;++row)
-                        std::memcpy(dst+row*kAtlasSize,sdf+row*w,w);
-                    stbtt_FreeSDF(sdf,nullptr);
+                    unsigned char* sdf =
+                        stbtt_GetGlyphSDF(&info, scale, glyph, pad, onEdge,
+                                          distScale, &w, &h, &xoff, &yoff);
+                    if (!sdf)
+                        return;
+                    for (int row = 0; row < h; ++row)
+                        std::memcpy(dst + row * kAtlasSize, sdf + row * w, w);
+                    stbtt_FreeSDF(sdf, nullptr);
                 }
 
                 const float invA = 1.f / static_cast<float>(kAtlasSize);
@@ -221,11 +237,12 @@ namespace FREYA_NAMESPACE
         for (char32_t cp = 160; cp <= 255; ++cp)
             bakeCodepoint(cp);
 
-        if(msdf)
-            for(const auto& [a,_] : atlas.mGlyphs)
-                for(const auto& [b,unused] : atlas.mGlyphs)
-                    if(int k=stbtt_GetCodepointKernAdvance(&info,a,b))
-                        atlas.mKerning.emplace((std::uint64_t(a)<<32)|b,k*scale/pixelHeight);
+        if (msdf)
+            for (const auto& [a, _] : atlas.mGlyphs)
+                for (const auto& [b, unused] : atlas.mGlyphs)
+                    if (int k = stbtt_GetCodepointKernAdvance(&info, a, b))
+                        atlas.mKerning.emplace((std::uint64_t(a) << 32) | b,
+                                               k * scale / pixelHeight);
         atlas.mTexture = textures.CreateTextureFromMemory(
             atlasPixels.data(), kAtlasSize, kAtlasSize, channels, 1);
         return atlas;

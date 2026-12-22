@@ -8,7 +8,7 @@ namespace FREYA_NAMESPACE
     PickPass::PickPass(
         const skr::Arc<Device>&              device,
         const skr::Arc<PhysicalDevice>&      physicalDevice,
-        const skr::Arc<WindowOptions>&        freyaOptions,
+        const skr::Arc<WindowOptions>&       freyaOptions,
         const skr::Arc<BoneMatrixResources>& boneResources,
         const vk::RenderPass                 renderPass,
         const vk::PipelineLayout             pipelineLayout,

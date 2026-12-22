@@ -108,7 +108,8 @@ namespace FREYA_NAMESPACE
         auto renderFinishedSemaphores = std::vector<vk::Semaphore>(
             SwapChainSync::PresentationSemaphoreCount(frames.size()));
 
-        auto inFlightFences = std::vector<vk::Fence>(mWindowOptions->frameCount);
+        auto inFlightFences =
+            std::vector<vk::Fence>(mWindowOptions->frameCount);
 
         constexpr auto semaphoreInfo = vk::SemaphoreCreateInfo();
 

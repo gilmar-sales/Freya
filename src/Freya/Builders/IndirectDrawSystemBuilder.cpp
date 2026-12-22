@@ -35,12 +35,13 @@ namespace FREYA_NAMESPACE
         const skr::Arc<CommandPool>&                 commandPool,
         const skr::Arc<MeshPool>&                    meshPool,
         const skr::Arc<MaterialDescriptorResources>& materials,
-        const skr::Arc<WindowOptions>&                freyaOptions,
-        const skr::Arc<EngineOptions>& engineOptions,
+        const skr::Arc<WindowOptions>&               freyaOptions,
+        const skr::Arc<EngineOptions>&               engineOptions,
         const skr::Arc<skr::ServiceProvider>&        serviceProvider) :
         mDevice(device), mPhysicalDevice(physicalDevice),
         mCommandPool(commandPool), mMeshPool(meshPool), mMaterials(materials),
-        mWindowOptions(freyaOptions), mEngineOptions(engineOptions), mServiceProvider(serviceProvider)
+        mWindowOptions(freyaOptions), mEngineOptions(engineOptions),
+        mServiceProvider(serviceProvider)
     {
     }
 

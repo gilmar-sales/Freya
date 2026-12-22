@@ -1,11 +1,11 @@
 #pragma once
 
-#include "Freya/EngineOptions.hpp"
 #include "Freya/Asset/BoneMatrixResources.hpp"
 #include "Freya/Asset/MaterialDescriptorResources.hpp"
 #include "Freya/Core/Passes/ShadowPass.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/PhysicalDevice.hpp"
+#include "Freya/EngineOptions.hpp"
 #include "Freya/WindowOptions.hpp"
 
 namespace FREYA_NAMESPACE
@@ -20,7 +20,7 @@ namespace FREYA_NAMESPACE
         ShadowPassBuilder(
             const skr::Arc<Device>&                      device,
             const skr::Arc<PhysicalDevice>&              physicalDevice,
-            const skr::Arc<WindowOptions>&                freyaOptions,
+            const skr::Arc<WindowOptions>&               freyaOptions,
             const skr::Arc<skr::ServiceProvider>&        serviceProvider,
             const skr::Arc<BoneMatrixResources>&         boneResources,
             const skr::Arc<MaterialDescriptorResources>& materials) :
@@ -43,7 +43,7 @@ namespace FREYA_NAMESPACE
       private:
         skr::Arc<Device>                      mDevice;
         skr::Arc<PhysicalDevice>              mPhysicalDevice;
-        skr::Arc<WindowOptions>                mWindowOptions;
+        skr::Arc<WindowOptions>               mWindowOptions;
         skr::Arc<skr::ServiceProvider>        mServiceProvider;
         skr::Arc<BoneMatrixResources>         mBoneResources;
         skr::Arc<MaterialDescriptorResources> mMaterials;

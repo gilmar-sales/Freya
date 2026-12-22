@@ -72,7 +72,7 @@ namespace FREYA_NAMESPACE
     {
         if (!mImpl->window)
             return 1.0f;
-        
+
         if (mImpl->platform)
             return mImpl->platform->GetDisplayContentScale(mImpl->window);
 
@@ -131,7 +131,7 @@ namespace FREYA_NAMESPACE
     {
         SetFlag(mImpl->freyaOptions->windowFlags, WindowFlags::Fullscreen,
                 fullscreen);
-        
+
         if (!mImpl->window)
             return;
 
@@ -238,7 +238,8 @@ namespace FREYA_NAMESPACE
                 break;
             }
             case SDL_EVENT_MOUSE_MOTION: {
-                const float density = window ? SDL_GetWindowPixelDensity(window) : 1.f;
+                const float density =
+                    window ? SDL_GetWindowPixelDensity(window) : 1.f;
                 const auto mouseEvent =
                     MouseMoveEvent { .x      = sdlEvent.motion.x * density,
                                      .y      = sdlEvent.motion.y * density,

@@ -192,7 +192,7 @@ namespace FREYA_NAMESPACE
     }
 
     [[nodiscard]] float AnimLodHz(const WindowOptions& o,
-                                  const std::uint8_t  tier)
+                                  const std::uint8_t   tier)
     {
         if (!HasFlag(o.animFlags, AnimFlags::Lod))
             return 1e6f;

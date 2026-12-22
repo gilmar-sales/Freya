@@ -8,7 +8,7 @@ namespace FREYA_NAMESPACE
 {
     EventId RegisterEventType(std::string_view typeKey)
     {
-        static std::mutex                             mutex;
+        static std::mutex                               mutex;
         static std::unordered_map<std::string, EventId> ids;
 
         std::lock_guard lock(mutex);

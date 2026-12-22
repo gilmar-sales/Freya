@@ -1,10 +1,10 @@
 #pragma once
 
-#include "Freya/EngineOptions.hpp"
 #include "Freya/Core/LightService.hpp"
 #include "Freya/Core/Passes/DeferredCompressedPass.hpp"
 #include "Freya/Core/Renderer.hpp"
 #include "Freya/Core/Window.hpp"
+#include "Freya/EngineOptions.hpp"
 #include "Freya/WindowOptions.hpp"
 
 namespace FREYA_NAMESPACE
@@ -29,7 +29,7 @@ namespace FREYA_NAMESPACE
                         const skr::Arc<SwapChain>&            swapChain,
                         const skr::Arc<EventManager>&         eventManager,
                         const skr::Arc<Window>&               window,
-                        const skr::Arc<WindowOptions>&         freyaOptions,
+                        const skr::Arc<WindowOptions>&        freyaOptions,
                         const skr::Arc<skr::ServiceProvider>& serviceProvider);
 
         /**
@@ -50,7 +50,7 @@ namespace FREYA_NAMESPACE
         skr::Arc<SwapChain>      mSwapChain;
         skr::Arc<EventManager>   mEventManager;
         skr::Arc<Window>         mWindow;
-        skr::Arc<WindowOptions>   mWindowOptions;
+        skr::Arc<WindowOptions>  mWindowOptions;
 
         skr::Arc<skr::Logger<RendererBuilder>> mLogger;
         skr::Arc<skr::ServiceProvider>         mServiceProvider;
