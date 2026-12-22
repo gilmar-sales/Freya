@@ -207,6 +207,7 @@ target_link_libraries(FreyaObjects
 
 if (FREYA_ENABLE_SHADER_COMPILER)
     target_compile_definitions(FreyaObjects PRIVATE FREYA_HAS_SHADERC=1)
+    target_link_libraries(FreyaObjects PRIVATE shaderc)
 endif ()
 
 if (FREYA_BUILD_SHARED)
