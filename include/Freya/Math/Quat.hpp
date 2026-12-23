@@ -3,6 +3,7 @@
 #include "Freya/Config.hpp"
 #include "Freya/Math/Mat3.hpp"
 #include "Freya/Math/Mat4.hpp"
+#include "Freya/Math/Scalar.hpp"
 #include "Freya/Math/Vec3.hpp"
 
 namespace FREYA_NAMESPACE
@@ -89,6 +90,44 @@ namespace FREYA_NAMESPACE
     {
         const float s = std::sin(radians * 0.5f);
         return { axis.x * s, axis.y * s, axis.z * s, std::cos(radians * 0.5f) };
+    }
+
+    /**
+     * @brief Unit quaternion to (pitch, yaw, roll) in radians, as X, Y, Z
+     *        components. The matching rotation is
+     *        Rz(roll) * Ry(yaw) * Rx(pitch); yaw stays in [-pi/2, pi/2].
+     */
+    [[nodiscard]] inline Vec3 ToEulerAngles(const Quat& q) noexcept
+    {
+        const auto isZero = [](float a, float b) {
+            return std::abs(a) <= Epsilon && std::abs(b) <= Epsilon;
+        };
+
+        const float pitchY = 2.0f * (q.y * q.z + q.w * q.x);
+        const float pitchX = q.w * q.w - q.x * q.x - q.y * q.y + q.z * q.z;
+        const float rollY  = 2.0f * (q.x * q.y + q.w * q.z);
+        const float rollX  = q.w * q.w + q.x * q.x - q.y * q.y - q.z * q.z;
+
+        // Gimbal lock (yaw = +-90 degrees): roll is folded into pitch.
+        return {
+            isZero(pitchX, pitchY) ? 2.0f * std::atan2(q.x, q.w)
+                                   : std::atan2(pitchY, pitchX),
+            std::asin(std::clamp(-2.0f * (q.x * q.z - q.w * q.y), -1.0f, 1.0f)),
+            isZero(rollX, rollY) ? 0.0f : std::atan2(rollY, rollX)
+        };
+    }
+
+    /** @brief Inverse of ToEulerAngles. */
+    [[nodiscard]] inline Quat FromEulerAngles(const Vec3& radians) noexcept
+    {
+        const float cx = std::cos(radians.x * 0.5f);
+        const float sx = std::sin(radians.x * 0.5f);
+        const float cy = std::cos(radians.y * 0.5f);
+        const float sy = std::sin(radians.y * 0.5f);
+        const float cz = std::cos(radians.z * 0.5f);
+        const float sz = std::sin(radians.z * 0.5f);
+        return { sx * cy * cz - cx * sy * sz, cx * sy * cz + sx * cy * sz,
+                 cx * cy * sz - sx * sy * cz, cx * cy * cz + sx * sy * sz };
     }
 
     /** @brief Rotates @p v by unit quaternion @p q. */

@@ -133,3 +133,29 @@ TEST(Math, Mat4SimdInverseTransposeMatchesScalar)
     ExpectNear(fra::InverseTranspose(a), expected);
     ExpectNear(fra::InverseTranspose(a), fra::Transpose(fra::Inverse(a)));
 }
+
+TEST(Math, EulerAnglesCompose)
+{
+    const fra::Vec3 e(0.3f, -0.7f, 1.9f);
+    const fra::Quat q =
+        fra::AngleAxis(e.z, { 0, 0, 1 }) * fra::AngleAxis(e.y, { 0, 1, 0 }) *
+        fra::AngleAxis(e.x, { 1, 0, 0 });
+    EXPECT_NEAR(std::abs(fra::Dot(q, fra::FromEulerAngles(e))), 1.0f, kEps);
+    ExpectNear(fra::ToEulerAngles(q), e);
+}
+
+TEST(Math, EulerAnglesRoundTripSweep)
+{
+    // Includes the gimbal-lock poles (yaw = +-90 degrees).
+    for (int pitch = -180; pitch <= 180; pitch += 15)
+        for (int yaw = -90; yaw <= 90; yaw += 15)
+            for (int roll = -180; roll <= 180; roll += 15)
+            {
+                const fra::Quat q = fra::FromEulerAngles(
+                    { fra::Radians(float(pitch)), fra::Radians(float(yaw)),
+                      fra::Radians(float(roll)) });
+                const fra::Quat r = fra::FromEulerAngles(fra::ToEulerAngles(q));
+                EXPECT_NEAR(std::abs(fra::Dot(q, r)), 1.0f, 1e-5f)
+                    << pitch << ' ' << yaw << ' ' << roll;
+            }
+}
