@@ -95,55 +95,47 @@ namespace FREYA_NAMESPACE
         const auto extractRingBytes = static_cast<std::uint32_t>(
             frameCount * GpuAnimPass::kMaxExtractJoints * sizeof(Mat4));
 
-        auto parentsBuf =
-            BufferBuilder(mDevice)
-                .SetUsage(BufferUsage::Storage)
-                .SetSize(parentsBytes)
-                .Build();
-        auto invBindBuf =
-            BufferBuilder(mDevice)
-                .SetUsage(BufferUsage::Storage)
-                .SetSize(invBindBytes)
-                .Build();
-        auto skelHdrBuf =
-            BufferBuilder(mDevice)
-                .SetUsage(BufferUsage::Storage)
-                .SetSize(std::max(skelHdrBytes, 256u))
-                .Build();
-        auto clipHdrBuf =
-            BufferBuilder(mDevice)
-                .SetUsage(BufferUsage::Storage)
-                .SetSize(std::max(clipHdrBytes, 256u))
-                .Build();
-        auto jointsBuf = BufferBuilder(mDevice)
-                             .SetUsage(BufferUsage::Storage)
-                             .SetSize(jointsBytes)
-                             .Build();
+        const GpuAnimCacheConfig cacheConfig {
+            .quantized        = quantize,
+            .clipCapacity     = layout.clipCapacity,
+            .sampleCapacity   = layout.sampleCapacity,
+            .skeletonCapacity = skeletonCapacity,
+        };
+        // Windows with the same settings share clips and skeletons.
+        const auto cache = mCacheRegistry->Acquire(cacheConfig, [&] {
+            mLogger->LogTrace("Creating GPU anim cache");
+            auto created = skr::MakeArc<GpuAnimCache>(cacheConfig, layout);
+            auto storage = [&](const std::uint32_t size) {
+                return BufferBuilder(mDevice)
+                    .SetUsage(BufferUsage::Storage)
+                    .SetSize(size)
+                    .Build();
+            };
+            // Compute-only intermediates: never mapped, keep them in VRAM.
+            auto deviceLocal = [&](const std::uint32_t size) {
+                return BufferBuilder(mDevice)
+                    .SetUsage(BufferUsage::Storage)
+                    .SetSize(size)
+                    .SetDeviceLocal()
+                    .Build();
+            };
+            created->parentsBuffer = storage(parentsBytes);
+            created->invBindBuffer = storage(invBindBytes);
+            created->skeletonHeaderBuffer =
+                storage(std::max(skelHdrBytes, 256u));
+            created->clipHeaderBuffer   = storage(std::max(clipHdrBytes, 256u));
+            created->jointsBuffer       = storage(jointsBytes);
+            created->boneMaskBuffer     = storage(std::max(maskBytes, 256u));
+            created->restJointsBuffer   = storage(restBytes);
+            created->localScratchBuffer = deviceLocal(localScratchBytes);
+            created->globalScratchBuffer = deviceLocal(globalScratchBytes);
+            return created;
+        });
+
         auto instanceBuf =
             BufferBuilder(mDevice)
                 .SetUsage(BufferUsage::Storage)
                 .SetSize(instanceLayout.Size())
-                .Build();
-        auto maskBuf = BufferBuilder(mDevice)
-                           .SetUsage(BufferUsage::Storage)
-                           .SetSize(std::max(maskBytes, 256u))
-                           .Build();
-        auto restBuf = BufferBuilder(mDevice)
-                           .SetUsage(BufferUsage::Storage)
-                           .SetSize(restBytes)
-                           .Build();
-        // Compute-only intermediates: never mapped, keep them in VRAM.
-        auto localScratchBuf =
-            BufferBuilder(mDevice)
-                .SetUsage(BufferUsage::Storage)
-                .SetSize(localScratchBytes)
-                .SetDeviceLocal()
-                .Build();
-        auto globalScratchBuf =
-            BufferBuilder(mDevice)
-                .SetUsage(BufferUsage::Storage)
-                .SetSize(globalScratchBytes)
-                .SetDeviceLocal()
                 .Build();
         auto readbackBuf =
             BufferBuilder(mDevice)
@@ -247,16 +239,16 @@ namespace FREYA_NAMESPACE
             mDevice->Get().updateDescriptorSets(write, {});
         };
 
-        writeSsbo(0, parentsBuf, parentsBytes);
-        writeSsbo(1, invBindBuf, invBindBytes);
-        writeSsbo(2, clipHdrBuf, std::max(clipHdrBytes, 256u));
-        writeSsbo(3, jointsBuf, jointsBytes);
+        writeSsbo(0, cache->parentsBuffer, parentsBytes);
+        writeSsbo(1, cache->invBindBuffer, invBindBytes);
+        writeSsbo(2, cache->clipHeaderBuffer, std::max(clipHdrBytes, 256u));
+        writeSsbo(3, cache->jointsBuffer, jointsBytes);
         writeSsbo(4, instanceBuf, instBytes);
-        writeSsbo(5, maskBuf, std::max(maskBytes, 256u));
-        writeSsbo(6, restBuf, restBytes);
-        writeSsbo(7, localScratchBuf, localScratchBytes);
-        writeSsbo(8, globalScratchBuf, globalScratchBytes);
-        writeSsbo(9, skelHdrBuf, std::max(skelHdrBytes, 256u));
+        writeSsbo(5, cache->boneMaskBuffer, std::max(maskBytes, 256u));
+        writeSsbo(6, cache->restJointsBuffer, restBytes);
+        writeSsbo(7, cache->localScratchBuffer, localScratchBytes);
+        writeSsbo(8, cache->globalScratchBuffer, globalScratchBytes);
+        writeSsbo(9, cache->skeletonHeaderBuffer, std::max(skelHdrBytes, 256u));
 
         const auto pushRange =
             vk::PushConstantRange()
@@ -292,10 +284,8 @@ namespace FREYA_NAMESPACE
 
         return skr::MakeArc<GpuAnimPass>(std::make_unique<GpuAnimPass::Impl>(
             mDevice, mBoneResources, pipelineLayout, pipeline, animSetLayout,
-            animPool, animSet, parentsBuf, invBindBuf, skelHdrBuf, clipHdrBuf,
-            jointsBuf, instanceBuf, maskBuf, restBuf, localScratchBuf,
-            globalScratchBuf, readbackBuf, extractRingBuf, frameCount, quantize,
-            layout, skeletonCapacity));
+            animPool, animSet, cache, instanceBuf, readbackBuf, extractRingBuf,
+            frameCount));
     }
 
 } // namespace FREYA_NAMESPACE

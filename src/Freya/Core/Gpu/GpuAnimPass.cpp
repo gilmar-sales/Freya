@@ -16,46 +16,40 @@ namespace FREYA_NAMESPACE
         const vk::PipelineLayout pipelineLayout, const vk::Pipeline pipeline,
         const vk::DescriptorSetLayout animSetLayout,
         const vk::DescriptorPool animPool, const vk::DescriptorSet animSet,
-        const skr::Arc<Buffer>& parentsBuffer,
-        const skr::Arc<Buffer>& invBindBuffer,
-        const skr::Arc<Buffer>& skeletonHeaderBuffer,
-        const skr::Arc<Buffer>& clipHeaderBuffer,
-        const skr::Arc<Buffer>& jointsBuffer,
-        const skr::Arc<Buffer>& instanceBuffer,
-        const skr::Arc<Buffer>& boneMaskBuffer,
-        const skr::Arc<Buffer>& restJointsBuffer,
-        const skr::Arc<Buffer>& localScratchBuffer,
-        const skr::Arc<Buffer>& globalScratchBuffer,
-        const skr::Arc<Buffer>& readbackBuffer,
-        const skr::Arc<Buffer>& extractRingBuffer,
-        const std::uint32_t frameCount, const bool quantizedJoints,
-        const GpuAnimCacheLayout& cacheLayout,
-        const std::uint32_t       skeletonCapacity) :
-        mDevice(device), mBoneResources(boneResources),
+        const skr::Arc<GpuAnimCache>& cache,
+        const skr::Arc<Buffer>&       instanceBuffer,
+        const skr::Arc<Buffer>&       readbackBuffer,
+        const skr::Arc<Buffer>&       extractRingBuffer,
+        const std::uint32_t           frameCount) :
+        mCache(cache), mDevice(device), mBoneResources(boneResources),
         mPipelineLayout(pipelineLayout), mPipeline(pipeline),
         mAnimSetLayout(animSetLayout), mAnimPool(animPool), mAnimSet(animSet),
-        mParentsBuffer(parentsBuffer), mInvBindBuffer(invBindBuffer),
-        mSkeletonHeaderBuffer(skeletonHeaderBuffer),
-        mClipHeaderBuffer(clipHeaderBuffer), mJointsBuffer(jointsBuffer),
-        mInstanceBuffer(instanceBuffer),
+        mParentsBuffer(cache->parentsBuffer),
+        mInvBindBuffer(cache->invBindBuffer),
+        mSkeletonHeaderBuffer(cache->skeletonHeaderBuffer),
+        mClipHeaderBuffer(cache->clipHeaderBuffer),
+        mJointsBuffer(cache->jointsBuffer), mInstanceBuffer(instanceBuffer),
         mInstanceLayout(std::max(1u, frameCount),
                         GpuAnimPass::kMaxInstances * sizeof(GpuAnimInstance),
                         device->GetPhysicalDevice()
                             ->Get()
                             .getProperties()
                             .limits.minStorageBufferOffsetAlignment),
-        mBoneMaskBuffer(boneMaskBuffer), mRestJointsBuffer(restJointsBuffer),
-        mLocalScratchBuffer(localScratchBuffer),
-        mGlobalScratchBuffer(globalScratchBuffer),
+        mBoneMaskBuffer(cache->boneMaskBuffer),
+        mRestJointsBuffer(cache->restJointsBuffer),
+        mLocalScratchBuffer(cache->localScratchBuffer),
+        mGlobalScratchBuffer(cache->globalScratchBuffer),
         mReadbackBuffer(readbackBuffer), mExtractRingBuffer(extractRingBuffer),
-        mQuantizedJoints(quantizedJoints),
-        mFrameCount(std::max(1u, frameCount)),
-        mClipCapacity(cacheLayout.clipCapacity),
-        mSampleCapacity(cacheLayout.sampleCapacity),
-        mSampleStride(cacheLayout.sampleStride),
-        mClips(cacheLayout.clipCapacity, cacheLayout.sampleCapacity)
+        mQuantizedJoints(cache->config.quantized),
+        mJointCount(cache->slot0Joints), mFrameCount(std::max(1u, frameCount)),
+        mClipCapacity(cache->layout.clipCapacity),
+        mSampleCapacity(cache->layout.sampleCapacity),
+        mSampleStride(cache->layout.sampleStride), mClips(cache->clips),
+        mCounters(cache->counters), mClipCacheLock(cache->clipLock),
+        mSkeletonSlots(cache->skeletons),
+        mSkeletonTouchClock(cache->skeletonTouchClock),
+        mSkeletonCacheLock(cache->skeletonLock)
     {
-        mSkeletonSlots.resize(skeletonCapacity);
         mExtractMeta.resize(mFrameCount);
         mExtractCounts.resize(mFrameCount, 0);
         mExtractValid.resize(mFrameCount, 0);
@@ -65,6 +59,11 @@ namespace FREYA_NAMESPACE
         mTimingInstanceCount.resize(mFrameCount, 0);
         mTimingSourceFrame.resize(mFrameCount, 0);
         mSlotLeases.resize(mFrameCount);
+        {
+            const SpinLockGuard guard(mClipCacheLock);
+            mLeaseGeneration   = mCache->clipGeneration;
+            mStagingGeneration = mCache->clipGeneration;
+        }
         createTimestampPool();
     }
 
@@ -122,6 +121,8 @@ namespace FREYA_NAMESPACE
             return;
 
         mDevice->WaitIdle();
+        // Release what this window held so other windows can evict it.
+        ReleaseFrameLeases();
         if (mTimestampPool)
         {
             mDevice->Get().destroyQueryPool(mTimestampPool);
@@ -267,9 +268,8 @@ namespace FREYA_NAMESPACE
 
     void GpuAnimPass::Impl::UploadSkeleton(const GpuSkeletonPack& skeleton)
     {
-        assert(!mInstanceStagingOpen &&
-               "UploadSkeleton during instance staging");
-        if (mInstanceStagingOpen)
+        assert(!StagingOpen() && "UploadSkeleton during instance staging");
+        if (StagingOpen())
             return;
 
         const SpinLockGuard guard(mSkeletonCacheLock);
@@ -395,7 +395,7 @@ namespace FREYA_NAMESPACE
 
         if (freeSlot == 0xffffffffu)
         {
-            if (mInstanceStagingOpen)
+            if (StagingOpen())
                 return 0xffffffffu;
 
             std::uint64_t oldest = ~0ull;
@@ -507,8 +507,21 @@ namespace FREYA_NAMESPACE
         return mClips.ResidentCount();
     }
 
+    void GpuAnimPass::Impl::DropStaleLeasesUnlocked() const
+    {
+        // A reset (possibly by another window) already cleared the counts.
+        // Unleasing now would release somebody else's lease.
+        if (mLeaseGeneration == mCache->clipGeneration)
+            return;
+        mPendingLeases.clear();
+        for (auto& leases : mSlotLeases)
+            leases.clear();
+        mLeaseGeneration = mCache->clipGeneration;
+    }
+
     void GpuAnimPass::Impl::ReleasePendingLeasesUnlocked() const
     {
+        DropStaleLeasesUnlocked();
         for (const auto h : mPendingLeases)
             mClips.Unlease(h);
         mPendingLeases.clear();
@@ -517,6 +530,7 @@ namespace FREYA_NAMESPACE
     void GpuAnimPass::Impl::ReleaseSlotLeasesUnlocked(
         const std::uint32_t slot) const
     {
+        DropStaleLeasesUnlocked();
         if (slot >= mSlotLeases.size())
             return;
         for (const auto h : mSlotLeases[slot])
@@ -568,6 +582,11 @@ namespace FREYA_NAMESPACE
         for (auto& leases : mSlotLeases)
             leases.clear();
         mClips.Clear();
+        ++mCache->clipGeneration;
+        mLeaseGeneration = mCache->clipGeneration;
+        // This window's staged indices keep their old meaning (null or new
+        // header contents); other windows null theirs before dispatching.
+        mStagingGeneration = mCache->clipGeneration;
         if (!mClipHeaderBuffer)
             return;
         // Capacity headers plus the null header, all zeroed.
@@ -580,9 +599,8 @@ namespace FREYA_NAMESPACE
     void GpuAnimPass::Impl::ResetClipCache()
     {
         const SpinLockGuard guard(mClipCacheLock);
-        assert(!mInstanceStagingOpen &&
-               "ResetClipCache during instance staging");
-        if (mInstanceStagingOpen)
+        assert(!StagingOpen() && "ResetClipCache during instance staging");
+        if (StagingOpen())
             return;
         ResetClipCacheUnlocked();
     }
@@ -699,8 +717,7 @@ namespace FREYA_NAMESPACE
 
         std::vector<std::uint32_t> evicted;
         // Concurrent packing never evicts: another worker may hold an index.
-        const auto placement =
-            mClips.Ensure(request, !mInstanceStagingOpen, &evicted);
+        const auto placement = mClips.Ensure(request, !StagingOpen(), &evicted);
         if (!placement.IsOk())
         {
             CountRejectUnlocked(placement.outcome);
@@ -733,9 +750,8 @@ namespace FREYA_NAMESPACE
                                            const BakedClip&    clip)
     {
         // Direct slot writes stay main-only; workers use EnsureClipResident.
-        assert(!mInstanceStagingOpen &&
-               "UploadClipSlot during instance staging");
-        if (mInstanceStagingOpen || slot >= mClipCapacity)
+        assert(!StagingOpen() && "UploadClipSlot during instance staging");
+        if (StagingOpen() || slot >= mClipCapacity)
             return false;
 
         ClipResidencyTable::Request request {};
@@ -772,9 +788,8 @@ namespace FREYA_NAMESPACE
     void GpuAnimPass::Impl::EvictClipSlot(const std::uint32_t slot)
     {
         const SpinLockGuard guard(mClipCacheLock);
-        assert(!mInstanceStagingOpen &&
-               "EvictClipSlot during instance staging");
-        if (mInstanceStagingOpen)
+        assert(!StagingOpen() && "EvictClipSlot during instance staging");
+        if (StagingOpen())
             return;
         // Leased clips are refused: no full-device wait.
         if (mClips.Remove(slot))
@@ -800,7 +815,7 @@ namespace FREYA_NAMESPACE
                 ++mCounters.batchRejected;
                 return reject(status, clip);
             };
-        if (mInstanceStagingOpen)
+        if (StagingOpen())
             return rejectCounted(GpuBakeUploadStatus::Staging, 0);
         if (pack.quantized != mQuantizedJoints)
             return rejectCounted(GpuBakeUploadStatus::FormatMismatch, 0);
@@ -885,7 +900,7 @@ namespace FREYA_NAMESPACE
 
     void GpuAnimPass::Impl::UploadBakes(const GpuBakePack& pack)
     {
-        assert(!mInstanceStagingOpen && "UploadBakes during instance staging");
+        assert(!StagingOpen() && "UploadBakes during instance staging");
         const auto r = UploadBakesChecked(pack);
         if (!r.IsOk())
             std::cerr << "GpuAnimPass: UploadBakes rejected (status "
@@ -952,6 +967,8 @@ namespace FREYA_NAMESPACE
 
     void GpuAnimPass::Impl::BeginInstanceUploads()
     {
+        if (!mInstanceStagingOpen)
+            ++mCache->openStaging;
         mInstanceStagingOpen = true;
         mInstanceUploads.Begin();
     }
@@ -1016,8 +1033,43 @@ namespace FREYA_NAMESPACE
         }
     } // namespace
 
+    void GpuAnimPass::Impl::SanitizeStagingUnlocked(const bool allClips) const
+    {
+        const auto nullHeader = mClipCapacity;
+        const auto isValid    = [&](const std::uint32_t h) {
+            return !allClips && h < mClipCapacity && mClips.Get(h).resident;
+        };
+
+        bool rewrite = false;
+        for (std::uint32_t i = 0; i < mInstanceCount && !rewrite; ++i)
+        {
+            for (const auto& ch : ClipChannelsOf(mInstanceStaging[i]))
+                rewrite =
+                    rewrite || (ch.index != nullHeader && !isValid(ch.index));
+        }
+        if (!rewrite)
+            return;
+
+        // The span may already point into mSanitizedInstances: copy first.
+        std::vector<GpuAnimInstance> copy(
+            mInstanceStaging.begin(),
+            mInstanceStaging.begin() + mInstanceCount);
+        for (auto& inst : copy)
+        {
+            const auto channels = ClipChannelsOf(inst);
+            for (std::size_t c = 0; c < kClipChannels; ++c)
+                if (!isValid(channels[c].index))
+                    SetClipChannelIndex(inst, c, nullHeader);
+        }
+        mSanitizedInstances = std::move(copy);
+        mInstanceStaging    = std::span<const GpuAnimInstance>(
+            mSanitizedInstances.data(), mSanitizedInstances.size());
+    }
+
     void GpuAnimPass::Impl::EndInstanceUploads()
     {
+        if (mInstanceStagingOpen)
+            --mCache->openStaging;
         mInstanceStagingOpen = false;
 
         mInstanceStaging = mInstanceUploads.End();
@@ -1031,34 +1083,12 @@ namespace FREYA_NAMESPACE
         const SpinLockGuard guard(mClipCacheLock);
         ReleasePendingLeasesUnlocked();
 
-        const auto nullHeader = mClipCapacity;
+        SanitizeStagingUnlocked(false);
+        mStagingGeneration = mCache->clipGeneration;
+
         const auto isResident = [&](const std::uint32_t h) {
             return h < mClipCapacity && mClips.Get(h).resident;
         };
-
-        bool rewrite = false;
-        for (std::uint32_t i = 0; i < mInstanceCount && !rewrite; ++i)
-        {
-            for (const auto& ch : ClipChannelsOf(mInstanceStaging[i]))
-                rewrite = rewrite ||
-                          (ch.index != nullHeader && !isResident(ch.index));
-        }
-
-        if (rewrite)
-        {
-            mSanitizedInstances.assign(
-                mInstanceStaging.begin(),
-                mInstanceStaging.begin() + mInstanceCount);
-            for (auto& inst : mSanitizedInstances)
-            {
-                const auto channels = ClipChannelsOf(inst);
-                for (std::size_t c = 0; c < kClipChannels; ++c)
-                    if (!isResident(channels[c].index))
-                        SetClipChannelIndex(inst, c, nullHeader);
-            }
-            mInstanceStaging = std::span<const GpuAnimInstance>(
-                mSanitizedInstances.data(), mSanitizedInstances.size());
-        }
 
         for (std::uint32_t i = 0; i < mInstanceCount; ++i)
         {
@@ -1116,6 +1146,13 @@ namespace FREYA_NAMESPACE
         {
             const SpinLockGuard guard(mClipCacheLock);
             ReleaseSlotLeasesUnlocked(slot);
+            // Another window reset the cache after these were staged: their
+            // header indices may now name unrelated clips.
+            if (mStagingGeneration != mCache->clipGeneration)
+            {
+                SanitizeStagingUnlocked(true);
+                mStagingGeneration = mCache->clipGeneration;
+            }
             mSlotLeases[slot] = mPendingLeases;
             for (const auto h : mSlotLeases[slot])
                 mClips.Lease(h);
@@ -1168,6 +1205,19 @@ namespace FREYA_NAMESPACE
         ReleaseSlotLeasesUnlocked(extractSlot(frameIndex));
     }
 
+    void GpuAnimPass::Impl::ReleaseFrameLeases()
+    {
+        if (mInstanceStagingOpen)
+        {
+            --mCache->openStaging;
+            mInstanceStagingOpen = false;
+        }
+        const SpinLockGuard guard(mClipCacheLock);
+        ReleasePendingLeasesUnlocked();
+        for (std::uint32_t i = 0; i < mSlotLeases.size(); ++i)
+            ReleaseSlotLeasesUnlocked(i);
+    }
+
     void GpuAnimPass::Impl::DispatchImmediate(
         const skr::Arc<CommandPool>& commandPool,
         const std::uint32_t          frameIndex) const
@@ -1177,6 +1227,14 @@ namespace FREYA_NAMESPACE
             return;
 
         mDevice->WaitIdle();
+        {
+            const SpinLockGuard guard(mClipCacheLock);
+            if (mStagingGeneration != mCache->clipGeneration)
+            {
+                SanitizeStagingUnlocked(true);
+                mStagingGeneration = mCache->clipGeneration;
+            }
+        }
 
         auto cb = commandPool->CreateCommandBuffer();
         cb.begin(vk::CommandBufferBeginInfo().setFlags(

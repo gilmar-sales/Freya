@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Freya/Core/Gpu/GpuAnimCache.hpp"
 #include "Freya/Core/Gpu/GpuAnimCacheLayout.hpp"
 #include "Freya/Core/Gpu/GpuAnimPass.hpp"
 #include "Freya/Math/Math.hpp"
@@ -29,21 +30,11 @@ namespace FREYA_NAMESPACE
              const skr::Arc<BoneMatrixResources>& boneResources,
              vk::PipelineLayout pipelineLayout, vk::Pipeline pipeline,
              vk::DescriptorSetLayout animSetLayout, vk::DescriptorPool animPool,
-             vk::DescriptorSet animSet, const skr::Arc<Buffer>& parentsBuffer,
-             const skr::Arc<Buffer>& invBindBuffer,
-             const skr::Arc<Buffer>& skeletonHeaderBuffer,
-             const skr::Arc<Buffer>& clipHeaderBuffer,
-             const skr::Arc<Buffer>& jointsBuffer,
+             vk::DescriptorSet animSet, const skr::Arc<GpuAnimCache>& cache,
              const skr::Arc<Buffer>& instanceBuffer,
-             const skr::Arc<Buffer>& boneMaskBuffer,
-             const skr::Arc<Buffer>& restJointsBuffer,
-             const skr::Arc<Buffer>& localScratchBuffer,
-             const skr::Arc<Buffer>& globalScratchBuffer,
              const skr::Arc<Buffer>& readbackBuffer,
              const skr::Arc<Buffer>& extractRingBuffer,
-             std::uint32_t frameCount, bool quantizedJoints,
-             const GpuAnimCacheLayout& cacheLayout,
-             std::uint32_t             skeletonCapacity);
+             std::uint32_t           frameCount);
 
         ~Impl();
 
@@ -136,6 +127,7 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] std::uint32_t ResidentClipCount() const;
         void CaptureDebugSnapshot(GpuAnimDebugSnapshot& out) const;
         void RetireFrameSlot(std::uint32_t frameIndex) const;
+        void ReleaseFrameLeases();
 
         struct PackedClip
         {
@@ -151,6 +143,12 @@ namespace FREYA_NAMESPACE
         void ResetClipCacheUnlocked();
         void ReleasePendingLeasesUnlocked() const;
         void ReleaseSlotLeasesUnlocked(std::uint32_t slot) const;
+        void DropStaleLeasesUnlocked() const;
+        void SanitizeStagingUnlocked(bool allClips) const;
+        [[nodiscard]] bool StagingOpen() const
+        {
+            return mCache->openStaging.load() != 0;
+        }
         void CountRejectUnlocked(GpuClipOutcome outcome) const;
 
         [[nodiscard]] std::uint32_t FindSkeletonSlotUnlocked(
@@ -226,6 +224,9 @@ namespace FREYA_NAMESPACE
             std::uint32_t skeletonCapacity = 0;
         };
 
+        // Shared across windows; the references below alias its members.
+        skr::Arc<GpuAnimCache> mCache;
+
         skr::Arc<Device>              mDevice;
         skr::Arc<BoneMatrixResources> mBoneResources;
         vk::PipelineLayout            mPipelineLayout;
@@ -248,51 +249,45 @@ namespace FREYA_NAMESPACE
         skr::Arc<Buffer>  mReadbackBuffer;
         skr::Arc<Buffer>  mExtractRingBuffer;
 
-        bool          mEnabled          = false;
-        bool          mCopyPrevBones    = true;
-        bool          mQuantizedJoints  = true;
-        std::uint32_t mInstanceCount    = 0;
-        std::uint32_t mJointCount       = 0; ///< slot 0 joints (debug/readback)
-        std::uint32_t mFrameCount       = 1;
-        std::uint32_t mLookJoint        = 0xffffffffu;
-        std::uint32_t mIkRoot           = 0;
-        std::uint32_t mIkMid            = 0;
-        std::uint32_t mIkTip            = 0;
-        std::uint32_t mRootJoint        = 0xffffffffu;
-        Vec3          mLookLocalForward = { 0.f, 0.f, 1.f };
-        float         mLookMaxYawRad    = 1.2f;
-        float         mLookMaxPitchRad  = 0.8f;
+        bool           mEnabled         = false;
+        bool           mCopyPrevBones   = true;
+        bool           mQuantizedJoints = true;
+        std::uint32_t  mInstanceCount   = 0;
+        std::uint32_t& mJointCount; ///< slot 0 joints (debug/readback)
+        std::uint32_t  mFrameCount       = 1;
+        std::uint32_t  mLookJoint        = 0xffffffffu;
+        std::uint32_t  mIkRoot           = 0;
+        std::uint32_t  mIkMid            = 0;
+        std::uint32_t  mIkTip            = 0;
+        std::uint32_t  mRootJoint        = 0xffffffffu;
+        Vec3           mLookLocalForward = { 0.f, 0.f, 1.f };
+        float          mLookMaxYawRad    = 1.2f;
+        float          mLookMaxPitchRad  = 0.8f;
 
-        UploadStaging<GpuAnimInstance>   mInstanceUploads;
-        std::span<const GpuAnimInstance> mInstanceStaging;
-        bool                             mInstanceStagingOpen = false;
+        UploadStaging<GpuAnimInstance>           mInstanceUploads;
+        mutable std::span<const GpuAnimInstance> mInstanceStaging;
+        bool                                     mInstanceStagingOpen = false;
 
-        struct SkeletonSlotMeta
-        {
-            std::uint64_t key       = 0;
-            bool          resident  = false;
-            bool          pinned    = false;
-            std::uint64_t lastTouch = 0;
-            std::uint32_t joints    = 0;
-            std::uint32_t rootJoint = 0xffffffffu;
-        };
-
-        // Clip cache: table, counters and leases are guarded by mClipCacheLock.
+        // Clip cache: table and counters are shared and guarded by
+        // mClipCacheLock; the lease lists are this window's.
         // Header index == clip index used by instances. Index mClipCapacity is
         // the zeroed null header for inactive or unresolved channels.
         std::uint32_t                                   mClipCapacity   = 0;
         std::uint32_t                                   mSampleCapacity = 0;
         std::uint32_t                                   mSampleStride   = 0;
-        mutable ClipResidencyTable                      mClips;
-        mutable GpuAnimCacheCounters                    mCounters;
+        ClipResidencyTable&                             mClips;
+        GpuAnimCacheCounters&                           mCounters;
         mutable std::vector<std::vector<std::uint32_t>> mSlotLeases;
         mutable std::vector<std::uint32_t>              mPendingLeases;
-        mutable SpinLock                                mClipCacheLock;
-        std::vector<GpuAnimInstance>                    mSanitizedInstances;
+        /// Cache generation the lease lists and staged clip indices refer to.
+        mutable std::uint64_t                mLeaseGeneration   = 0;
+        mutable std::uint64_t                mStagingGeneration = 0;
+        SpinLock&                            mClipCacheLock;
+        mutable std::vector<GpuAnimInstance> mSanitizedInstances;
 
-        std::vector<SkeletonSlotMeta> mSkeletonSlots; ///< sized at build
-        std::uint64_t                 mSkeletonTouchClock = 1;
-        mutable SpinLock              mSkeletonCacheLock;
+        std::vector<GpuAnimCache::SkeletonSlot>& mSkeletonSlots;
+        std::uint64_t&                           mSkeletonTouchClock;
+        SpinLock&                                mSkeletonCacheLock;
 
         std::vector<GpuJointExtractRequest> mExtractRequests;
         mutable std::vector<std::vector<GpuJointExtractRequest>> mExtractMeta;

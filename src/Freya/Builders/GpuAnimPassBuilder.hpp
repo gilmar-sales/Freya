@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Freya/Asset/BoneMatrixResources.hpp"
+#include "Freya/Core/Gpu/GpuAnimCache.hpp"
 #include "Freya/Core/Gpu/GpuAnimPass.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/EngineOptions.hpp"
@@ -17,10 +18,12 @@ namespace FREYA_NAMESPACE
             const skr::Arc<EngineOptions>&                   engineOptions,
             const skr::Arc<BoneMatrixResources>&             boneResources,
             const skr::Arc<skr::ServiceProvider>&            serviceProvider,
+            const skr::Arc<GpuAnimCacheRegistry>&            cacheRegistry,
             const skr::Arc<skr::Logger<GpuAnimPassBuilder>>& logger) :
             mDevice(device), mWindowOptions(freyaOptions),
             mEngineOptions(engineOptions), mBoneResources(boneResources),
-            mServiceProvider(serviceProvider), mLogger(logger)
+            mServiceProvider(serviceProvider), mCacheRegistry(cacheRegistry),
+            mLogger(logger)
         {
         }
 
@@ -32,6 +35,7 @@ namespace FREYA_NAMESPACE
         skr::Arc<EngineOptions>                   mEngineOptions;
         skr::Arc<BoneMatrixResources>             mBoneResources;
         skr::Arc<skr::ServiceProvider>            mServiceProvider;
+        skr::Arc<GpuAnimCacheRegistry>            mCacheRegistry;
         skr::Arc<skr::Logger<GpuAnimPassBuilder>> mLogger;
     };
 

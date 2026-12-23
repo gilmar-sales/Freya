@@ -23,6 +23,12 @@ namespace FREYA_NAMESPACE
      *
      * Obtain via RendererAdvanced::GpuAnimation().
      *
+     * The clip and skeleton cache is shared by all windows whose animation
+     * settings match; instances, readback and timing are per window. Calls
+     * that overwrite cache content (ResetClipCache, UploadClipSlot,
+     * UploadSkeleton, UploadBoneMask, UploadRestJoints) affect every window
+     * sharing it.
+     *
      * Parallel packing (ECS EachAsync / workers): prefer pre-resident + pin
      * at load (clips and skeletons), then `FindClipSlot` /
      * `FindSkeletonSlot` + `UploadGpuAnimInstanceUploads`. Workers may also

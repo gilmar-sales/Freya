@@ -163,6 +163,10 @@ namespace FREYA_NAMESPACE
          */
         void RetireFrameSlot(std::uint32_t frameIndex) const;
 
+        /// Releases every clip lease of this window. The GPU must be idle
+        /// and the pass must not dispatch again.
+        void ReleaseFrameLeases();
+
         void UploadBoneMask(std::span<const float> weights);
         void UploadRestJoints(std::span<const GpuFloatJoint> joints);
         void UploadRestJoints(std::span<const GpuQuantJoint> joints);

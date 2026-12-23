@@ -158,6 +158,11 @@ namespace FREYA_NAMESPACE
         mImpl->RetireFrameSlot(frameIndex);
     }
 
+    void GpuAnimPass::ReleaseFrameLeases()
+    {
+        mImpl->ReleaseFrameLeases();
+    }
+
     void GpuAnimPass::UploadBakes(const GpuBakePack& pack)
     {
         mImpl->UploadBakes(pack);

@@ -48,6 +48,7 @@
 #include "Freya/Asset/ShaderCompiler.hpp"
 #include "Freya/Asset/ShaderLibrary.hpp"
 #include "Freya/Asset/TexturePool.hpp"
+#include "Freya/Core/Gpu/GpuAnimCache.hpp"
 #include "Freya/Core/Gpu/IndirectDrawSystem.hpp"
 #include "Freya/Core/IPlatform.hpp"
 #include "Freya/Core/LightService.hpp"
@@ -138,6 +139,7 @@ namespace FREYA_NAMESPACE
                         ->Build();
                 });
 
+            services.template AddSingleton<GpuAnimCacheRegistry>();
             services.template AddSingleton<TexturePool>();
             services.template AddSingleton<MaterialPool>();
             // Transient: each GetService call returns a fresh builder.
@@ -292,6 +294,7 @@ namespace FREYA_NAMESPACE
         root.Remove<BoneMatrixResources>();
         root.Remove<CommandPool>();
         root.Remove<Device>();
+        root.Remove<GpuAnimCacheRegistry>();
         root.Remove<IBLService>();
         root.Remove<IndirectDrawSystem>();
         root.Remove<LightService>();
