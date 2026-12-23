@@ -8,7 +8,8 @@ which carries the propagation flag:
 ```cpp
 struct Event
 {
-    bool handled; ///< Whether the event was handled (stop propagation)
+    bool     handled;  ///< Whether the event was handled (stop propagation)
+    WindowId windowId; ///< Source window, or kNoWindowId
 };
 ```
 
@@ -38,13 +39,37 @@ eventManager->Send(fra::WindowResizeEvent{ .width = 1280, .height = 720 });
 see `Publisher.hpp`). Keep it if you later need to call
 `Unsubscribe<T>(subscription)`.
 
+## Events from several windows
+
+Each window scope has its own `EventManager`, which receives only that
+window's events. `ApplicationEvents` is a root singleton, itself an
+`EventManager`, that receives the events of all windows.
+
+```cpp
+auto events = GetApplicationEvents(); // or provider->GetService<...>()
+auto any    = events->Subscribe<fra::KeyPressedEvent>(
+    [](const fra::KeyPressedEvent& e) { /* e.windowId */ });
+auto one    = events->SubscribeWindow<fra::KeyPressedEvent>(
+    window->GetId(), [](const fra::KeyPressedEvent&) {});
+events->Unsubscribe<fra::KeyPressedEvent>(one);
+```
+
+- The window's own subscribers run first, then the global ones, each with its
+  own copy of the event.
+- Gamepad events have no source window (`windowId == kNoWindowId`). Every
+  window's `EventManager` receives them; `ApplicationEvents` receives them
+  once, so `SubscribeWindow` never matches them.
+- UI events (`UiInteractionEvent`, `UiAnimationEvent`) and events published
+  by the application are not forwarded to `ApplicationEvents`.
+
 ## Event Types
 
 ### Window Events
 
 #### WindowCloseEvent
 
-Fired when the window is closed.
+Declared for window close requests. Freya does not currently publish it; use
+`Window::IsRunning`.
 
 ```cpp
 struct WindowCloseEvent : Event

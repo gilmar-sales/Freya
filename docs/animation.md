@@ -213,6 +213,10 @@ palette. The written span is unmarked from GPU-owned FiF carry ranges.
 
 ## GPU animation path
 
+Clips and skeletons are cached per device and shared by the renderers of all
+windows with matching settings; see
+[Multiple windows](flexibility.md#multiple-windows).
+
 `GpuAnimPass` (frame stage before Pick/Shadow/Deferred) samples baked clips,
 blends loco/layers, optional look/IK, FK, then writes skin matrices into
 `BoneMatrixResources`.

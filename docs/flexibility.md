@@ -197,25 +197,111 @@ are not part of the public extension API.
 ## Multiple windows
 
 `AbstractApplication::CreateWindow` opens another Freya window at runtime.
-Each window gets its own scoped `Renderer` / `LightService` /
-`IndirectDrawSystem`. Asset pools stay shared:
+Each window has its own DI scope, `Renderer` and frame loop state. The GPU
+device, the assets and the animation cache are shared, so a secondary window
+loads nothing a second time.
 
-| Shared (singleton) | Per window (scoped) | Transient (per resolve) |
-|--------------------|---------------------|-------------------------|
-| `MeshPool`, `TexturePool`, `MaterialPool` | `Window`, `Renderer`, `LightService` | `SwapChain` (rebuilt per resolution) |
-| `Device`, `Instance`, `IPlatform` | `ShadowPass`, `CommandPool` | Vulkan builders |
+### What is shared and what is per window
+
+| Shared (one per process or device) | Per window (scoped) |
+|------------------------------------|---------------------|
+| `Instance`, `PhysicalDevice`, `Device`, `IPlatform` | `Window`, `Surface`, `SwapChain`, `Renderer` |
+| `MeshPool`, `TexturePool`, `MaterialPool` | `WindowOptions`, `CommandPool` |
+| GPU animation clips and skeletons (see below) | GPU animation instances, bone palettes, readback, timing |
+| `ApplicationEvents` (events of all windows) | `EventManager` |
+| | `LightService`, `IBLService`, `ShadowPass`, `PickPass`, `IndirectDrawSystem` |
 
 ```cpp
 auto window = CreateWindow([](fra::WindowOptionsBuilder& o) {
     o.SetTitle("Game View").SetWidth(1280).SetHeight(720);
 });
-// Shared mesh ids from the main window's MeshPool still work here.
+// Mesh ids and clip slots from the main window work here too.
 // Close with window->Close().
 ```
 
 Use `GetMainServiceProvider()` for scoped services belonging to the main
 window. Secondary windows use `GetWindowServices(*window)` /
 `GetRenderer(*window)`.
+
+### GPU animation
+
+Renderers whose animation settings match (`AnimFlags::QuantizeJoints`,
+`gpuAnimClipCapacity`, `gpuAnimBakeBytes`, `gpuAnimSkeletonCapacity`) share
+one cache of clips and skeletons. A window configured differently gets a
+cache of its own.
+
+- `EnsureClipResident` / `EnsureSkeletonResident` with a key already
+  resident is a hit from any window: one upload, one copy in VRAM.
+- Residency, LRU, pinning and budget are properties of the cache. Frame
+  leases are counted across windows: a clip that one window has staged or in
+  flight cannot be evicted by another. A window that staged instances and
+  stopped drawing keeps them leased until it uploads again or closes.
+- Instances (`UploadInstances`), `SetEnabled`, joint extract, readback and
+  timing stay per window. Each window uploads the instances it draws.
+- Calls that overwrite content affect every sharing window: `ResetClipCache`,
+  `UploadBakes`, `UploadClipSlot`, `UploadSkeleton` (slot 0),
+  `UploadBoneMask` and `UploadRestJoints`. Windows that need different rigs
+  should use `EnsureSkeletonResident` with distinct keys. After a reset,
+  instances that other windows staged read the identity pose until uploaded
+  again.
+- `RebuildPass` empties the cache only when no other window shares it.
+- Cache statistics in `CaptureDebugSnapshot` are cache-wide.
+
+### Events and input
+
+Every window and input event carries `windowId` (`Window::GetId()`).
+
+```cpp
+// This window only (unchanged):
+GetWindowServices(*window)->GetService<fra::EventManager>();
+
+// All windows, from any scope:
+auto events = GetApplicationEvents();
+events->Subscribe<fra::KeyPressedEvent>(
+    [](const fra::KeyPressedEvent& e) { /* e.windowId */ });
+events->SubscribeWindow<fra::MouseMoveEvent>(
+    window->GetId(), [](const fra::MouseMoveEvent&) {});
+```
+
+See [Events](events.md) for the delivery rules.
+
+### Focus, mouse grab and cursor
+
+- `Window::SetMouseGrab` / `IsMouseGrab` (grab and relative mouse mode) are
+  per window. The OS applies them while the window has focus.
+- `Window::HasKeyboardFocus` tells which window receives keys. To lock the
+  cursor for "the active window", pick the one that returns true.
+- The cursor shape (`IPlatform::SetSystemCursor`) is process-wide.
+
+### Frame order
+
+Each iteration of `Run`:
+
+1. `PumpEvents` delivers the events of all windows.
+2. Main window: `Update()`.
+3. Closed secondary windows are released.
+4. Each secondary window, in creation order: `UpdateSecondaryWindow(window)`.
+
+Everything runs on the main thread, and each `Renderer` submits and presents
+in its own `EndFrame`.
+
+- A secondary window that draws nothing in its hook acquires and presents
+  nothing, so it cannot stall the others.
+- Windows with VSync each wait on their own presentation. Turn VSync off on
+  secondary windows if two waits per frame lower the frame rate.
+- A minimized secondary window is skipped: its hook is not called.
+- A minimized main window pauses the application, as before. Events stay
+  queued, so windows can still be closed meanwhile.
+- After a device loss, `RecreateDevice` rebuilds every open window, whether
+  or not it draws. A window minimized at that moment has no renderer
+  (`GetRenderer` returns `nullptr`) until it is restored.
+
+### Closing
+
+`window->Close()` closes the native window; the loop then releases its scope
+and GPU resources. Store `skr::Arc<fra::Renderer>` (what `GetRenderer`
+returns), not a `Renderer&`, if you touch a renderer after its window may
+have closed: while you hold the `Arc`, the release waits.
 
 ## Frame stages
 
