@@ -150,7 +150,7 @@ layout(push_constant) uniform Push
     uint instanceCount;
     uint jointCount; ///< unused (legacy); use inst.jointCount
     uint rootJoint;  ///< unused; use skeletonHeaders[slot].rootJoint
-    uint _pad0;
+    uint skeletonCapacity;
 } pc;
 
 const uint kFlagLoop   = 1u;
@@ -158,7 +158,6 @@ const uint kFlagMasked = 2u;
 const uint kFlagAdd    = 4u;
 const uint kFlagRootXZ = 8u;
 const uint kMaxJoints  = 128u;
-const uint kMaxSkeletons = 8u;
 const float kPi        = 3.14159265359;
 
 vec4 quatSlerp(vec4 a, vec4 b, float t)
@@ -481,7 +480,7 @@ void main()
     if (jc == 0u)
         return;
 
-    uint skelSlot = min(inst.skeletonSlot, kMaxSkeletons - 1u);
+    uint skelSlot = min(inst.skeletonSlot, pc.skeletonCapacity - 1u);
     uint skelBase = skelSlot * kMaxJoints;
     uint rootJoint =
         skeletonHeaders[skelSlot].rootJoint;

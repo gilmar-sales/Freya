@@ -632,6 +632,12 @@ namespace FREYA_NAMESPACE
         return static_cast<Renderer::Impl*>(mImpl)->GetGpuAnimClipCapacity();
     }
 
+    std::uint32_t GpuAnimationSystem::GetSkeletonCapacity() const
+    {
+        return static_cast<Renderer::Impl*>(mImpl)
+            ->GetGpuAnimSkeletonCapacity();
+    }
+
     std::uint32_t GpuAnimationSystem::GetBakeSampleCapacity() const
     {
         return static_cast<Renderer::Impl*>(mImpl)

@@ -175,6 +175,14 @@ namespace FREYA_NAMESPACE
         WindowOptionsBuilder& SetGpuAnimClipCapacity(std::uint32_t clips);
 
         /**
+         * @brief Skeletons resident at once in the GPU anim atlas
+         * (1..4096, default 1024). Invalid values are rejected when the
+         * renderer builds its GPU anim pass.
+         */
+        WindowOptionsBuilder& SetGpuAnimSkeletonCapacity(
+            std::uint32_t skeletons);
+
+        /**
          * @brief Bytes of the shared GPU joint sample pool (default 3 MiB).
          * Rounded down to whole samples for the active joint format.
          */

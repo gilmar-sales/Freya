@@ -73,3 +73,17 @@ TEST(GpuAnimCacheLayout, RoundsDownToWholeSamplesAndReservesNullHeader)
     EXPECT_EQ(r->sampleBytes, 96u);
     EXPECT_EQ(r->headerBytes, 9u * kHeaderStride);
 }
+
+TEST(GpuAnimCacheLayout, SkeletonCapacityIsValidatedAgainstLimits)
+{
+    constexpr std::uint64_t kSlot = 128ull * 64ull;
+
+    const auto ok = fra::ResolveGpuAnimSkeletonCapacity(1024, kSlot, kLimit);
+    ASSERT_TRUE(ok.has_value()) << ok.error();
+    EXPECT_EQ(*ok, 1024u);
+
+    EXPECT_FALSE(fra::ResolveGpuAnimSkeletonCapacity(0, kSlot, kLimit));
+    EXPECT_FALSE(fra::ResolveGpuAnimSkeletonCapacity(
+        fra::kGpuAnimMaxSkeletonCapacity + 1, kSlot, kLimit));
+    EXPECT_FALSE(fra::ResolveGpuAnimSkeletonCapacity(1024, kSlot, kMiB));
+}

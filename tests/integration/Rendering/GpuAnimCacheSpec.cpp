@@ -236,6 +236,66 @@ namespace
         std::uint32_t                  mFrame     = 0;
     };
 
+    constexpr std::uint32_t kAtlasSkeletons = 12;
+
+    struct AtlasState
+    {
+        std::string   error;
+        std::uint32_t capacity     = 0;
+        std::uint32_t posesMatched = 0;
+    };
+
+    AtlasState* gAtlasState = nullptr;
+
+    /// Each skeleton's inverse bind lifts its joint by the skeleton index, so
+    /// the readback tells which atlas slab the shader read.
+    class AtlasApp final : public fra::AbstractApplication
+    {
+      public:
+        explicit AtlasApp(const skr::Arc<skr::ServiceProvider>& services) :
+            AbstractApplication(services)
+        {
+        }
+
+        void StartUp() override
+        {
+            auto& s   = *gAtlasState;
+            auto& gpu = fra::Advanced(*mRenderer).GpuAnimation();
+            gpu.SetEnabled(true);
+            s.capacity = gpu.GetSkeletonCapacity();
+
+            const auto clip = gpu.EnsureClipResident(Key(1), MakeClip(1.f));
+            for (std::uint32_t k = 0; k < kAtlasSkeletons; ++k)
+            {
+                auto skeleton           = OneJointSkeleton();
+                skeleton.inverseBind[0] = fra::Translate(
+                    fra::Mat4(1.f), fra::Vec3(0.f, float(k), 0.f));
+                const auto slot = gpu.EnsureSkeletonResident(
+                    fra::GpuSkeletonKey("skeleton" + std::to_string(k)),
+                    skeleton);
+                if (slot == 0xffffffffu)
+                {
+                    s.error = "skeleton placement failed";
+                    return;
+                }
+
+                auto inst         = InstanceFor(clip, 0);
+                inst.skeletonSlot = slot;
+                std::vector<fra::Mat4> out(1);
+                if (!gpu.DispatchImmediate(std::span(&inst, 1), 0) ||
+                    !gpu.ReadbackBones(0, 0, std::span<fra::Mat4>(out)))
+                {
+                    s.error = "readback failed";
+                    return;
+                }
+                if (std::abs(out[0][3].y - float(k)) < 1e-3f)
+                    ++s.posesMatched;
+            }
+        }
+
+        void Update() override { mWindow->Close(); }
+    };
+
     enum class Mode
     {
         Immediate,
@@ -317,4 +377,27 @@ TEST(GpuAnimCache, RelocatedClipsReadTheirOwnPoseInFloatFormat)
     EXPECT_TRUE(state.lruVictimIsOldest);
     EXPECT_TRUE(state.poseMatchesEachClip);
     EXPECT_EQ(state.evictionsSeen, 2u);
+}
+
+TEST(GpuAnimCache, SkeletonsPastTheEighthSlotReadTheirOwnAtlasSlab)
+{
+    AtlasState state;
+    gAtlasState = &state;
+    gQuantize   = true;
+    try
+    {
+        skr::ApplicationBuilder()
+            .WithExtension<fra::FreyaExtension>(Configure)
+            .Build<AtlasApp>()
+            ->Run();
+    }
+    catch (const std::exception& error)
+    {
+        state.error = error.what();
+    }
+    gAtlasState = nullptr;
+
+    EXPECT_TRUE(state.error.empty()) << state.error;
+    EXPECT_EQ(state.capacity, 1024u);
+    EXPECT_EQ(state.posesMatched, kAtlasSkeletons);
 }

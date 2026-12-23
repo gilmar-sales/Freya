@@ -10,6 +10,8 @@ namespace FREYA_NAMESPACE
 {
     /// Upper bound for WindowOptions::gpuAnimClipCapacity.
     constexpr std::uint32_t kGpuAnimMaxClipCapacity = 4096;
+    /// Upper bound for WindowOptions::gpuAnimSkeletonCapacity.
+    constexpr std::uint32_t kGpuAnimMaxSkeletonCapacity = 4096;
 
     /**
      * @brief Effective GPU anim clip cache dimensions, resolved from options.
@@ -36,5 +38,16 @@ namespace FREYA_NAMESPACE
         std::uint32_t clipCapacity, std::uint64_t bakeBytes,
         std::uint32_t sampleStride, std::uint32_t headerStride,
         std::uint64_t maxStorageRange);
+
+    /**
+     * @brief Validates the skeleton atlas capacity, or returns a diagnostic.
+     *
+     * @p bytesPerSlot is the largest per-skeleton slab among the atlas
+     * buffers; that buffer must fit in @p maxStorageRange.
+     */
+    [[nodiscard]] std::expected<std::uint32_t, std::string>
+    ResolveGpuAnimSkeletonCapacity(std::uint32_t skeletonCapacity,
+                                   std::uint64_t bytesPerSlot,
+                                   std::uint64_t maxStorageRange);
 
 } // namespace FREYA_NAMESPACE

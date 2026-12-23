@@ -42,7 +42,8 @@ namespace FREYA_NAMESPACE
              const skr::Arc<Buffer>& readbackBuffer,
              const skr::Arc<Buffer>& extractRingBuffer,
              std::uint32_t frameCount, bool quantizedJoints,
-             const GpuAnimCacheLayout& cacheLayout);
+             const GpuAnimCacheLayout& cacheLayout,
+             std::uint32_t             skeletonCapacity);
 
         ~Impl();
 
@@ -59,6 +60,10 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] std::uint32_t ClipCapacity() const
         {
             return mClipCapacity;
+        }
+        [[nodiscard]] std::uint32_t SkeletonCapacity() const
+        {
+            return static_cast<std::uint32_t>(mSkeletonSlots.size());
         }
 
         void SetCopyPrevBones(const bool enabled) { mCopyPrevBones = enabled; }
@@ -215,10 +220,10 @@ namespace FREYA_NAMESPACE
 
         struct PushConstants
         {
-            std::uint32_t instanceCount = 0;
-            std::uint32_t jointCount    = 0; ///< unused (legacy PC size)
-            std::uint32_t rootJoint     = 0xffffffffu; ///< unused
-            std::uint32_t _pad0         = 0;
+            std::uint32_t instanceCount    = 0;
+            std::uint32_t jointCount       = 0; ///< unused (legacy PC size)
+            std::uint32_t rootJoint        = 0xffffffffu; ///< unused
+            std::uint32_t skeletonCapacity = 0;
         };
 
         skr::Arc<Device>              mDevice;
@@ -285,10 +290,9 @@ namespace FREYA_NAMESPACE
         mutable SpinLock                                mClipCacheLock;
         std::vector<GpuAnimInstance>                    mSanitizedInstances;
 
-        std::array<SkeletonSlotMeta, GpuAnimPass::kMaxSkeletons>
-                         mSkeletonSlots {};
-        std::uint64_t    mSkeletonTouchClock = 1;
-        mutable SpinLock mSkeletonCacheLock;
+        std::vector<SkeletonSlotMeta> mSkeletonSlots; ///< sized at build
+        std::uint64_t                 mSkeletonTouchClock = 1;
+        mutable SpinLock              mSkeletonCacheLock;
 
         std::vector<GpuJointExtractRequest> mExtractRequests;
         mutable std::vector<std::vector<GpuJointExtractRequest>> mExtractMeta;

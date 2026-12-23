@@ -1424,6 +1424,13 @@ namespace FREYA_NAMESPACE
         return mGpuAnimPass->ClipCapacity();
     }
 
+    std::uint32_t Renderer::Impl::GetGpuAnimSkeletonCapacity() const
+    {
+        if (!mGpuAnimPass)
+            return 0;
+        return mGpuAnimPass->SkeletonCapacity();
+    }
+
     std::uint32_t Renderer::Impl::GetGpuAnimBakeSampleCapacity() const
     {
         if (!mGpuAnimPass)

@@ -30,7 +30,8 @@ namespace FREYA_NAMESPACE
      * free-slot fills only while instance staging is open — no LRU evict).
      * Do not call Evict / Reset / UploadClipSlot / UploadSkeleton /
      * UploadBakes during staging. Multi-rig mid-tier: up to
-     * `kMaxSkeletons` atlased slabs; set `GpuAnimInstance::skeletonSlot`.
+     * `GetSkeletonCapacity()` atlased slabs; set
+     * `GpuAnimInstance::skeletonSlot`.
      */
 
     class FRA_API GpuAnimationSystem
@@ -102,6 +103,10 @@ namespace FREYA_NAMESPACE
 
         /// Effective clip header slots (WindowOptions::gpuAnimClipCapacity).
         [[nodiscard]] std::uint32_t GetClipCapacity() const;
+
+        /// Effective skeleton atlas slots
+        /// (WindowOptions::gpuAnimSkeletonCapacity).
+        [[nodiscard]] std::uint32_t GetSkeletonCapacity() const;
 
         /// Joint samples in the shared pool; the largest clip fits this many
         /// (frameCount * jointCount). Set by WindowOptions::gpuAnimBakeBytes.

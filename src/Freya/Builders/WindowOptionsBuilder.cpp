@@ -214,6 +214,13 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
+    WindowOptionsBuilder& WindowOptionsBuilder::SetGpuAnimSkeletonCapacity(
+        const std::uint32_t skeletons)
+    {
+        mWindowOptions->gpuAnimSkeletonCapacity = skeletons;
+        return *this;
+    }
+
     WindowOptionsBuilder& WindowOptionsBuilder::SetGpuAnimBakeBytes(
         const std::uint64_t bytes)
     {

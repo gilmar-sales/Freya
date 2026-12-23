@@ -228,13 +228,19 @@ pass, and the effective values are reported by
 |-----------------------------------|--------:|---------|
 | `gpuAnimClipCapacity` / `SetGpuAnimClipCapacity` | 32 | Clip header slots (1..4096) |
 | `gpuAnimBakeBytes` / `SetGpuAnimBakeBytes` | 3 MiB | Shared joint sample pool, in bytes |
+| `gpuAnimSkeletonCapacity` / `SetGpuAnimSkeletonCapacity` | 1024 | Skeleton atlas slots (1..4096) |
+
+Each skeleton slot reserves about 15 KiB (parents, inverse bind, rest pose,
+header and bone mask floats), so the default costs about 15 MiB. The
+effective value is reported by `GpuAnimationSystem::GetSkeletonCapacity()`.
 
 The pool holds `gpuAnimBakeBytes / stride` samples, rounded down, where the
 stride is 48 B (float) or 16 B (quantized). The default gives 65536 float or
 196608 quantized samples, and a clip needs `frameCount * jointCount` of them.
 Invalid values (zero slots, more than 4096 slots, a pool with no whole
 sample, or a buffer larger than `maxStorageBufferRange`) are rejected with a
-`std::invalid_argument` before any GPU allocation.
+`std::invalid_argument` before any GPU allocation. The same applies to a
+skeleton capacity outside 1..4096.
 
 For example, 256 clips of 60 frames with 64 joints (983,040 samples) fit in
 `SetGpuAnimClipCapacity(256)` and `SetGpuAnimBakeBytes(16 MiB)` with
@@ -250,10 +256,8 @@ Internal-only (`GpuAnimPass::`, no public constant):
 
 | Internal constant | Value |
 |-------------------|------:|
-| `kMaxSkeletons` | 8 (atlas slabs; mid-tier multi-rig) |
 | `kMaxBakedJointsFloat` | 65536 (default pool, 48 B/joint) |
 | `kMaxBakedJointsQuant` | 196608 (default pool, 16 B; same VRAM as float pool) |
-| `kMaxMaskFloats` | 1024 (`kMaxJoints * kMaxSkeletons`) |
 | `kMaxExtractJoints` | 64 |
 
 ### Quality tiers (AAA scaling)
@@ -341,8 +345,8 @@ so hero CPU skins are not wiped. Prefer uploading only CPU-owned matrices
 (not a full palette of identity padding for GPU slots). Call GPU instance
 `End` after the CPU bone `End` so wild slots are re-marked the same frame.
 
-**Multi-rig mid-tier:** up to 8 atlased slabs (internal
-`GpuAnimPass::kMaxSkeletons`; no public constant) of parents /
+**Multi-rig mid-tier:** up to `gpuAnimSkeletonCapacity` atlased slabs
+(default 1024) of parents /
 inverseBind / rest; each `GpuAnimInstance` carries `skeletonSlot`. One
 Dispatch processes mixed fox + humanoid (etc.) in the same EachAsync cohort.
 Far-tier crowds (BAT/VAT) remain a separate follow-up.
@@ -366,7 +370,7 @@ smallest-three quat + half floats) via `AnimFlags::QuantizeJoints`.
 
 ### Skeleton atlas
 
-Cache of 8 slabs (internal `GpuAnimPass::kMaxJoints` each). `EnsureSkeletonResident` mirrors
+Cache of `GetSkeletonCapacity()` slabs (`kGpuAnimMaxJoints` joints each). `EnsureSkeletonResident` mirrors
 clip Ensure (free-slot only while staging open; LRU unpinned when closed).
 `UploadSkeleton` writes / pins slot 0. `GpuSkeletonHeader` holds
 `jointCount` + `rootJoint` (CancelRootXZ) per slot. `SetRigIndices`

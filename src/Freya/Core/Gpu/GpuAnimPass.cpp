@@ -29,7 +29,8 @@ namespace FREYA_NAMESPACE
         const skr::Arc<Buffer>& readbackBuffer,
         const skr::Arc<Buffer>& extractRingBuffer,
         const std::uint32_t frameCount, const bool quantizedJoints,
-        const GpuAnimCacheLayout& cacheLayout) :
+        const GpuAnimCacheLayout& cacheLayout,
+        const std::uint32_t       skeletonCapacity) :
         mDevice(device), mBoneResources(boneResources),
         mPipelineLayout(pipelineLayout), mPipeline(pipeline),
         mAnimSetLayout(animSetLayout), mAnimPool(animPool), mAnimSet(animSet),
@@ -54,6 +55,7 @@ namespace FREYA_NAMESPACE
         mSampleStride(cacheLayout.sampleStride),
         mClips(cacheLayout.clipCapacity, cacheLayout.sampleCapacity)
     {
+        mSkeletonSlots.resize(skeletonCapacity);
         mExtractMeta.resize(mFrameCount);
         mExtractCounts.resize(mFrameCount, 0);
         mExtractValid.resize(mFrameCount, 0);
@@ -253,7 +255,7 @@ namespace FREYA_NAMESPACE
         const std::uint32_t slot, const std::uint32_t jointCount,
         const std::uint32_t rootJoint)
     {
-        if (!mSkeletonHeaderBuffer || slot >= GpuAnimPass::kMaxSkeletons)
+        if (!mSkeletonHeaderBuffer || slot >= SkeletonCapacity())
             return;
         GpuSkeletonHeader h {};
         h.jointCount = jointCount;
@@ -281,15 +283,14 @@ namespace FREYA_NAMESPACE
 
     void GpuAnimPass::Impl::TouchSkeletonSlotUnlocked(const std::uint32_t slot)
     {
-        if (slot >= GpuAnimPass::kMaxSkeletons ||
-            !mSkeletonSlots[slot].resident)
+        if (slot >= SkeletonCapacity() || !mSkeletonSlots[slot].resident)
             return;
         mSkeletonSlots[slot].lastTouch = ++mSkeletonTouchClock;
     }
 
     void GpuAnimPass::Impl::EvictSkeletonSlotUnlocked(const std::uint32_t slot)
     {
-        if (slot >= GpuAnimPass::kMaxSkeletons)
+        if (slot >= SkeletonCapacity())
             return;
         // Closed CPU staging does not retire reads in earlier GPU frames.
         mDevice->WaitIdle();
@@ -303,7 +304,7 @@ namespace FREYA_NAMESPACE
         const std::uint32_t slot, const std::uint64_t key,
         const GpuSkeletonPack& skeleton, const std::uint32_t rootJoint)
     {
-        if (slot >= GpuAnimPass::kMaxSkeletons || key == 0 || !mParentsBuffer ||
+        if (slot >= SkeletonCapacity() || key == 0 || !mParentsBuffer ||
             !mInvBindBuffer)
             return false;
 
@@ -355,7 +356,7 @@ namespace FREYA_NAMESPACE
     {
         if (key == 0)
             return 0xffffffffu;
-        for (std::uint32_t i = 0; i < GpuAnimPass::kMaxSkeletons; ++i)
+        for (std::uint32_t i = 0; i < SkeletonCapacity(); ++i)
         {
             if (mSkeletonSlots[i].resident && mSkeletonSlots[i].key == key)
                 return i;
@@ -383,7 +384,7 @@ namespace FREYA_NAMESPACE
         }
 
         std::uint32_t freeSlot = 0xffffffffu;
-        for (std::uint32_t i = 0; i < GpuAnimPass::kMaxSkeletons; ++i)
+        for (std::uint32_t i = 0; i < SkeletonCapacity(); ++i)
         {
             if (!mSkeletonSlots[i].resident)
             {
@@ -398,7 +399,7 @@ namespace FREYA_NAMESPACE
                 return 0xffffffffu;
 
             std::uint64_t oldest = ~0ull;
-            for (std::uint32_t i = 0; i < GpuAnimPass::kMaxSkeletons; ++i)
+            for (std::uint32_t i = 0; i < SkeletonCapacity(); ++i)
             {
                 const auto& s = mSkeletonSlots[i];
                 if (!s.resident || s.pinned)
@@ -425,8 +426,7 @@ namespace FREYA_NAMESPACE
                                             const bool          pinned)
     {
         const SpinLockGuard guard(mSkeletonCacheLock);
-        if (slot >= GpuAnimPass::kMaxSkeletons ||
-            !mSkeletonSlots[slot].resident)
+        if (slot >= SkeletonCapacity() || !mSkeletonSlots[slot].resident)
             return;
         mSkeletonSlots[slot].pinned = pinned;
     }
@@ -453,7 +453,7 @@ namespace FREYA_NAMESPACE
         out.instanceCount           = mInstanceCount;
         out.skeletonJoints          = mJointCount;
         out.maxClips                = mClipCapacity;
-        out.maxSkeletons            = GpuAnimPass::kMaxSkeletons;
+        out.maxSkeletons            = SkeletonCapacity();
         out.maxBakedJoints          = mSampleCapacity;
         out.jointsPerClipSlot       = JointsPerClipSlot();
         out.residentClips           = mClips.ResidentCount();
@@ -487,8 +487,8 @@ namespace FREYA_NAMESPACE
         out.leasedClips = leased;
         out.cache       = mCounters;
 
-        out.skeletons.resize(GpuAnimPass::kMaxSkeletons);
-        for (std::uint32_t i = 0; i < GpuAnimPass::kMaxSkeletons; ++i)
+        out.skeletons.resize(SkeletonCapacity());
+        for (std::uint32_t i = 0; i < SkeletonCapacity(); ++i)
         {
             const auto& s    = mSkeletonSlots[i];
             out.skeletons[i] = { i,           s.key,    s.resident, s.pinned,
@@ -899,7 +899,7 @@ namespace FREYA_NAMESPACE
             return;
         mDevice->WaitIdle();
         const auto n = std::min(static_cast<std::uint32_t>(weights.size()),
-                                GpuAnimPass::kMaxMaskFloats);
+                                GpuAnimPass::kMaxJoints * SkeletonCapacity());
         mBoneMaskBuffer->Copy(weights.data(),
                               static_cast<std::uint32_t>(n * sizeof(float)));
     }
@@ -921,7 +921,7 @@ namespace FREYA_NAMESPACE
         const std::span<const GpuFloatJoint> joints)
     {
         if (mQuantizedJoints || !mRestJointsBuffer || joints.empty() ||
-            skeletonSlot >= GpuAnimPass::kMaxSkeletons)
+            skeletonSlot >= SkeletonCapacity())
             return;
         mDevice->WaitIdle();
         const auto n = std::min(
@@ -938,7 +938,7 @@ namespace FREYA_NAMESPACE
         const std::span<const GpuQuantJoint> joints)
     {
         if (!mQuantizedJoints || !mRestJointsBuffer || joints.empty() ||
-            skeletonSlot >= GpuAnimPass::kMaxSkeletons)
+            skeletonSlot >= SkeletonCapacity())
             return;
         mDevice->WaitIdle();
         const auto n = std::min(
@@ -1218,9 +1218,10 @@ namespace FREYA_NAMESPACE
             instanceOffset);
 
         PushConstants pc {};
-        pc.instanceCount = mInstanceCount;
-        pc.jointCount    = mJointCount;
-        pc.rootJoint     = mRootJoint;
+        pc.instanceCount    = mInstanceCount;
+        pc.jointCount       = mJointCount;
+        pc.rootJoint        = mRootJoint;
+        pc.skeletonCapacity = SkeletonCapacity();
         commandBuffer.pushConstants(
             mPipelineLayout, vk::ShaderStageFlagBits::eCompute, 0,
             sizeof(PushConstants), &pc);

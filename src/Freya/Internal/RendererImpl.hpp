@@ -233,6 +233,7 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] std::uint32_t GetGpuAnimResidentClipCount() const;
         [[nodiscard]] std::uint32_t GetGpuAnimJointsPerClipSlot() const;
         [[nodiscard]] std::uint32_t GetGpuAnimClipCapacity() const;
+        [[nodiscard]] std::uint32_t GetGpuAnimSkeletonCapacity() const;
         [[nodiscard]] std::uint32_t GetGpuAnimBakeSampleCapacity() const;
         void RetireGpuAnimFrameSlot(std::uint32_t frameIndex) const;
 

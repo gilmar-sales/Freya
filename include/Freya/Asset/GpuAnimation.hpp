@@ -108,7 +108,7 @@ namespace FREYA_NAMESPACE
         float         weightMask = 0.f;
         /// Slot: Additive (idle breathe / recoil, …)
         std::uint32_t clipAdd      = 0;
-        std::uint32_t skeletonSlot = 0; ///< index into skeleton atlas (0..7)
+        std::uint32_t skeletonSlot = 0; ///< skeleton atlas slot
         float         timeAdd      = 0.f;
         float         weightAdd    = 0.f;
         Mat4          modelWorld { 1.f };

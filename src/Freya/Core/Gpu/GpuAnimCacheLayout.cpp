@@ -48,4 +48,23 @@ namespace FREYA_NAMESPACE
         return layout;
     }
 
+    std::expected<std::uint32_t, std::string> ResolveGpuAnimSkeletonCapacity(
+        const std::uint32_t skeletonCapacity, const std::uint64_t bytesPerSlot,
+        const std::uint64_t maxStorageRange)
+    {
+        if (skeletonCapacity == 0 ||
+            skeletonCapacity > kGpuAnimMaxSkeletonCapacity)
+            return std::unexpected(
+                "gpuAnimSkeletonCapacity must be in [1, " +
+                std::to_string(kGpuAnimMaxSkeletonCapacity) + "], got " +
+                std::to_string(skeletonCapacity));
+        const auto bytes = skeletonCapacity * bytesPerSlot;
+        if (bytes > maxStorageRange)
+            return std::unexpected(
+                "gpuAnimSkeletonCapacity atlas (" + std::to_string(bytes) +
+                " bytes) exceeds maxStorageBufferRange (" +
+                std::to_string(maxStorageRange) + ")");
+        return skeletonCapacity;
+    }
+
 } // namespace FREYA_NAMESPACE

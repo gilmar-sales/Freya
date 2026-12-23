@@ -470,6 +470,10 @@ namespace FREYA_NAMESPACE
         /// GPU anim clip header slots (instances reference them by index).
         /// Validated by the GPU anim pass builder; 1..4096. Default 32.
         std::uint32_t gpuAnimClipCapacity = 32;
+        /// Skeletons resident at once in the GPU anim atlas (instances
+        /// reference them by skeletonSlot). Validated by the GPU anim pass
+        /// builder; 1..4096. Default 1024, about 15 MiB of buffers.
+        std::uint32_t gpuAnimSkeletonCapacity = 1024;
         /// Bytes of GPU joint sample pool shared by all resident clips. The
         /// sample count follows the active stride (48 B float, 16 B quant).
         /// Default 3 MiB: 65536 float or 196608 quantized samples.

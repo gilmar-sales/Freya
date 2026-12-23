@@ -61,17 +61,14 @@ namespace FREYA_NAMESPACE
         class Impl;
 
         static constexpr std::uint32_t kMaxJoints    = 128;
-        static constexpr std::uint32_t kMaxSkeletons = 8;
         static constexpr std::uint32_t kMaxInstances = 2048;
         /// Defaults for WindowOptions::gpuAnimClipCapacity / gpuAnimBakeBytes.
         static constexpr std::uint32_t kDefaultClipCapacity = 32;
+        /// Default for WindowOptions::gpuAnimSkeletonCapacity.
+        static constexpr std::uint32_t kDefaultSkeletonCapacity = 1024;
         /// Default 3 MiB pool: 65536 float (48 B) or 196608 quant (16 B).
-        static constexpr std::uint32_t kMaxBakedJointsFloat = 65536;
-        static constexpr std::uint32_t kMaxBakedJointsQuant = 196608;
-        static constexpr std::uint32_t kMaxMaskFloats =
-            kMaxJoints * kMaxSkeletons;
-        static constexpr std::uint32_t kMaxAtlasJoints =
-            kMaxJoints * kMaxSkeletons;
+        static constexpr std::uint32_t kMaxBakedJointsFloat     = 65536;
+        static constexpr std::uint32_t kMaxBakedJointsQuant     = 196608;
         static constexpr std::uint32_t kMaxExtractJoints        = 64;
         static constexpr std::uint32_t kTimestampQueriesPerSlot = 4;
 
@@ -87,6 +84,7 @@ namespace FREYA_NAMESPACE
         /// Largest clip (frameCount * jointCount) that fits the sample pool.
         [[nodiscard]] std::uint32_t MaxBakedJoints() const;
         [[nodiscard]] std::uint32_t ClipCapacity() const;
+        [[nodiscard]] std::uint32_t SkeletonCapacity() const;
 
         void SetCopyPrevBones(bool enabled);
 

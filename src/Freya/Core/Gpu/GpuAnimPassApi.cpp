@@ -137,6 +137,11 @@ namespace FREYA_NAMESPACE
         return mImpl->ClipCapacity();
     }
 
+    std::uint32_t GpuAnimPass::SkeletonCapacity() const
+    {
+        return mImpl->SkeletonCapacity();
+    }
+
     GpuBakeUploadResult GpuAnimPass::UploadBakesChecked(const GpuBakePack& pack)
     {
         return mImpl->UploadBakesChecked(pack);

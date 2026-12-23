@@ -38,6 +38,17 @@ namespace FREYA_NAMESPACE
             throw std::invalid_argument(
                 "GpuAnimPass: " + layoutOrError.error());
         const GpuAnimCacheLayout layout = *layoutOrError;
+        // The inverse bind matrices are the largest per-skeleton slab.
+        auto skeletonsOrError = ResolveGpuAnimSkeletonCapacity(
+            mWindowOptions->gpuAnimSkeletonCapacity,
+            GpuAnimPass::kMaxJoints * sizeof(Mat4), maxStorageRange);
+        if (!skeletonsOrError)
+            throw std::invalid_argument(
+                "GpuAnimPass: " + skeletonsOrError.error());
+        const std::uint32_t skeletonCapacity = *skeletonsOrError;
+        const std::uint32_t atlasJoints =
+            GpuAnimPass::kMaxJoints * skeletonCapacity;
+
         mLogger->LogTrace(
             "GPU anim cache: {} clip headers, {} samples ({} bytes)",
             layout.clipCapacity, layout.sampleCapacity, layout.sampleBytes);
@@ -49,21 +60,21 @@ namespace FREYA_NAMESPACE
                                 ->SetFilePath(shaderPath)
                                 .Build();
 
-        const auto parentsBytes = static_cast<std::uint32_t>(
-            GpuAnimPass::kMaxAtlasJoints * sizeof(std::int32_t));
-        const auto invBindBytes = static_cast<std::uint32_t>(
-            GpuAnimPass::kMaxAtlasJoints * sizeof(Mat4));
+        const auto parentsBytes =
+            static_cast<std::uint32_t>(atlasJoints * sizeof(std::int32_t));
+        const auto invBindBytes =
+            static_cast<std::uint32_t>(atlasJoints * sizeof(Mat4));
         const auto skelHdrBytes = static_cast<std::uint32_t>(
-            GpuAnimPass::kMaxSkeletons * sizeof(GpuSkeletonHeader));
+            skeletonCapacity * sizeof(GpuSkeletonHeader));
         const auto clipHdrBytes =
             static_cast<std::uint32_t>(layout.headerBytes);
         const auto jointsBytes = static_cast<std::uint32_t>(layout.sampleBytes);
         const auto instBytes   = static_cast<std::uint32_t>(
             GpuAnimPass::kMaxInstances * sizeof(GpuAnimInstance));
-        const auto maskBytes = static_cast<std::uint32_t>(
-            GpuAnimPass::kMaxMaskFloats * sizeof(float));
-        const auto restBytes = static_cast<std::uint32_t>(
-            GpuAnimPass::kMaxAtlasJoints * jointStride);
+        const auto maskBytes =
+            static_cast<std::uint32_t>(atlasJoints * sizeof(float));
+        const auto restBytes =
+            static_cast<std::uint32_t>(atlasJoints * jointStride);
         const auto scratchCount =
             GpuAnimPass::kMaxInstances * GpuAnimPass::kMaxJoints;
         const auto localScratchBytes =
@@ -284,7 +295,7 @@ namespace FREYA_NAMESPACE
             animPool, animSet, parentsBuf, invBindBuf, skelHdrBuf, clipHdrBuf,
             jointsBuf, instanceBuf, maskBuf, restBuf, localScratchBuf,
             globalScratchBuf, readbackBuf, extractRingBuf, frameCount, quantize,
-            layout));
+            layout, skeletonCapacity));
     }
 
 } // namespace FREYA_NAMESPACE
