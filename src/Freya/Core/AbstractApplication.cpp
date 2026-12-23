@@ -7,6 +7,7 @@
 #include "Freya/Core/IPlatform.hpp"
 #include "Freya/Internal/DeviceEpoch.hpp"
 #include "Freya/Internal/DeviceServices.hpp"
+#include "Freya/Internal/RendererImpl.hpp"
 #include "Freya/Internal/WindowSlot.hpp"
 
 namespace FREYA_NAMESPACE
@@ -18,6 +19,24 @@ namespace FREYA_NAMESPACE
         // on its own, so the two cannot drift apart.
         std::vector<WindowSlot>       slots;
         std::vector<skr::Arc<Window>> windows;
+        /// Closed windows whose Renderer the application still holds.
+        std::vector<WindowSlot> retired;
+
+        /// Takes closed windows (or all, at shutdown) out of the loop.
+        void Retire(const bool all)
+        {
+            const auto leaving = [all](const WindowSlot& slot) {
+                return all || !slot.window->IsRunning();
+            };
+            for (auto& slot : slots)
+                if (leaving(slot))
+                    retired.push_back(std::move(slot));
+            const auto removed = std::erase_if(slots, [](const auto& slot) {
+                return !slot.scope; // moved from
+            });
+            if (removed != 0)
+                SyncWindows();
+        }
 
         void SyncWindows()
         {
@@ -126,13 +145,39 @@ namespace FREYA_NAMESPACE
         return window;
     }
 
+    skr::Arc<ApplicationEvents> AbstractApplication::GetApplicationEvents()
+        const
+    {
+        return mRootServiceProvider->GetService<ApplicationEvents>();
+    }
+
+    void AbstractApplication::releaseRetiredWindows()
+    {
+        std::erase_if(mMultiWindow->retired, [](WindowSlot& slot) {
+            if (slot.renderer)
+            {
+                // Two owners: the slot and the scope's cache. A third means
+                // the application still uses it, so try again later.
+                if (slot.renderer.use_count() > 2)
+                    return false;
+                slot.renderer->ImplPtr()->ReleaseWindowScope();
+            }
+            return true;
+        });
+    }
+
     void AbstractApplication::rebuildAllRenderers()
     {
         if (mRenderer)
             mRenderer->RebuildSwapChain();
-        for (const auto& slot : mMultiWindow->slots)
+        for (auto& slot : mMultiWindow->slots)
         {
-            if (slot.renderer && slot.window->IsRunning())
+            if (!slot.renderer || !slot.window->IsRunning())
+                continue;
+            // A minimized surface is 0x0: no swapchain can be made for it.
+            if (slot.window->IsMinimized())
+                slot.pendingRebuild = true;
+            else
                 slot.renderer->RebuildSwapChain();
         }
     }
@@ -165,6 +210,9 @@ namespace FREYA_NAMESPACE
         mRenderer.reset();
         for (auto& slot : mMultiWindow->slots)
             slot.renderer.reset();
+        // Closed windows still waiting are not rebuilt; eviction below
+        // breaks their scope's reference cycle.
+        mMultiWindow->retired.clear();
 
         RemoveDeviceServices(*mRootServiceProvider);
         mRootServiceProvider->GetService<DeviceEpoch>()->value += 1;
@@ -173,9 +221,15 @@ namespace FREYA_NAMESPACE
         // Resolve from the window scope: DeviceBuilder needs its Surface.
         mainServices->GetService<Device>();
         mRenderer = mainServices->GetService<Renderer>();
+        // Closed windows have no surface to build on. Minimized ones get
+        // their renderer from the frame loop once restored.
         for (auto& slot : mMultiWindow->slots)
-            slot.renderer =
-                slot.scope->GetServiceProvider()->GetService<Renderer>();
+        {
+            slot.pendingRebuild = false;
+            if (slot.window->IsRunning() && !slot.window->IsMinimized())
+                slot.renderer =
+                    slot.scope->GetServiceProvider()->GetService<Renderer>();
+        }
 
         const auto epoch = GetDeviceEpoch();
         mRootServiceProvider->GetService<skr::Logger<AbstractApplication>>()
@@ -200,11 +254,27 @@ namespace FREYA_NAMESPACE
         std::uint32_t frame          = 0;
         bool          forcedLossSent = false;
 
-        // One frame. Returns early when the window closed mid-frame.
+        const auto eraseClosedWindows = [&] {
+            mMultiWindow->Retire(false);
+            releaseRetiredWindows();
+        };
+
+        // One frame, in this order: events, Update (main window), closed
+        // windows released, then UpdateSecondaryWindow in creation order.
+        // Returns early when the main window closed or is minimized.
         const auto runFrame = [&] {
             mPlatform->PumpEvents();
             if (!mWindow->IsRunning())
                 return;
+
+            // A minimized main window pauses the application. Events stay
+            // queued, so closing windows meanwhile still works.
+            if (mWindow->IsMinimized())
+            {
+                eraseClosedWindows();
+                mPlatform->WaitEvents();
+                return;
+            }
 
             // Between frames: swap in pipelines for shaders edited on disk.
             if (mShaderLibrary->PollChanges())
@@ -222,21 +292,27 @@ namespace FREYA_NAMESPACE
                     "forced by EngineOptions::debugForceDeviceLostFrame");
             }
 
-            auto&      multi = *mMultiWindow;
-            const auto closed =
-                std::erase_if(multi.slots, [](const WindowSlot& slot) {
-                    return !slot.window->IsRunning();
-                });
-            if (closed != 0)
-                multi.SyncWindows();
+            eraseClosedWindows();
 
             // Index loop: UpdateSecondaryWindow may call CreateWindow, which
             // appends to slots. Take a copy of the Arc so the window stays
             // valid even if the vector reallocates during the callback.
+            auto& multi = *mMultiWindow;
             for (std::size_t i = 0; i < multi.slots.size(); ++i)
             {
                 const auto window = multi.slots[i].window;
                 window->Update();
+                if (!window->IsRunning() || window->IsMinimized())
+                    continue;
+
+                auto& slot = multi.slots[i];
+                if (!slot.renderer)
+                    slot.renderer = slot.scope->GetServiceProvider()
+                                        ->GetService<Renderer>();
+                else if (slot.pendingRebuild)
+                    slot.renderer->RebuildSwapChain();
+                slot.pendingRebuild = false;
+
                 UpdateSecondaryWindow(window);
             }
         };
@@ -244,8 +320,8 @@ namespace FREYA_NAMESPACE
         // Released on every exit path, including an error that escapes a
         // frame or a failed device recreation.
         const auto shutDown = [&] {
-            mMultiWindow->slots.clear();
-            mMultiWindow->SyncWindows();
+            mMultiWindow->Retire(true);
+            releaseRetiredWindows();
             ShutDown();
         };
 

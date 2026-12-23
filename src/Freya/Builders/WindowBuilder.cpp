@@ -32,14 +32,16 @@ namespace FREYA_NAMESPACE
             "\tFullscreen: {}",
             (bool) (SDL_GetWindowFlags(nativeWindow) & SDL_WINDOW_FULLSCREEN));
 
-        auto impl          = std::make_unique<Window::Impl>();
-        impl->eventManager = mEventManager;
-        impl->freyaOptions = mWindowOptions;
-        impl->platform     = mPlatform;
-        impl->logger       = mWindowLogger;
-        impl->window       = nativeWindow;
-        impl->running      = true;
-        impl->deltaTime    = 0;
+        auto impl               = std::make_unique<Window::Impl>();
+        impl->eventManager      = mEventManager;
+        impl->applicationEvents = mApplicationEvents;
+        impl->id                = SDL_GetWindowID(nativeWindow);
+        impl->freyaOptions      = mWindowOptions;
+        impl->platform          = mPlatform;
+        impl->logger            = mWindowLogger;
+        impl->window            = nativeWindow;
+        impl->running           = true;
+        impl->deltaTime         = 0;
 
         auto       gamepadCount = 0;
         const auto gamepadIds   = SDL_GetGamepads(&gamepadCount);

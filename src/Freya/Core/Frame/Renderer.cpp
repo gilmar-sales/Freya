@@ -15,6 +15,7 @@
 #include "Freya/Core/Frame/FrameStages.hpp"
 #include "Freya/Core/Gpu/IndirectDrawSystem.hpp"
 #include "Freya/Core/IPlatform.hpp"
+#include "Freya/Core/Lighting/IBLService.hpp"
 #include "Freya/Core/Passes/PickPass.hpp"
 #include "Freya/Core/Passes/ShadowPass.hpp"
 #include "Freya/Core/Upscale/Jitter.hpp"
@@ -227,6 +228,13 @@ namespace FREYA_NAMESPACE
     void Renderer::Impl::RebuildSwapChain()
     {
         mDevice->WaitIdle();
+
+        // Minimizing can make a present or acquire report "out of date"
+        // while the surface is already 0x0, where no swapchain can exist.
+        const auto surfaceSize = mSurface->QueryExtent();
+        mSwapChainStale = surfaceSize.width == 0 || surfaceSize.height == 0;
+        if (mSwapChainStale)
+            return;
 
         const auto previous = mSwapChain;
         mSwapChain = mServiceProvider->GetService<SwapChainBuilder>()->Build(
@@ -1292,6 +1300,27 @@ namespace FREYA_NAMESPACE
             mGpuAnimPass->SetEnabled(wasEnabled);
     }
 
+    void Renderer::Impl::ReleaseWindowScope()
+    {
+        // Also runs while unwinding from an error: a lost device must not
+        // throw a second time.
+        try
+        {
+            mDevice->WaitIdle();
+        }
+        catch (const vk::DeviceLostError&)
+        {
+            mDevice->MarkLost();
+        }
+        if (mGpuAnimPass)
+            mGpuAnimPass->ReleaseFrameLeases();
+        // Scoped services holding their own provider keep the whole window
+        // scope (renderer, swapchain, surface) alive after it is closed.
+        mFrameStages.clear();
+        mServiceProvider->GetService<IBLService>()->ReleaseServiceProvider();
+        mServiceProvider = nullptr;
+    }
+
     bool Renderer::Impl::ReadbackGpuAnimBones(const std::uint32_t   frameIndex,
                                               const std::uint32_t   boneOffset,
                                               const std::span<Mat4> out)
@@ -1709,11 +1738,20 @@ namespace FREYA_NAMESPACE
             }
         }
 
+        if (mSwapChainStale)
+            RebuildSwapChain();
+
         auto swapChainFrame = mSwapChain->GetNextFrame();
 
         while (!swapChainFrame)
         {
             RebuildSwapChain();
+            if (mSwapChainStale)
+            {
+                // Nothing to draw into until the window is restored.
+                mServiceProvider->GetService<IPlatform>()->WaitEvents();
+                continue;
+            }
             swapChainFrame = mSwapChain->GetNextFrame();
         }
 

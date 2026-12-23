@@ -58,6 +58,23 @@ namespace FREYA_NAMESPACE
         mImpl->previousCounter = currentCount;
     }
 
+    WindowId Window::GetId() const
+    {
+        return mImpl->id;
+    }
+
+    bool Window::HasKeyboardFocus() const
+    {
+        return mImpl->window && (SDL_GetWindowFlags(mImpl->window) &
+                                 SDL_WINDOW_INPUT_FOCUS) != 0;
+    }
+
+    bool Window::IsMinimized() const
+    {
+        return mImpl->window &&
+               (SDL_GetWindowFlags(mImpl->window) & SDL_WINDOW_MINIMIZED) != 0;
+    }
+
     std::uint32_t Window::GetWidth() const
     {
         return mImpl->freyaOptions->width;
@@ -192,13 +209,15 @@ namespace FREYA_NAMESPACE
         SDL_SetWindowMouseGrab(mImpl->window, grab);
     }
 
-    void Window::Impl::DispatchEvent(Impl* impl, const SDL_Event& sdlEvent)
+    void Window::Impl::DispatchEvent(Impl* impl, const SDL_Event& sdlEvent,
+                                     const bool forwardGlobal)
     {
         if (impl)
-            impl->handleEvent(sdlEvent);
+            impl->handleEvent(sdlEvent, forwardGlobal);
     }
 
-    void Window::Impl::handleEvent(const SDL_Event& sdlEvent)
+    void Window::Impl::handleEvent(const SDL_Event& sdlEvent,
+                                   const bool       forwardGlobal)
     {
         switch (sdlEvent.type)
         {
@@ -208,14 +227,6 @@ namespace FREYA_NAMESPACE
                 {
                     platform->DestroyNativeWindow(window);
                     window = nullptr;
-                }
-                break;
-            }
-            case SDL_EVENT_WINDOW_MINIMIZED: {
-                SDL_Event waitEvent = sdlEvent;
-                while (waitEvent.type != SDL_EVENT_WINDOW_RESTORED)
-                {
-                    SDL_WaitEvent(&waitEvent);
                 }
                 break;
             }
@@ -233,21 +244,21 @@ namespace FREYA_NAMESPACE
                 const auto resizeEvent =
                     WindowResizeEvent { .width = width, .height = height };
 
-                eventManager->Send(resizeEvent);
+                publish(resizeEvent, id, forwardGlobal);
                 break;
             }
             case SDL_EVENT_KEY_DOWN: {
                 const auto keyEvent = KeyPressedEvent {
                     .key = static_cast<KeyCode>(sdlEvent.key.scancode)
                 };
-                eventManager->Send(keyEvent);
+                publish(keyEvent, id, forwardGlobal);
                 break;
             }
             case SDL_EVENT_KEY_UP: {
                 const auto keyEvent = KeyReleasedEvent {
                     .key = static_cast<KeyCode>(sdlEvent.key.scancode)
                 };
-                eventManager->Send(keyEvent);
+                publish(keyEvent, id, forwardGlobal);
                 break;
             }
             case SDL_EVENT_MOUSE_MOTION: {
@@ -258,45 +269,47 @@ namespace FREYA_NAMESPACE
                                      .y      = sdlEvent.motion.y * density,
                                      .deltaX = sdlEvent.motion.xrel,
                                      .deltaY = sdlEvent.motion.yrel };
-                eventManager->Send(mouseEvent);
+                publish(mouseEvent, id, forwardGlobal);
                 break;
             }
             case SDL_EVENT_MOUSE_BUTTON_DOWN: {
                 const auto mouseEvent = MouseButtonPressedEvent {
                     .button = static_cast<MouseButton>(sdlEvent.button.button)
                 };
-                eventManager->Send(mouseEvent);
+                publish(mouseEvent, id, forwardGlobal);
                 break;
             }
             case SDL_EVENT_MOUSE_BUTTON_UP: {
                 const auto mouseEvent = MouseButtonReleasedEvent {
                     .button = static_cast<MouseButton>(sdlEvent.button.button)
                 };
-                eventManager->Send(mouseEvent);
+                publish(mouseEvent, id, forwardGlobal);
                 break;
             }
             case SDL_EVENT_MOUSE_WHEEL: {
                 const auto wheelEvent =
                     MouseWheelEvent { .x = sdlEvent.wheel.x,
                                       .y = sdlEvent.wheel.y };
-                eventManager->Send(wheelEvent);
+                publish(wheelEvent, id, forwardGlobal);
                 break;
             }
             case SDL_EVENT_TEXT_INPUT: {
                 if (sdlEvent.text.text)
                 {
-                    eventManager->Send(
-                        TextInputEvent { .text = sdlEvent.text.text });
+                    TextInputEvent textEvent {};
+                    textEvent.text = sdlEvent.text.text;
+                    publish(std::move(textEvent), id, forwardGlobal);
                 }
                 break;
             }
             case SDL_EVENT_TEXT_EDITING: {
                 if (sdlEvent.edit.text)
                 {
-                    eventManager->Send(TextEditingEvent {
-                        .text   = sdlEvent.edit.text,
-                        .start  = sdlEvent.edit.start,
-                        .length = sdlEvent.edit.length });
+                    TextEditingEvent editEvent {};
+                    editEvent.text   = sdlEvent.edit.text;
+                    editEvent.start  = sdlEvent.edit.start;
+                    editEvent.length = sdlEvent.edit.length;
+                    publish(std::move(editEvent), id, forwardGlobal);
                 }
                 break;
             }
@@ -305,7 +318,7 @@ namespace FREYA_NAMESPACE
                     .button =
                         static_cast<GamepadButton>(sdlEvent.gbutton.button)
                 };
-                eventManager->Send(gamePadEvent);
+                publish(gamePadEvent, kNoWindowId, forwardGlobal);
                 break;
             }
             case SDL_EVENT_GAMEPAD_ADDED: {
@@ -331,7 +344,7 @@ namespace FREYA_NAMESPACE
                     .button =
                         static_cast<GamepadButton>(sdlEvent.gbutton.button)
                 };
-                eventManager->Send(gamePadEvent);
+                publish(gamePadEvent, kNoWindowId, forwardGlobal);
                 break;
             }
             case SDL_EVENT_GAMEPAD_AXIS_MOTION: {
@@ -340,7 +353,7 @@ namespace FREYA_NAMESPACE
                     .value = static_cast<double>(sdlEvent.gaxis.value) /
                              std::numeric_limits<std::int16_t>::max()
                 };
-                eventManager->Send(gamePadEvent);
+                publish(gamePadEvent, kNoWindowId, forwardGlobal);
                 break;
             }
             default:

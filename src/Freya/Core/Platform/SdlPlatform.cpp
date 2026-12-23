@@ -7,6 +7,7 @@
 
 #include <cstdlib>
 #include <string_view>
+#include <vector>
 
 namespace FREYA_NAMESPACE
 {
@@ -208,15 +209,23 @@ namespace FREYA_NAMESPACE
                 case SDL_EVENT_GAMEPAD_BUTTON_UP:
                 case SDL_EVENT_GAMEPAD_ADDED:
                 case SDL_EVENT_GAMEPAD_REMOVED:
-                case SDL_EVENT_GAMEPAD_AXIS_MOTION:
-                    // Gamepad events are not window-scoped; fan out.
-                    for (auto& [id, token] : mWindowsById)
+                case SDL_EVENT_GAMEPAD_AXIS_MOTION: {
+                    // Gamepad events are not window-scoped; fan out, but
+                    // tell application-wide subscribers only once. Snapshot:
+                    // a listener may open or close windows.
+                    std::vector<void*> tokens;
+                    tokens.reserve(mWindowsById.size());
+                    for (const auto& [id, token] : mWindowsById)
+                        tokens.push_back(token);
+                    bool first = true;
+                    for (auto* token : tokens)
                     {
-                        (void) id;
                         Window::Impl::DispatchEvent(
-                            static_cast<Window::Impl*>(token), sdlEvent);
+                            static_cast<Window::Impl*>(token), sdlEvent, first);
+                        first = false;
                     }
                     continue;
+                }
                 default:
                     continue;
             }
@@ -228,6 +237,12 @@ namespace FREYA_NAMESPACE
             Window::Impl::DispatchEvent(
                 static_cast<Window::Impl*>(it->second), sdlEvent);
         }
+    }
+
+    void SdlPlatform::WaitEvents()
+    {
+        // Leaves the event queued for the next PumpEvents.
+        SDL_WaitEvent(nullptr);
     }
 
     void SdlPlatform::StartTextInput(void* nativeWindow)

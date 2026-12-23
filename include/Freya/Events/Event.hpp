@@ -16,6 +16,16 @@ namespace FREYA_NAMESPACE
     using EventId = std::uint64_t;
 
     /**
+     * @brief Identifies the window an event came from (Window::GetId()).
+     *
+     * Ids are never reused within a process.
+     */
+    using WindowId = std::uint32_t;
+
+    /// Event::windowId of an event with no source window.
+    inline constexpr WindowId kNoWindowId = 0;
+
+    /**
      * @brief Returns the process-wide ID registered for a type key.
      */
     FRA_API EventId RegisterEventType(std::string_view typeKey);
@@ -28,7 +38,8 @@ namespace FREYA_NAMESPACE
      */
     struct Event
     {
-        bool handled; ///< Whether the event was handled (stop propagation)
+        bool     handled; ///< Whether the event was handled (stop propagation)
+        WindowId windowId = kNoWindowId; ///< Source window
     };
 
     /**

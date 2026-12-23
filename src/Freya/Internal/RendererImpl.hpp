@@ -200,6 +200,14 @@ namespace FREYA_NAMESPACE
 
         void RebuildGpuAnimPass();
 
+        /// For a window that was closed: drops the references back to its
+        /// service scope and the clip leases, so both can be released.
+        void ReleaseWindowScope();
+
+        /// A rebuild was skipped because the surface had no size (window
+        /// minimized); BeginFrame retries it.
+        bool mSwapChainStale = false;
+
         bool ReadbackGpuAnimBones(std::uint32_t   frameIndex,
                                   std::uint32_t   boneOffset,
                                   std::span<Mat4> out);

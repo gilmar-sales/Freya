@@ -58,6 +58,7 @@
 #include "Freya/Core/Platform/SdlPlatform.hpp"
 #include "Freya/Core/Upscale/XessRuntime.hpp"
 #include "Freya/Core/Vulkan/TransferCommandPool.hpp"
+#include "Freya/Events/ApplicationEvents.hpp"
 
 namespace FREYA_NAMESPACE
 {
@@ -274,6 +275,7 @@ namespace FREYA_NAMESPACE
             });
 
         services.AddScoped<EventManager>();
+        services.AddSingleton<ApplicationEvents>();
         services.AddSingleton<MaterialTechniqueRegistry>();
         services.AddSingleton<LightingTechniqueRegistry>();
 

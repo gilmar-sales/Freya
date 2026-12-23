@@ -36,6 +36,7 @@ namespace FREYA_NAMESPACE
         void DetachWindow(void* nativeWindow) override;
 
         void PumpEvents() override;
+        void WaitEvents() override;
 
         void StartTextInput(void* nativeWindow) override;
         void StopTextInput(void* nativeWindow) override;

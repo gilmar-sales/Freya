@@ -66,6 +66,9 @@ namespace FREYA_NAMESPACE
                    mLtcMatrix && mLtcAmpl;
         }
 
+        /// The window was closed; no more images will be built.
+        void ReleaseServiceProvider() { mServiceProvider = nullptr; }
+
       private:
         void createSamplers();
         void buildFromEquirect(const std::string& environmentMapPath);

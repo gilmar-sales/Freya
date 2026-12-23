@@ -2,6 +2,7 @@
 
 #include "Freya/Core/IPlatform.hpp"
 #include "Freya/Core/Window.hpp"
+#include "Freya/Events/ApplicationEvents.hpp"
 #include "Freya/WindowOptions.hpp"
 
 namespace FREYA_NAMESPACE
@@ -19,9 +20,11 @@ namespace FREYA_NAMESPACE
                       const skr::Arc<WindowOptions>&              freyaOptions,
                       const skr::Arc<IPlatform>&                  platform,
                       const skr::Arc<skr::Logger<WindowBuilder>>& logger,
-                      const skr::Arc<skr::Logger<Window>>& windowLogger) :
+                      const skr::Arc<skr::Logger<Window>>&        windowLogger,
+                      const skr::Arc<ApplicationEvents>& applicationEvents) :
             mEventManager(eventManager), mWindowOptions(freyaOptions),
-            mPlatform(platform), mLogger(logger), mWindowLogger(windowLogger)
+            mPlatform(platform), mLogger(logger), mWindowLogger(windowLogger),
+            mApplicationEvents(applicationEvents)
         {
         }
 
@@ -37,6 +40,7 @@ namespace FREYA_NAMESPACE
         skr::Arc<IPlatform>                  mPlatform;
         skr::Arc<skr::Logger<WindowBuilder>> mLogger;
         skr::Arc<skr::Logger<Window>>        mWindowLogger;
+        skr::Arc<ApplicationEvents>          mApplicationEvents;
     };
 
 } // namespace FREYA_NAMESPACE

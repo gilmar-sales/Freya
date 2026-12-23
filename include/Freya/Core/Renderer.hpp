@@ -243,6 +243,7 @@ namespace FREYA_NAMESPACE
         friend class RendererBuilder;
         friend class RendererAdvanced;
         friend class Scene;
+        friend class AbstractApplication;
 
         void CommitSceneFrame();
 

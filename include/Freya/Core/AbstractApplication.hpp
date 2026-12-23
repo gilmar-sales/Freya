@@ -6,6 +6,7 @@
 #include "Freya/Core/FreyaExtension.hpp"
 #include "Freya/Core/Renderer.hpp"
 #include "Freya/Core/Window.hpp"
+#include "Freya/Events/ApplicationEvents.hpp"
 #include "Freya/Events/EventManager.hpp"
 
 #include <Skirnir/Skirnir.hpp>
@@ -45,13 +46,17 @@ namespace FREYA_NAMESPACE
 
         virtual void Update() = 0;
 
-        /**
-         * @brief Optional per-frame hook for each live secondary window.
-         */
         /// Called after RecreateDevice with the new epoch. Recreate assets
         /// here and re-fetch renderer references.
         virtual void OnDeviceRecreated(std::uint32_t /*epoch*/) {}
 
+        /**
+         * @brief Optional per-frame hook for each live secondary window.
+         *
+         * Runs after Update, in window creation order. Not called for closed
+         * or minimized windows. Drawing here is optional: a window that draws
+         * nothing acquires and presents nothing.
+         */
         virtual void UpdateSecondaryWindow(const skr::Arc<Window>& /*window*/)
         {
         }
@@ -112,9 +117,17 @@ namespace FREYA_NAMESPACE
 
         /**
          * @brief Renderer bound to @p window (main or secondary).
+         *
+         * nullptr for an unknown window, and for a secondary window that was
+         * minimized during RecreateDevice until it is restored.
          */
         [[nodiscard]] skr::Arc<Renderer> GetRenderer(
             const Window& window) const;
+
+        /**
+         * @brief Window and input events of all windows (a root singleton).
+         */
+        [[nodiscard]] skr::Arc<ApplicationEvents> GetApplicationEvents() const;
 
         /**
          * @brief Recompile (GLSL) / re-read (SPIR-V) every shader loaded so
@@ -147,6 +160,7 @@ namespace FREYA_NAMESPACE
         struct MultiWindowState;
 
         void rebuildAllRenderers();
+        void releaseRetiredWindows();
 
         skr::Arc<ShaderLibrary> mShaderLibrary;
 

@@ -18,6 +18,8 @@ namespace FREYA_NAMESPACE
         skr::Arc<skr::ServiceScope> scope;
         skr::Arc<Window>            window;
         skr::Arc<Renderer>          renderer;
+        /// A swapchain rebuild skipped while the window was minimized.
+        bool pendingRebuild = false;
     };
 
 } // namespace FREYA_NAMESPACE

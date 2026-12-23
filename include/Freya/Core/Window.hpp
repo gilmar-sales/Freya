@@ -28,6 +28,16 @@ namespace FREYA_NAMESPACE
 
         void Update();
 
+        /// Stable id of this window, carried by its events. Still valid after
+        /// Close().
+        [[nodiscard]] WindowId GetId() const;
+
+        /// True while this window receives keyboard input.
+        [[nodiscard]] bool HasKeyboardFocus() const;
+
+        /// True while the window is minimized.
+        [[nodiscard]] bool IsMinimized() const;
+
         [[nodiscard]] std::uint32_t GetWidth() const;
         [[nodiscard]] std::uint32_t GetHeight() const;
         [[nodiscard]] float         GetScale() const;
@@ -64,6 +74,8 @@ namespace FREYA_NAMESPACE
         /// Shows or hides the title bar and frame at runtime.
         void SetBorderless(bool borderless);
 
+        /// Mouse grab and relative mouse mode are per window. The OS applies
+        /// them while the window has focus.
         [[nodiscard]] bool IsMouseGrab() const;
         void               SetMouseGrab(bool grab) const;
 

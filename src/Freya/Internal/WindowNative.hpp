@@ -2,6 +2,7 @@
 
 #include "Freya/Core/IPlatform.hpp"
 #include "Freya/Core/Window.hpp"
+#include "Freya/Events/ApplicationEvents.hpp"
 
 #include <SDL3/SDL.h>
 
@@ -13,6 +14,8 @@ namespace FREYA_NAMESPACE
     struct Window::Impl
     {
         skr::Arc<EventManager>        eventManager;
+        skr::Arc<ApplicationEvents>   applicationEvents;
+        WindowId                      id = kNoWindowId;
         skr::Arc<WindowOptions>       freyaOptions;
         skr::Arc<IPlatform>           platform;
         skr::Arc<skr::Logger<Window>> logger;
@@ -27,8 +30,21 @@ namespace FREYA_NAMESPACE
         double   secondTime        = 0;
         bool     timingInitialized = false;
 
-        static void DispatchEvent(Impl* impl, const SDL_Event& sdlEvent);
-        void        handleEvent(const SDL_Event& sdlEvent);
+        /// @p forwardGlobal is false for the extra copies of an event that is
+        /// fanned out to every window.
+        static void DispatchEvent(Impl* impl, const SDL_Event& sdlEvent,
+                                  bool forwardGlobal = true);
+        void        handleEvent(const SDL_Event& sdlEvent, bool forwardGlobal);
+
+        /// Sends to this window's subscribers, then to the global ones.
+        template <typename T>
+        void publish(T event, const WindowId source, const bool forwardGlobal)
+        {
+            event.windowId = source;
+            eventManager->Send(event);
+            if (forwardGlobal && applicationEvents)
+                applicationEvents->Send(std::move(event));
+        }
     };
 
     struct WindowNative

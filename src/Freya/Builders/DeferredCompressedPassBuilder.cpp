@@ -861,7 +861,10 @@ namespace FREYA_NAMESPACE
             framebuffers, lightingRenderPass, lightingFramebuffers,
             lightingSetLayout, lightingDescriptorPool, lightingSets,
             mMaterialResources, mBoneResources, gbufferSampler, extent,
-            std::move(lightCull), [provider = mServiceProvider, extent]() {
+            std::move(lightCull),
+            // Non-owning: the pass lives inside this provider's scope; an
+            // owning capture would keep a closed window alive for ever.
+            [provider = mServiceProvider.get(), extent]() {
                 return provider->GetService<ImageBuilder>()
                     ->SetUsage(ImageUsage::GBufferSceneColor)
                     .SetWidth(extent.width)

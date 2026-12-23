@@ -93,6 +93,12 @@ namespace FREYA_NAMESPACE
         virtual void PumpEvents() = 0;
 
         /**
+         * @brief Blocks until an event is queued, without consuming it. The
+         * default returns at once.
+         */
+        virtual void WaitEvents() {}
+
+        /**
          * @brief Enable OS text input (IME) for @p nativeWindow.
          */
         virtual void StartTextInput(void* nativeWindow) = 0;
