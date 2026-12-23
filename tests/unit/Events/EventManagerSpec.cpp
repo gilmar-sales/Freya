@@ -1,3 +1,4 @@
+#include <Freya/Events/ApplicationEvents.hpp>
 #include <Freya/Events/EventManager.hpp>
 #include <Freya/Events/Keyboard.hpp>
 
@@ -149,4 +150,26 @@ TEST(EventManager, ConcurrentSubscribeAndSendAreSafe)
     EXPECT_GE(delivered.load(), kThreads);
     events.Send(fra::KeyPressedEvent {});
     EXPECT_GT(delivered.load(), 0);
+}
+
+TEST(ApplicationEvents, SubscribeWindowFiltersBySourceAndUnsubscribes)
+{
+    fra::ApplicationEvents events;
+    int                    matched = 0;
+    const auto             sub = events.SubscribeWindow<fra::KeyPressedEvent>(
+        7, [&](const fra::KeyPressedEvent&) { ++matched; });
+
+    fra::KeyPressedEvent event {};
+    events.Send(event);
+    event.windowId = 8;
+    events.Send(event);
+    EXPECT_EQ(matched, 0);
+
+    event.windowId = 7;
+    events.Send(event);
+    EXPECT_EQ(matched, 1);
+
+    events.Unsubscribe<fra::KeyPressedEvent>(sub);
+    events.Send(event);
+    EXPECT_EQ(matched, 1);
 }
