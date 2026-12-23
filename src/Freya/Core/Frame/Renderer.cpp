@@ -1101,10 +1101,8 @@ namespace FREYA_NAMESPACE
     void Renderer::Impl::UpdateProjection(
         ProjectionUniformBuffer& projectionUniformBuffer)
     {
-        const auto frameIndex = mSwapChain->GetCurrentFrameIndex();
+        // CPU state only: EndScene uploads it to this frame's slot.
         setUnjitteredProjection(projectionUniformBuffer);
-        mDeferredPass->UpdateProjection(
-            prepareDeferredProjection(mCurrentProjection), frameIndex);
     }
 
     void Renderer::Impl::UpdateCamera(const Vec3& position, const Vec3& target,
@@ -1158,12 +1156,6 @@ namespace FREYA_NAMESPACE
     {
         mUnjitteredProjection.ambientLight = Vec4(color, intensity);
         mCurrentProjection.ambientLight    = Vec4(color, intensity);
-        for (std::uint32_t frameIndex = 0;
-             frameIndex < mWindowOptions->frameCount; ++frameIndex)
-        {
-            mDeferredPass->UpdateProjection(
-                prepareDeferredProjection(mCurrentProjection), frameIndex);
-        }
     }
 
     void Renderer::Impl::AddModelPreview(UiModelPreview* preview)
@@ -1806,6 +1798,14 @@ namespace FREYA_NAMESPACE
                 0.1f, 100.0f);
         mLastFrameStart    = now;
         mHasLastFrameStart = true;
+
+        // The only per-frame write of the camera uniforms. BeginFrame waited
+        // for this slot, while the other slots may still be read by the GPU:
+        // changing them mid-frame would light a frame's depth with another
+        // frame's camera.
+        mDeferredPass->UpdateProjection(
+            prepareDeferredProjection(mCurrentProjection),
+            mSwapChain->GetCurrentFrameIndex());
 
         auto ctx                 = makeFrameContext();
         ctx.frameTimeDeltaMs     = mFrameTimeDeltaMs;
