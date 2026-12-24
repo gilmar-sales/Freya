@@ -9,6 +9,7 @@
 #include "Freya/Asset/MeshPoolGpu.hpp"
 #include "Freya/Asset/TexturePool.hpp"
 #include "Freya/Builders/BufferBuilder.hpp"
+#include "Freya/Builders/CommandPoolBuilder.hpp"
 #include "Freya/Containers/SlotMap.hpp"
 #include "Freya/Containers/SlotRecycleQueue.hpp"
 #include "Freya/Core/SpinLock.hpp"
@@ -16,7 +17,6 @@
 #include "Freya/Core/Vulkan/CommandPool.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/PhysicalDevice.hpp"
-#include "Freya/Core/Vulkan/TransferCommandPool.hpp"
 #include "Freya/Internal/DeviceEpoch.hpp"
 
 #ifndef NDEBUG
@@ -40,7 +40,9 @@
 #include <functional>
 #include <initializer_list>
 #include <limits>
+#include <mutex>
 #include <optional>
+#include <span>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -52,6 +54,9 @@ namespace FREYA_NAMESPACE
     constexpr auto MegaBytes           = 1024 * 1024;
     constexpr auto MinVertexBufferSize = 4 * MegaBytes;
     constexpr auto MinIndexBufferSize  = 4 * MegaBytes;
+    /// Meshes of one model share transfer submits of about this size, so a
+    /// large model neither submits per mesh nor needs one huge staging buffer.
+    constexpr std::uint64_t MeshBatchSize = 16 * MegaBytes;
 
     struct PreparedSubmesh
     {
@@ -99,14 +104,22 @@ namespace FREYA_NAMESPACE
 
         skr::Arc<Device>                device;
         skr::Arc<PhysicalDevice>        physicalDevice;
-        skr::Arc<TransferCommandPool>   transferPool;
+        // Private to this pool and guarded by `uploadMutex`: Vulkan command
+        // pools may not be used by two threads at once.
+        skr::Arc<CommandPool>           commandPool;
         skr::Arc<skr::Logger<MeshPool>> logger;
         skr::Arc<MaterialPool>          materialPool;
         skr::Arc<TexturePool>           texturePool;
 
         std::vector<skr::Arc<Buffer>> stagingBuffers;
-        SpinLock                      stagingLock;
 
+        // Serializes uploads and guards the staging buffers, the command pool
+        // and the used ranges below. Held across GPU waits, so it is a mutex,
+        // and always taken before `lock`. The renderer never takes it.
+        std::mutex uploadMutex;
+
+        // The buffers are replaced when they grow: written under both
+        // `uploadMutex` and `lock`, so either one is enough to read them.
         skr::Arc<Buffer> vertexBuffer;
         std::uint32_t    vertexOffset = 0;
 
@@ -114,7 +127,7 @@ namespace FREYA_NAMESPACE
         std::uint32_t    indexOffset = 0;
 
         // Guards `meshes`, `meshLods` and recycled-slot draining.
-        SpinLock lock;
+        mutable SpinLock lock;
         // Bumped on every change to the GPU mesh table.
         std::atomic<std::uint64_t> revision { 0 };
         // Slot index is the GPU mesh index (MeshInfo table, draw meshId).
@@ -126,13 +139,13 @@ namespace FREYA_NAMESPACE
 
         Impl(skr::Arc<Device>                inDevice,
              skr::Arc<PhysicalDevice>        inPhysicalDevice,
-             skr::Arc<TransferCommandPool>   inTransferPool,
+             skr::Arc<CommandPool>           inCommandPool,
              skr::Arc<skr::Logger<MeshPool>> inLogger,
              skr::Arc<MaterialPool>          inMaterialPool,
              skr::Arc<TexturePool>           inTexturePool) :
             device(std::move(inDevice)),
             physicalDevice(std::move(inPhysicalDevice)),
-            transferPool(std::move(inTransferPool)),
+            commandPool(std::move(inCommandPool)),
             logger(std::move(inLogger)),
             materialPool(std::move(inMaterialPool)),
             texturePool(std::move(inTexturePool))
@@ -177,6 +190,7 @@ namespace FREYA_NAMESPACE
             return createStagingBuffer(size);
         }
 
+        /// Caller holds `uploadMutex`. Waits for the GPU copy.
         void growBuffer(skr::Arc<Buffer>& buffer, std::uint32_t& usedBytes,
                         std::uint32_t neededExtra, BufferUsage usage,
                         std::uint32_t minSize, const char* label)
@@ -204,7 +218,7 @@ namespace FREYA_NAMESPACE
                 constexpr auto beginInfo =
                     vk::CommandBufferBeginInfo().setFlags(
                         vk::CommandBufferUsageFlagBits::eOneTimeSubmit);
-                const auto cmd = transferPool->CreateCommandBuffer();
+                const auto cmd = commandPool->CreateCommandBuffer();
                 cmd.begin(beginInfo);
                 const auto region =
                     vk::BufferCopy().setSrcOffset(0).setDstOffset(0).setSize(
@@ -215,194 +229,226 @@ namespace FREYA_NAMESPACE
                                         .setCommandBufferCount(1)
                                         .setPCommandBuffers(&cmd);
                 device->SubmitAndWait(device->GetTransferQueue(), submit);
-                transferPool->FreeCommandBuffer(cmd);
+                commandPool->FreeCommandBuffer(cmd);
             }
 
-            buffer = std::move(newBuffer);
+            // Both buffers hold the live meshes, so a frame being recorded may
+            // use either. The old one is retired outside the spin lock.
+            SpinLockGuard guard(lock);
+            buffer.swap(newBuffer);
+        }
+
+        /// Geometry of one mesh to upload. The data outlives the call.
+        struct MeshSource
+        {
+            std::span<const Vertex>                     vertices;
+            std::span<const std::vector<std::uint32_t>> lods;
+            bool                                        inflateAabb = false;
+
+            [[nodiscard]] std::uint64_t Bytes() const
+            {
+                std::uint64_t bytes = vertices.size_bytes();
+                for (const auto& lod : lods)
+                    bytes += lod.size() * sizeof(std::uint32_t);
+                return bytes;
+            }
+        };
+
+        /// Any thread. Returns once the GPU has the geometry.
+        std::vector<MeshHandle> createMeshes(
+            const std::span<const MeshSource> sources)
+        {
+            std::vector<MeshHandle> handles;
+            handles.reserve(sources.size());
+            for (std::size_t first = 0; first < sources.size();)
+            {
+                std::uint64_t bytes = sources[first].Bytes();
+                std::size_t   end   = first + 1;
+                while (end < sources.size() &&
+                       bytes + sources[end].Bytes() <= MeshBatchSize)
+                    bytes += sources[end++].Bytes();
+                uploadBatch(sources.subspan(first, end - first), handles);
+                first = end;
+            }
+            return handles;
         }
 
         MeshHandle createMesh(
             const std::vector<Vertex>&                  vertices,
-            std::span<const std::vector<std::uint32_t>> lodIndexSetsIn,
+            std::span<const std::vector<std::uint32_t>> lods,
             const bool                                  inflateAabb = false)
         {
-            SpinLockGuard stagingGuard { stagingLock };
-            std::vector<std::vector<std::uint32_t>> lodIndexSets;
-            lodIndexSets.reserve(kMaxLodsPerMesh);
-            for (const auto& lod : lodIndexSetsIn)
+            const MeshSource source { vertices, lods, inflateAabb };
+            return createMeshes({ &source, 1 }).front();
+        }
+
+        /// One transfer submit for all of `sources`.
+        void uploadBatch(const std::span<const MeshSource> sources,
+                         std::vector<MeshHandle>&          handles)
+        {
+            // Everything that needs no lock comes first.
+            using Lods = std::vector<std::span<const std::uint32_t>>;
+            std::vector<Lods> lodsOf(sources.size());
+            std::uint32_t     vertexBytes = 0;
+            std::uint32_t     indexBytes  = 0;
+            for (std::size_t i = 0; i < sources.size(); ++i)
             {
-                if (lod.empty())
-                    continue;
-                lodIndexSets.push_back(lod);
-                if (lodIndexSets.size() >= kMaxLodsPerMesh)
-                    break;
+                for (const auto& lod : sources[i].lods)
+                {
+                    if (lod.empty())
+                        continue;
+                    lodsOf[i].emplace_back(lod);
+                    indexBytes += static_cast<std::uint32_t>(
+                        lod.size() * sizeof(std::uint32_t));
+                    if (lodsOf[i].size() >= kMaxLodsPerMesh)
+                        break;
+                }
+                if (lodsOf[i].empty())
+                    lodsOf[i].emplace_back();
+                vertexBytes += static_cast<std::uint32_t>(
+                    sources[i].vertices.size_bytes());
+
+                logger->LogTrace(
+                    "Creating mesh with {} vertices, {} LOD(s), LOD0 "
+                    "indices={}.",
+                    sources[i].vertices.size(), lodsOf[i].size(),
+                    lodsOf[i].front().size());
             }
-            if (lodIndexSets.empty())
-                lodIndexSets.emplace_back();
 
-            logger->LogTrace(
-                "Creating mesh with {} vertices, {} LOD(s), LOD0 indices={}.",
-                vertices.size(), lodIndexSets.size(),
-                lodIndexSets.front().size());
+            std::vector<Mesh> records(sources.size());
+            for (std::size_t i = 0; i < sources.size(); ++i)
+                describe(sources[i], records[i]);
 
-            const auto vertexMemorySize =
-                static_cast<std::uint32_t>(vertices.size() * sizeof(Vertex));
-            std::uint32_t totalIndexBytes = 0;
-            for (const auto& lod : lodIndexSets)
-            {
-                totalIndexBytes += static_cast<std::uint32_t>(
-                    lod.size() * sizeof(std::uint32_t));
-            }
-
-            growBuffer(vertexBuffer, vertexOffset, vertexMemorySize,
+            std::scoped_lock uploadGuard(uploadMutex);
+            growBuffer(vertexBuffer, vertexOffset, vertexBytes,
                        BufferUsage::Vertex, MinVertexBufferSize,
                        "MeshPool vertex buffer");
-            growBuffer(indexBuffer, indexOffset, totalIndexBytes,
-                       BufferUsage::Index, MinIndexBufferSize,
-                       "MeshPool index buffer");
+            growBuffer(indexBuffer, indexOffset, indexBytes, BufferUsage::Index,
+                       MinIndexBufferSize, "MeshPool index buffer");
+            if (vertexBytes + indexBytes > 0)
+                copyBatch(sources, lodsOf, vertexBytes, indexBytes);
+
+            SpinLockGuard guard(lock);
+            recycled->Drain(
+                [this](const std::uint32_t index) { meshes.Recycle(index); });
+            for (std::size_t i = 0; i < sources.size(); ++i)
+            {
+                auto& mesh              = records[i];
+                mesh.vertexBufferOffset = vertexOffset;
+                mesh.indexBufferOffset  = indexOffset;
+                mesh.firstIndex         = indexOffset / kIndexBytes;
+                mesh.vertexOffset       = static_cast<std::int32_t>(
+                    vertexOffset / static_cast<std::uint32_t>(sizeof(Vertex)));
+                mesh.indexCount =
+                    static_cast<std::uint32_t>(lodsOf[i].front().size());
+                mesh.lodCount = static_cast<std::uint32_t>(lodsOf[i].size());
+                mesh.lodBase  = static_cast<std::uint32_t>(meshLods.size());
+                for (const auto& lod : lodsOf[i])
+                {
+                    const auto count = static_cast<std::uint32_t>(lod.size());
+                    meshLods.push_back(MeshLodInfo {
+                        .indexCount   = count,
+                        .firstIndex   = indexOffset / kIndexBytes,
+                        .vertexOffset = mesh.vertexOffset,
+                    });
+                    indexOffset += count * kIndexBytes;
+                }
+                vertexOffset +=
+                    static_cast<std::uint32_t>(sources[i].vertices.size_bytes());
+                handles.push_back(meshes.Insert(mesh));
+            }
+            ++revision;
+        }
+
+        static constexpr auto kIndexBytes =
+            static_cast<std::uint32_t>(sizeof(std::uint32_t));
+
+        /// Caller holds `uploadMutex`. Vertices of every source, then the
+        /// indices, go to the end of the used ranges.
+        void copyBatch(
+            const std::span<const MeshSource> sources,
+            const std::span<const std::vector<std::span<const std::uint32_t>>>
+                                lodsOf,
+            const std::uint32_t vertexBytes, const std::uint32_t indexBytes)
+        {
+            const auto    staging = queryStagingBuffer(vertexBytes + indexBytes);
+            std::uint64_t at      = 0;
+            const auto    append  = [&](const auto data) {
+                if (data.empty())
+                    return;
+                staging->Copy(data.data(), data.size_bytes(), at);
+                at += data.size_bytes();
+            };
+            for (const auto& source : sources)
+                append(source.vertices);
+            for (const auto& lods : lodsOf)
+                for (const auto lod : lods)
+                    append(lod);
 
             constexpr auto beginInfo = vk::CommandBufferBeginInfo().setFlags(
                 vk::CommandBufferUsageFlagBits::eOneTimeSubmit);
-            const auto commandBuffer = transferPool->CreateCommandBuffer();
+            const auto commandBuffer = commandPool->CreateCommandBuffer();
             commandBuffer.begin(beginInfo);
-
-            const auto stagingBuffer =
-                queryStagingBuffer(vertexMemorySize + totalIndexBytes);
-            stagingBuffer->Copy(vertices.data(), vertexMemorySize);
-
-            std::uint32_t stagingIndexAt = vertexMemorySize;
-            for (const auto& lod : lodIndexSets)
+            if (vertexBytes > 0)
             {
-                const auto bytes = static_cast<std::uint32_t>(
-                    lod.size() * sizeof(std::uint32_t));
-                if (bytes > 0)
-                {
-                    stagingBuffer->Copy(lod.data(), bytes, stagingIndexAt);
-                    stagingIndexAt += bytes;
-                }
-            }
-
-            const auto vertexCopy =
-                vk::BufferCopy()
-                    .setSrcOffset(0)
-                    .setSize(vertexMemorySize)
-                    .setDstOffset(vertexOffset);
-            if (vertexMemorySize > 0)
-            {
+                const auto region = vk::BufferCopy()
+                                        .setSrcOffset(0)
+                                        .setSize(vertexBytes)
+                                        .setDstOffset(vertexOffset);
                 commandBuffer.copyBuffer(
-                    stagingBuffer->Get(), vertexBuffer->Get(), 1, &vertexCopy);
+                    staging->Get(), vertexBuffer->Get(), 1, &region);
             }
-
-            std::uint32_t srcIndexAt = vertexMemorySize;
-            std::uint32_t dstIndexAt = indexOffset;
-            for (const auto& lod : lodIndexSets)
+            if (indexBytes > 0)
             {
-                const auto bytes = static_cast<std::uint32_t>(
-                    lod.size() * sizeof(std::uint32_t));
-                if (bytes == 0)
-                    continue;
-                const auto indexCopy =
-                    vk::BufferCopy()
-                        .setSrcOffset(srcIndexAt)
-                        .setSize(bytes)
-                        .setDstOffset(dstIndexAt);
+                const auto region = vk::BufferCopy()
+                                        .setSrcOffset(vertexBytes)
+                                        .setSize(indexBytes)
+                                        .setDstOffset(indexOffset);
                 commandBuffer.copyBuffer(
-                    stagingBuffer->Get(), indexBuffer->Get(), 1, &indexCopy);
-                srcIndexAt += bytes;
-                dstIndexAt += bytes;
+                    staging->Get(), indexBuffer->Get(), 1, &region);
             }
-
             commandBuffer.end();
             const auto submitInfo =
                 vk::SubmitInfo().setCommandBufferCount(1).setPCommandBuffers(
                     &commandBuffer);
             device->SubmitAndWait(device->GetTransferQueue(), submitInfo);
-            transferPool->FreeCommandBuffer(commandBuffer);
+            commandPool->FreeCommandBuffer(commandBuffer);
+        }
 
-            Vec3 aabbMin(std::numeric_limits<float>::max());
-            Vec3 aabbMax(std::numeric_limits<float>::lowest());
-            for (const auto& v : vertices)
+        /// The fields that do not depend on where the mesh is stored.
+        static void describe(const MeshSource& source, Mesh& mesh)
+        {
+            Vec3 aabbMin(0.0f);
+            Vec3 aabbMax(0.0f);
+            if (!source.vertices.empty())
             {
-                aabbMin = Min(aabbMin, v.position);
-                aabbMax = Max(aabbMax, v.position);
+                aabbMin = aabbMax = source.vertices.front().position;
+                for (const auto& v : source.vertices)
+                {
+                    aabbMin = Min(aabbMin, v.position);
+                    aabbMax = Max(aabbMax, v.position);
+                }
+                if (source.inflateAabb)
+                {
+                    const Vec3  center = 0.5f * (aabbMin + aabbMax);
+                    const float radius = Length(0.5f * (aabbMax - aabbMin));
+                    aabbMin            = center - Vec3(radius);
+                    aabbMax            = center + Vec3(radius);
+                }
             }
-            if (vertices.empty())
-            {
-                aabbMin = Vec3(0.0f);
-                aabbMax = Vec3(0.0f);
-            }
-            if (inflateAabb && !vertices.empty())
-            {
-                const Vec3  center = 0.5f * (aabbMin + aabbMax);
-                const Vec3  extent = 0.5f * (aabbMax - aabbMin);
-                const float radius = Length(extent);
-                aabbMin            = center - Vec3(radius);
-                aabbMax            = center + Vec3(radius);
-            }
-
-            const auto vertexOffUnits = static_cast<std::int32_t>(
-                vertexOffset / static_cast<std::uint32_t>(sizeof(Vertex)));
-
-            std::uint32_t            runningIndexOffset = indexOffset;
-            MeshLodInfo              lod0Info {};
-            std::vector<MeshLodInfo> infos;
-            for (std::size_t i = 0; i < lodIndexSets.size(); ++i)
-            {
-                const auto count =
-                    static_cast<std::uint32_t>(lodIndexSets[i].size());
-                const auto first =
-                    runningIndexOffset /
-                    static_cast<std::uint32_t>(sizeof(std::uint32_t));
-                const MeshLodInfo info {
-                    .indexCount   = count,
-                    .firstIndex   = first,
-                    .vertexOffset = vertexOffUnits,
-                };
-                infos.push_back(info);
-                if (i == 0)
-                    lod0Info = info;
-                runningIndexOffset +=
-                    count * static_cast<std::uint32_t>(sizeof(std::uint32_t));
-            }
-
-            auto mesh = Mesh {
-                .vertexBufferOffset = vertexOffset,
-                .indexBufferOffset  = indexOffset,
-                .firstIndex         = lod0Info.firstIndex,
-                .vertexOffset       = lod0Info.vertexOffset,
-                .indexCount         = lod0Info.indexCount,
-                .lodCount    = static_cast<std::uint32_t>(lodIndexSets.size()),
-                .aabbMin     = aabbMin,
-                .aabbMax     = aabbMax,
-                .skinned     = inflateAabb,
-                .vertexCount = static_cast<std::uint32_t>(vertices.size()),
-            };
-
-            const auto handle = [&] {
-                SpinLockGuard guard(lock);
-                recycled->Drain([this](const std::uint32_t index) {
-                    meshes.Recycle(index);
-                });
-                mesh.lodBase = static_cast<std::uint32_t>(meshLods.size());
-                meshLods.insert(meshLods.end(), infos.begin(), infos.end());
-                const auto inserted = meshes.Insert(mesh);
-                ++revision;
-                return inserted;
-            }();
-            vertexOffset += vertexMemorySize;
-            indexOffset = runningIndexOffset;
-            return handle;
+            mesh.aabbMin     = aabbMin;
+            mesh.aabbMax     = aabbMax;
+            mesh.skinned     = source.inflateAabb;
+            mesh.vertexCount = static_cast<std::uint32_t>(source.vertices.size());
         }
 
         MeshHandle createMesh(const std::vector<Vertex>&        vertices,
                               const std::vector<std::uint32_t>& indicesIn,
-                              const MeshLodBuildOptions&        lodOptions,
-                              const bool                    inflateAabb = false,
-                              std::span<const std::uint8_t> vertexLock  = {})
+                              const MeshLodBuildOptions&        lodOptions)
         {
-            const auto lods = BuildMeshLodIndexSets(
-                vertices, indicesIn, lodOptions, vertexLock);
-            return createMesh(vertices, lods, inflateAabb);
+            const auto lods =
+                BuildMeshLodIndexSets(vertices, indicesIn, lodOptions);
+            return createMesh(vertices, lods);
         }
 
         /// CPU only: vertex and LOD0 index data for one aiMesh.
@@ -540,15 +586,20 @@ namespace FREYA_NAMESPACE
         {
             const auto materials =
                 importAllMaterials(model.scene, model.directory);
+            std::vector<MeshSource> sources;
+            sources.reserve(model.submeshes.size());
+            for (const auto& submesh : model.submeshes)
+                sources.push_back({ submesh.vertices, submesh.lods });
+            const auto handles = createMeshes(sources);
+
             auto submeshes = std::vector<ModelSubmesh>();
             submeshes.reserve(model.submeshes.size());
-            for (const auto& submesh : model.submeshes)
+            for (std::size_t i = 0; i < handles.size(); ++i)
             {
-                const auto material = submesh.materialIndex < materials.size()
-                                          ? materials[submesh.materialIndex]
-                                          : MaterialHandle {};
-                const auto meshId = createMesh(submesh.vertices, submesh.lods);
-                submeshes.push_back(ModelSubmesh { meshId, material });
+                const auto index = model.submeshes[i].materialIndex;
+                submeshes.push_back(ModelSubmesh {
+                    handles[i], index < materials.size() ? materials[index]
+                                                         : MaterialHandle {} });
             }
 
             logger->LogTrace("Loaded {} submesh(es)", submeshes.size());
@@ -933,15 +984,27 @@ namespace FREYA_NAMESPACE
             using Data = std::remove_cvref_t<decltype(prepared.meshes.front())>;
             const auto locks =
                 submeshLocks<Data>(prepared.meshes, prepared.lodOptions);
+            std::vector<std::vector<std::vector<std::uint32_t>>> lods;
+            std::vector<MeshSource>                              sources;
+            lods.reserve(out.submeshes.size());
+            sources.reserve(out.submeshes.size());
+            for (std::size_t i = 0; i < out.submeshes.size(); ++i)
+            {
+                const auto& data = prepared.meshes[i];
+                lods.push_back(BuildMeshLodIndexSets(
+                    data.vertices, data.indices, prepared.lodOptions,
+                    locks[i]));
+                // Skinned meshes get the inflated AABB: their bounds change
+                // with the pose.
+                sources.push_back(
+                    { data.vertices, lods.back(), out.submeshes[i].skinned });
+            }
+            const auto handles = createMeshes(sources);
             for (std::size_t i = 0; i < out.submeshes.size(); ++i)
             {
                 auto&       submesh = out.submeshes[i];
                 const auto& data    = prepared.meshes[i];
-                // Skinned meshes get the inflated AABB: their bounds change
-                // with the pose.
-                submesh.mesh =
-                    createMesh(data.vertices, data.indices, prepared.lodOptions,
-                               submesh.skinned, locks[i]);
+                submesh.mesh        = handles[i];
                 submesh.material = data.materialIndex < materials.size()
                                        ? materials[data.materialIndex]
                                        : MaterialHandle {};
@@ -955,10 +1018,12 @@ namespace FREYA_NAMESPACE
             return out;
         }
 
-        void bindGeometry(const skr::Arc<CommandPool>& commandPool) const
+        void bindGeometry(const vk::CommandBuffer cb) const
         {
             constexpr vk::DeviceSize zeroOffset = 0;
-            auto&                    cb = commandPool->GetCommandBuffer();
+            // A worker may replace the buffers meanwhile. Once read here the
+            // old ones stay valid: they are retired after this recording.
+            SpinLockGuard guard(lock);
             cb.bindVertexBuffers(0, 1, &vertexBuffer->Get(), &zeroOffset);
             cb.bindIndexBuffer(indexBuffer->Get(), 0, vk::IndexType::eUint32);
         }
@@ -973,7 +1038,7 @@ namespace FREYA_NAMESPACE
                     return;
                 mesh = *found;
             }
-            bindGeometry(commandPool);
+            bindGeometry(commandPool->GetCommandBuffer());
             commandPool->GetCommandBuffer().drawIndexed(
                 mesh.indexCount, 1, mesh.firstIndex, mesh.vertexOffset, 0);
         }
@@ -990,7 +1055,7 @@ namespace FREYA_NAMESPACE
                     return;
                 mesh = *found;
             }
-            bindGeometry(commandPool);
+            bindGeometry(commandPool->GetCommandBuffer());
             commandPool->GetCommandBuffer().drawIndexed(
                 mesh.indexCount, instanceCount, mesh.firstIndex,
                 mesh.vertexOffset, firstInstance);
@@ -1001,7 +1066,7 @@ namespace FREYA_NAMESPACE
         mImpl(std::make_unique<Impl>(
             serviceProvider->GetService<Device>(),
             serviceProvider->GetService<PhysicalDevice>(),
-            serviceProvider->GetService<TransferCommandPool>(),
+            serviceProvider->GetService<CommandPoolBuilder>()->SetCount(1).Build(),
             serviceProvider->GetService<skr::Logger<MeshPool>>(),
             serviceProvider->GetService<MaterialPool>(),
             serviceProvider->GetService<TexturePool>()))
@@ -1142,10 +1207,9 @@ namespace FREYA_NAMESPACE
         return mImpl->meshes.Contains(mesh);
     }
 
-    const Mesh& MeshPool::GetMesh(const MeshHandle mesh) const
+    Mesh MeshPool::GetMesh(const MeshHandle mesh) const
     {
         SpinLockGuard guard(mImpl->lock);
-        // Reference valid until the next mesh creation or destruction.
         return *mImpl->meshes.Find(mesh);
     }
 
@@ -1157,7 +1221,7 @@ namespace FREYA_NAMESPACE
 
     void MeshPool::BindGeometry(const skr::Arc<CommandPool>& commandPool) const
     {
-        mImpl->bindGeometry(commandPool);
+        mImpl->bindGeometry(commandPool->GetCommandBuffer());
     }
 
     const skr::Arc<Buffer>& MeshPool::GetVertexBuffer() const
@@ -1330,11 +1394,7 @@ namespace FREYA_NAMESPACE
     void MeshPoolGpuAccess::BindGeometry(const MeshPool&         pool,
                                          const vk::CommandBuffer commandBuffer)
     {
-        constexpr vk::DeviceSize zeroOffset = 0;
-        commandBuffer.bindVertexBuffers(
-            0, 1, &pool.mImpl->vertexBuffer->Get(), &zeroOffset);
-        commandBuffer.bindIndexBuffer(
-            pool.mImpl->indexBuffer->Get(), 0, vk::IndexType::eUint32);
+        pool.mImpl->bindGeometry(commandBuffer);
     }
 
     void MeshPoolGpuAccess::FillMeshInfos(const MeshPool&        pool,

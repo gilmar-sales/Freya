@@ -83,7 +83,8 @@ second/prev bone palette for motion vectors.
 ### Two-phase import
 
 `CreateModelFromFile` is `CommitModel(PrepareModelFromFile(path))`. Split the
-two steps when the file read and LOD building should run off the GPU thread:
+two steps to look at the prepared data, or to separate the file read from the
+GPU upload. Both may run on a worker thread, so frames continue during a load:
 
 ```cpp
 // Any thread: reads the file, builds vertices and LOD index sets. No GPU
@@ -91,7 +92,8 @@ two steps when the file read and LOD building should run off the GPU thread:
 fra::PreparedModel prepared =
     meshPool->PrepareModelFromFile("./Resources/Models/Helmet.glb");
 
-// GPU thread: creates materials, textures and meshes.
+// Any thread: creates materials, textures and meshes. Returns when the GPU has
+// the data; the handles can then be drawn from the next frame on.
 std::vector<fra::ModelSubmesh> parts =
     meshPool->CommitModel(std::move(prepared));
 ```
@@ -325,15 +327,16 @@ GPU memory, and the engine decides what to destroy.
 | `TexturePool::Create*`, `Destroy`, `Contains`, `GetStats`, `GetStagingBytes`, `GetGpuMemoryBudget` | Any thread. Table access is under the pool's lock. |
 | `TexturePool::UploadMip`, `UploadMipAsync`, `UploadTicket::Status` / `Wait` | Any thread. Uploads are serialized by an upload mutex. `Wait` blocks only on the GPU fence. |
 | `MaterialBuilder::Build`, `Edit`, `Apply`, `MaterialPool::Destroy`, `GetDrawInfo`, `GetStats` | Any thread. Table access is under the pool's lock. |
-| `MeshPool::CreateMesh`, `Destroy`, `GetMesh`, `GetStats` | Table access is under the pool's lock. Creation uploads through the transfer queue, so call it from the GPU thread. |
+| `MeshPool::CreateMesh`, `Destroy`, `GetMesh`, `GetStats` | Any thread. Table access is under the pool's lock. Uploads are serialized by an upload mutex that rendering never takes; creation blocks the caller until the GPU has the data. |
 | `MeshPool::PrepareModelFromFile`, `PrepareModelFromMemory` | Any thread. Reads only the file or bytes and builds CPU data. |
 | `PrepareSkinnedModelFromFile`, `PreparedSkinnedModel::Description` | Any thread. Free function, CPU only. Reads the file and builds the rig and vertex data. |
-| `MeshPool::CommitSkinnedModel`, `CreateSkinnedModelFromFile` | GPU thread. Creates materials and meshes. |
-| `MeshPool::CommitModel`, `CreateModelFromFile`, `CreateModelFromMemory` | GPU thread. Creates materials, textures and meshes. |
+| `MeshPool::CommitSkinnedModel`, `CreateSkinnedModelFromFile` | Any thread. Creates materials, textures and meshes; blocks like `CreateMesh`. |
+| `MeshPool::CommitModel`, `CreateModelFromFile`, `CreateModelFromMemory` | Any thread. Creates materials, textures and meshes; blocks like `CreateMesh`. Meshes of a model share transfer submits. |
 | `TexturePool::SetMemoryPressureCallback`, `PollMemoryPressure` | Renderer thread only. |
 | Pipeline creation in the passes, `AbstractApplication::SavePipelineCache` | Main or renderer thread. The `VkPipelineCache` is externally synchronized by the Vulkan spec. |
 
-`TexturePoolConcurrencySpec` and `TextureStreamingSpec` exercise concurrent
+`MeshPoolConcurrencySpec`, `TexturePoolConcurrencySpec` and
+`TextureStreamingSpec` exercise concurrent
 create/destroy and multi-threaded async uploads on a real device.
 
 ## Pipeline cache

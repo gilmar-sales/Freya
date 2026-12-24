@@ -15,7 +15,7 @@ namespace FREYA_NAMESPACE
      * Produced by MeshPool::PrepareModelFromFile / PrepareModelFromMemory,
      * which may run on any thread: they read the file and build vertex and
      * LOD index data but create no GPU objects. MeshPool::CommitModel turns
-     * it into materials, textures and meshes and must run on the GPU thread.
+     * it into materials, textures and meshes, also on any thread.
      *
      * Move-only. Committing consumes it.
      */

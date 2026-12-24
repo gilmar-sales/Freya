@@ -47,6 +47,10 @@ namespace FREYA_NAMESPACE
         MeshPool(MeshPool&&) noexcept;
         MeshPool& operator=(MeshPool&&) noexcept;
 
+        // Creating meshes and committing models is allowed on any thread. The
+        // calls block until the GPU has the data, so load on a worker thread
+        // to keep frames going; the handles may be drawn once they return.
+
         /// Upload geometry; auto-builds mesh LODs unless `lodOptions.enabled`
         /// is false. Material / UVs are unchanged — only index ranges differ.
         MeshHandle CreateMesh(const std::vector<Vertex>&        vertices,
@@ -74,7 +78,7 @@ namespace FREYA_NAMESPACE
             const MeshLodBuildOptions& lodOptions = {}) const;
 
         /// GPU step: creates materials, textures and mesh LODs for a prepared
-        /// model. Call on the GPU thread. Consumes `model`.
+        /// model. Consumes `model`.
         std::vector<ModelSubmesh> CommitModel(PreparedModel&& model);
 
         /// Static model import; builds GPU mesh LODs via meshoptimizer.
@@ -89,8 +93,8 @@ namespace FREYA_NAMESPACE
             const MeshLodBuildOptions& lodOptions = {});
 
         /// GPU step for a skinned import: materials and one mesh per submesh.
-        /// Call on the GPU thread. Consumes `model`; an invalid model returns
-        /// an empty SkinnedModel and logs its error.
+        /// Consumes `model`; an invalid model returns an empty SkinnedModel and
+        /// logs its error.
         SkinnedModel CommitSkinnedModel(PreparedSkinnedModel&& model);
 
         /// Skip leaves submesh material handles empty and avoids loading
@@ -127,7 +131,7 @@ namespace FREYA_NAMESPACE
 
         [[nodiscard]] bool Contains(MeshHandle mesh) const;
 
-        [[nodiscard]] const Mesh& GetMesh(MeshHandle mesh) const;
+        [[nodiscard]] Mesh GetMesh(MeshHandle mesh) const;
 
         [[nodiscard]] std::uint32_t GetMeshCount() const;
 

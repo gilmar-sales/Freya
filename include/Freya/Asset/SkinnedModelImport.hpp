@@ -61,7 +61,7 @@ namespace FREYA_NAMESPACE
      * Produced by PrepareSkinnedModelFromFile, which reads the file and
      * builds the rig and vertex data without touching the GPU. Its
      * Description() can be inspected before committing. MeshPool's
-     * CommitSkinnedModel then creates materials and meshes on the GPU thread.
+     * CommitSkinnedModel then creates materials and meshes.
      *
      * Move-only. Committing consumes it.
      */
