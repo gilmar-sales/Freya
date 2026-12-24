@@ -59,6 +59,19 @@ namespace FREYA_NAMESPACE
         void               ClearOutputTarget();
 
         /**
+         * @brief Record and present a whole frame of this renderer that only
+         * shows @p source's viewport target, scaled to this window. No scene
+         * pass runs. Use it to mirror a game view into a second window.
+         *
+         * Call between frames, after @p source submitted its own.
+         *
+         * @return false (nothing presented) when @p source has no viewport
+         * target, this window has no drawable area, or its surface cannot be a
+         * transfer destination.
+         */
+        [[nodiscard]] bool PresentViewportOf(Renderer& source);
+
+        /**
          * @brief Copy the next presented frame of the viewport target to the
          * CPU, without stalling the GPU.
          * @return false when no viewport target is set. A request made while

@@ -136,6 +136,7 @@ namespace FREYA_NAMESPACE
         void                             EndUI();
         [[nodiscard]] ImGuiNativeHandles GetImGuiNativeHandles();
         [[nodiscard]] ImGuiViewportImage GetViewportImage();
+        [[nodiscard]] bool               PresentViewportOf(Impl& source);
         [[nodiscard]] bool SetViewportTarget(std::uint32_t width,
                                              std::uint32_t height);
         [[nodiscard]] bool RequestViewportCapture();

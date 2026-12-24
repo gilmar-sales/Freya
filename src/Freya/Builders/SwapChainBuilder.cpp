@@ -36,7 +36,8 @@ namespace FREYA_NAMESPACE
                 .setImageUsage(
                     vk::ImageUsageFlagBits::eColorAttachment |
                     (supportDetails.capabilities.supportedUsageFlags &
-                     vk::ImageUsageFlagBits::eTransferSrc))
+                     (vk::ImageUsageFlagBits::eTransferSrc |
+                      vk::ImageUsageFlagBits::eTransferDst)))
                 .setImageArrayLayers(1)
                 .setPresentMode(presentMode)
                 .setImageExtent(extent)

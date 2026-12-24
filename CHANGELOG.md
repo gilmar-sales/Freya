@@ -12,6 +12,8 @@ place. **ABI change: rebuild every consumer against the new headers.**
 - `Event::windowId`, `WindowId`, `kNoWindowId`.
 - `Window::GetId()`, `HasKeyboardFocus()`, `IsMinimized()`.
 - `IPlatform::WaitEvents()` (default: returns at once).
+- `RendererAdvanced::PresentViewportOf(source)` mirrors another renderer's
+  viewport target into this window without running any scene pass.
 
 ### Changed
 
@@ -27,6 +29,8 @@ place. **ABI change: rebuild every consumer against the new headers.**
 - Closing a secondary window now releases its renderer, swapchain and other
   scoped resources. A reference cycle kept them alive until process exit.
 - A gamepad event listener may open or close windows.
+- A viewport too small for the upscaler (e.g. 32x1 while an editor docks) no
+  longer crashes building the sharpen pass.
 - Minimizing a window while its frame was being presented no longer crashes
   building a 0x0 swapchain.
 

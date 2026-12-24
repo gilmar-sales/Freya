@@ -908,6 +908,98 @@ namespace FREYA_NAMESPACE
         return image;
     }
 
+    bool Renderer::Impl::PresentViewportOf(Impl& source)
+    {
+        if (&source == this || !source.mOutputTarget)
+            return false;
+        const auto surfaceExtent = mSurface->QueryExtent();
+        if (surfaceExtent.width == 0 || surfaceExtent.height == 0)
+            return false;
+        const auto capabilities =
+            mDevice->GetPhysicalDevice()
+                ->QuerySwapChainSupport(mSurface->Get())
+                .capabilities;
+        if (!(capabilities.supportedUsageFlags &
+              vk::ImageUsageFlagBits::eTransferDst))
+            return false;
+
+        BeginFrame();
+
+        const auto commandBuffer = mCommandPool->GetCommandBuffer();
+        const auto image         = source.mOutputTarget->GetColorImage();
+        const auto from          = source.mOutputTarget->GetExtent();
+        const auto to            = mSwapChain->GetExtent();
+        const auto swapImage =
+            mSwapChain->GetFrames()[mSwapChain->GetCurrentImageIndex()].image;
+
+        const auto range = vk::ImageSubresourceRange(
+            vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1);
+        const auto barrier =
+            [&](const vk::Image target, const vk::ImageLayout oldLayout,
+                const vk::ImageLayout newLayout, const vk::AccessFlags src,
+                const vk::AccessFlags dst) {
+                return vk::ImageMemoryBarrier()
+                    .setImage(target)
+                    .setOldLayout(oldLayout)
+                    .setNewLayout(newLayout)
+                    .setSrcAccessMask(src)
+                    .setDstAccessMask(dst)
+                    .setSrcQueueFamilyIndex(vk::QueueFamilyIgnored)
+                    .setDstQueueFamilyIndex(vk::QueueFamilyIgnored)
+                    .setSubresourceRange(range);
+            };
+
+        // ColorAttachmentOutput as the source stage chains the swapchain
+        // image with the acquire semaphore, and waits for the source
+        // renderer's composite, submitted earlier on the same queue.
+        commandBuffer.pipelineBarrier(
+            vk::PipelineStageFlagBits::eColorAttachmentOutput,
+            vk::PipelineStageFlagBits::eTransfer, {}, {}, {},
+            { barrier(image->GetImage(),
+                      vk::ImageLayout::eShaderReadOnlyOptimal,
+                      vk::ImageLayout::eTransferSrcOptimal,
+                      vk::AccessFlagBits::eColorAttachmentWrite,
+                      vk::AccessFlagBits::eTransferRead),
+              barrier(swapImage, vk::ImageLayout::eUndefined,
+                      vk::ImageLayout::eTransferDstOptimal, {},
+                      vk::AccessFlagBits::eTransferWrite) });
+
+        const auto layers = vk::ImageSubresourceLayers(
+            vk::ImageAspectFlagBits::eColor, 0, 0, 1);
+        const auto corner = [](const vk::Extent2D extent) {
+            return std::array {
+                vk::Offset3D(0, 0, 0),
+                vk::Offset3D(static_cast<std::int32_t>(extent.width),
+                             static_cast<std::int32_t>(extent.height), 1)
+            };
+        };
+        commandBuffer.blitImage(
+            image->GetImage(), vk::ImageLayout::eTransferSrcOptimal, swapImage,
+            vk::ImageLayout::eTransferDstOptimal,
+            vk::ImageBlit()
+                .setSrcSubresource(layers)
+                .setSrcOffsets(corner(from))
+                .setDstSubresource(layers)
+                .setDstOffsets(corner(to)),
+            vk::Filter::eLinear);
+
+        commandBuffer.pipelineBarrier(
+            vk::PipelineStageFlagBits::eTransfer,
+            vk::PipelineStageFlagBits::eColorAttachmentOutput |
+                vk::PipelineStageFlagBits::eFragmentShader,
+            {}, {}, {},
+            { barrier(image->GetImage(), vk::ImageLayout::eTransferSrcOptimal,
+                      vk::ImageLayout::eShaderReadOnlyOptimal,
+                      vk::AccessFlagBits::eTransferRead,
+                      vk::AccessFlagBits::eShaderRead),
+              barrier(swapImage, vk::ImageLayout::eTransferDstOptimal,
+                      vk::ImageLayout::ePresentSrcKHR,
+                      vk::AccessFlagBits::eTransferWrite, {}) });
+
+        Present();
+        return true;
+    }
+
     bool Renderer::Impl::SetViewportTarget(const std::uint32_t width,
                                            const std::uint32_t height)
     {

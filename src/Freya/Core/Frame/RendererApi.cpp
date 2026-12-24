@@ -516,6 +516,11 @@ namespace FREYA_NAMESPACE
         return mRenderer.ImplPtr()->SetViewportTarget(width, height);
     }
 
+    bool RendererAdvanced::PresentViewportOf(Renderer& source)
+    {
+        return mRenderer.ImplPtr()->PresentViewportOf(*source.ImplPtr());
+    }
+
     void RendererAdvanced::ClearOutputTarget()
     {
         mRenderer.ImplPtr()->ClearOutputTarget();

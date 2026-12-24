@@ -79,6 +79,8 @@ namespace
 
         inline static Script script;
         inline static int    secondaryUpdates = 0;
+        inline static std::function<void(ScriptedApp&, const fra::Window&)>
+            onSecondary;
 
         explicit ScriptedApp(const skr::Arc<skr::ServiceProvider>& services) :
             AbstractApplication(services)
@@ -92,9 +94,16 @@ namespace
         }
 
         // Deliberately draws nothing: it must not stall the main window.
-        void UpdateSecondaryWindow(const skr::Arc<fra::Window>&) override
+        void UpdateSecondaryWindow(const skr::Arc<fra::Window>& window) override
         {
             ++secondaryUpdates;
+            if (onSecondary)
+                onSecondary(*this, *window);
+        }
+
+        fra::Renderer& RendererOf(const fra::Window& window)
+        {
+            return *GetRenderer(window);
         }
 
         fra::Window& Main() { return *mWindow; }
@@ -157,7 +166,8 @@ namespace
             error = e.what();
             return false;
         }
-        ScriptedApp::script = {};
+        ScriptedApp::script      = {};
+        ScriptedApp::onSecondary = {};
         return true;
     }
 
@@ -490,4 +500,39 @@ TEST(SharedWindows, MouseGrabIsPerWindow)
         return false;
     });
     EXPECT_TRUE(ran);
+}
+
+TEST(SharedWindows, SecondaryPresentsTheMainViewport)
+{
+    int presented = 0;
+    RUN_APP([&](ScriptedApp& app, int frame) {
+        auto& main = app.RendererOf(app.Main());
+        if (frame == 0)
+        {
+            app.OpenSecondary();
+            // Nothing to mirror before the source has a viewport target.
+            const auto& second = *app.SecondaryWindows().back();
+            EXPECT_FALSE(
+                fra::Advanced(app.RendererOf(second)).PresentViewportOf(main));
+            EXPECT_FALSE(fra::Advanced(main).PresentViewportOf(main));
+            ScriptedApp::onSecondary =
+                [&](ScriptedApp& self, const fra::Window& window) {
+                    if (fra::Advanced(self.RendererOf(window))
+                            .PresentViewportOf(self.RendererOf(self.Main())))
+                        ++presented;
+                };
+        }
+        // Sizes differ from the secondary window, so the copy scales.
+        const std::uint32_t size = frame < 4 ? 96u : 48u;
+        EXPECT_TRUE(fra::Advanced(main).SetViewportTarget(size, size));
+        // The UI pass is what leaves the main swapchain image presentable
+        // while the scene goes to the viewport target, as in an editor.
+        main.BeginFrame();
+        main.EndScene();
+        EXPECT_TRUE(fra::Advanced(main).BeginUI());
+        fra::Advanced(main).EndUI();
+        main.Present();
+        return frame < 8;
+    });
+    EXPECT_GT(presented, 4);
 }
