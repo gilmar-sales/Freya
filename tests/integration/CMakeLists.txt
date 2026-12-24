@@ -36,6 +36,7 @@ add_executable(FreyaGpuTests
         Rendering/AmbientSpec.cpp
         Rendering/GpuAnimCacheSpec.cpp
         Rendering/BorderlessWindowSpec.cpp
+        Rendering/PlatformWindowSpec.cpp
         Rendering/SharedWindowsSpec.cpp
         Support/HeadlessTests.cpp
         ${PROJECT_SOURCE_DIR}/Examples/Common/src/CullFrameDumpIo.cpp)

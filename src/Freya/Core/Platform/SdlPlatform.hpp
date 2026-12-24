@@ -42,6 +42,14 @@ namespace FREYA_NAMESPACE
         void StopTextInput(void* nativeWindow) override;
         void SetSystemCursor(SystemCursor cursor) override;
 
+        void SetTextInputArea(void*             nativeWindow,
+                              const ScreenRect& area) override;
+        void SetCursorVisible(bool visible) override;
+        bool SetCustomCursor(std::span<const std::uint8_t> rgba,
+                             std::uint32_t width, std::uint32_t height,
+                             std::int32_t hotX, std::int32_t hotY) override;
+        void ClearCustomCursor() override;
+
         void SetNativeEventObserver(NativeEventObserver observer,
                                     void*               user) override;
 
@@ -57,6 +65,7 @@ namespace FREYA_NAMESPACE
         void*                                    mEventUser     = nullptr;
         SDL_Cursor*                              mCursors[7] {};
         SystemCursor mCurrentCursor = SystemCursor::Arrow;
+        SDL_Cursor*  mCustomCursor  = nullptr;
     };
 
 } // namespace FREYA_NAMESPACE

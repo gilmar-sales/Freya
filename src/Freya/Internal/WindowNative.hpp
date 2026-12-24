@@ -7,6 +7,7 @@
 #include <SDL3/SDL.h>
 
 #include <cstdint>
+#include <functional>
 #include <vector>
 
 namespace FREYA_NAMESPACE
@@ -29,6 +30,8 @@ namespace FREYA_NAMESPACE
         Uint64   previousCounter   = 0;
         double   secondTime        = 0;
         bool     timingInitialized = false;
+
+        std::function<HitTestResult(std::int32_t, std::int32_t)> hitTest;
 
         /// @p forwardGlobal is false for the extra copies of an event that is
         /// fanned out to every window.

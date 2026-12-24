@@ -56,6 +56,33 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
+    WindowOptionsBuilder& WindowOptionsBuilder::SetMaximized(const bool enabled)
+    {
+        SetFlag(mWindowOptions->windowFlags, WindowFlags::Maximized, enabled);
+        return *this;
+    }
+
+    WindowOptionsBuilder& WindowOptionsBuilder::SetHidden(const bool enabled)
+    {
+        SetFlag(mWindowOptions->windowFlags, WindowFlags::Hidden, enabled);
+        return *this;
+    }
+
+    WindowOptionsBuilder& WindowOptionsBuilder::SetResizable(const bool enabled)
+    {
+        SetFlag(mWindowOptions->windowFlags, WindowFlags::NotResizable,
+                !enabled);
+        return *this;
+    }
+
+    WindowOptionsBuilder& WindowOptionsBuilder::SetHighPixelDensity(
+        const bool enabled)
+    {
+        SetFlag(mWindowOptions->windowFlags, WindowFlags::LowPixelDensity,
+                !enabled);
+        return *this;
+    }
+
     WindowOptionsBuilder& WindowOptionsBuilder::SetFrameCount(
         std::uint32_t frameCount)
     {

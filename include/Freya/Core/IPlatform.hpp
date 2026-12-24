@@ -2,11 +2,13 @@
 
 #include "Freya/Export.hpp"
 
+#include "Freya/Platform/Display.hpp"
 #include "Freya/WindowOptions.hpp"
 
 #include <Skirnir/Skirnir.hpp>
 
 #include <cstdint>
+#include <span>
 #include <string>
 
 namespace FREYA_NAMESPACE
@@ -112,6 +114,29 @@ namespace FREYA_NAMESPACE
          * @brief Set the OS mouse cursor shape for the process.
          */
         virtual void SetSystemCursor(SystemCursor cursor) = 0;
+
+        /// Where text is typed, in framebuffer pixels (IME candidates).
+        virtual void SetTextInputArea(void* /*nativeWindow*/,
+                                      const ScreenRect& /*area*/)
+        {
+        }
+
+        virtual void SetCursorVisible(bool /*visible*/) {}
+
+        /**
+         * @brief Replaces the cursor with an image of width * height RGBA
+         * pixels. SetSystemCursor has no effect until ClearCustomCursor.
+         * @return false when the platform rejects the image
+         */
+        virtual bool SetCustomCursor(
+            std::span<const std::uint8_t> /*rgba*/, std::uint32_t /*width*/,
+            std::uint32_t /*height*/, std::int32_t /*hotX*/,
+            std::int32_t /*hotY*/)
+        {
+            return false;
+        }
+
+        virtual void ClearCustomCursor() {}
 
         /**
          * @brief Content scale for the display that hosts @p nativeWindow.

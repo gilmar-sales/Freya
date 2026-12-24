@@ -215,7 +215,16 @@ namespace FREYA_NAMESPACE
         Fullscreen = 2u,
         /// No title bar or frame (splash screens). Toggle at runtime with
         /// Window::SetBorderless.
-        Borderless = 4u
+        Borderless = 4u,
+        /// Starts maximized. Read at window creation.
+        Maximized = 8u,
+        /// Created invisible; Window::Show reveals it. Read at creation.
+        Hidden = 16u,
+        /// The user cannot resize the window. Read at creation.
+        NotResizable = 32u,
+        /// One pixel per window unit on scaled displays, upscaled by the OS.
+        /// Read at creation.
+        LowPixelDensity = 64u
     };
 
     /**

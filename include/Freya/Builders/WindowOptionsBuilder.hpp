@@ -77,6 +77,18 @@ namespace FREYA_NAMESPACE
          */
         WindowOptionsBuilder& SetBorderless(bool enabled);
 
+        /// Opens the window maximized.
+        WindowOptionsBuilder& SetMaximized(bool enabled);
+
+        /// Creates the window invisible; reveal it with Window::Show.
+        WindowOptionsBuilder& SetHidden(bool enabled);
+
+        /// Whether the user can resize the window (default true).
+        WindowOptionsBuilder& SetResizable(bool enabled);
+
+        /// Whether the drawable uses the display's real pixels (default true).
+        WindowOptionsBuilder& SetHighPixelDensity(bool enabled);
+
         /**
          * @brief Sets frame count (swapchain image count).
          * @param frameCount Number of frames

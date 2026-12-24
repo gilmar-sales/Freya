@@ -20,6 +20,7 @@ nav = [
   { "Screen UI" = "ui.md" },
   { "Animation" = "animation.md" },
   { "Events" = "events.md" },
+  { "Platform" = "platform.md" },
   { "Containers" = "containers.md" },
   { "Examples" = "examples.md" },
 ]

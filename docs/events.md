@@ -66,16 +66,49 @@ events->Unsubscribe<fra::KeyPressedEvent>(one);
 
 ### Window Events
 
-#### WindowCloseEvent
+#### WindowCloseRequestedEvent
 
-Declared for window close requests. Freya does not currently publish it; use
-`Window::IsRunning`.
+The user asked to close the window. It is destroyed after every subscriber ran,
+unless one called `Cancel()`. `Window::Close()` does not send it.
 
 ```cpp
-struct WindowCloseEvent : Event
-{
-};
+events->Subscribe<fra::WindowCloseRequestedEvent>(
+    [this](const fra::WindowCloseRequestedEvent& event) {
+        if (mUnsavedChanges)
+        {
+            event.Cancel();
+            mAskToSave = true;
+        }
+    });
 ```
+
+`WindowCloseEvent` is declared but never published.
+
+#### Window state and drop events
+
+| Event | Data |
+|---|---|
+| `WindowFocusGainedEvent`, `WindowFocusLostEvent` | |
+| `WindowMinimizedEvent`, `WindowMaximizedEvent`, `WindowRestoredEvent` | |
+| `WindowOccludedEvent` | |
+| `WindowMovedEvent` | `x`, `y` |
+| `WindowDisplayScaleChangedEvent` | `scale` |
+| `WindowDisplayChangedEvent` | `display` |
+| `DropBeginEvent`, `DropCompleteEvent` | |
+| `DropFileEvent`, `DropTextEvent` | `path` / `text`, `x`, `y` |
+
+#### System events
+
+These have no source window, like gamepad events: `DisplayAddedEvent`,
+`DisplayRemovedEvent`, `DisplayChangedEvent`, `ClipboardUpdateEvent`,
+`KeyboardAddedEvent`, `KeyboardRemovedEvent`, `MouseAddedEvent` and
+`MouseRemovedEvent`.
+
+#### Keyboard fields
+
+`KeyPressedEvent::key` is the physical key (scancode): use it for movement
+bindings. `layoutKey` follows the keyboard layout for letters and digits: use
+it for shortcuts. The events also carry `modifiers`, and `repeat` on press.
 
 #### WindowResizeEvent
 

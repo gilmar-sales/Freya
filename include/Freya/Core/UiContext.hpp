@@ -10,6 +10,7 @@
 #include "Freya/Events/Keyboard.hpp"
 #include "Freya/Events/Mouse.hpp"
 #include "Freya/Events/Ui.hpp"
+#include "Freya/Platform/Display.hpp"
 
 #include <cstdint>
 #include <span>
@@ -83,6 +84,12 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] bool WantCaptureGamepad() const { return mWantGamepad; }
         [[nodiscard]] bool WantTextInput() const { return mWantTextInput; }
         [[nodiscard]] UiMouseCursor MouseCursor() const { return mMouseCursor; }
+        /// Caret of the focused TextInput in framebuffer pixels, for the IME.
+        /// Empty without a focused field.
+        [[nodiscard]] ScreenRect TextInputArea() const
+        {
+            return mWantTextInput ? mTextInputArea : ScreenRect {};
+        }
 
         void BindEvents(EventManager& events);
         void UnbindEvents(EventManager& events);
@@ -307,7 +314,10 @@ namespace FREYA_NAMESPACE
         void               BeginDisabled(bool disabled = true);
         void               EndDisabled();
         [[nodiscard]] bool IsDisabled() const { return mDisabledDepth > 0; }
-        void SetClipboard(std::string text) { mClipboard = std::move(text); }
+        /// Also copies to the system clipboard when there is one.
+        void SetClipboard(std::string text);
+        /// Last text this context copied; the system clipboard may be newer
+        /// (see fra::Clipboard).
         [[nodiscard]] const std::string& Clipboard() const
         {
             return mClipboard;
@@ -536,6 +546,8 @@ namespace FREYA_NAMESPACE
         bool        mCtrlHeld          = false;
         int         mDisabledDepth     = 0;
         std::string mClipboard;
+        std::string mComposition; // IME text not committed yet
+        ScreenRect  mTextInputArea {};
         std::size_t mTextCursor      = 0;
         float       mVStackGapBackup = 8.f;
         bool        mInVStack        = false;

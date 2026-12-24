@@ -2,8 +2,16 @@
 
 #include "Freya/Events/Event.hpp"
 
+#include <cstdint>
+
 namespace FREYA_NAMESPACE
 {
+    /**
+     * @brief Stable id of a connected gamepad; never reused while the
+     * process runs. See Platform::GetGamepads.
+     */
+    using GamepadId = std::uint32_t;
+
     /**
      * @brief Gamepad axis enumeration (sticks and triggers).
      */
@@ -62,6 +70,7 @@ namespace FREYA_NAMESPACE
     struct GamepadButtonPressedEvent : Event
     {
         GamepadButton button; ///< Button that was pressed
+        GamepadId     gamepad = 0;
     };
 
     /**
@@ -72,6 +81,7 @@ namespace FREYA_NAMESPACE
     struct GamepadButtonReleasedEvent : Event
     {
         GamepadButton button; ///< Button that was released
+        GamepadId     gamepad = 0;
     };
 
     /**
@@ -84,5 +94,6 @@ namespace FREYA_NAMESPACE
     {
         GamepadAxis axis;  ///< Which axis
         double      value; ///< Axis value
+        GamepadId   gamepad = 0;
     };
 } // namespace FREYA_NAMESPACE

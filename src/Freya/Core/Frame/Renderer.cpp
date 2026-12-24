@@ -1882,6 +1882,9 @@ namespace FREYA_NAMESPACE
                         platform->StopTextInput(mSurface->NativeWindow());
                     mTextInputActive = want;
                 }
+                if (want)
+                    platform->SetTextInputArea(
+                        mSurface->NativeWindow(), mUiContext.TextInputArea());
 
                 SystemCursor cursor = SystemCursor::Arrow;
                 switch (mUiContext.MouseCursor())

@@ -17,8 +17,7 @@ namespace FREYA_NAMESPACE
             .title       = mWindowOptions->title,
             .width       = mWindowOptions->width,
             .height      = mWindowOptions->height,
-            .windowFlags = mWindowOptions->windowFlags &
-                           (WindowFlags::Fullscreen | WindowFlags::Borderless),
+            .windowFlags = mWindowOptions->windowFlags,
         };
 
         auto* nativeWindow = static_cast<SDL_Window*>(

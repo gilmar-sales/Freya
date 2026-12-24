@@ -93,7 +93,7 @@
 
 ## Tests
 
-- Test sources: 72 `*Spec.cpp` files under `tests/unit/` and `tests/integration/`.
+- Test sources: 77 `*Spec.cpp` files under `tests/unit/` and `tests/integration/`.
   The unit tests (`tests/README.md`) do **not** create a window, Vulkan device or
   GPU resources.
 - Unit tests:
@@ -186,4 +186,7 @@
   `RunApp` / `WithOptions`. Singletons must read `EngineOptions`, never
   `WindowOptions`.
 - Application code includes `<Freya/Freya.hpp>`.
+- Only Freya calls SDL. Expose new platform features through
+  `include/Freya/Platform/` or `Window`, without `SDL_*` in public headers
+  (`docs/platform.md`).
 </content>

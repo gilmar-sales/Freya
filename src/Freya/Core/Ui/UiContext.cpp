@@ -3,6 +3,7 @@
 
 #include "Freya/Core/UiModelPreview.hpp"
 #include "Freya/Events/Gamepad.hpp"
+#include "Freya/Platform/Clipboard.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -163,6 +164,7 @@ namespace FREYA_NAMESPACE
         {
             mWantTextInput = false;
             mTextInputId   = 0;
+            mComposition.clear();
         }
         for (auto& c : mMouseClicked)
             c = false;
@@ -190,10 +192,17 @@ namespace FREYA_NAMESPACE
             }));
         mSubs.push_back(events.Subscribe<MouseWheelEvent>(
             [this](MouseWheelEvent& e) { FeedScroll(e.y); }));
-        mSubs.push_back(events.Subscribe<KeyPressedEvent>(
-            [this](KeyPressedEvent& e) { FeedKey(e.key, true); }));
-        mSubs.push_back(events.Subscribe<KeyReleasedEvent>(
-            [this](KeyReleasedEvent& e) { FeedKey(e.key, false); }));
+        mSubs.push_back(
+            events.Subscribe<KeyPressedEvent>([this](KeyPressedEvent& e) {
+                // Shortcuts follow the keyboard layout.
+                FeedKey(e.layoutKey != KeyCode::Unknown ? e.layoutKey : e.key,
+                        true);
+            }));
+        mSubs.push_back(
+            events.Subscribe<KeyReleasedEvent>([this](KeyReleasedEvent& e) {
+                FeedKey(e.layoutKey != KeyCode::Unknown ? e.layoutKey : e.key,
+                        false);
+            }));
         mSubs.push_back(events.Subscribe<TextInputEvent>(
             [this](TextInputEvent& e) { FeedText(e.text); }));
         mSubs.push_back(events.Subscribe<GamepadButtonPressedEvent>(
@@ -235,6 +244,11 @@ namespace FREYA_NAMESPACE
                     }
                 }
             }));
+        mSubs.push_back(
+            events.Subscribe<TextEditingEvent>([this](TextEditingEvent& e) {
+                if (mTextInputId != 0)
+                    mComposition = e.text;
+            }));
     }
 
     void UiContext::UnbindEvents(EventManager& events)
@@ -249,6 +263,8 @@ namespace FREYA_NAMESPACE
         events.Unsubscribe<KeyReleasedEvent>(mSubs[5]);
         events.Unsubscribe<TextInputEvent>(mSubs[6]);
         events.Unsubscribe<GamepadButtonPressedEvent>(mSubs[7]);
+        events.Unsubscribe<TextEditingEvent>(mSubs[8]);
+        mComposition.clear();
         mBoundEvents  = nullptr;
         mDragEvent    = {};
         mSuppressNext = false;
@@ -444,20 +460,24 @@ namespace FREYA_NAMESPACE
             // Clipboard shortcuts (Ctrl held).
             if (mCtrlHeld && key == KeyCode::C)
             {
-                mClipboard = mTextEditBuffer;
+                SetClipboard(mTextEditBuffer);
                 return;
             }
             if (mCtrlHeld && key == KeyCode::X)
             {
-                mClipboard = mTextEditBuffer;
+                SetClipboard(mTextEditBuffer);
                 mTextEditBuffer.clear();
                 mTextCursor = 0;
                 return;
             }
             if (mCtrlHeld && key == KeyCode::V)
             {
-                mTextEditBuffer.insert(mTextCursor, mClipboard);
-                mTextCursor += mClipboard.size();
+                auto text = fra::Clipboard::GetText().value_or(mClipboard);
+                // The field holds a single line.
+                std::erase(text, '\r');
+                std::replace(text.begin(), text.end(), '\n', ' ');
+                mTextEditBuffer.insert(mTextCursor, text);
+                mTextCursor += text.size();
                 return;
             }
             if (mCtrlHeld && key == KeyCode::A)
@@ -522,8 +542,15 @@ namespace FREYA_NAMESPACE
             mTextSubmit = true;
     }
 
+    void UiContext::SetClipboard(std::string text)
+    {
+        mClipboard = std::move(text);
+        fra::Clipboard::SetText(mClipboard);
+    }
+
     void UiContext::FeedText(std::string_view text)
     {
+        mComposition.clear();
         if (mTextInputId == 0)
             return;
         mTextEditBuffer.insert(mTextCursor, text);
@@ -1749,6 +1776,8 @@ namespace FREYA_NAMESPACE
         if (!disabled && hovered &&
             mMouseClicked[static_cast<int>(MouseButton::Left)])
         {
+            if (mTextInputId != tid)
+                mComposition.clear();
             mTextInputId    = tid;
             mTextEditBuffer = buffer;
             mTextCursor     = mTextEditBuffer.size();
@@ -1758,6 +1787,7 @@ namespace FREYA_NAMESPACE
                  !hovered && mTextInputId == tid)
         {
             mTextInputId = 0;
+            mComposition.clear();
         }
         const bool focused = mTextInputId == tid;
         if (focused)
@@ -1773,6 +1803,27 @@ namespace FREYA_NAMESPACE
             }
             mTextEditBuffer = buffer;
             mMouseCursor    = UiMouseCursor::IBeam;
+
+            float caret = 0.f;
+            if (mStyle.font)
+            {
+                // Glyph advances are in em units.
+                const float size = mStyle.Var(UiVar::FontSizeSmall);
+                for (std::size_t i = 0; i < mTextCursor; ++i)
+                {
+                    const auto byte = static_cast<unsigned char>(buffer[i]);
+                    if ((byte & 0xC0) == 0x80)
+                        continue;
+                    // Approximate beyond ASCII: it only places the IME list.
+                    if (const auto* glyph = mStyle.font->Find(
+                            byte < 0x80 ? char32_t { byte } : U'n'))
+                        caret += glyph->advance * size;
+                }
+            }
+            const float x  = r.x + 6.f + std::min(caret, r.w - 12.f);
+            mTextInputArea = { static_cast<std::int32_t>(x * mScale),
+                               static_cast<std::int32_t>(r.y * mScale), 1,
+                               static_cast<std::int32_t>(r.h * mScale) };
         }
         bool submitted = false;
         if (focused && !disabled && mTextSubmit)
@@ -1791,7 +1842,8 @@ namespace FREYA_NAMESPACE
             {
                 std::string display = buffer;
                 if (focused && !disabled)
-                    display.insert(std::min(mTextCursor, display.size()), "|");
+                    display.insert(std::min(mTextCursor, display.size()),
+                                   mComposition + "|");
                 mDraw->Text({ r.x + 6, r.y + 4, r.w - 12, r.h }, display,
                             *mStyle.font, mStyle.Var(UiVar::FontSizeSmall),
                             ApplyDisabled(mStyle.Color(UiCol::Text)));

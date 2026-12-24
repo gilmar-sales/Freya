@@ -59,5 +59,12 @@
 #include "Freya/Scene/Camera.hpp"
 #include "Freya/Scene/Scene.hpp"
 
+#include "Freya/Platform/Clipboard.hpp"
+#include "Freya/Platform/Display.hpp"
+#include "Freya/Platform/FileDialog.hpp"
+#include "Freya/Platform/Paths.hpp"
+#include "Freya/Platform/Platform.hpp"
+#include "Freya/Platform/SplashWindow.hpp"
+
 #include "Freya/Events/EventManager.hpp"
 #include "Freya/Events/Events.hpp"

@@ -1,5 +1,6 @@
 #include "Freya/Core/Platform/SdlPlatform.hpp"
 
+#include "Freya/Core/Platform/SdlConversions.hpp"
 #include "Freya/Internal/WindowNative.hpp"
 
 #include <SDL3/SDL.h>
@@ -44,6 +45,7 @@ namespace FREYA_NAMESPACE
                 c = nullptr;
             }
         }
+        ClearCustomCursor();
         SDL_Vulkan_UnloadLibrary();
         SDL_Quit();
     }
@@ -65,9 +67,15 @@ namespace FREYA_NAMESPACE
         {
             windowFlags |= SDL_WINDOW_BORDERLESS;
         }
+        if (HasFlag(desc.windowFlags, WindowFlags::Maximized))
+            windowFlags |= SDL_WINDOW_MAXIMIZED;
+        if (HasFlag(desc.windowFlags, WindowFlags::NotResizable))
+            windowFlags &= ~SDL_WINDOW_RESIZABLE;
+        if (HasFlag(desc.windowFlags, WindowFlags::LowPixelDensity))
+            windowFlags &= ~SDL_WINDOW_HIGH_PIXEL_DENSITY;
 
         const bool headless = HeadlessRequested();
-        if (headless)
+        if (headless || HasFlag(desc.windowFlags, WindowFlags::Hidden))
         {
             windowFlags |= SDL_WINDOW_HIDDEN;
         }
@@ -175,60 +183,74 @@ namespace FREYA_NAMESPACE
             if (mEventObserver)
                 mEventObserver(&sdlEvent, mEventUser);
 
-            std::uint32_t windowId = 0;
-            switch (sdlEvent.type)
+            const auto type = sdlEvent.type;
+            const bool broadcast =
+                (type >= SDL_EVENT_DISPLAY_FIRST &&
+                 type <= SDL_EVENT_DISPLAY_LAST) ||
+                type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ||
+                type == SDL_EVENT_GAMEPAD_BUTTON_UP ||
+                type == SDL_EVENT_GAMEPAD_ADDED ||
+                type == SDL_EVENT_GAMEPAD_REMOVED ||
+                type == SDL_EVENT_GAMEPAD_AXIS_MOTION ||
+                type == SDL_EVENT_CLIPBOARD_UPDATE ||
+                type == SDL_EVENT_KEYBOARD_ADDED ||
+                type == SDL_EVENT_KEYBOARD_REMOVED ||
+                type == SDL_EVENT_MOUSE_ADDED ||
+                type == SDL_EVENT_MOUSE_REMOVED;
+            if (broadcast)
             {
-                case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
-                case SDL_EVENT_WINDOW_MINIMIZED:
-                case SDL_EVENT_WINDOW_RESTORED:
-                case SDL_EVENT_WINDOW_RESIZED:
-                case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
-                    windowId = sdlEvent.window.windowID;
-                    break;
-                case SDL_EVENT_KEY_DOWN:
-                case SDL_EVENT_KEY_UP:
-                    windowId = sdlEvent.key.windowID;
-                    break;
-                case SDL_EVENT_MOUSE_MOTION:
-                    windowId = sdlEvent.motion.windowID;
-                    break;
-                case SDL_EVENT_MOUSE_BUTTON_DOWN:
-                case SDL_EVENT_MOUSE_BUTTON_UP:
-                    windowId = sdlEvent.button.windowID;
-                    break;
-                case SDL_EVENT_MOUSE_WHEEL:
-                    windowId = sdlEvent.wheel.windowID;
-                    break;
-                case SDL_EVENT_TEXT_INPUT:
-                    windowId = sdlEvent.text.windowID;
-                    break;
-                case SDL_EVENT_TEXT_EDITING:
-                    windowId = sdlEvent.edit.windowID;
-                    break;
-                case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
-                case SDL_EVENT_GAMEPAD_BUTTON_UP:
-                case SDL_EVENT_GAMEPAD_ADDED:
-                case SDL_EVENT_GAMEPAD_REMOVED:
-                case SDL_EVENT_GAMEPAD_AXIS_MOTION: {
-                    // Gamepad events are not window-scoped; fan out, but
-                    // tell application-wide subscribers only once. Snapshot:
-                    // a listener may open or close windows.
-                    std::vector<void*> tokens;
-                    tokens.reserve(mWindowsById.size());
-                    for (const auto& [id, token] : mWindowsById)
-                        tokens.push_back(token);
-                    bool first = true;
-                    for (auto* token : tokens)
-                    {
-                        Window::Impl::DispatchEvent(
-                            static_cast<Window::Impl*>(token), sdlEvent, first);
-                        first = false;
-                    }
-                    continue;
+                // Not window-scoped; fan out, but tell application-wide
+                // subscribers only once. Snapshot: a listener may open or
+                // close windows.
+                std::vector<void*> tokens;
+                tokens.reserve(mWindowsById.size());
+                for (const auto& [id, token] : mWindowsById)
+                    tokens.push_back(token);
+                bool first = true;
+                for (auto* token : tokens)
+                {
+                    Window::Impl::DispatchEvent(
+                        static_cast<Window::Impl*>(token), sdlEvent, first);
+                    first = false;
                 }
-                default:
-                    continue;
+                continue;
             }
+
+            std::uint32_t windowId = 0;
+            if (type >= SDL_EVENT_WINDOW_FIRST && type <= SDL_EVENT_WINDOW_LAST)
+                windowId = sdlEvent.window.windowID;
+            else
+                switch (type)
+                {
+                    case SDL_EVENT_KEY_DOWN:
+                    case SDL_EVENT_KEY_UP:
+                        windowId = sdlEvent.key.windowID;
+                        break;
+                    case SDL_EVENT_MOUSE_MOTION:
+                        windowId = sdlEvent.motion.windowID;
+                        break;
+                    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+                    case SDL_EVENT_MOUSE_BUTTON_UP:
+                        windowId = sdlEvent.button.windowID;
+                        break;
+                    case SDL_EVENT_MOUSE_WHEEL:
+                        windowId = sdlEvent.wheel.windowID;
+                        break;
+                    case SDL_EVENT_TEXT_INPUT:
+                        windowId = sdlEvent.text.windowID;
+                        break;
+                    case SDL_EVENT_TEXT_EDITING:
+                        windowId = sdlEvent.edit.windowID;
+                        break;
+                    case SDL_EVENT_DROP_BEGIN:
+                    case SDL_EVENT_DROP_FILE:
+                    case SDL_EVENT_DROP_TEXT:
+                    case SDL_EVENT_DROP_COMPLETE:
+                        windowId = sdlEvent.drop.windowID;
+                        break;
+                    default:
+                        continue;
+                }
 
             const auto it = mWindowsById.find(windowId);
             if (it == mWindowsById.end())
@@ -296,13 +318,64 @@ namespace FREYA_NAMESPACE
 
     void SdlPlatform::SetSystemCursor(SystemCursor cursor)
     {
-        if (cursor == mCurrentCursor)
+        if (mCustomCursor || cursor == mCurrentCursor)
             return;
         if (auto* c = ensureCursor(cursor))
         {
             SDL_SetCursor(c);
             mCurrentCursor = cursor;
         }
+    }
+
+    void SdlPlatform::SetTextInputArea(void*             nativeWindow,
+                                       const ScreenRect& area)
+    {
+        SetSdlTextInputArea(static_cast<SDL_Window*>(nativeWindow), area);
+    }
+
+    void SdlPlatform::SetCursorVisible(const bool visible)
+    {
+        if (visible)
+            SDL_ShowCursor();
+        else
+            SDL_HideCursor();
+    }
+
+    bool SdlPlatform::SetCustomCursor(
+        const std::span<const std::uint8_t> rgba, const std::uint32_t width,
+        const std::uint32_t height, const std::int32_t hotX,
+        const std::int32_t hotY)
+    {
+        if (width == 0 || height == 0 ||
+            rgba.size() < std::size_t { width } * height * 4)
+            return false;
+
+        auto* surface = SDL_CreateSurfaceFrom(
+            static_cast<int>(width), static_cast<int>(height),
+            SDL_PIXELFORMAT_RGBA32, const_cast<std::uint8_t*>(rgba.data()),
+            static_cast<int>(width * 4));
+        if (!surface)
+            return false;
+        auto* cursor = SDL_CreateColorCursor(surface, hotX, hotY);
+        SDL_DestroySurface(surface);
+        if (!cursor)
+            return false;
+
+        SDL_SetCursor(cursor);
+        if (mCustomCursor)
+            SDL_DestroyCursor(mCustomCursor);
+        mCustomCursor = cursor;
+        return true;
+    }
+
+    void SdlPlatform::ClearCustomCursor()
+    {
+        if (!mCustomCursor)
+            return;
+        auto* previous = ensureCursor(mCurrentCursor);
+        SDL_SetCursor(previous ? previous : SDL_GetDefaultCursor());
+        SDL_DestroyCursor(mCustomCursor);
+        mCustomCursor = nullptr;
     }
 
 } // namespace FREYA_NAMESPACE
