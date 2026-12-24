@@ -176,6 +176,39 @@ namespace
         }
         gUpscalerState = nullptr;
     }
+
+    class DegenerateViewportApp final : public fra::AbstractApplication
+    {
+      public:
+        explicit DegenerateViewportApp(
+            const skr::Arc<skr::ServiceProvider>& services) :
+            AbstractApplication(services)
+        {
+        }
+
+        void Update() override
+        {
+            // Sizes an editor viewport can pass through while docking.
+            constexpr std::array<std::array<std::uint32_t, 2>, 4> sizes {
+                { { 32, 1 }, { 1, 32 }, { 1, 1 }, { 320, 200 } }
+            };
+            if (mFrame == sizes.size())
+            {
+                mWindow->Close();
+                return;
+            }
+            const auto [width, height] = sizes[mFrame++];
+            mRenderer->BeginFrame();
+            EXPECT_TRUE(fra::RendererAdvanced(*mRenderer)
+                            .SetViewportTarget(width, height));
+            mScene.Upload(*mRenderer);
+            mRenderer->EndFrame();
+        }
+
+      private:
+        fra::Scene mScene;
+        unsigned   mFrame = 0;
+    };
 } // namespace
 
 // Covers the FSR start-up path end to end: the runtime DLL loads, the SDK
@@ -225,3 +258,30 @@ TEST(Upscaler, XessInitializesContextAndOutputs)
     EXPECT_EQ(state.resizes, 3u);
 }
 #endif // _WIN32
+
+#if defined(_WIN32)
+TEST(Upscaler, Fsr3SurvivesDegenerateViewportSizes)
+{
+    if (!std::getenv("FREYA_FSR3_SMOKE"))
+        GTEST_SKIP() << "set FREYA_FSR3_SMOKE=1 to run the experimental FSR 3 "
+                        "smoke test";
+    if (!fra::Fsr3Upscaler::IsRuntimeAvailable())
+        GTEST_SKIP() << "amd_fidelityfx_vk.dll not found next to the test";
+
+    const auto app =
+        skr::ApplicationBuilder()
+            .WithExtension<fra::FreyaExtension>(
+                [](fra::FreyaExtension freya) {
+                    freya.WithOptions([](fra::EngineOptionsBuilder& options) {
+                        options.SetShaderRoot(FREYA_SHADER_ROOT);
+                        options.SetTitle("Freya degenerate viewport")
+                            .SetWidth(256)
+                            .SetHeight(256)
+                            .SetVSync(false)
+                            .SetUpscaler(fra::UpscalerKind::Fsr3);
+                    });
+                })
+            .Build<DegenerateViewportApp>();
+    app->Run();
+}
+#endif

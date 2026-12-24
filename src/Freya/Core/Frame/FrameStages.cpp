@@ -669,7 +669,14 @@ namespace FREYA_NAMESPACE
         std::vector<skr::Arc<Image>> upscaled;
         upscaled.reserve(ctx.options->frameCount);
         for (std::uint32_t frame = 0; frame < ctx.options->frameCount; ++frame)
-            upscaled.push_back((*ctx.upscaler)->GetOutputImage(frame));
+        {
+            auto output = (*ctx.upscaler)->GetOutputImage(frame);
+
+            if (!output)
+                return;
+
+            upscaled.push_back(std::move(output));
+        }
         *ctx.sharpen =
             SharpenPassBuilder(device,
                                sp.GetService<EngineOptions>()->shaderRoot, sp)
