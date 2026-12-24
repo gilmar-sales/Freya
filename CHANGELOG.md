@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.90.0
+
+A platform layer of Freya's own, so applications no longer need to call SDL.
+**ABI change: rebuild every consumer against the new headers.** See
+`docs/platform.md`.
+
+### Added
+
+- `Window`: state, title, position, size, opacity, icon, parent, display, hit
+  test, mouse, keyboard grab and IME area methods.
+- `Platform`, `Clipboard`, `Paths`, `FileDialog`, `SplashWindow`,
+  `DisplayInfo`.
+- Events: cancellable `WindowCloseRequestedEvent`, window focus and state,
+  drag and drop, displays, clipboard, keyboard and mouse hot-plug.
+- `KeyPressedEvent::layoutKey`, `modifiers` and `repeat`; `gamepad` id on
+  gamepad events.
+- `WindowFlags` `Maximized`, `Hidden`, `NotResizable`, `LowPixelDensity`.
+- `IPlatform`: cursor visibility, custom cursor and text input area.
+
+### Changed
+
+- `UiContext` copy, cut and paste use the system clipboard, its shortcuts
+  follow the keyboard layout, and it shows IME composition text.
+- `SetFullscreen`, `SetBorderless` and `SetWindowFlags` wait for the window
+  system to apply the change.
+
+### Fixed
+
+- Unplugged gamepads are closed; a gamepad present at startup is no longer
+  opened twice.
+- Gamepad axes no longer go below -1.
+
 ## 0.89.0
 
 Models can be uploaded from worker threads, so frames continue while they load.
