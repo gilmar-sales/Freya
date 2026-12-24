@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.89.0
+
+Models can be uploaded from worker threads, so frames continue while they load.
+**ABI change: rebuild every consumer against the new headers.**
+
+### Changed
+
+- `MeshPool::CreateMesh`, `CommitModel`, `CommitSkinnedModel` and the
+  `Create*Model*` helpers may be called from any thread. They block the caller,
+  not the renderer, until the GPU has the data.
+- The meshes of a model share transfer submits of about 16 MB instead of one
+  submit and wait per submesh.
+
+### Fixed
+
+- `MeshPool` and `TexturePool` no longer share a Vulkan command pool, which
+  each guarded with its own lock.
+
+### ABI
+
+- `MeshPool::GetMesh` returns `Mesh` by value: another thread may grow the mesh
+  table.
+
+### Migration
+
+- `const auto& mesh = pool->GetMesh(h)` keeps working. Do not keep a pointer
+  into the pool.
+
 ## 0.88.0
 
 Secondary windows now share GPU animation state and can be observed from one

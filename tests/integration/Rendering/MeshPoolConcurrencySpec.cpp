@@ -119,10 +119,9 @@ namespace
                 const auto mesh = mPool->GetMesh(handle);
                 if (mesh.aabbMax.x != id || mesh.indexCount != kVertices)
                     gError = "record of another mesh";
-                ranges.emplace_back(
-                    mesh.vertexBufferOffset,
-                    mesh.vertexBufferOffset +
-                        mesh.vertexCount * sizeof(fra::Vertex));
+                ranges.emplace_back(mesh.vertexBufferOffset,
+                                    mesh.vertexBufferOffset +
+                                        mesh.vertexCount * sizeof(fra::Vertex));
             }
             std::ranges::sort(ranges);
             for (std::size_t i = 1; i < ranges.size(); ++i)

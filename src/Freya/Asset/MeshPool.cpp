@@ -102,8 +102,8 @@ namespace FREYA_NAMESPACE
             ++revision;
         }
 
-        skr::Arc<Device>                device;
-        skr::Arc<PhysicalDevice>        physicalDevice;
+        skr::Arc<Device>         device;
+        skr::Arc<PhysicalDevice> physicalDevice;
         // Private to this pool and guarded by `uploadMutex`: Vulkan command
         // pools may not be used by two threads at once.
         skr::Arc<CommandPool>           commandPool;
@@ -145,8 +145,7 @@ namespace FREYA_NAMESPACE
              skr::Arc<TexturePool>           inTexturePool) :
             device(std::move(inDevice)),
             physicalDevice(std::move(inPhysicalDevice)),
-            commandPool(std::move(inCommandPool)),
-            logger(std::move(inLogger)),
+            commandPool(std::move(inCommandPool)), logger(std::move(inLogger)),
             materialPool(std::move(inMaterialPool)),
             texturePool(std::move(inTexturePool))
         {
@@ -273,10 +272,9 @@ namespace FREYA_NAMESPACE
             return handles;
         }
 
-        MeshHandle createMesh(
-            const std::vector<Vertex>&                  vertices,
-            std::span<const std::vector<std::uint32_t>> lods,
-            const bool                                  inflateAabb = false)
+        MeshHandle createMesh(const std::vector<Vertex>& vertices,
+                              std::span<const std::vector<std::uint32_t>> lods,
+                              const bool inflateAabb = false)
         {
             const MeshSource source { vertices, lods, inflateAabb };
             return createMeshes({ &source, 1 }).front();
@@ -329,8 +327,9 @@ namespace FREYA_NAMESPACE
                 copyBatch(sources, lodsOf, vertexBytes, indexBytes);
 
             SpinLockGuard guard(lock);
-            recycled->Drain(
-                [this](const std::uint32_t index) { meshes.Recycle(index); });
+            recycled->Drain([this](const std::uint32_t index) {
+                meshes.Recycle(index);
+            });
             for (std::size_t i = 0; i < sources.size(); ++i)
             {
                 auto& mesh              = records[i];
@@ -353,8 +352,8 @@ namespace FREYA_NAMESPACE
                     });
                     indexOffset += count * kIndexBytes;
                 }
-                vertexOffset +=
-                    static_cast<std::uint32_t>(sources[i].vertices.size_bytes());
+                vertexOffset += static_cast<std::uint32_t>(
+                    sources[i].vertices.size_bytes());
                 handles.push_back(meshes.Insert(mesh));
             }
             ++revision;
@@ -371,9 +370,9 @@ namespace FREYA_NAMESPACE
                                 lodsOf,
             const std::uint32_t vertexBytes, const std::uint32_t indexBytes)
         {
-            const auto    staging = queryStagingBuffer(vertexBytes + indexBytes);
-            std::uint64_t at      = 0;
-            const auto    append  = [&](const auto data) {
+            const auto staging   = queryStagingBuffer(vertexBytes + indexBytes);
+            std::uint64_t at     = 0;
+            const auto    append = [&](const auto data) {
                 if (data.empty())
                     return;
                 staging->Copy(data.data(), data.size_bytes(), at);
@@ -391,19 +390,21 @@ namespace FREYA_NAMESPACE
             commandBuffer.begin(beginInfo);
             if (vertexBytes > 0)
             {
-                const auto region = vk::BufferCopy()
-                                        .setSrcOffset(0)
-                                        .setSize(vertexBytes)
-                                        .setDstOffset(vertexOffset);
+                const auto region =
+                    vk::BufferCopy()
+                        .setSrcOffset(0)
+                        .setSize(vertexBytes)
+                        .setDstOffset(vertexOffset);
                 commandBuffer.copyBuffer(
                     staging->Get(), vertexBuffer->Get(), 1, &region);
             }
             if (indexBytes > 0)
             {
-                const auto region = vk::BufferCopy()
-                                        .setSrcOffset(vertexBytes)
-                                        .setSize(indexBytes)
-                                        .setDstOffset(indexOffset);
+                const auto region =
+                    vk::BufferCopy()
+                        .setSrcOffset(vertexBytes)
+                        .setSize(indexBytes)
+                        .setDstOffset(indexOffset);
                 commandBuffer.copyBuffer(
                     staging->Get(), indexBuffer->Get(), 1, &region);
             }
@@ -436,10 +437,11 @@ namespace FREYA_NAMESPACE
                     aabbMax            = center + Vec3(radius);
                 }
             }
-            mesh.aabbMin     = aabbMin;
-            mesh.aabbMax     = aabbMax;
-            mesh.skinned     = source.inflateAabb;
-            mesh.vertexCount = static_cast<std::uint32_t>(source.vertices.size());
+            mesh.aabbMin = aabbMin;
+            mesh.aabbMax = aabbMax;
+            mesh.skinned = source.inflateAabb;
+            mesh.vertexCount =
+                static_cast<std::uint32_t>(source.vertices.size());
         }
 
         MeshHandle createMesh(const std::vector<Vertex>&        vertices,
@@ -1005,9 +1007,9 @@ namespace FREYA_NAMESPACE
                 auto&       submesh = out.submeshes[i];
                 const auto& data    = prepared.meshes[i];
                 submesh.mesh        = handles[i];
-                submesh.material = data.materialIndex < materials.size()
-                                       ? materials[data.materialIndex]
-                                       : MaterialHandle {};
+                submesh.material    = data.materialIndex < materials.size()
+                                          ? materials[data.materialIndex]
+                                          : MaterialHandle {};
             }
             prepared.meshes.clear();
 
@@ -1066,7 +1068,9 @@ namespace FREYA_NAMESPACE
         mImpl(std::make_unique<Impl>(
             serviceProvider->GetService<Device>(),
             serviceProvider->GetService<PhysicalDevice>(),
-            serviceProvider->GetService<CommandPoolBuilder>()->SetCount(1).Build(),
+            serviceProvider->GetService<CommandPoolBuilder>()
+                ->SetCount(1)
+                .Build(),
             serviceProvider->GetService<skr::Logger<MeshPool>>(),
             serviceProvider->GetService<MaterialPool>(),
             serviceProvider->GetService<TexturePool>()))
