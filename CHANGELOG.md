@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.90.1
+
+### Fixed
+
+- `WindowOptions::clearColor` now colors the sky of windows and viewport
+  targets, which was always black. Only rgb is used there, and the default
+  black looks as before.
+
 ## 0.90.0
 
 A platform layer of Freya's own, so applications no longer need to call SDL.
