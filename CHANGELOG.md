@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.95.0
+
+### Added
+
+- Sky fade: `FogSettings::skyFadeStart` / `skyFadeEnd` dissolve distant
+  geometry into the clear color or procedural sky, hiding far silhouettes.
+  Off by default, needs `RenderFlags::Fog`, window path only.
+
+### Changed
+
+- `FogSettings` has two more fields. Rebuild consumers against this version.
+
 ## 0.94.0
 
 ### Added
