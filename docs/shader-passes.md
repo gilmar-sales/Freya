@@ -183,6 +183,20 @@ The result of a request arrives in the `BeginFrame` `LatencyFrames()` later
 `time + Latency()` at the predicted positions hides most of the delay.
 Queries need the GPU: a headless server needs its own wave function.
 
+## A complete ocean
+
+`Examples/OceanShowcase` builds on this: the surface, an underwater pass with
+a per pixel waterline, boats floating on the query results and dry hulls.
+None of it needs support for water in Freya:
+
+- The hulls stay dry because the sea fragment shader discards points inside
+  each boat's volume, passed in `params`.
+- The underwater pass writes `gl_FragDepth` with `PassDepth::TestWrite`, so
+  open water with nothing behind it is not filled with sky by the composite.
+- The round horizon is haze painted by the sea fragment shader, not a curved
+  world. Moving the far vertices instead would pull the water apart from the
+  hulls and everything else standing in it.
+
 ## Not covered yet
 
 Compute passes, render textures, mesh geometry, a G-buffer stage (passes are

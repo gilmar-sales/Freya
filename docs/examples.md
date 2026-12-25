@@ -296,3 +296,21 @@ cmake --build build
 # Run an example (cwd must be the binary directory)
 cd build/Examples/SkinnedFox && ./SkinnedFox
 ```
+
+## OceanShowcase
+
+Location: `Examples/OceanShowcase/`
+
+An endless sea built with [shader passes](shader-passes.md) and a compute
+query: surface, underwater view with a waterline, and boats that float on the
+wave heights read back from the GPU without water inside their hulls.
+
+```bash
+cd build/Examples/OceanShowcase
+./OceanShowcase
+```
+
+RMB and WASD fly, Space/Ctrl go up and down. Hold Shift to fly 8x faster, use
+the mouse wheel to set the speed and `R` to return to the boats. The arrows
+drive the first boat, `C` toggles the round horizon, `H` the hull exclusion and
+`1`/`2` switch between calm and rough sea.

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `OceanShowcase` example: an endless sea, underwater view, floating boats
+  with dry hulls, built with shader passes and a compute query.
+
 ## 0.93.0
 
 ### Added
