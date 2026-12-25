@@ -7,7 +7,7 @@
 
 namespace FREYA_NAMESPACE
 {
-    inline constexpr std::uint32_t kMaxFrameGpuStages = 24;
+    inline constexpr std::uint32_t kMaxFrameGpuStages = 32;
 
     /**
      * @brief GPU time for one frame stage (Vulkan timestamp delta).

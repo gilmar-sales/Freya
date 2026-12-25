@@ -20,6 +20,7 @@ namespace FREYA_NAMESPACE
         Instance, ///< Instance buffer (device local)
         Storage,  ///< Storage buffer (SSBO, host visible)
         Indirect, ///< Indirect draw commands (+ storage for compute fill)
+        Compute,  ///< Storage, uniform and indirect dispatch data
         Image     ///< Image buffer
     };
 

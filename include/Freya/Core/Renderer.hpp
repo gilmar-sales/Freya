@@ -24,6 +24,7 @@ namespace FREYA_NAMESPACE
 {
     struct SceneInstanceUpload;
     class RendererAdvanced;
+    class ComputeContext;
     class Scene;
     class UiModelPreview;
 
@@ -47,6 +48,9 @@ namespace FREYA_NAMESPACE
 
         Renderer(const Renderer&)            = delete;
         Renderer& operator=(const Renderer&) = delete;
+
+        /// Main-thread compute queue for this window, created on first use.
+        [[nodiscard]] skr::Arc<ComputeContext> GetCompute();
 
         void BeginFrame();
         void EndScene();

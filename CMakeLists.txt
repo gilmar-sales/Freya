@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.29)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-project(Freya LANGUAGES CXX VERSION 0.93.0)
+project(Freya LANGUAGES CXX VERSION 0.94.0)
 
 option(FREYA_BUILD_SHARED
         "Build Freya as a shared library (Freya.dll / libFreya.so)" ON)
@@ -130,6 +130,17 @@ FetchContent_Declare(
 )
 freya_make_available(vma)
 
+# Reflect application compute layouts even when runtime GLSL is disabled.
+set(SPIRV_REFLECT_EXECUTABLE OFF CACHE BOOL "" FORCE)
+set(SPIRV_REFLECT_STATIC_LIB ON CACHE BOOL "" FORCE)
+set(SPIRV_REFLECT_INSTALL OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(spirv_reflect
+        GIT_REPOSITORY https://github.com/KhronosGroup/SPIRV-Reflect.git
+        GIT_TAG vulkan-sdk-1.4.363.0
+        GIT_SHALLOW TRUE)
+freya_make_available(spirv_reflect)
+set_target_properties(spirv-reflect-static PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 # Runtime GLSL → SPIR-V compiler (fra::ShaderCompiler, shader hot reload).
 # When OFF the API stays available but every compile reports an error.
 option(FREYA_ENABLE_SHADER_COMPILER
@@ -203,7 +214,7 @@ target_link_libraries(FreyaObjects
         PUBLIC
         skirnir::skirnir
         PRIVATE
-        SDL3::SDL3 assimp meshoptimizer msdfgen-core ${Vulkan_LIBRARIES})
+        SDL3::SDL3 assimp meshoptimizer msdfgen-core spirv-reflect-static ${Vulkan_LIBRARIES})
 
 if (FREYA_ENABLE_SHADER_COMPILER)
     target_compile_definitions(FreyaObjects PRIVATE FREYA_HAS_SHADERC=1)
@@ -236,7 +247,7 @@ foreach (_freya_lib IN LISTS _freya_library_targets)
             PUBLIC
             skirnir::skirnir
             PRIVATE
-            SDL3::SDL3 assimp meshoptimizer msdfgen-core ${Vulkan_LIBRARIES})
+            SDL3::SDL3 assimp meshoptimizer msdfgen-core spirv-reflect-static ${Vulkan_LIBRARIES})
     if (FREYA_ENABLE_SHADER_COMPILER)
         target_link_libraries(${_freya_lib} PRIVATE shaderc)
     endif ()

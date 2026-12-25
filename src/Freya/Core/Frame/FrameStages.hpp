@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Freya/Compute/ComputeTypes.hpp"
 #include "Freya/Core/IFrameStage.hpp"
 #include "Freya/Core/ShaderPass.hpp"
 
@@ -202,6 +203,19 @@ namespace FREYA_NAMESPACE
       public:
         [[nodiscard]] const char* Name() const override { return "GpuAnim"; }
         void                      Execute(StageContext& ctx) override;
+    };
+
+    /// Records the application's compute work of one ComputeStage.
+    class ComputeFrameStage final : public IFrameStage
+    {
+      public:
+        explicit ComputeFrameStage(const ComputeStage stage) : mStage(stage) {}
+
+        [[nodiscard]] const char* Name() const override;
+        void                      Execute(StageContext& ctx) override;
+
+      private:
+        ComputeStage mStage;
     };
 
     /// Runs the application's ShaderPasses of one PassStage.

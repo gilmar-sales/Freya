@@ -14,6 +14,7 @@
 #include "Freya/Config.hpp"
 #include "Freya/Core/Limits.hpp"
 
+#include "Freya/Compute/ComputeContext.hpp"
 #include "Freya/Core/AbstractApplication.hpp"
 #include "Freya/Core/FreyaApp.hpp"
 #include "Freya/Core/FreyaExtension.hpp"

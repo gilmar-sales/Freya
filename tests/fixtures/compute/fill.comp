@@ -1,0 +1,20 @@
+#version 460
+
+layout(local_size_x = 8) in;
+
+layout(set = 0, binding = 0) buffer Values
+{
+    uint values[];
+};
+
+layout(push_constant) uniform Constants
+{
+    uint base;
+} constants;
+
+void main()
+{
+    const uint index = gl_GlobalInvocationID.x;
+    if (index < values.length())
+        values[index] = constants.base + index;
+}

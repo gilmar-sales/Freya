@@ -1,0 +1,17 @@
+#version 460
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(set = 0, binding = 0, rgba8) uniform writeonly image2D target;
+
+layout(push_constant) uniform Constants
+{
+    vec4 color;
+} constants;
+
+void main()
+{
+    const ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    if (all(lessThan(pixel, imageSize(target))))
+        imageStore(target, pixel, constants.color);
+}

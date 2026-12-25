@@ -40,6 +40,7 @@ add_executable(FreyaGpuTests
         Rendering/SharedWindowsSpec.cpp
         Rendering/TerrainSpec.cpp
         Rendering/ShaderPassSpec.cpp
+        Rendering/ComputeSpec.cpp
         Support/HeadlessTests.cpp
         ${PROJECT_SOURCE_DIR}/Examples/Common/src/CullFrameDumpIo.cpp)
 
@@ -57,7 +58,8 @@ target_compile_definitions(FreyaGpuTests PRIVATE
         FREYA_SHADER_ROOT="${CMAKE_BINARY_DIR}/Resources/Shaders"
         FREYA_GPU_FIXTURE_ROOT="${PROJECT_SOURCE_DIR}/tests/fixtures/gpu_cull"
         FREYA_SKINNED_FIXTURE_ROOT="${PROJECT_SOURCE_DIR}/tests/fixtures/skinned_rig"
-        FREYA_PASS_FIXTURE_ROOT="${PROJECT_SOURCE_DIR}/tests/fixtures/shader_pass")
+        FREYA_PASS_FIXTURE_ROOT="${PROJECT_SOURCE_DIR}/tests/fixtures/shader_pass"
+        FREYA_COMPUTE_FIXTURE_ROOT="${PROJECT_SOURCE_DIR}/tests/fixtures/compute")
 
 target_link_libraries(FreyaGpuTests PRIVATE
         GTest::gtest_main

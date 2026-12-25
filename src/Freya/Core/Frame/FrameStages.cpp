@@ -1,4 +1,5 @@
 #include "Freya/Core/Frame/FrameStages.hpp"
+#include "Freya/Compute/ComputeHost.hpp"
 #include "Freya/Internal/LightServiceGpu.hpp"
 
 #include "Freya/Internal/VulkanCompat.hpp"
@@ -445,6 +446,29 @@ namespace FREYA_NAMESPACE
         (*ctx.ssr)->Execute(ctx.commandPool, ctx.frameIndex,
                             (*ctx.deferred)->GetLightingSet(ctx.frameIndex),
                             params, rawView);
+    }
+
+    const char* ComputeFrameStage::Name() const
+    {
+        switch (mStage)
+        {
+            case ComputeStage::AfterDepth:
+                return "ComputeAfterDepth";
+            case ComputeStage::AfterLighting:
+                return "ComputeAfterLighting";
+            case ComputeStage::BeforePostProcess:
+                return "ComputeBeforePost";
+            default:
+                return "Compute";
+        }
+    }
+
+    void ComputeFrameStage::Execute(StageContext& stageCtx)
+    {
+        auto& ctx = AsRenderFrameContext(stageCtx);
+        if (ctx.compute)
+            ctx.compute->Record(mStage, ctx.commandPool->GetCommandBuffer(),
+                                ctx.frameIndex);
     }
 
     void ShaderPassFrameStage::Rebuild(StageContext& stageCtx,

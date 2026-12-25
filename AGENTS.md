@@ -17,6 +17,7 @@
   | skirnir | `v0.25.0` | root `CMakeLists.txt` |
   | meshoptimizer | `v1.3` | root `CMakeLists.txt` |
   | VMA (VulkanMemoryAllocator) | `v3.4.0` | root `CMakeLists.txt` |
+  | SPIRV-Reflect | `vulkan-sdk-1.4.363.0` | root `CMakeLists.txt` |
   | shaderc | `v2026.4` | `cmake/FetchShaderc.cmake` |
   | glslang / SPIRV-Tools | `vulkan-sdk-1.4.363.0` | `cmake/FetchShaderc.cmake` |
   | SPIRV-Headers | `04fd3caa` (shaderc DEPS pin) | `cmake/FetchShaderc.cmake` |

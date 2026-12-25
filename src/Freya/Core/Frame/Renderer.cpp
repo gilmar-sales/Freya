@@ -1,3 +1,4 @@
+#include "Freya/Compute/ComputeHost.hpp"
 #include "Freya/Internal/RendererImpl.hpp"
 
 #include "Freya/Internal/VulkanCompat.hpp"
@@ -213,6 +214,8 @@ namespace FREYA_NAMESPACE
         mDevice->WaitIdle();
 
         destroyFrameTimestampPool();
+        mCompute.reset();
+        mComputeHost.reset();
         mShaderPasses.reset();
 
         mDevice->Get().destroySampler(mCompositeSampler);
@@ -236,8 +239,23 @@ namespace FREYA_NAMESPACE
         mInstance.reset();
     }
 
+    skr::Arc<ComputeContext> Renderer::Impl::GetCompute()
+    {
+        if (!mCompute)
+        {
+            mComputeHost = skr::MakeArc<ComputeHost>(
+                mDevice, mServiceProvider, mWindowOptions->frameCount);
+            mCompute = skr::MakeArc<ComputeContext>(mComputeHost);
+        }
+        return mCompute;
+    }
+
     void Renderer::Impl::RebuildSwapChain()
     {
+        // Resizes and shader hot reload both end here.
+        if (mComputeHost)
+            mComputeHost->Reload();
+
         mDevice->WaitIdle();
 
         // Minimizing can make a present or acquire report "out of date"
@@ -346,17 +364,20 @@ namespace FREYA_NAMESPACE
             skr::MakeArc<GpuAnimFrameStage>(),
             skr::MakeArc<PickFrameStage>(),
             skr::MakeArc<DeferredGeometryFrameStage>(),
+            skr::MakeArc<ComputeFrameStage>(ComputeStage::AfterDepth),
             skr::MakeArc<SsaoFrameStage>(),
             skr::MakeArc<LightCullFrameStage>(),
             skr::MakeArc<VirtualShadowFrameStage>(),
             skr::MakeArc<VolumetricFrameStage>(),
             skr::MakeArc<LightingFrameStage>(),
             skr::MakeArc<SsrFrameStage>(),
+            skr::MakeArc<ComputeFrameStage>(ComputeStage::AfterLighting),
             skr::MakeArc<ShaderPassFrameStage>(PassStage::AfterLighting),
             skr::MakeArc<MotionBlurFrameStage>(),
             skr::MakeArc<TranslucentFrameStage>(),
             skr::MakeArc<BillboardVfxFrameStage>(),
             skr::MakeArc<ShaderPassFrameStage>(PassStage::AfterTransparency),
+            skr::MakeArc<ComputeFrameStage>(ComputeStage::BeforePostProcess),
             skr::MakeArc<UpscaleFrameStage>(),
             skr::MakeArc<AutoExposureFrameStage>(),
             skr::MakeArc<BloomFrameStage>(),
@@ -429,6 +450,7 @@ namespace FREYA_NAMESPACE
         ctx.velocityDilate             = &mVelocityDilate;
         ctx.jitterPixels               = &mJitterPixels;
         ctx.composite                  = &mCompositePass;
+        ctx.compute                    = mComputeHost.get();
         ctx.shaderPasses               = mShaderPasses.get();
         ctx.debugDrawPass              = &mDebugDrawPass;
         ctx.billboardPass              = &mBillboardPass;
@@ -1964,6 +1986,8 @@ namespace FREYA_NAMESPACE
 
         mSwapChain->BeginNextFrame();
         mCommandPool->SetCommandBufferIndex(mSwapChain->GetCurrentFrameIndex());
+        if (mComputeHost)
+            mComputeHost->Collect(mSwapChain->GetCurrentFrameIndex());
         if (mShaderPasses)
             mShaderPasses->CollectQueries(mSwapChain->GetCurrentFrameIndex());
 
@@ -2156,6 +2180,10 @@ namespace FREYA_NAMESPACE
 
         const bool pickWasRequested = mPickRequested;
 
+        if (mComputeHost)
+            mComputeHost->Record(ComputeStage::BeforeRendering, commandBuffer,
+                                 frameIndex);
+
         if (mShaderPasses)
         {
             updatePassFrame();
@@ -2234,6 +2262,9 @@ namespace FREYA_NAMESPACE
         }
 
         auto commandBuffer = mCommandPool->GetCommandBuffer();
+        if (mComputeHost)
+            mComputeHost->Record(ComputeStage::AfterRendering, commandBuffer,
+                                 mSwapChain->GetCurrentFrameIndex());
         recordViewportCapture(commandBuffer);
         recordFrameCapture(commandBuffer);
         commandBuffer.end();
@@ -2242,6 +2273,8 @@ namespace FREYA_NAMESPACE
 
         const auto submittedSlot = mSwapChain->GetCurrentFrameIndex();
         auto       presentResult = mSwapChain->Present(commandBuffers);
+        if (mComputeHost)
+            mComputeHost->Submitted(submittedSlot);
         if (mShaderPasses)
             mShaderPasses->Submitted(submittedSlot);
         if (mRecordingId != 0)

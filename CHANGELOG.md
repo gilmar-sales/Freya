@@ -1,11 +1,21 @@
 # Changelog
 
-## Unreleased
+## 0.94.0
 
 ### Added
 
+- Compute shaders: `Renderer::GetCompute()` creates any number of shaders
+  with layouts reflected from SPIR-V (SPIRV-Reflect), buffers, 2D/3D images,
+  command lists, indirect dispatch, per-stage scheduling, readback and hot
+  reload. See `docs/compute.md`.
 - `OceanShowcase` example: an endless sea, underwater view, floating boats
   with dry hulls, built with shader passes and a compute query.
+
+### Changed
+
+- The frame has three more stages, `ComputeAfterDepth`,
+  `ComputeAfterLighting` and `ComputeBeforePost`, and `kMaxFrameGpuStages`
+  is 32. Rebuild consumers against this version.
 
 ## 0.93.0
 

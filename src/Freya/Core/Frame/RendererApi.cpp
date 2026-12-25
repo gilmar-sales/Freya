@@ -42,6 +42,11 @@ namespace FREYA_NAMESPACE
         }
         mImpl->Present();
     }
+    skr::Arc<ComputeContext> Renderer::GetCompute()
+    {
+        return mImpl->GetCompute();
+    }
+
     void Renderer::RebuildSwapChain()
     {
         mImpl->RebuildSwapChain();

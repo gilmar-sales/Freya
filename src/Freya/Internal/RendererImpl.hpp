@@ -98,11 +98,12 @@ namespace FREYA_NAMESPACE
 
         ~Impl();
 
-        void BeginFrame();
-        void EndScene();
-        void Present();
-        void EndFrame();
-        void RebuildSwapChain();
+        void                     BeginFrame();
+        void                     EndScene();
+        void                     Present();
+        void                     EndFrame();
+        skr::Arc<ComputeContext> GetCompute();
+        void                     RebuildSwapChain();
 
         void NextSubpass();
         void BindSubpass(std::uint32_t subpass);
@@ -487,6 +488,8 @@ namespace FREYA_NAMESPACE
         ShaderPassHost& passHost();
         void            updatePassFrame();
 
+        skr::Arc<ComputeHost>                 mComputeHost;
+        skr::Arc<ComputeContext>              mCompute;
         std::unique_ptr<ShaderPassHost>       mShaderPasses;
         std::chrono::steady_clock::time_point mPassClock =
             std::chrono::steady_clock::now();
