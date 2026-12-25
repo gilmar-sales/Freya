@@ -19,7 +19,7 @@ layout(std140, binding = 4) uniform SkyBlock {
     vec4 horizon;           // rgb
     vec4 ground;            // rgb
     vec4 sunDirection;      // xyz unit (+Y up, zero = no sun), w = sun intensity
-    vec4 params;            // x = procedural sky on
+    vec4 params;            // x = procedural sky on, y = reverse-Z depth
 } skyUbo;
 
 layout(push_constant) uniform PushConstants {
@@ -52,7 +52,11 @@ vec3 skyRadiance(vec2 uv) {
     vec2 ndc = uv * 2.0 - 1.0;
     vec4 a   = skyUbo.invViewProjection * vec4(ndc, 0.25, 1.0);
     vec4 b   = skyUbo.invViewProjection * vec4(ndc, 0.75, 1.0);
-    vec3 dir = normalize(b.xyz / b.w - a.xyz / a.w);
+    // Depth 0.75 is farther than 0.25 with standard Z, and nearer with reverse Z.
+    // Pick the order that points away from the camera in both.
+    vec3 dir = skyUbo.params.y > 0.5
+        ? normalize(a.xyz / a.w - b.xyz / b.w)
+        : normalize(b.xyz / b.w - a.xyz / a.w);
 
     vec3 col = dir.y >= 0.0
         ? mix(skyUbo.horizon.rgb, skyUbo.zenith.rgb, pow(dir.y, 0.6))

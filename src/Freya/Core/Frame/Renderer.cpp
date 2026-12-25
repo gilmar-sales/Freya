@@ -821,7 +821,10 @@ namespace FREYA_NAMESPACE
             sky.ground  = Vec4(mWindowOptions->skyGroundColor, 0.0f);
             sky.sunDirection =
                 Vec4(mWindowOptions->skySunDirection, mWindowOptions->skySunIntensity);
-            sky.params = Vec4(1.0f, 0.0f, 0.0f, 0.0f);
+            sky.params = Vec4(
+                1.0f,
+                HasFlag(mWindowOptions->renderFlags, RenderFlags::ReverseZ) ? 1.0f : 0.0f,
+                0.0f, 0.0f);
         }
         mCompositePass->UpdateSky(frameIndex, sky);
 

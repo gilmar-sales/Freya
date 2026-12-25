@@ -29,7 +29,7 @@ namespace FREYA_NAMESPACE
         Vec4 ground  = Vec4(0.0f); ///< rgb
         /// xyz = sun direction (unit, +Y up; zero means no sun), w = sun intensity
         Vec4 sunDirection = Vec4(0.0f);
-        /// x = procedural sky on (y..w reserved)
+        /// x = procedural sky on, y = reverse-Z depth (w, z reserved)
         Vec4 params = Vec4(0.0f);
     };
 

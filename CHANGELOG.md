@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.91.1
+
+### Fixed
+
+- The procedural sky was upside down (zenith below, sun mirrored) when reverse-Z
+  depth was on. The view ray now follows the depth convention.
+
 ## 0.91.0
 
 ### Added
