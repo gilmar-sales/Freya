@@ -23,7 +23,7 @@ void main()
                                freya.cameraPos);
 
     vec3 transmitted = exp(-p.ocean.absorption * range);
-    vec3 color = mix(p.ocean.scatterColor,
+    vec3 color = mix(p.ocean.underwaterColor,
                      texelFetch(freyaSceneColor, pixel, 0).rgb, transmitted);
 
     outColor = vec4(color, 1.0);

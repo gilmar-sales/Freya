@@ -1,6 +1,8 @@
 #include "Freya/Math/Math.hpp"
 #include <Freya/Freya.hpp>
 
+#include "OceanPanel.hpp"
+
 #include <FreyaExamples/ExampleLogging.hpp>
 #include <FreyaExamples/FlyCam.hpp>
 
@@ -23,13 +25,16 @@
 // Controls: RMB + mouse to look, WASD to fly, Space/Q up, Ctrl/E down.
 //           Hold Shift to fly 8x faster; the mouse wheel sets the speed.
 //           R returns to the boats. Arrows drive the first one.
-//           C toggles the round horizon. H toggles the hull exclusion.
-//           1/2 calm sea / rough sea.
+//           F1 shows the panel that styles the sea (saved to
+//           ocean_style.json). C toggles the round horizon, H the hull
+//           exclusion, 1/2 the calm and storm presets.
 //
 // FREYA_OCEAN_CAMERA="x y z yaw pitch" sets the initial camera.
 
 namespace
 {
+    using ocean::OceanParams;
+
     constexpr std::uint32_t kBoats      = 3;
     constexpr std::uint32_t kHullPoints = 6;
 
@@ -39,29 +44,6 @@ namespace
     constexpr float kBottom     = -0.45f;
     constexpr float kFloor      = -0.33f;
     constexpr float kRim        = 0.55f;
-
-    /// Mirror of struct Ocean in Resources/Shaders/Ocean/ocean.inc.
-    struct OceanParams
-    {
-        float         seaLevel   = 0.0f;
-        float         amplitude  = 0.65f;
-        float         wavelength = 30.0f;
-        float         speed      = 1.0f;
-        fra::Vec3     sunDirection { 0.0f, 1.0f, 0.0f };
-        float         sunIntensity = 2.2f;
-        fra::Vec3     waterColor { 0.002f, 0.018f, 0.048f };
-        fra::Vec3     scatterColor { 0.008f, 0.075f, 0.115f };
-        fra::Vec3     zenithColor { 0.22f, 0.5f, 1.6f };
-        fra::Vec3     horizonColor { 0.58f, 1.05f, 2.1f };
-        fra::Vec3     absorption { 0.2f, 0.05f, 0.035f };
-        float         roundness      = 0.14f;
-        std::uint32_t hullCount      = 0;
-        float         hullHalfWidth  = kHalfWidth;
-        float         hullHalfLength = kHalfLength;
-        float         hullFloor      = kFloor - 0.06f;
-        float         hullRim        = kRim + 0.1f;
-        fra::Mat4     worldToHull[4] {};
-    };
 
     struct Boat
     {
@@ -192,15 +174,22 @@ class MainApp final : public fra::AbstractApplication
             [this](const fra::KeyPressedEvent& event) { onKey(event.key); });
         mEventManager->Subscribe<fra::MouseWheelEvent>(
             [this](const fra::MouseWheelEvent& event) {
-                mSpeed =
-                    std::clamp(mSpeed * std::pow(1.25f, event.y), 2.0f, 300.0f);
+                mView.flySpeed = std::clamp(
+                    mView.flySpeed * std::pow(1.25f, event.y), 2.0f, 300.0f);
             });
 
-        mParams.sunDirection = fra::Normalize(fra::Vec3(-0.45f, 0.36f, -0.74f));
-        mOptions->skySunDirection = mParams.sunDirection;
+        mCam.blockMouse = [this] { return mPanel.WantsMouse(); };
+        if (!mPanel.Init(*mRenderer, GetMainServiceProvider()))
+            std::cerr << "OceanShowcase: the panel could not be created\n";
 
-        mLightService->AddLight(fra::MakeDirectionalLight(
-            -mParams.sunDirection, fra::Vec3(1.f, 0.95f, 0.85f), 2.0f));
+        mParams.hullHalfWidth  = kHalfWidth;
+        mParams.hullHalfLength = kHalfLength;
+        mParams.hullFloor      = kFloor - 0.06f;
+        mParams.hullRim        = kRim + 0.1f;
+        ocean::ApplyStyle(mStyle, mParams);
+
+        mSun = mLightService->AddLight(fra::MakeDirectionalLight(
+            -mParams.sunDirection, fra::Vec3(1.f), mStyle.sunLight));
 
         createScene();
 
@@ -233,9 +222,9 @@ class MainApp final : public fra::AbstractApplication
         std::cout << "OceanShowcase ready\n"
                      "  RMB + WASD to fly, Space/Ctrl up/down\n"
                      "  Shift: 8x faster, wheel: speed, R: back to the boats\n"
-                     "  C: round horizon\n"
+                     "  F1: style panel, C: round horizon\n"
                      "  Arrows drive the first boat\n"
-                     "  H: hull exclusion, 1/2: calm/rough sea\n";
+                     "  H: hull exclusion, 1/2: calm/storm\n";
     }
 
     void Update() override
@@ -244,16 +233,19 @@ class MainApp final : public fra::AbstractApplication
         mTime += dt;
         const bool boost = mCam.IsHeld(fra::KeyCode::LShift) ||
                            mCam.IsHeld(fra::KeyCode::RShift);
-        mCam.moveSpeed   = mSpeed * (boost ? 8.0f : 1.0f);
+        mCam.moveSpeed   = mView.flySpeed * (boost ? 8.0f : 1.0f);
         mCam.Update(dt);
 
         mRenderer->BeginFrame(); // delivers the query result
         mRenderer->SetPassTime(mTime);
         // A wider lens than the default, and a far plane past the sea grid.
-        mRenderer->UpdateCamera(
-            mCam.cameraPos, mCam.cameraPos + mCam.Forward(),
-            fra::Vec3(0.f, 1.f, 0.f), fra::Radians(60.f), 0.1f, 6000.f);
+        mRenderer->UpdateCamera(mCam.cameraPos, mCam.cameraPos + mCam.Forward(),
+                                fra::Vec3(0.f, 1.f, 0.f),
+                                fra::Radians(mView.fieldOfView), 0.1f, 6000.f);
 
+        mPanel.Draw(*mRenderer, fra::UVec2(mOptions->width, mOptions->height),
+                    dt, mStyle, mView);
+        applyStyle();
         simulate(dt);
 
         mSea->params        = mParams;
@@ -379,24 +371,49 @@ class MainApp final : public fra::AbstractApplication
         mCam.pitch     = -16.f;
     }
 
+    /// Hand the style to the passes, the sky, the light and the renderer.
+    void applyStyle()
+    {
+        ocean::ApplyStyle(mStyle, mParams);
+
+        mOptions->skyZenithColor  = mParams.zenithColor;
+        mOptions->skyHorizonColor = mParams.horizonColor;
+        // The ground colour shows under the rounded horizon.
+        mOptions->skyGroundColor  = mParams.horizonColor;
+        mOptions->skySunDirection = mParams.sunDirection;
+        mOptions->skySunIntensity = mStyle.sunDisk;
+        mRenderer->SetAmbient(mStyle.ambient.Linear(), mStyle.ambientLevel);
+
+        mLightService->SetLightDirection(mSun, -mParams.sunDirection);
+        mLightService->SetLightColor(mSun, mStyle.lightColor.Linear());
+        mLightService->SetLightIntensity(mSun, mStyle.sunLight);
+
+        if (mView.bloom != mBloomApplied)
+        {
+            mBloomApplied = mView.bloom;
+            mRenderer->SetBloomQuality(mView.bloom ? fra::BloomQuality::Medium
+                                                   : fra::BloomQuality::Off);
+        }
+    }
+
     void onKey(const fra::KeyCode key)
     {
         if (key == fra::KeyCode::R)
             resetCamera();
         if (key == fra::KeyCode::C)
             mParams.roundness = mParams.roundness > 0.f ? 0.f : 0.14f;
+        if (key == fra::KeyCode::R)
+            resetCamera();
+        if (key == fra::KeyCode::F1)
+            mPanel.Toggle();
         if (key == fra::KeyCode::H)
-            mExclude = !mExclude;
+            mView.hullExclusion = !mView.hullExclusion;
+        if (key == fra::KeyCode::C)
+            mStyle.roundness = mStyle.roundness > 0.f ? 0.f : 0.14f;
         if (key == fra::KeyCode::Num1)
-        {
-            mParams.amplitude  = 0.65f;
-            mParams.wavelength = 30.0f;
-        }
+            mStyle = ocean::MakePreset(ocean::Preset::Calm);
         if (key == fra::KeyCode::Num2)
-        {
-            mParams.amplitude  = 1.4f;
-            mParams.wavelength = 50.0f;
-        }
+            mStyle = ocean::MakePreset(ocean::Preset::Storm);
     }
 
     /// Spring buoyancy at the hull points, from the last heights read back.
@@ -420,7 +437,7 @@ class MainApp final : public fra::AbstractApplication
         constexpr int   kSteps     = 4;
         const float     step       = dt / kSteps;
 
-        mParams.hullCount = mExclude ? kBoats : 0u;
+        mParams.hullCount = mView.hullExclusion ? kBoats : 0u;
         for (std::uint32_t b = 0; b < kBoats; ++b)
         {
             auto& boat = mBoats[b];
@@ -489,18 +506,21 @@ class MainApp final : public fra::AbstractApplication
     skr::Arc<fra::ShaderPass<OceanParams>> mUnderwater;
     skr::Arc<Query>                        mQuery;
 
-    OceanParams              mParams;
+    ocean::OceanPanel        mPanel;
+    ocean::OceanStyle        mStyle;
+    ocean::ViewSettings      mView;
+    fra::LightHandle         mSun {};
+    OceanParams              mParams {};
     std::array<Boat, kBoats> mBoats;
-    float                    mTime    = 0.0f;
-    float                    mSpeed   = 20.0f;
-    bool                     mExclude = true;
+    float                    mTime         = 0.0f;
+    bool                     mBloomApplied = false;
 };
 
 int main(int, const char**)
 {
     return fra::RunApp<MainApp>(
         [](fra::WindowOptionsBuilder& o) {
-            const OceanParams colors;
+            const ocean::OceanStyle style;
             o.SetTitle("OceanShowcase")
                 .SetWidth(1600)
                 .SetHeight(900)
@@ -511,11 +531,10 @@ int main(int, const char**)
                 // Crisp glints, without halos around them.
                 .SetEnableBloom(false)
                 .SetEnvironmentMapPath("")
-                .SetAmbient(fra::Vec3(0.55f, 0.68f, 0.82f), 0.6f)
+                .SetAmbient(style.ambient.Linear(), style.ambientLevel)
                 .SetSkyMode(fra::SkyMode::Procedural)
-                // The ground colour shows under the rounded horizon.
-                .SetSkyColors(colors.zenithColor, colors.horizonColor,
-                              colors.horizonColor);
+                .SetSkyColors(style.zenith.Linear(), style.horizon.Linear(),
+                              style.horizon.Linear());
         },
         [](skr::LoggingExtension& l) {
             FreyaExamples::ConfigureLogging(l, "OceanShowcase.log");

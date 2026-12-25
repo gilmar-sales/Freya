@@ -2,23 +2,40 @@
 // agree on where the water is.
 
 #define MAX_HULLS 4
-#define GEOMETRY_WAVES 6
-#define DETAIL_OCTAVES 6
 
-// Mirror of OceanParams in Main.cpp (scalar layout).
+// Mirror of OceanParams in OceanStyle.hpp (scalar layout).
 struct Ocean {
     float seaLevel;
     float amplitude;
     float wavelength; // of the longest wave
     float speed;
+    float direction; // radians
+    float spread;    // 0 = all waves along the wind, 1 = every direction
+    float sharpness;
+    float waveMean; // of one wave of height 1
+    float drag;
+    float falloff;     // height of each wave relative to the previous
+    float lengthRatio; // how much shorter each wave is than the previous
+    uint  waveCount;
+    float chopStrength;
+    float chopSize; // metres
+    float chopFalloff;
+    float chopSpeed;
+    uint  chopOctaves;
     vec3  sunDirection; // towards the sun
-    float sunIntensity;
+    vec3  glintColor;
     vec3  waterColor;
-    vec3  scatterColor;
+    vec3  crestColor;
+    float reflectivity;
+    float roughness;
     vec3  zenithColor;
     vec3  horizonColor;
+    float hazeStart;
+    float hazeEnd;
+    float hazeCurve;
+    float roundness; // curved horizon at the screen sides, 0 = flat
+    vec3  underwaterColor;
     vec3  absorption; // per metre, underwater
-    float roundness;  // lens bend of the horizon, 0 = flat
     uint  hullCount;
     float hullHalfWidth;
     float hullHalfLength;
@@ -30,39 +47,45 @@ struct Ocean {
 FREYA_PARAMS { Ocean ocean; } p;
 
 // Height (x) and slope along X and Z (yz) of a sum of peaked waves.
-vec3 waveSurface(vec2 xz, float time, int waves)
+// Offset of octave i from the wind direction.
+float spreadAngle(int i)
+{
+    float turn = mod(float(i) * 2.39996 + 3.1415927, 6.2831853); // golden angle
+    return (turn - 3.1415927) * p.ocean.spread;
+}
+
+vec3 waveSurface(vec2 xz, float time)
 {
     float frequency = 6.2831853 / p.ocean.wavelength;
     float amplitude = p.ocean.amplitude;
-    float angle     = 0.6;
     float height    = 0.0;
     vec2  slope     = vec2(0.0);
     vec2  position  = xz;
 
-    for (int i = 0; i < waves; ++i)
+    for (int i = 0; i < int(p.ocean.waveCount); ++i)
     {
+        float angle     = p.ocean.direction + spreadAngle(i);
         vec2  direction = vec2(cos(angle), sin(angle));
         float phase     = dot(direction, position) * frequency +
                           time * p.ocean.speed * sqrt(9.81 * frequency);
         // exp(sin - 1) gives sharp crests and flat troughs.
-        float wave  = exp(sin(phase) - 1.0);
-        float dWave = wave * cos(phase) * frequency;
+        float wave  = exp(p.ocean.sharpness * (sin(phase) - 1.0));
+        float dWave = wave * cos(phase) * frequency * p.ocean.sharpness;
 
-        height += amplitude * (wave - 0.466); // 0.466: mean of exp(sin - 1)
+        height += amplitude * (wave - p.ocean.waveMean);
         slope  += amplitude * dWave * direction;
         // Each wave drags the next ones, which breaks up the repetition.
-        position -= direction * amplitude * dWave * 0.35;
+        position -= direction * amplitude * dWave * p.ocean.drag;
 
-        amplitude *= 0.78;
-        frequency *= 1.23;
-        angle += 2.39996; // golden angle
+        amplitude *= p.ocean.falloff;
+        frequency *= p.ocean.lengthRatio;
     }
     return vec3(p.ocean.seaLevel + height, slope);
 }
 
 float waveHeight(vec2 xz, float time)
 {
-    return waveSurface(xz, time, GEOMETRY_WAVES).x;
+    return waveSurface(xz, time).x;
 }
 
 vec3 skyColor(vec3 direction)
@@ -111,20 +134,21 @@ vec3 noise(vec2 x)
 vec3 chopSlope(vec2 xz, float time, float footprint)
 {
     const mat2 turn      = mat2(0.80, 0.60, -0.60, 0.80);
-    mat2       rotation  = mat2(1.0);
-    float      frequency = 2.2 / p.ocean.wavelength * 4.0; // cells per metre
-    float      steepness = 0.21;
+    float      wind      = p.ocean.direction - 0.6;
+    mat2       rotation  = mat2(cos(wind), -sin(wind), sin(wind), cos(wind));
+    float      frequency = 1.0 / p.ocean.chopSize; // noise cells per metre
+    float      steepness = p.ocean.chopStrength;
     vec2       slope     = vec2(0.0);
     float      variance  = 0.0;
-    float      angle     = 0.9;
 
-    for (int i = 0; i < DETAIL_OCTAVES; ++i)
+    for (int i = 0; i < int(p.ocean.chopOctaves); ++i)
     {
+        float angle   = p.ocean.direction + 0.3 + spreadAngle(i);
         float visible = 1.0 - smoothstep(0.15, 0.6, footprint * frequency);
         if (visible > 0.0)
         {
             vec2 drift = vec2(cos(angle), sin(angle)) * time *
-                         p.ocean.speed * sqrt(9.81 / (6.28 * frequency));
+                         p.ocean.chopSpeed * sqrt(9.81 / (6.28 * frequency));
             // Waves are longer across the wind than along it.
             mat2 stretch = mat2(0.7, 0.0, 0.0, 1.15) * rotation;
             vec3  n      = noise(stretch * (xz + drift) * frequency);
@@ -137,8 +161,7 @@ vec3 chopSlope(vec2 xz, float time, float footprint)
 
         rotation = turn * rotation;
         frequency *= 1.93;
-        steepness *= 0.88;
-        angle += 2.39996;
+        steepness *= p.ocean.chopFalloff;
     }
     return vec3(slope, variance);
 }

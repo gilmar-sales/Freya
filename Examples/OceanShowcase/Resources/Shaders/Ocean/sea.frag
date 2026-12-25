@@ -21,7 +21,7 @@ void main()
 
     // The geometry gives the swell, noise gives the chop on top of it.
     float footprint = length(fwidth(inWorld.xz));
-    vec3  geometry  = waveSurface(inWorld.xz, freya.time, GEOMETRY_WAVES);
+    vec3  geometry  = waveSurface(inWorld.xz, freya.time);
     vec3  chop      = chopSlope(inWorld.xz, freya.time, footprint);
     vec2  slope     = geometry.yz / (1.0 + distance_ * 0.004) + chop.xy;
     vec3  normal    = normalize(vec3(-slope.x, 1.0, -slope.y));
@@ -38,7 +38,7 @@ void main()
         vec3 refracted = refract(-view, -normal, 1.333);
         // The mirrored depths vary with the slope, so the waves stay
         // readable outside the window.
-        vec3 deep = p.ocean.scatterColor *
+        vec3 deep = p.ocean.underwaterColor *
                     max(1.0 + 2.5 * dot(normal.xz, vec2(0.8, 0.6)), 0.3);
         if (dot(refracted, refracted) < 0.5)
             color = deep;
@@ -54,7 +54,7 @@ void main()
         // Facets turned away from the camera are hidden by others.
         float cosView = max(dot(normal, view), 0.05);
         float fresnel = 0.02 + 0.98 * pow(1.0 - cosView, 5.0);
-        fresnel *= 0.55;
+        fresnel *= p.ocean.reflectivity;
 
         vec3 reflected = reflect(-view, normal);
         reflected.y    = abs(reflected.y);
@@ -65,22 +65,23 @@ void main()
                             0.0, 1.0);
         // From far away the swell's colour would show as a repeating pattern.
         crest = mix(crest, 0.4, smoothstep(30.0, 150.0, distance_));
-        vec3 body = p.ocean.waterColor +
-                    p.ocean.scatterColor * crest * crest * 0.6;
+        vec3 body = p.ocean.waterColor + p.ocean.crestColor * crest * crest;
 
         color = mix(body, skyColor(reflected), fresnel);
 
         // Sun glints: a Beckmann lobe, wider where the chop is unresolved.
-        float roughness = 0.0018 + chop.z;
+        float roughness = p.ocean.roughness + chop.z;
         vec3  halfway   = normalize(view + p.ocean.sunDirection);
         float cosHalf   = max(dot(normal, halfway), 0.01);
         float tan2      = (1.0 - cosHalf * cosHalf) / (cosHalf * cosHalf);
         float glint     = exp(-tan2 / roughness) * 0.012 / roughness;
-        color += p.ocean.sunIntensity * glint * vec3(1.0, 0.95, 0.9);
+        color += glint * p.ocean.glintColor;
 
         // Haze: melt into the horizon.
-        float haze = smoothstep(150.0, freya.gridExtent * 0.9, distance_);
-        color = mix(color, p.ocean.horizonColor, pow(haze, 0.8));
+        float haze =
+            smoothstep(p.ocean.hazeStart,
+                       max(p.ocean.hazeEnd, p.ocean.hazeStart + 1.0), distance_);
+        color = mix(color, p.ocean.horizonColor, pow(haze, p.ocean.hazeCurve));
 
         // Round horizon, a lens look: towards the sides of the screen, paint
         // the farthest water as sky. Only the colour changes, so depth, hulls

@@ -1,4 +1,4 @@
-add_freya_example(OceanShowcase SOURCES Main.cpp IBL none)
+add_freya_example(OceanShowcase SOURCES Main.cpp OceanPanel.cpp IBL none)
 
 # The ocean shaders are compiled at run time from the copied GLSL. Recopy them
 # when one changes.
