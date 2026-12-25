@@ -74,6 +74,13 @@ namespace FREYA_NAMESPACE
                 .setDescriptorCount(1)
                 .setStageFlags(vk::ShaderStageFlagBits::eFragment)
                 .setPImmutableSamplers(nullptr),
+            // Sky parameters (SkyUniforms); zeroed leaves the sky off.
+            vk::DescriptorSetLayoutBinding()
+                .setBinding(4)
+                .setDescriptorType(vk::DescriptorType::eUniformBuffer)
+                .setDescriptorCount(1)
+                .setStageFlags(vk::ShaderStageFlagBits::eFragment)
+                .setPImmutableSamplers(nullptr),
         };
 
         auto layoutInfo =
@@ -88,6 +95,9 @@ namespace FREYA_NAMESPACE
                 .setDescriptorCount(3 * mWindowOptions->frameCount),
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eStorageBuffer)
+                .setDescriptorCount(mWindowOptions->frameCount),
+            vk::DescriptorPoolSize()
+                .setType(vk::DescriptorType::eUniformBuffer)
                 .setDescriptorCount(mWindowOptions->frameCount),
         };
 
@@ -233,6 +243,19 @@ namespace FREYA_NAMESPACE
         for (std::uint32_t frame = 0; frame < mWindowOptions->frameCount;
              ++frame)
             pass->SetExposureBuffer(frame, neutral);
+
+        // Zeroed sky: mode 0 keeps the clear colour until the renderer uploads.
+        SkyUniforms offSky {};
+        for (std::uint32_t frame = 0; frame < mWindowOptions->frameCount;
+             ++frame)
+        {
+            auto sky = BufferBuilder(mDevice)
+                           .SetUsage(BufferUsage::Uniform)
+                           .SetSize(sizeof(SkyUniforms))
+                           .SetData(&offSky)
+                           .Build();
+            pass->SetSkyBuffer(frame, sky);
+        }
 
         return pass;
     }

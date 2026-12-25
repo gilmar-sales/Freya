@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.91.0
+
+### Added
+
+- Procedural sky for the window (`WindowOptions::skyMode = SkyMode::Procedural`).
+  Where no geometry is drawn, the window shows a gradient with zenith, horizon
+  and ground colours, an optional sun glow and an intensity. It goes through the
+  same tonemapping as the scene and is off by default (`SkyMode::Clear` keeps
+  `clearColor`). Set it with `WindowOptionsBuilder::SetSkyMode`,
+  `SetSkyColors`, `SetSkySun` and `SetSkyIntensity`, or write the fields live.
+- `CompositePass` binds a per-frame `SkyUniforms` buffer at binding 4 of the
+  composite descriptor set. Its layout must match `SkyBlock` in `composing.frag`.
+
 ## 0.90.1
 
 ### Fixed

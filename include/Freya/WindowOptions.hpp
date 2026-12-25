@@ -206,6 +206,15 @@ namespace FREYA_NAMESPACE
     };
 
     /**
+     * @brief What the window shows where no geometry was drawn.
+     */
+    enum class SkyMode : std::uint32_t
+    {
+        Clear,      ///< Flat WindowOptions::clearColor (default)
+        Procedural, ///< Gradient and sun from the WindowOptions sky fields
+    };
+
+    /**
      * @brief Window presentation flags (PascalCase bitmask).
      */
     enum class WindowFlags : std::uint32_t
@@ -399,6 +408,20 @@ namespace FREYA_NAMESPACE
             "./Resources/Environments/studio_small_09_4k.hdr";
         Vec3  ambientColor     = Vec3(1.0f);
         float ambientIntensity = 0.03f;
+
+        // --- Sky (window path; the model preview keeps its own background) ---
+        /// Sky drawn where the deferred depth is empty. Clear uses clearColor.
+        SkyMode skyMode = SkyMode::Clear;
+        /// Scales the procedural sky radiance (zenith.w in the shader).
+        float skyIntensity = 1.0f;
+        /// Procedural gradient: zenith (straight up), horizon and ground below it.
+        Vec3 skyZenithColor  = Vec3(0.20f, 0.42f, 0.85f);
+        Vec3 skyHorizonColor = Vec3(0.70f, 0.80f, 0.92f);
+        Vec3 skyGroundColor  = Vec3(0.18f, 0.16f, 0.14f);
+        /// Direction towards the sun, +Y up. Normalised on use; zero disables the sun.
+        Vec3 skySunDirection = Vec3(0.4f, 0.7f, 0.3f);
+        /// Sun glow intensity. 0 disables the sun.
+        float skySunIntensity = 0.0f;
 
         // --- Shadow maps (prefer SetShadowQuality) ---
         /// Last active preset. RenderFlags::Shadows controls enablement.

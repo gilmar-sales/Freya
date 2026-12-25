@@ -156,6 +156,15 @@ namespace FREYA_NAMESPACE
 
         WindowOptionsBuilder& SetEnvironmentMapPath(const std::string& path);
 
+        /// Sky behind geometry in the window. Clear keeps clearColor.
+        WindowOptionsBuilder& SetSkyMode(SkyMode mode);
+        /// Procedural gradient colours: zenith, horizon and ground.
+        WindowOptionsBuilder& SetSkyColors(const Vec3& zenith, const Vec3& horizon,
+                                           const Vec3& ground);
+        /// Sun direction (+Y up, normalised on use) and glow intensity (0 = no sun).
+        WindowOptionsBuilder& SetSkySun(const Vec3& direction, float intensity);
+        WindowOptionsBuilder& SetSkyIntensity(float intensity);
+
         WindowOptionsBuilder& SetShadowMinVisibility(float minVisibility);
 
         /**

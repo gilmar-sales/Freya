@@ -13,6 +13,26 @@
 
 namespace FREYA_NAMESPACE
 {
+    /**
+     * @brief Per-frame sky parameters read by composing.frag (binding 4).
+     *
+     * Std140 mirror of `SkyBlock` in the shader: keep both in sync. All colours
+     * are linear; the sky radiance is tonemapped with the scene.
+     */
+    struct SkyUniforms
+    {
+        /// Inverse of projection * view. Direction comes from two depths
+        /// (0.25 and 0.75) so it does not depend on the camera position.
+        Mat4 invViewProjection = Mat4(1.0f);
+        Vec4 zenith  = Vec4(0.0f); ///< rgb, w = intensity
+        Vec4 horizon = Vec4(0.0f); ///< rgb
+        Vec4 ground  = Vec4(0.0f); ///< rgb
+        /// xyz = sun direction (unit, +Y up; zero means no sun), w = sun intensity
+        Vec4 sunDirection = Vec4(0.0f);
+        /// x = procedural sky on (y..w reserved)
+        Vec4 params = Vec4(0.0f);
+    };
+
     class CompositePass
     {
       public:
@@ -92,6 +112,17 @@ namespace FREYA_NAMESPACE
         void SetExposureBuffer(std::uint32_t           frameIndex,
                                const skr::Arc<Buffer>& exposure);
 
+        /**
+         * @brief Binds the sky uniform buffer (binding 4) of a frame.
+         *
+         * The builder binds a zeroed buffer, which keeps the sky off. The
+         * buffer is kept alive here.
+         */
+        void SetSkyBuffer(std::uint32_t frameIndex, const skr::Arc<Buffer>& sky);
+
+        /// Uploads this frame's sky parameters. Call once the frame's fence has signalled.
+        void UpdateSky(std::uint32_t frameIndex, const SkyUniforms& sky);
+
       private:
         struct BoundImages
         {
@@ -117,5 +148,6 @@ namespace FREYA_NAMESPACE
         std::vector<vk::DescriptorSet> mDescriptorSets;
         std::vector<BoundImages>       mBoundImages;
         std::vector<skr::Arc<Buffer>>  mExposureBuffers;
+        std::vector<skr::Arc<Buffer>>  mSkyBuffers;
     };
 } // namespace FREYA_NAMESPACE

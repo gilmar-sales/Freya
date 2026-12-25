@@ -11,6 +11,17 @@ layout(std430, binding = 2) readonly buffer ExposureBuffer {
 // Scene depth, used to tell sky pixels apart.
 layout(binding = 3) uniform sampler2D inDepth;
 
+// Per-frame sky parameters. Std140 mirror of Freya's SkyUniforms (CompositePass.hpp):
+// keep both in sync. All zero = procedural sky off.
+layout(std140, binding = 4) uniform SkyBlock {
+    mat4 invViewProjection; // inverse of projection * view
+    vec4 zenith;            // rgb, w = intensity
+    vec4 horizon;           // rgb
+    vec4 ground;            // rgb
+    vec4 sunDirection;      // xyz unit (+Y up, zero = no sun), w = sun intensity
+    vec4 params;            // x = procedural sky on
+} skyUbo;
+
 layout(push_constant) uniform PushConstants {
     // vec4 first: it needs 16-byte alignment, the floats pack after it.
     vec4  background;    // straight RGBA, used when useCoverage > 0.5
@@ -35,6 +46,27 @@ vec3 ACESFilm(vec3 x) {
     return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
 }
 
+// Linear HDR radiance of the procedural sky along the view ray through uv.
+// Two depths on the same ray give its direction without the camera position.
+vec3 skyRadiance(vec2 uv) {
+    vec2 ndc = uv * 2.0 - 1.0;
+    vec4 a   = skyUbo.invViewProjection * vec4(ndc, 0.25, 1.0);
+    vec4 b   = skyUbo.invViewProjection * vec4(ndc, 0.75, 1.0);
+    vec3 dir = normalize(b.xyz / b.w - a.xyz / a.w);
+
+    vec3 col = dir.y >= 0.0
+        ? mix(skyUbo.horizon.rgb, skyUbo.zenith.rgb, pow(dir.y, 0.6))
+        : mix(skyUbo.horizon.rgb, skyUbo.ground.rgb, clamp(-dir.y * 4.0, 0.0, 1.0));
+    col *= skyUbo.zenith.w;
+
+    vec3 sunDir = skyUbo.sunDirection.xyz;
+    if (dot(sunDir, sunDir) > 1e-8 && skyUbo.sunDirection.w > 0.0) {
+        float cosSun = max(dot(dir, normalize(sunDir)), 0.0);
+        col += skyUbo.sunDirection.w * pow(cosSun, 256.0) * vec3(1.0, 0.95, 0.85);
+    }
+    return col;
+}
+
 // Evaluate FXAA on the same display-referred color written by the composite.
 vec3 compositeColor(vec2 uv) {
     vec3 color = textureLod(inScene, uv, 0.0).rgb;
@@ -52,8 +84,16 @@ vec3 compositeColor(vec2 uv) {
         float depth = textureLod(inDepth, uv, 0.0).r;
         bool  sky =
             pc.useCoverage > 3.5 ? depth <= 1e-6 : depth >= 0.999999;
-        if (sky)
-            color += pc.background.rgb * (1.0 - clamp(color, 0.0, 1.0));
+        if (sky) {
+            vec3 fill = pc.background.rgb;
+            if (skyUbo.params.x > 0.5) {
+                // Procedural sky: same display referred path as the scene.
+                fill = skyRadiance(uv);
+                if (pc.tonemapHdr > 0.5)
+                    fill = pow(ACESFilm(fill * exposure.factor), vec3(1.0 / 2.2));
+            }
+            color += fill * (1.0 - clamp(color, 0.0, 1.0));
+        }
     }
     return color;
 }

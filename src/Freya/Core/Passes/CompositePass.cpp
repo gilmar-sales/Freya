@@ -243,4 +243,38 @@ namespace FREYA_NAMESPACE
 
         mDevice->Get().updateDescriptorSets(write, nullptr);
     }
+
+    void CompositePass::SetSkyBuffer(const std::uint32_t     frameIndex,
+                                     const skr::Arc<Buffer>& sky)
+    {
+        if (frameIndex >= mDescriptorSets.size() || !sky)
+            return;
+
+        mSkyBuffers.resize(mDescriptorSets.size());
+        mSkyBuffers[frameIndex] = sky;
+
+        auto info = vk::DescriptorBufferInfo()
+                        .setBuffer(sky->Get())
+                        .setOffset(0)
+                        .setRange(VK_WHOLE_SIZE);
+
+        auto write =
+            vk::WriteDescriptorSet()
+                .setDstSet(mDescriptorSets[frameIndex])
+                .setDstBinding(4)
+                .setDescriptorType(vk::DescriptorType::eUniformBuffer)
+                .setDescriptorCount(1)
+                .setBufferInfo(info);
+
+        mDevice->Get().updateDescriptorSets(write, nullptr);
+    }
+
+    void CompositePass::UpdateSky(const std::uint32_t frameIndex,
+                                  const SkyUniforms&  sky)
+    {
+        if (frameIndex >= mSkyBuffers.size() || !mSkyBuffers[frameIndex])
+            return;
+
+        mSkyBuffers[frameIndex]->Copy(&sky, sizeof(SkyUniforms));
+    }
 } // namespace FREYA_NAMESPACE

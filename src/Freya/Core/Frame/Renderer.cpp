@@ -809,6 +809,22 @@ namespace FREYA_NAMESPACE
             fillSky ? mDeferredPass->GetDepthImage(frameIndex) : nullptr,
             mCompositeDepthSampler);
 
+        // Procedural sky: only where the deferred depth is empty, so it goes through
+        // the same sky fill as the clear colour. Off = zeroed uniforms.
+        SkyUniforms sky {};
+        if (fillSky && mWindowOptions->skyMode == SkyMode::Procedural)
+        {
+            sky.invViewProjection = Inverse(
+                mCurrentProjection.projection * mCurrentProjection.view);
+            sky.zenith  = Vec4(mWindowOptions->skyZenithColor, mWindowOptions->skyIntensity);
+            sky.horizon = Vec4(mWindowOptions->skyHorizonColor, 0.0f);
+            sky.ground  = Vec4(mWindowOptions->skyGroundColor, 0.0f);
+            sky.sunDirection =
+                Vec4(mWindowOptions->skySunDirection, mWindowOptions->skySunIntensity);
+            sky.params = Vec4(1.0f, 0.0f, 0.0f, 0.0f);
+        }
+        mCompositePass->UpdateSky(frameIndex, sky);
+
         if (mOutputTarget)
         {
             mCompositePass->Begin(
