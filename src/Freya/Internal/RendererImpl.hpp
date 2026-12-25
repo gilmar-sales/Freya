@@ -422,6 +422,8 @@ namespace FREYA_NAMESPACE
         Vec2        mPrevJitterPixels { 0.0f, 0.0f };
         bool        mResetUpscalerHistory = false;
         vk::Sampler mCompositeSampler;
+        /// Nearest: depth formats need not support linear filtering.
+        vk::Sampler mCompositeDepthSampler;
 
         skr::Arc<Image> mBloomFallbackImage;
         skr::Arc<Image> mSsaoFallbackImage;

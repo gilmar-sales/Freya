@@ -65,11 +65,15 @@ namespace FREYA_NAMESPACE
          * @param coverageBackground When set, alpha comes from the scene
          *                   coverage composited over this straight RGBA
          *                   color (model preview); null = opaque output.
+         * @param reverseZ Depth convention of the bound depth image.
+         * @param skyBackground When set (and coverageBackground is not), the
+         *                   output stays opaque and this color's rgb fills
+         *                   the sky (window). Both need the depth bound.
          */
-        void DrawFullscreenTriangle(const skr::Arc<CommandPool>& commandPool,
-                                    float tonemapHdr = 0.0f, float blur = 0.f,
-                                    const Vec4* coverageBackground = nullptr,
-                                    bool        reverseZ = false) const;
+        void DrawFullscreenTriangle(
+            const skr::Arc<CommandPool>& commandPool, float tonemapHdr = 0.0f,
+            float blur = 0.f, const Vec4* coverageBackground = nullptr,
+            bool reverseZ = false, const Vec4* skyBackground = nullptr) const;
 
         void End(const skr::Arc<CommandPool> commandPool) const;
 

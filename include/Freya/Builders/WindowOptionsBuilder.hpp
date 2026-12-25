@@ -98,6 +98,10 @@ namespace FREYA_NAMESPACE
 
         /**
          * @brief Sets clear color for render pass.
+         *
+         * In a window it is the color of the sky (pixels without geometry),
+         * as a display color; alpha is ignored there. Model previews use it
+         * as their default background, alpha included.
          * @param clearColor Clear color value
          * @return Reference to this for chaining
          */

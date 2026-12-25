@@ -105,6 +105,15 @@ namespace FREYA_NAMESPACE
                 .setAddressModeV(vk::SamplerAddressMode::eClampToEdge)
                 .setAddressModeW(vk::SamplerAddressMode::eClampToEdge));
 
+        mCompositeDepthSampler = mDevice->Get().createSampler(
+            vk::SamplerCreateInfo()
+                .setMagFilter(vk::Filter::eNearest)
+                .setMinFilter(vk::Filter::eNearest)
+                .setMipmapMode(vk::SamplerMipmapMode::eNearest)
+                .setAddressModeU(vk::SamplerAddressMode::eClampToEdge)
+                .setAddressModeV(vk::SamplerAddressMode::eClampToEdge)
+                .setAddressModeW(vk::SamplerAddressMode::eClampToEdge));
+
         if (!HasFlag(mWindowOptions->renderFlags, RenderFlags::Ssao))
             mSsaoFallbackImage = createSsaoFallbackImage();
 
@@ -206,6 +215,7 @@ namespace FREYA_NAMESPACE
         destroyFrameTimestampPool();
 
         mDevice->Get().destroySampler(mCompositeSampler);
+        mDevice->Get().destroySampler(mCompositeDepthSampler);
         mBloomFallbackImage.reset();
         mSsaoPass.reset();
         mTranslucentPass.reset();
@@ -791,9 +801,13 @@ namespace FREYA_NAMESPACE
                                         const skr::Arc<Image>& sceneImage,
                                         const bool             tonemapHdr)
     {
+        // Debug views are not a rendered frame: leave their sky alone.
+        const bool fillSky = tonemapHdr && mDeferredPass;
         mCompositePass->UpdateDescriptorSet(
             frameIndex, sceneImage, compositeBloomImage(frameIndex),
-            mCompositeSampler);
+            mCompositeSampler,
+            fillSky ? mDeferredPass->GetDepthImage(frameIndex) : nullptr,
+            mCompositeDepthSampler);
 
         if (mOutputTarget)
         {
@@ -810,7 +824,10 @@ namespace FREYA_NAMESPACE
 
         mCompositePass->BindPipeline(mCommandPool, frameIndex);
         mCompositePass->DrawFullscreenTriangle(
-            mCommandPool, tonemapHdr ? 1.0f : 0.0f, mUiDraw.SceneBlur());
+            mCommandPool, tonemapHdr ? 1.0f : 0.0f, mUiDraw.SceneBlur(),
+            nullptr,
+            HasFlag(mWindowOptions->renderFlags, RenderFlags::ReverseZ),
+            fillSky ? &mWindowOptions->clearColor : nullptr);
         mCompositePass->End(mCommandPool);
 
         // Defer swapchain UI pass until BeginUI so BillboardUi can draw into

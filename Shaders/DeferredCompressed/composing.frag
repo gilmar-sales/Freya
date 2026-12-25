@@ -8,17 +8,19 @@ layout(std430, binding = 2) readonly buffer ExposureBuffer {
     float factor;
 } exposure;
 
-// Scene depth (model preview only; the window composite binds a placeholder).
+// Scene depth, used to tell sky pixels apart.
 layout(binding = 3) uniform sampler2D inDepth;
 
 layout(push_constant) uniform PushConstants {
     // vec4 first: it needs 16-byte alignment, the floats pack after it.
     vec4  background;    // straight RGBA, used when useCoverage > 0.5
+                         // (window sky fill reads rgb only)
     float tonemapHdr;    // 1 = ACES+gamma, 0 = LDR passthrough
     float bloomStrength;
     float fxaaEnabled;
     float sceneBlur;     // UI backdrop blur radius in pixels, 0 = off
     float useCoverage;   // 1 = coverage alpha over `background`, 2 = same, reverse-Z
+                         // 3 = opaque, `background` in the sky, 4 = same, reverse-Z
 } pc;
 
 layout(location = 0) in vec2 inTexCoord;
@@ -40,6 +42,18 @@ vec3 compositeColor(vec2 uv) {
     if (pc.tonemapHdr > 0.5) {
         // Relative auto exposure: bloom shares it, so it stays in scale.
         color = pow(ACESFilm(color * exposure.factor), vec3(1.0 / 2.2));
+    }
+    // Window path: put the clear color in the sky. Done per sample, so FXAA
+    // and the UI blur see the same image that reaches the screen. Screen
+    // blend: translucents, particles, fog and bloom write no depth, and a
+    // plain replace would erase them where they cover the sky.
+    if (pc.useCoverage > 2.5) {
+        // Sampled by UV: depth is render-sized, the output may be upscaled.
+        float depth = textureLod(inDepth, uv, 0.0).r;
+        bool  sky =
+            pc.useCoverage > 3.5 ? depth <= 1e-6 : depth >= 0.999999;
+        if (sky)
+            color += pc.background.rgb * (1.0 - clamp(color, 0.0, 1.0));
     }
     return color;
 }
@@ -63,10 +77,10 @@ vec3 blurredColor(vec2 uv, float radiusPx) {
     return sum / weight;
 }
 
-// Opaque window path: alpha 1. Preview path: scene coverage "over" the
+// Opaque window paths: alpha 1. Preview path: scene coverage "over" the
 // background color (alpha 0 background = transparent panel).
 vec4 finish(vec3 color, vec2 uv) {
-    if (pc.useCoverage < 0.5)
+    if (pc.useCoverage < 0.5 || pc.useCoverage > 2.5)
         return vec4(color, 1.0);
     // The scene color format has no alpha: coverage is "not sky" in depth.
     float depth = texelFetch(inDepth, ivec2(gl_FragCoord.xy), 0).r;

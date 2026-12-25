@@ -95,9 +95,17 @@ namespace FREYA_NAMESPACE
 
     void CompositePass::DrawFullscreenTriangle(
         const skr::Arc<CommandPool>& commandPool, const float tonemapHdr,
-        float blur, const Vec4* coverageBackground, const bool reverseZ) const
+        float blur, const Vec4* coverageBackground, const bool reverseZ,
+        const Vec4* skyBackground) const
     {
-        auto commandBuffer = commandPool->GetCommandBuffer();
+        auto        commandBuffer = commandPool->GetCommandBuffer();
+        const Vec4* background =
+            coverageBackground ? coverageBackground : skyBackground;
+        // See useCoverage in composing.frag.
+        float mode = 0.0f;
+        if (background)
+            mode =
+                (coverageBackground ? 1.0f : 3.0f) + (reverseZ ? 1.0f : 0.0f);
         // Mirrors composing.frag: the vec4 comes first (16-byte aligned).
         struct Push
         {
@@ -107,10 +115,10 @@ namespace FREYA_NAMESPACE
             float fxaaEnabled;
             float sceneBlur;
             float useCoverage;
-        } push { { coverageBackground ? coverageBackground->x : 0.f,
-                   coverageBackground ? coverageBackground->y : 0.f,
-                   coverageBackground ? coverageBackground->z : 0.f,
-                   coverageBackground ? coverageBackground->w : 0.f },
+        } push { { background ? background->x : 0.f,
+                   background ? background->y : 0.f,
+                   background ? background->z : 0.f,
+                   background ? background->w : 0.f },
                  tonemapHdr,
                  // Debug output has no bloom; bloom stage is skipped too.
                  IsDeferredDebugActive(mWindowOptions->deferredDebugView)
@@ -121,7 +129,7 @@ namespace FREYA_NAMESPACE
                      ? 1.0f
                      : 0.0f,
                  blur,
-                 coverageBackground ? (reverseZ ? 2.0f : 1.0f) : 0.0f };
+                 mode };
         commandBuffer.pushConstants(
             mPipelineLayout, vk::ShaderStageFlagBits::eFragment, 0,
             sizeof(Push), &push);
