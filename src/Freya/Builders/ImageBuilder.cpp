@@ -62,7 +62,9 @@ namespace FREYA_NAMESPACE
                 imageInfo.setUsage(
                     vk::ImageUsageFlagBits::eDepthStencilAttachment |
                     vk::ImageUsageFlagBits::eSampled |
-                    vk::ImageUsageFlagBits::eInputAttachment);
+                    vk::ImageUsageFlagBits::eInputAttachment |
+                    vk::ImageUsageFlagBits::eTransferSrc |
+                    vk::ImageUsageFlagBits::eTransferDst);
                 break;
             case ImageUsage::Texture:
                 imageInfo.setUsage(vk::ImageUsageFlagBits::eTransferDst |

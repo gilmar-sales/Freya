@@ -20,6 +20,7 @@
 #include "Freya/Builders/VolumetricPassBuilder.hpp"
 #include "Freya/Core/Frame/RenderFrameContext.hpp"
 #include "Freya/Core/Passes/BloomPass.hpp"
+#include "Freya/Core/Passes/ShaderPassHost.hpp"
 #include "Freya/Core/Upscale/UpscalerFactory.hpp"
 #include "Freya/Core/Vulkan/DebugLabels.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
@@ -444,6 +445,21 @@ namespace FREYA_NAMESPACE
         (*ctx.ssr)->Execute(ctx.commandPool, ctx.frameIndex,
                             (*ctx.deferred)->GetLightingSet(ctx.frameIndex),
                             params, rawView);
+    }
+
+    void ShaderPassFrameStage::Rebuild(StageContext& stageCtx,
+                                       skr::ServiceProvider&)
+    {
+        auto& ctx = AsRenderFrameContext(stageCtx);
+        if (ctx.shaderPasses)
+            ctx.shaderPasses->Rebuild(mStage, ctx);
+    }
+
+    void ShaderPassFrameStage::Execute(StageContext& stageCtx)
+    {
+        auto& ctx = AsRenderFrameContext(stageCtx);
+        if (ctx.shaderPasses)
+            ctx.shaderPasses->Execute(mStage, ctx);
     }
 
     void MotionBlurFrameStage::Rebuild(StageContext&         stageCtx,

@@ -12,6 +12,7 @@ deferred stack without forking the renderer.
 | Auto exposure | `SetAutoExposure` / `SetAutoExposureRange` / `SetAutoExposureSpeeds`, runtime `LightService::SetAutoExposureCompensation` |
 | Analytic fog | `SetEnableFog` / `SetFogSettings`, runtime `Renderer::SetFog` / `LightService::SetFogSettings` |
 | SPIR-V root | `EngineOptionsBuilder::SetShaderRoot("./Resources/Shaders")` |
+| Own shaders in the frame | `Renderer::CreatePass` / `CreateQuery` ([Shader passes](shader-passes.md)) |
 | Frame graph | `RendererAdvanced::InsertFrameStage` / `ReplaceFrameStage` via `fra::Advanced(*mRenderer)` (`<Freya/Advanced.hpp>`) |
 | Custom post shaders | `PostProcessBuilder` + `BindMaterial` (G-buffer albedo.a IDs) |
 | Custom G-buffer shaders | `MaterialTechniqueRegistry` + `MaterialBuilder::SetTechniqueId` |
@@ -306,9 +307,9 @@ have closed: while you hold the `Arc`, the release waits.
 ## Frame stages
 
 `Renderer::EndScene` runs an ordered list of `IFrameStage` adapters
-(20 stages).
+(22 stages).
 
-`GpuAnim → Pick → DeferredGeometry → Ssao → LightCull → VirtualShadow → Volumetric → Lighting → Ssr → MotionBlur → Translucent → BillboardVfx → Upscale → AutoExposure → Bloom → Composite → BillboardUi → ModelPreview → ScreenUi → DebugDraw`
+`GpuAnim → Pick → DeferredGeometry → Ssao → LightCull → VirtualShadow → Volumetric → Lighting → Ssr → SurfacePasses → MotionBlur → Translucent → BillboardVfx → ScenePasses → Upscale → AutoExposure → Bloom → Composite → BillboardUi → ModelPreview → ScreenUi → DebugDraw`
 
 ```cpp
 #include <Freya/Advanced.hpp>

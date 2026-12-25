@@ -424,6 +424,36 @@ namespace FREYA_NAMESPACE
         return mImpl->PollFrameGpuTiming(out);
     }
 
+    bool Renderer::AddPass(const skr::Arc<ShaderPassBase>& pass)
+    {
+        return mImpl->AddPass(pass);
+    }
+
+    void Renderer::RemovePass(const skr::Arc<ShaderPassBase>& pass)
+    {
+        mImpl->RemovePass(pass);
+    }
+
+    bool Renderer::AddQuery(const skr::Arc<ComputeQueryBase>& query)
+    {
+        return mImpl->AddQuery(query);
+    }
+
+    void Renderer::RemoveQuery(const skr::Arc<ComputeQueryBase>& query)
+    {
+        mImpl->RemoveQuery(query);
+    }
+
+    void Renderer::SetPassTime(const float seconds)
+    {
+        mImpl->SetPassTime(seconds);
+    }
+
+    float Renderer::GetPassTime() const
+    {
+        return mImpl->GetPassTime();
+    }
+
     std::uint32_t Renderer::GetCurrentFrameIndex() const
     {
         return mImpl->mSwapChain->GetCurrentFrameIndex();

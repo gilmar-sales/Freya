@@ -35,6 +35,7 @@
 namespace FREYA_NAMESPACE
 {
     class Image;
+    class ShaderPassHost;
     class RenderTarget;
 
     /**
@@ -97,6 +98,7 @@ namespace FREYA_NAMESPACE
         vk::Sampler*            compositeSampler   = nullptr;
         skr::Arc<RenderTarget>* outputTarget       = nullptr;
 
+        ShaderPassHost*          shaderPasses   = nullptr;
         skr::Arc<DebugDrawPass>* debugDrawPass  = nullptr;
         skr::Arc<BillboardPass>* billboardPass  = nullptr;
         BillboardDraw*           billboardDraw  = nullptr;

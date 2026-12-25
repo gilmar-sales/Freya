@@ -208,7 +208,8 @@ namespace FREYA_NAMESPACE
                 .setBinding(0)
                 .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
                 .setDescriptorCount(kMaxBindlessTextures)
-                .setStageFlags(vk::ShaderStageFlagBits::eFragment);
+                .setStageFlags(vk::ShaderStageFlagBits::eVertex |
+                               vk::ShaderStageFlagBits::eFragment);
         const auto materialBinding =
             vk::DescriptorSetLayoutBinding()
                 .setBinding(1)

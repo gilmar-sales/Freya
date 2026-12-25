@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Freya/Core/IFrameStage.hpp"
+#include "Freya/Core/ShaderPass.hpp"
 
 namespace FREYA_NAMESPACE
 {
@@ -201,6 +202,24 @@ namespace FREYA_NAMESPACE
       public:
         [[nodiscard]] const char* Name() const override { return "GpuAnim"; }
         void                      Execute(StageContext& ctx) override;
+    };
+
+    /// Runs the application's ShaderPasses of one PassStage.
+    class ShaderPassFrameStage final : public IFrameStage
+    {
+      public:
+        explicit ShaderPassFrameStage(const PassStage stage) : mStage(stage) {}
+
+        [[nodiscard]] const char* Name() const override
+        {
+            return mStage == PassStage::AfterLighting ? "SurfacePasses"
+                                                      : "ScenePasses";
+        }
+        void Rebuild(StageContext& ctx, skr::ServiceProvider& sp) override;
+        void Execute(StageContext& ctx) override;
+
+      private:
+        PassStage mStage;
     };
 
 } // namespace FREYA_NAMESPACE

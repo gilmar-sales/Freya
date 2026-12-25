@@ -1,0 +1,25 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#include "freya_query.inc"
+
+FREYA_PARAMS {
+    float amplitude;
+} p;
+
+struct Sample {
+    float height;
+    vec3  point;
+};
+
+FREYA_QUERY_INPUT  { vec2 inputs[]; };
+FREYA_QUERY_OUTPUT { Sample outputs[]; };
+
+void main()
+{
+    uint i = gl_GlobalInvocationID.x;
+    if (i >= freya.queryCount)
+        return;
+    vec2  xz = inputs[i];
+    float h  = p.amplitude * sin(xz.x + freya.time) + xz.y;
+    outputs[i] = Sample(h, vec3(xz.x, h, xz.y));
+}

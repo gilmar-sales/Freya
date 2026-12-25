@@ -107,6 +107,23 @@ function(add_shader_target)
             list(APPEND _outputs ${_spv})
         endforeach()
 
+        # Includes of the application facing API ship with the .spv files, so
+        # GLSL compiled at runtime from the shader root resolves them.
+        file(GLOB _public_incs CONFIGURE_DEPENDS
+            "${ARG_FROM}/Include/freya_*.inc" "${ARG_FROM}/Include/velocity.inc"
+        )
+        foreach(_inc ${_public_incs})
+            file(RELATIVE_PATH _rel ${ARG_FROM} ${_inc})
+            add_custom_command(
+                OUTPUT  "${ARG_INTO}/${_rel}"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                        "${_inc}" "${ARG_INTO}/${_rel}"
+                DEPENDS ${_inc}
+                VERBATIM
+            )
+            list(APPEND _outputs "${ARG_INTO}/${_rel}")
+        endforeach()
+
         add_custom_target(${ARG_TARGET} ALL DEPENDS ${_outputs})
         # Expose the staged .spv list + staging root for add_shader_outputs().
         set_property(TARGET ${ARG_TARGET} PROPERTY

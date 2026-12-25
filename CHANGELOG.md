@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.93.0
+
+### Added
+
+- Shader passes: `Renderer::CreatePass<Params>` draws with the application's
+  shaders inside the frame (fullscreen, camera grid or generated vertices),
+  with depth, blending, motion vectors, bindless textures and copies of the
+  scene color and depth.
+- Compute queries: `Renderer::CreateQuery<In, Out, Params>` runs a compute
+  shader and reads the results back without stalling.
+- `Shaders/Include/freya_pass.inc` and `freya_query.inc`, copied next to the
+  compiled shaders. See `docs/shader-passes.md`.
+
+### Changed
+
+- The frame has two more stages, `SurfacePasses` and `ScenePasses`.
+- Depth images can be copied, and the bindless textures are visible to vertex
+  shaders. Rebuild consumers against this version.
+
 ## 0.92.0
 
 ### Added

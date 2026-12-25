@@ -213,6 +213,7 @@ namespace FREYA_NAMESPACE
         mDevice->WaitIdle();
 
         destroyFrameTimestampPool();
+        mShaderPasses.reset();
 
         mDevice->Get().destroySampler(mCompositeSampler);
         mDevice->Get().destroySampler(mCompositeDepthSampler);
@@ -351,9 +352,11 @@ namespace FREYA_NAMESPACE
             skr::MakeArc<VolumetricFrameStage>(),
             skr::MakeArc<LightingFrameStage>(),
             skr::MakeArc<SsrFrameStage>(),
+            skr::MakeArc<ShaderPassFrameStage>(PassStage::AfterLighting),
             skr::MakeArc<MotionBlurFrameStage>(),
             skr::MakeArc<TranslucentFrameStage>(),
             skr::MakeArc<BillboardVfxFrameStage>(),
+            skr::MakeArc<ShaderPassFrameStage>(PassStage::AfterTransparency),
             skr::MakeArc<UpscaleFrameStage>(),
             skr::MakeArc<AutoExposureFrameStage>(),
             skr::MakeArc<BloomFrameStage>(),
@@ -426,6 +429,7 @@ namespace FREYA_NAMESPACE
         ctx.velocityDilate             = &mVelocityDilate;
         ctx.jitterPixels               = &mJitterPixels;
         ctx.composite                  = &mCompositePass;
+        ctx.shaderPasses               = mShaderPasses.get();
         ctx.debugDrawPass              = &mDebugDrawPass;
         ctx.billboardPass              = &mBillboardPass;
         ctx.billboardDraw              = &mBillboardDraw;
@@ -579,6 +583,78 @@ namespace FREYA_NAMESPACE
                 return up;
         }
         return mBloomFallbackImage;
+    }
+
+    ShaderPassHost& Renderer::Impl::passHost()
+    {
+        if (!mShaderPasses)
+            mShaderPasses = std::make_unique<ShaderPassHost>(
+                mDevice, mServiceProvider, mWindowOptions->frameCount);
+        return *mShaderPasses;
+    }
+
+    void Renderer::Impl::updatePassFrame()
+    {
+        const auto  camera = prepareDeferredProjection(mCurrentProjection);
+        const auto  extent = getRenderExtent();
+        const float time   = GetPassTime();
+        auto&       frame  = mShaderPasses->frame;
+        frame.viewProj     = camera.projection * camera.view;
+        frame.invViewProj  = Inverse(frame.viewProj);
+        frame.motionViewProj =
+            camera.renderParams.y > 0.5f ? frame.viewProj
+                                         : camera.unjitteredViewProjection;
+        frame.prevViewProj = camera.prevViewProjection;
+        frame.cameraPos    = Vec3(Inverse(camera.view)[3]);
+        frame.time         = time;
+        frame.prevTime     = mPrevPassTime;
+        frame.renderSize   = Vec2(static_cast<float>(extent.width),
+                                  static_cast<float>(extent.height));
+        frame.reverseZ =
+            HasFlag(mWindowOptions->renderFlags, RenderFlags::ReverseZ)
+                ? 1u
+                : 0u;
+        mPrevPassTime = time;
+        mShaderPasses->SetFrameSeconds(mFrameTimeDeltaMs * 0.001f);
+    }
+
+    bool Renderer::Impl::AddPass(const skr::Arc<ShaderPassBase>& pass)
+    {
+        passHost();
+        mDevice->WaitIdle();
+        auto ctx = makeFrameContext();
+        return mShaderPasses->Add(pass, ctx);
+    }
+
+    void Renderer::Impl::RemovePass(const skr::Arc<ShaderPassBase>& pass)
+    {
+        if (mShaderPasses)
+            mShaderPasses->Remove(pass);
+    }
+
+    bool Renderer::Impl::AddQuery(const skr::Arc<ComputeQueryBase>& query)
+    {
+        return passHost().Add(query);
+    }
+
+    void Renderer::Impl::RemoveQuery(const skr::Arc<ComputeQueryBase>& query)
+    {
+        if (mShaderPasses)
+            mShaderPasses->Remove(query);
+    }
+
+    void Renderer::Impl::SetPassTime(const float seconds)
+    {
+        mPassTime = seconds;
+    }
+
+    float Renderer::Impl::GetPassTime() const
+    {
+        if (mPassTime)
+            return *mPassTime;
+        return std::chrono::duration<float>(
+                   std::chrono::steady_clock::now() - mPassClock)
+            .count();
     }
 
     bool Renderer::Impl::InsertFrameStage(const char*   beforeName,
@@ -809,22 +885,25 @@ namespace FREYA_NAMESPACE
             fillSky ? mDeferredPass->GetDepthImage(frameIndex) : nullptr,
             mCompositeDepthSampler);
 
-        // Procedural sky: only where the deferred depth is empty, so it goes through
-        // the same sky fill as the clear colour. Off = zeroed uniforms.
+        // Procedural sky: only where the deferred depth is empty, so it goes
+        // through the same sky fill as the clear colour. Off = zeroed uniforms.
         SkyUniforms sky {};
         if (fillSky && mWindowOptions->skyMode == SkyMode::Procedural)
         {
             sky.invViewProjection = Inverse(
                 mCurrentProjection.projection * mCurrentProjection.view);
-            sky.zenith  = Vec4(mWindowOptions->skyZenithColor, mWindowOptions->skyIntensity);
-            sky.horizon = Vec4(mWindowOptions->skyHorizonColor, 0.0f);
-            sky.ground  = Vec4(mWindowOptions->skyGroundColor, 0.0f);
-            sky.sunDirection =
-                Vec4(mWindowOptions->skySunDirection, mWindowOptions->skySunIntensity);
-            sky.params = Vec4(
-                1.0f,
-                HasFlag(mWindowOptions->renderFlags, RenderFlags::ReverseZ) ? 1.0f : 0.0f,
-                0.0f, 0.0f);
+            sky.zenith       = Vec4(mWindowOptions->skyZenithColor,
+                                    mWindowOptions->skyIntensity);
+            sky.horizon      = Vec4(mWindowOptions->skyHorizonColor, 0.0f);
+            sky.ground       = Vec4(mWindowOptions->skyGroundColor, 0.0f);
+            sky.sunDirection = Vec4(mWindowOptions->skySunDirection,
+                                    mWindowOptions->skySunIntensity);
+            sky.params =
+                Vec4(1.0f,
+                     HasFlag(mWindowOptions->renderFlags, RenderFlags::ReverseZ)
+                         ? 1.0f
+                         : 0.0f,
+                     0.0f, 0.0f);
         }
         mCompositePass->UpdateSky(frameIndex, sky);
 
@@ -1885,6 +1964,8 @@ namespace FREYA_NAMESPACE
 
         mSwapChain->BeginNextFrame();
         mCommandPool->SetCommandBufferIndex(mSwapChain->GetCurrentFrameIndex());
+        if (mShaderPasses)
+            mShaderPasses->CollectQueries(mSwapChain->GetCurrentFrameIndex());
 
         // Objects released while this command buffer records must outlive
         // its submission. A previous recording that never reached Present
@@ -2075,6 +2156,13 @@ namespace FREYA_NAMESPACE
 
         const bool pickWasRequested = mPickRequested;
 
+        if (mShaderPasses)
+        {
+            updatePassFrame();
+            mShaderPasses->RecordQueries(
+                commandBuffer, frameIndex, mShaderPasses->frame);
+        }
+
         for (std::uint32_t i = 0; i < mFrameStages.size(); ++i)
         {
             auto& stage = mFrameStages[i];
@@ -2154,6 +2242,8 @@ namespace FREYA_NAMESPACE
 
         const auto submittedSlot = mSwapChain->GetCurrentFrameIndex();
         auto       presentResult = mSwapChain->Present(commandBuffers);
+        if (mShaderPasses)
+            mShaderPasses->Submitted(submittedSlot);
         if (mRecordingId != 0)
         {
             mDevice->EndRecording(mRecordingId);

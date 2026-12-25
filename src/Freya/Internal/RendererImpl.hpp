@@ -22,6 +22,7 @@
 #include "Freya/Core/Passes/DeferredCompressedPass.hpp"
 #include "Freya/Core/Passes/MotionBlurPass.hpp"
 #include "Freya/Core/Passes/PickPass.hpp"
+#include "Freya/Core/Passes/ShaderPassHost.hpp"
 #include "Freya/Core/Passes/ShadowPass.hpp"
 #include "Freya/Core/Passes/SsaoPass.hpp"
 #include "Freya/Core/Passes/SsrPass.hpp"
@@ -45,6 +46,7 @@
 #include "Freya/Events/EventManager.hpp"
 #include "Freya/Internal/SynchronizedState.hpp"
 
+#include <chrono>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -175,6 +177,13 @@ namespace FREYA_NAMESPACE
 
         void RequestCullFrameDump();
         bool TryConsumeCullFrameDump(CullFrameSnapshot& out);
+
+        bool AddPass(const skr::Arc<ShaderPassBase>& pass);
+        void RemovePass(const skr::Arc<ShaderPassBase>& pass);
+        bool AddQuery(const skr::Arc<ComputeQueryBase>& query);
+        void RemoveQuery(const skr::Arc<ComputeQueryBase>& query);
+        void SetPassTime(float seconds);
+        [[nodiscard]] float GetPassTime() const;
 
         bool InsertFrameStage(const char* beforeName, FrameStagePtr stage);
         bool ReplaceFrameStage(const char* name, FrameStagePtr stage);
@@ -473,6 +482,16 @@ namespace FREYA_NAMESPACE
         bool              mCullDumpReady            = false;
         std::uint32_t     mCullDumpFrameIndex       = 0;
         CullFrameSnapshot mCullDumpPending {};
+
+        /// Created with the first pass or query.
+        ShaderPassHost& passHost();
+        void            updatePassFrame();
+
+        std::unique_ptr<ShaderPassHost>       mShaderPasses;
+        std::chrono::steady_clock::time_point mPassClock =
+            std::chrono::steady_clock::now();
+        std::optional<float> mPassTime;
+        float                mPrevPassTime = 0.0f;
     };
 
 } // namespace FREYA_NAMESPACE

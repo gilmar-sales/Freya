@@ -6,6 +6,7 @@
 #include "Freya/Core/DebugDraw.hpp"
 #include "Freya/Core/FrameGpuTiming.hpp"
 #include "Freya/Core/Limits.hpp"
+#include "Freya/Core/ShaderPass.hpp"
 #include "Freya/Core/UiContext.hpp"
 #include "Freya/Core/UiDraw.hpp"
 #include "Freya/WindowOptions.hpp"
@@ -219,6 +220,42 @@ namespace FREYA_NAMESPACE
          * @return false when timestamp queries are unavailable or not ready.
          */
         bool PollFrameGpuTiming(FrameGpuTimingSample& out);
+
+        /**
+         * @brief Create a pass that draws with the application's shaders.
+         * @return nullptr when the desc is invalid. A shader that fails to
+         * load is fatal, like any startup shader.
+         */
+        template <ShaderData Params = NoParams>
+        [[nodiscard]] skr::Arc<ShaderPass<Params>> CreatePass(
+            ShaderPassDesc desc)
+        {
+            auto pass = skr::MakeArc<ShaderPass<Params>>(std::move(desc));
+            return AddPass(pass) ? pass : skr::Arc<ShaderPass<Params>> {};
+        }
+
+        /// Passes run in the order they were added, within their stage.
+        bool AddPass(const skr::Arc<ShaderPassBase>& pass);
+        void RemovePass(const skr::Arc<ShaderPassBase>& pass);
+
+        /// Create a compute query whose results are read back on the CPU.
+        template <ShaderData In, ShaderData Out, ShaderData Params = NoParams>
+        [[nodiscard]] skr::Arc<ComputeQuery<In, Out, Params>> CreateQuery(
+            ComputeQueryDesc desc)
+        {
+            auto query =
+                skr::MakeArc<ComputeQuery<In, Out, Params>>(std::move(desc));
+            return AddQuery(query) ? query
+                                   : skr::Arc<ComputeQuery<In, Out, Params>> {};
+        }
+
+        bool AddQuery(const skr::Arc<ComputeQueryBase>& query);
+        void RemoveQuery(const skr::Arc<ComputeQueryBase>& query);
+
+        /// Time the shader passes see (freya.time), in seconds. Starts at 0
+        /// with the renderer; set it to drive them from the game clock.
+        void                SetPassTime(float seconds);
+        [[nodiscard]] float GetPassTime() const;
 
         [[nodiscard]] std::uint32_t GetCurrentFrameIndex() const;
         [[nodiscard]] std::uint32_t GetFrameCount() const;
