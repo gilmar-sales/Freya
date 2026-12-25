@@ -12,14 +12,16 @@ layout(std430, binding = 2) readonly buffer ExposureBuffer {
 layout(binding = 3) uniform sampler2D inDepth;
 
 // Per-frame sky parameters. Std140 mirror of Freya's SkyUniforms (CompositePass.hpp):
-// keep both in sync. All zero = procedural sky off.
+// keep both in sync. All zero = procedural sky and sky fade off.
 layout(std140, binding = 4) uniform SkyBlock {
     mat4 invViewProjection; // inverse of projection * view
     vec4 zenith;            // rgb, w = intensity
     vec4 horizon;           // rgb
     vec4 ground;            // rgb
     vec4 sunDirection;      // xyz unit (+Y up, zero = no sun), w = sun intensity
-    vec4 params;            // x = procedural sky on, y = reverse-Z depth
+    vec4 params;            // x = procedural sky on, y = reverse-Z depth,
+                            // z/w = sky fade start/end (off while w <= z)
+    vec4 cameraPosition;    // xyz world
 } skyUbo;
 
 layout(push_constant) uniform PushConstants {
@@ -71,6 +73,26 @@ vec3 skyRadiance(vec2 uv) {
     return col;
 }
 
+// Display-referred color of the sky behind uv.
+vec3 skyFill(vec2 uv) {
+    if (skyUbo.params.x <= 0.5)
+        return pc.background.rgb;
+    // Procedural sky: same display referred path as the scene.
+    vec3 fill = skyRadiance(uv);
+    if (pc.tonemapHdr > 0.5)
+        fill = pow(ACESFilm(fill * exposure.factor), vec3(1.0 / 2.2));
+    return fill;
+}
+
+// 0 = untouched, 1 = the geometry at uv is fully replaced by the sky.
+float skyFade(vec2 uv, float depth) {
+    if (skyUbo.params.w <= skyUbo.params.z)
+        return 0.0;
+    vec4 p = skyUbo.invViewProjection * vec4(uv * 2.0 - 1.0, depth, 1.0);
+    float dist = distance(p.xyz / p.w, skyUbo.cameraPosition.xyz);
+    return smoothstep(skyUbo.params.z, skyUbo.params.w, dist);
+}
+
 // Evaluate FXAA on the same display-referred color written by the composite.
 vec3 compositeColor(vec2 uv) {
     vec3 color = textureLod(inScene, uv, 0.0).rgb;
@@ -89,14 +111,13 @@ vec3 compositeColor(vec2 uv) {
         bool  sky =
             pc.useCoverage > 3.5 ? depth <= 1e-6 : depth >= 0.999999;
         if (sky) {
-            vec3 fill = pc.background.rgb;
-            if (skyUbo.params.x > 0.5) {
-                // Procedural sky: same display referred path as the scene.
-                fill = skyRadiance(uv);
-                if (pc.tonemapHdr > 0.5)
-                    fill = pow(ACESFilm(fill * exposure.factor), vec3(1.0 / 2.2));
-            }
-            color += fill * (1.0 - clamp(color, 0.0, 1.0));
+            color += skyFill(uv) * (1.0 - clamp(color, 0.0, 1.0));
+        } else {
+            // Blended after tonemapping, so far geometry matches the sky
+            // exactly whatever the exposure is.
+            float fade = skyFade(uv, depth);
+            if (fade > 0.0)
+                color = mix(color, skyFill(uv), fade);
         }
     }
     return color;

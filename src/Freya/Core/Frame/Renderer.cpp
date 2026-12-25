@@ -907,25 +907,42 @@ namespace FREYA_NAMESPACE
             fillSky ? mDeferredPass->GetDepthImage(frameIndex) : nullptr,
             mCompositeDepthSampler);
 
-        // Procedural sky: only where the deferred depth is empty, so it goes
-        // through the same sky fill as the clear colour. Off = zeroed uniforms.
+        // Procedural sky (where the deferred depth is empty) and sky fade
+        // (far geometry dissolving into that sky). Both off = zeroed uniforms.
         SkyUniforms sky {};
-        if (fillSky && mWindowOptions->skyMode == SkyMode::Procedural)
+        const bool  procedural =
+            fillSky && mWindowOptions->skyMode == SkyMode::Procedural;
+
+        FogSettings fog {};
+        if (fillSky && mLightService &&
+            HasFlag(mWindowOptions->renderFlags, RenderFlags::Fog))
+            fog = mLightService->GetFogSettings();
+        const bool fade = fog.skyFadeEnd > fog.skyFadeStart;
+
+        if (procedural || fade)
         {
             sky.invViewProjection = Inverse(
                 mCurrentProjection.projection * mCurrentProjection.view);
+            sky.params.y =
+                HasFlag(mWindowOptions->renderFlags, RenderFlags::ReverseZ)
+                    ? 1.0f
+                    : 0.0f;
+        }
+        if (procedural)
+        {
             sky.zenith       = Vec4(mWindowOptions->skyZenithColor,
                                     mWindowOptions->skyIntensity);
             sky.horizon      = Vec4(mWindowOptions->skyHorizonColor, 0.0f);
             sky.ground       = Vec4(mWindowOptions->skyGroundColor, 0.0f);
             sky.sunDirection = Vec4(mWindowOptions->skySunDirection,
                                     mWindowOptions->skySunIntensity);
-            sky.params =
-                Vec4(1.0f,
-                     HasFlag(mWindowOptions->renderFlags, RenderFlags::ReverseZ)
-                         ? 1.0f
-                         : 0.0f,
-                     0.0f, 0.0f);
+            sky.params.x     = 1.0f;
+        }
+        if (fade)
+        {
+            sky.params.z       = fog.skyFadeStart;
+            sky.params.w       = fog.skyFadeEnd;
+            sky.cameraPosition = Inverse(mCurrentProjection.view)[3];
         }
         mCompositePass->UpdateSky(frameIndex, sky);
 

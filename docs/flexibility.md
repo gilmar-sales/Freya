@@ -111,6 +111,19 @@ Notes:
 - Fog is applied to lit radiance before exposure, in the deferred lighting
   pass and in the translucent (WBOIT) accumulation. Sky pixels are skipped, so
   the horizon is not fogged.
+- The fog color is not the sky color, so distant silhouettes stay visible
+  against the sky. To hide them set `skyFadeStart` / `skyFadeEnd`: between
+  those view distances geometry dissolves, after tonemapping, into the sky
+  behind it (clear color or procedural). Off by default, window path only.
+  It uses the opaque depth, so translucents and particles fade with what is
+  behind them. Keep `skyFadeEnd` below `drawDistance`:
+
+  ```cpp
+  auto fog         = lights->GetFogSettings();
+  fog.skyFadeStart = 250.0f;
+  fog.skyFadeEnd   = 600.0f;
+  lights->SetFogSettings(fog);
+  ```
 - Refracted background in glass is already fogged by the opaque pass; only the
   glass surface's own lit term takes fog again, so it is not double-counted.
 - Billboards (VFX, UI) are not fogged: their vertex stage does not pass a

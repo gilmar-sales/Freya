@@ -316,6 +316,13 @@ namespace FREYA_NAMESPACE
         float sunInScatter = 0.25f;
         /// Linear RGB of the ambient in-scatter.
         Vec3 color = Vec3(0.62f, 0.70f, 0.80f);
+        /// Sky fade: between these view distances geometry dissolves into the
+        /// sky behind it (clear color or procedural sky), so far silhouettes
+        /// disappear. Window path only. Off while skyFadeEnd <= skyFadeStart.
+        float skyFadeStart = 0.0f;
+        /// Distance from which only the sky is visible. Keep it below
+        /// drawDistance to hide the far clip.
+        float skyFadeEnd = 0.0f;
     };
 
     /**

@@ -29,8 +29,10 @@ namespace FREYA_NAMESPACE
         Vec4 ground  = Vec4(0.0f); ///< rgb
         /// xyz = sun direction (unit, +Y up; zero means no sun), w = sun intensity
         Vec4 sunDirection = Vec4(0.0f);
-        /// x = procedural sky on, y = reverse-Z depth (w, z reserved)
+        /// x = procedural sky on, y = reverse-Z depth, z/w = sky fade
+        /// start/end distance (off while w <= z)
         Vec4 params = Vec4(0.0f);
+        Vec4 cameraPosition = Vec4(0.0f); ///< xyz world, used by the sky fade
     };
 
     class CompositePass
