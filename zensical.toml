@@ -12,6 +12,7 @@ nav = [
   { "Flexibility" = "flexibility.md" },
   { "Screen-space reflections" = "ssr.md" },
   { "Impostors" = "impostors.md" },
+  { "Terrain" = "terrain.md" },
   { "API boundary" = "api-boundary.md" },
   { "Shared library" = "shared-library.md" },
   { "Builders" = "builders.md" },

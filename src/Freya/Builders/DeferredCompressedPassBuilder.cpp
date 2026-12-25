@@ -809,6 +809,25 @@ namespace FREYA_NAMESPACE
             }
         }
 
+        // Built-in terrain technique, in the slot the registry never gives.
+        if (auto terrainFrag = loadShader("Material/terrain.frag.spv"))
+        {
+            auto terrainStages = std::array {
+                makeStage(gbufVert->Get(), vk::ShaderStageFlagBits::eVertex),
+                makeStage(terrainFrag->Get(),
+                          vk::ShaderStageFlagBits::eFragment)
+            };
+            auto terrainInfo = gbufferInfo;
+            terrainInfo.setStages(terrainStages);
+            gbufferTechniques.resize(kTerrainTechnique + 1);
+            gbufferTechniques[kTerrainTechnique] =
+                mDevice->Get()
+                    .createGraphicsPipeline(
+                        mDevice->GetPipelineCache(), terrainInfo)
+                    .value;
+            destroyShader(terrainFrag);
+        }
+
         auto lightingPipeline =
             mDevice->Get()
                 .createGraphicsPipeline(

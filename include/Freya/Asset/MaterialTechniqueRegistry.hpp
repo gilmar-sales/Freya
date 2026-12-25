@@ -34,7 +34,8 @@ namespace FREYA_NAMESPACE
 
         /**
          * @brief Register a custom G-buffer fragment.
-         * @return Technique id in [1, kMaxTechniques), or 0 on failure.
+         * @return Technique id in [1, kMaxTechniques - 1), or 0 on failure.
+         * The last id is the built-in terrain technique.
          */
         std::uint32_t Register(std::string name,
                                std::string fragmentRelativeSpv);

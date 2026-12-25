@@ -36,6 +36,10 @@ namespace FREYA_NAMESPACE
 
         skr::Arc<Buffer>& GetMaterialsBuffer() { return mMaterialsBuffer; }
 
+        /// Binds the terrain table (set 1, binding 2). The device must not be
+        /// executing the previous buffer.
+        void SetTerrainBuffer(const skr::Arc<Buffer>& buffer);
+
         /**
          * @brief Map a TexturePool id onto the bindless heap (id + 2).
          */
@@ -103,5 +107,6 @@ namespace FREYA_NAMESPACE
         MemoryAllocation mEmissiveFallbackMemory = {};
         vk::ImageView    mEmissiveFallbackImageView;
         vk::Sampler      mEmissiveFallbackSampler;
+        skr::Arc<Buffer> mTerrainBuffer;
     };
 } // namespace FREYA_NAMESPACE

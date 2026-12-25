@@ -59,6 +59,9 @@
 #include "Freya/Scene/Camera.hpp"
 #include "Freya/Scene/Scene.hpp"
 
+#include "Freya/Terrain/Terrain.hpp"
+#include "Freya/Terrain/TerrainData.hpp"
+
 #include "Freya/Platform/Clipboard.hpp"
 #include "Freya/Platform/Display.hpp"
 #include "Freya/Platform/FileDialog.hpp"

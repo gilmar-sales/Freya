@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.92.0
+
+### Added
+
+- Terrain API: `TerrainData` (CPU heightfield with layer weights, holes,
+  sculpting, erosion, generation, painting, raycast, RAW16 and binary
+  serialisation) and `Terrain` / `TerrainPool` (chunked rendering with LODs,
+  layer blending, triplanar and a brush cursor). See `docs/terrain.md`.
+- `MeshPool::UpdateMesh` rewrites a mesh in place when the vertex and index
+  counts are unchanged.
+
+### Changed
+
+- Custom material technique ids now go from 1 to 6; slot 7 is the built in
+  terrain technique.
+- The material descriptor set gained a storage buffer at binding 2. Rebuild
+  consumers against this version.
+
 ## 0.91.1
 
 ### Fixed

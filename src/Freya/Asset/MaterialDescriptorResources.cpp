@@ -47,6 +47,7 @@ namespace FREYA_NAMESPACE
         mEmissiveFallbackMemory = {};
 
         mMaterialsBuffer.reset();
+        mTerrainBuffer.reset();
 
         vkDevice.destroyDescriptorPool(mBindlessPool);
         vkDevice.destroyDescriptorSetLayout(mBindlessLayout);
@@ -76,6 +77,27 @@ namespace FREYA_NAMESPACE
 
         std::lock_guard lock(mBindlessWriteMutex);
         mDevice->Get().updateDescriptorSets(1, &writer, 0, nullptr);
+    }
+
+    void MaterialDescriptorResources::SetTerrainBuffer(
+        const skr::Arc<Buffer>& buffer)
+    {
+        const auto info =
+            vk::DescriptorBufferInfo()
+                .setBuffer(buffer->Get())
+                .setOffset(0)
+                .setRange(vk::WholeSize);
+        const auto writer =
+            vk::WriteDescriptorSet()
+                .setDstSet(mBindlessSet)
+                .setDstBinding(2)
+                .setDescriptorType(vk::DescriptorType::eStorageBuffer)
+                .setDescriptorCount(1)
+                .setBufferInfo(info);
+
+        std::lock_guard lock(mBindlessWriteMutex);
+        mDevice->Get().updateDescriptorSets(1, &writer, 0, nullptr);
+        mTerrainBuffer = buffer;
     }
 
     void MaterialDescriptorResources::WriteMaterial(

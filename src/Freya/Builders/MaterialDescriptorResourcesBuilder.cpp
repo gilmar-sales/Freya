@@ -195,6 +195,9 @@ namespace FREYA_NAMESPACE
                 vk::DescriptorBindingFlagBits::ePartiallyBound |
                 vk::DescriptorBindingFlagBits::eUpdateAfterBind },
             vk::DescriptorBindingFlags {},
+            // The terrain buffer is replaced when the first terrain appears.
+            vk::DescriptorBindingFlags {
+                vk::DescriptorBindingFlagBits::eUpdateAfterBind },
         };
         const auto bindingFlagsInfo =
             vk::DescriptorSetLayoutBindingFlagsCreateInfo().setBindingFlags(
@@ -213,8 +216,15 @@ namespace FREYA_NAMESPACE
                 .setDescriptorCount(1)
                 .setStageFlags(vk::ShaderStageFlagBits::eFragment);
 
+        const auto terrainBinding =
+            vk::DescriptorSetLayoutBinding()
+                .setBinding(2)
+                .setDescriptorType(vk::DescriptorType::eStorageBuffer)
+                .setDescriptorCount(1)
+                .setStageFlags(vk::ShaderStageFlagBits::eFragment);
+
         const auto bindlessBindings =
-            std::array { textureBinding, materialBinding };
+            std::array { textureBinding, materialBinding, terrainBinding };
         const auto bindlessLayout = mDevice->Get().createDescriptorSetLayout(
             vk::DescriptorSetLayoutCreateInfo()
                 .setPNext(&bindingFlagsInfo)
@@ -228,7 +238,7 @@ namespace FREYA_NAMESPACE
                 .setDescriptorCount(kMaxBindlessTextures),
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eStorageBuffer)
-                .setDescriptorCount(1),
+                .setDescriptorCount(2),
         };
         const auto bindlessPool = mDevice->Get().createDescriptorPool(
             vk::DescriptorPoolCreateInfo()
@@ -281,10 +291,20 @@ namespace FREYA_NAMESPACE
             std::array { texturesWrite, materialsWrite };
         mDevice->Get().updateDescriptorSets(bindlessWrites, nullptr);
 
-        return skr::MakeArc<MaterialDescriptorResources>(
+        auto resources = skr::MakeArc<MaterialDescriptorResources>(
             mDevice, bindlessLayout, bindlessPool, bindlessSet, materialsBuffer,
             fallbackImage, fallbackImageMemory, fallbackImageView,
             fallbackSampler, emissiveFallbackImage, emissiveFallbackMemory,
             emissiveFallbackImageView, emissiveFallbackSampler);
+
+        // Empty terrain table until TerrainPool allocates the real one.
+        std::vector<std::byte> noTerrains(kTerrainHeaderBytes);
+        resources->SetTerrainBuffer(
+            BufferBuilder(mDevice)
+                .SetUsage(BufferUsage::Storage)
+                .SetSize(noTerrains.size())
+                .SetData(noTerrains.data())
+                .Build());
+        return resources;
     }
 } // namespace FREYA_NAMESPACE

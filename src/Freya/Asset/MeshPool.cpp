@@ -359,6 +359,94 @@ namespace FREYA_NAMESPACE
             ++revision;
         }
 
+        bool updateMesh(const MeshHandle                            handle,
+                        const std::vector<Vertex>&                  vertices,
+                        std::span<const std::vector<std::uint32_t>> lods)
+        {
+            std::scoped_lock uploadGuard(uploadMutex);
+
+            Mesh                       record;
+            std::vector<std::uint32_t> firstIndices;
+            {
+                SpinLockGuard guard(lock);
+                const auto*   found = meshes.Find(handle);
+                if (found == nullptr || found->vertexCount != vertices.size() ||
+                    found->lodCount != lods.size())
+                    return false;
+                record = *found;
+                for (std::uint32_t i = 0; i < record.lodCount; ++i)
+                {
+                    const auto& range = meshLods[record.lodBase + i];
+                    if (range.indexCount != lods[i].size())
+                        return false;
+                    firstIndices.push_back(range.firstIndex);
+                }
+            }
+
+            const auto vertexBytes =
+                static_cast<std::uint32_t>(vertices.size() * sizeof(Vertex));
+            std::uint32_t indexBytes = 0;
+            for (const auto& lod : lods)
+                indexBytes +=
+                    static_cast<std::uint32_t>(lod.size()) * kIndexBytes;
+
+            const auto staging = queryStagingBuffer(vertexBytes + indexBytes);
+            staging->Copy(vertices.data(), vertexBytes, 0);
+            std::uint64_t at = vertexBytes;
+            for (const auto& lod : lods)
+            {
+                staging->Copy(lod.data(), lod.size() * kIndexBytes, at);
+                at += lod.size() * kIndexBytes;
+            }
+
+            // Frames in flight may still read the old geometry.
+            device->WaitIdle();
+
+            const auto cmd = commandPool->CreateCommandBuffer();
+            cmd.begin(vk::CommandBufferBeginInfo().setFlags(
+                vk::CommandBufferUsageFlagBits::eOneTimeSubmit));
+            const auto vertexRegion =
+                vk::BufferCopy()
+                    .setSrcOffset(0)
+                    .setSize(vertexBytes)
+                    .setDstOffset(record.vertexBufferOffset);
+            cmd.copyBuffer(staging->Get(), vertexBuffer->Get(), 1,
+                           &vertexRegion);
+            at = vertexBytes;
+            for (std::size_t i = 0; i < lods.size(); ++i)
+            {
+                const auto size = lods[i].size() * kIndexBytes;
+                if (size == 0)
+                    continue;
+                const auto region =
+                    vk::BufferCopy()
+                        .setSrcOffset(at)
+                        .setSize(size)
+                        .setDstOffset(
+                            std::uint64_t(firstIndices[i]) * kIndexBytes);
+                cmd.copyBuffer(staging->Get(), indexBuffer->Get(), 1, &region);
+                at += size;
+            }
+            cmd.end();
+            device->SubmitAndWait(
+                device->GetTransferQueue(),
+                vk::SubmitInfo().setCommandBufferCount(1).setPCommandBuffers(
+                    &cmd));
+            commandPool->FreeCommandBuffer(cmd);
+
+            const MeshSource source { vertices, {}, record.skinned };
+            describe(source, record);
+
+            SpinLockGuard guard(lock);
+            if (auto* found = meshes.Find(handle))
+            {
+                found->aabbMin = record.aabbMin;
+                found->aabbMax = record.aabbMax;
+                ++revision;
+            }
+            return true;
+        }
+
         static constexpr auto kIndexBytes =
             static_cast<std::uint32_t>(sizeof(std::uint32_t));
 
@@ -1119,6 +1207,13 @@ namespace FREYA_NAMESPACE
         std::span<const std::vector<std::uint32_t>> lodIndexSets)
     {
         return MeshHandle { mImpl->createMesh(vertices, lodIndexSets) };
+    }
+
+    bool MeshPool::UpdateMesh(
+        const MeshHandle mesh, const std::vector<Vertex>& vertices,
+        const std::span<const std::vector<std::uint32_t>> lodIndexSets)
+    {
+        return mImpl->updateMesh(mesh, vertices, lodIndexSets);
     }
 
     PreparedModel MeshPool::PrepareModelFromFile(

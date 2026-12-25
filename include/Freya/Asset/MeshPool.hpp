@@ -63,6 +63,20 @@ namespace FREYA_NAMESPACE
             const std::vector<Vertex>&                  vertices,
             std::span<const std::vector<std::uint32_t>> lodIndexSets);
 
+        /**
+         * @brief Rewrite the vertices and indices of a live mesh in place.
+         *
+         * For meshes that change shape, such as edited terrain. The vertex
+         * count, the number of LODs and the index count of each LOD must
+         * match the mesh. Waits for the GPU to be idle, so keep it to edits.
+         * Call it between frames or before EndScene of the frame.
+         *
+         * @return false when the handle is stale or a size differs.
+         */
+        bool UpdateMesh(
+            MeshHandle mesh, const std::vector<Vertex>& vertices,
+            std::span<const std::vector<std::uint32_t>> lodIndexSets);
+
         /// CPU-only import of a static model. Builds the vertex data and
         /// LOD index sets (meshoptimizer) but creates no GPU objects, so it
         /// may run off the GPU thread.

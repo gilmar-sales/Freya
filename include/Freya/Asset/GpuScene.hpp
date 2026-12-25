@@ -18,6 +18,14 @@ namespace FREYA_NAMESPACE
     constexpr std::uint32_t kTechniqueFilterAll    = 0xFFFFFFFFu;
     constexpr std::uint32_t kMaxMaterialTechniques = 8;
 
+    /// G-buffer technique of terrain materials, built into Freya.
+    constexpr std::uint32_t kTerrainTechnique = kMaxMaterialTechniques - 1;
+
+    /// Terrains alive at once, and the size of the table that describes them
+    /// (8 blocks of 448 bytes; see Shaders/Material/terrain.frag).
+    constexpr std::uint32_t kMaxTerrains        = 8;
+    constexpr std::size_t   kTerrainHeaderBytes = kMaxTerrains * 448;
+
     constexpr std::uint32_t kBindlessWhiteTexture = 0;
     constexpr std::uint32_t kBindlessBlackTexture = 1;
 

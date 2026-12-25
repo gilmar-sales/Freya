@@ -59,6 +59,7 @@
 #include "Freya/Core/Upscale/XessRuntime.hpp"
 #include "Freya/Core/Vulkan/TransferCommandPool.hpp"
 #include "Freya/Events/ApplicationEvents.hpp"
+#include "Freya/Terrain/Terrain.hpp"
 
 namespace FREYA_NAMESPACE
 {
@@ -150,6 +151,7 @@ namespace FREYA_NAMESPACE
                         serviceProvider.GetService<MaterialPool>());
                 });
             services.template AddSingleton<MeshPool>();
+            services.template AddSingleton<TerrainPool>();
 
             services.template AddScoped<LightService>();
 
@@ -300,6 +302,7 @@ namespace FREYA_NAMESPACE
         root.Remove<IBLService>();
         root.Remove<IndirectDrawSystem>();
         root.Remove<LightService>();
+        root.Remove<TerrainPool>();
         root.Remove<MaterialDescriptorResources>();
         root.Remove<MaterialBuilder>();
         root.Remove<MaterialPool>();

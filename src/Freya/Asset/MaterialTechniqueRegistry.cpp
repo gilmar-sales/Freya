@@ -7,7 +7,7 @@ namespace FREYA_NAMESPACE
     {
         if (fragmentRelativeSpv.empty())
             return kDefaultTechnique;
-        if (mEntries.size() + 1u >= kMaxTechniques)
+        if (mEntries.size() + 2u >= kMaxTechniques)
             return kDefaultTechnique;
 
         mEntries.push_back(Entry {

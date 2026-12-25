@@ -32,11 +32,12 @@ TEST(MaterialTechniqueRegistry, EmptyPathAndOverflowDoNotMutateRegistry)
     fra::MaterialTechniqueRegistry registry;
     EXPECT_EQ(registry.Register("invalid", ""), 0u);
     EXPECT_EQ(registry.Count(), 1u);
-    for (std::uint32_t i = 1; i < registry.kMaxTechniques; ++i)
+    // The last slot belongs to the built-in terrain technique.
+    for (std::uint32_t i = 1; i + 1 < registry.kMaxTechniques; ++i)
         EXPECT_EQ(registry.Register(std::to_string(i), "custom.frag.spv"), i);
-    EXPECT_EQ(registry.Count(), registry.kMaxTechniques);
+    EXPECT_EQ(registry.Count(), registry.kMaxTechniques - 1);
     EXPECT_EQ(registry.Register("overflow", "other.frag.spv"), 0u);
-    EXPECT_EQ(registry.Count(), registry.kMaxTechniques);
+    EXPECT_EQ(registry.Count(), registry.kMaxTechniques - 1);
     EXPECT_EQ(registry.Get(registry.kMaxTechniques), nullptr);
     EXPECT_EQ(registry.Get(std::numeric_limits<std::uint32_t>::max()), nullptr);
     ASSERT_NE(registry.Get(1), nullptr);
