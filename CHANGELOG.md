@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.96.0
+
+### Added
+
+- Static instance batches: `Renderer::CreateStaticInstances`,
+  `UpdateStaticInstances`, `SetStaticInstancesVisible` and
+  `DestroyStaticInstances` keep rarely changing instances (terrain,
+  vegetation) on the GPU, out of the per-frame upload. See `docs/assets.md`.
+
+### Changed
+
+- Per-frame instances are sorted by `entityId` only. Whether an instance is
+  double-sided is now a flag set by Freya, not its position.
+- `SceneInstanceFlags` has three bits reserved for Freya (`DoubleSided`,
+  `Static`, `Hidden`), ignored in uploads. Rebuild consumers against this
+  version.
+
 ## 0.95.2
 
 ### Fixed
