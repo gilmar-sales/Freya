@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.96.1
+
+### Fixed
+
+- SSAO no longer waits for the device to go idle every frame. Each G-buffer
+  has its own descriptor sets and camera buffer slice, and the AO image
+  barriers wait for the previous frame's use. The wait ran the CPU and GPU
+  one after the other.
+
 ## 0.96.0
 
 ### Added
