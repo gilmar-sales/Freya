@@ -45,6 +45,12 @@ namespace FREYA_NAMESPACE
          */
         std::optional<TextureHandle> CreateTextureFromFile(std::string path);
 
+        /**
+         * @brief Create a texture from tightly packed 8-bit texels.
+         *
+         * @param channels 1 (R8), 3 or 4 (RGBA8). RGB is expanded to RGBA
+         *                 with opaque alpha. Other counts are rejected.
+         */
         TextureHandle CreateTextureFromMemory(
             const void* pixels, std::uint32_t width, std::uint32_t height,
             std::uint32_t channels = 4, std::uint32_t mipLevels = 0);

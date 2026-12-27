@@ -166,7 +166,7 @@ auto texturePool = serviceProvider->GetService<fra::TexturePool>();
 std::optional<fra::TextureHandle> fromFile =
     texturePool->CreateTextureFromFile("./Resources/Textures/albedo.png");
 
-// RGBA8 (or other channel count) already in memory
+// 8-bit texels already in memory: 1 (R8), 3 (expanded to RGBA) or 4 channels
 std::vector<std::uint8_t> rgba = /* ... */;
 fra::TextureHandle fromMemory = texturePool->CreateTextureFromMemory(
     rgba.data(), width, height, /*channels=*/4);

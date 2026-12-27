@@ -20,6 +20,7 @@
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/TransferCommandPool.hpp"
 #include "Freya/Internal/DeviceEpoch.hpp"
+#include "Freya/Internal/ExpandRgbToRgba.hpp"
 
 #include <vulkan/vulkan.hpp>
 
@@ -286,7 +287,18 @@ namespace FREYA_NAMESPACE
                            channels);
         i.logger->Assert(pixels != nullptr, "\tNull pixel data.");
         i.logger->Assert(width > 0 && height > 0, "\tInvalid dimensions.");
-        i.logger->Assert(channels > 0, "\tInvalid channel count.");
+        i.logger->Assert(channels == 1 || channels == 3 || channels == 4,
+                         "\tChannel count must be 1, 3 or 4.");
+
+        std::vector<std::uint8_t> expanded;
+        if (channels == 3)
+        {
+            expanded = detail::ExpandRgbToRgba(
+                { static_cast<const std::uint8_t*>(pixels),
+                  static_cast<std::size_t>(width) * height * 3 });
+            pixels   = expanded.data();
+            channels = 4;
+        }
 
         // GPU upload (staging copy + SubmitAndWait) runs outside `lock`.
         const auto image = [&i, pixels, width, height, channels,
