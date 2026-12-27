@@ -17,6 +17,9 @@ namespace FREYA_NAMESPACE
     struct TextureTag
     {
     };
+    struct StaticInstancesTag
+    {
+    };
 
     /**
      * @brief Typed asset handle: pool slot index plus generation.
@@ -72,9 +75,10 @@ namespace FREYA_NAMESPACE
         std::uint32_t mGeneration = 0;
     };
 
-    using MeshHandle     = AssetHandle<MeshTag>;
-    using MaterialHandle = AssetHandle<MaterialTag>;
-    using TextureHandle  = AssetHandle<TextureTag>;
+    using MeshHandle            = AssetHandle<MeshTag>;
+    using MaterialHandle        = AssetHandle<MaterialTag>;
+    using TextureHandle         = AssetHandle<TextureTag>;
+    using StaticInstancesHandle = AssetHandle<StaticInstancesTag>;
 
 } // namespace FREYA_NAMESPACE
 

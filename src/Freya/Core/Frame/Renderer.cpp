@@ -1481,6 +1481,34 @@ namespace FREYA_NAMESPACE
         }
     }
 
+    StaticInstancesHandle Renderer::Impl::CreateStaticInstances(
+        const std::span<const SceneInstanceUpload> instances)
+    {
+        return mIndirectDraw ? mIndirectDraw->CreateStaticInstances(instances)
+                             : StaticInstancesHandle {};
+    }
+
+    bool Renderer::Impl::UpdateStaticInstances(
+        const StaticInstancesHandle                handle,
+        const std::span<const SceneInstanceUpload> instances)
+    {
+        return mIndirectDraw &&
+               mIndirectDraw->UpdateStaticInstances(handle, instances);
+    }
+
+    bool Renderer::Impl::SetStaticInstancesVisible(
+        const StaticInstancesHandle handle, const bool visible)
+    {
+        return mIndirectDraw &&
+               mIndirectDraw->SetStaticInstancesVisible(handle, visible);
+    }
+
+    bool Renderer::Impl::DestroyStaticInstances(
+        const StaticInstancesHandle handle)
+    {
+        return mIndirectDraw && mIndirectDraw->DestroyStaticInstances(handle);
+    }
+
     void Renderer::Impl::UploadBoneMatrices(const std::span<const Mat4> bones)
     {
         UploadBoneMatrices(0, bones);

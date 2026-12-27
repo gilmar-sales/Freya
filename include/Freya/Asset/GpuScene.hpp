@@ -153,9 +153,10 @@ namespace FREYA_NAMESPACE
         float         lodStep       = 1.75f;  ///< diameter shrink per LOD
         /// `kTechniqueFilterAll` or a concrete technique id.
         std::uint32_t techniqueFilter = kTechniqueFilterAll;
-        /// Instances [0, singleSidedCount) are single-sided, the rest are
-        /// double-sided (see DrawCulling). Splits each draw list in two
-        /// ranges: [0, singleSidedCount) and [singleSidedCount, capacity).
+        /// Number of single-sided instances (a per-instance flag, not their
+        /// position). Splits each draw list in two ranges: survivors that are
+        /// single-sided go to [0, singleSidedCount), the rest to
+        /// [singleSidedCount, capacity). See DrawCulling.
         std::uint32_t singleSidedCount = 0;
         std::uint32_t maxDraws         = 0;
         float         hizDepthBias     = 1e-4f;

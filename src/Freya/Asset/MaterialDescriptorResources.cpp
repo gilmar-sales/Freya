@@ -109,9 +109,13 @@ namespace FREYA_NAMESPACE
         mMaterialsBuffer->Copy(
             &gpu, sizeof(MaterialGPU), materialId * sizeof(MaterialGPU));
 
+        // Unregistered materials read as double-sided (IsDoubleSided).
+        const bool doubleSided = HasFlag(gpu.flags, MaterialFlags::DoubleSided);
+        if (IsDoubleSided(materialId) != doubleSided)
+            mSidednessRevision.fetch_add(1, std::memory_order_release);
+
         if (mDoubleSided.size() <= materialId)
             mDoubleSided.resize(materialId + 1u, 1u);
-        mDoubleSided[materialId] =
-            HasFlag(gpu.flags, MaterialFlags::DoubleSided) ? 1u : 0u;
+        mDoubleSided[materialId] = doubleSided ? 1u : 0u;
     }
 } // namespace FREYA_NAMESPACE

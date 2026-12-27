@@ -6,6 +6,7 @@
 #include "Freya/Core/Vulkan/MemoryAllocator.hpp"
 #include "Freya/Core/Vulkan/UniformBuffer.hpp"
 
+#include <atomic>
 #include <mutex>
 
 namespace FREYA_NAMESPACE
@@ -69,6 +70,13 @@ namespace FREYA_NAMESPACE
                    mDoubleSided[materialId] != 0;
         }
 
+        /// Bumped whenever a material's IsDoubleSided value changes, so the
+        /// static batches know to re-read their sidedness.
+        [[nodiscard]] std::uint64_t SidednessRevision() const
+        {
+            return mSidednessRevision.load(std::memory_order_acquire);
+        }
+
         [[nodiscard]] vk::ImageView GetFallbackImageView() const
         {
             return mFallbackImageView;
@@ -91,12 +99,13 @@ namespace FREYA_NAMESPACE
         // externally synchronized for vkUpdateDescriptorSets).
         std::mutex mBindlessWriteMutex;
 
-        vk::DescriptorSetLayout   mBindlessLayout;
-        vk::DescriptorPool        mBindlessPool;
-        vk::DescriptorSet         mBindlessSet;
-        skr::Arc<Buffer>          mMaterialsBuffer;
-        std::uint32_t             mMaterialCapacity = MAX_MATERIAL_SETS;
-        std::vector<std::uint8_t> mDoubleSided; ///< per material, see above
+        vk::DescriptorSetLayout    mBindlessLayout;
+        vk::DescriptorPool         mBindlessPool;
+        vk::DescriptorSet          mBindlessSet;
+        skr::Arc<Buffer>           mMaterialsBuffer;
+        std::uint32_t              mMaterialCapacity = MAX_MATERIAL_SETS;
+        std::vector<std::uint8_t>  mDoubleSided; ///< per material, see above
+        std::atomic<std::uint64_t> mSidednessRevision { 0 };
 
         vk::Image        mFallbackImage;
         MemoryAllocation mFallbackImageMemory = {};

@@ -1044,6 +1044,12 @@ namespace FREYA_NAMESPACE
         if (instanceCount != mLastInstanceCount)
             mResetPending = true; // instances added / removed / reordered
         mLastInstanceCount = instanceCount;
+        // Static instances never move (prev == model), so their edits need
+        // their own signal.
+        const auto staticRevision = indirect.GetStaticRevision();
+        if (staticRevision != mLastStaticRevision)
+            mResetPending = true;
+        mLastStaticRevision = staticRevision;
         if (mHasLight && Length(mLightDir - mLastLightDir) > 1e-5f)
             mResetPending = true;
         mLastLightDir = mLightDir;

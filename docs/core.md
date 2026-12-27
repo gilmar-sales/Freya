@@ -127,6 +127,10 @@ renderer->EndSceneInstances();
 late uploads are a contract violation. The same join requirement applies to
 light and bone upload windows.
 
+Geometry that never moves can skip the per-frame upload altogether with a
+static batch (`renderer->CreateStaticInstances(...)`, see
+[assets.md](assets.md#static-batches)). It stays on the GPU until changed.
+
 ## Frame path
 ### Frame stages
 

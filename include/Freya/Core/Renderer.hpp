@@ -2,6 +2,7 @@
 
 #include "Freya/Export.hpp"
 
+#include "Freya/Asset/SceneInstanceUpload.hpp"
 #include "Freya/Core/BillboardDraw.hpp"
 #include "Freya/Core/DebugDraw.hpp"
 #include "Freya/Core/FrameGpuTiming.hpp"
@@ -9,6 +10,7 @@
 #include "Freya/Core/ShaderPass.hpp"
 #include "Freya/Core/UiContext.hpp"
 #include "Freya/Core/UiDraw.hpp"
+#include "Freya/Scene/AssetHandle.hpp"
 #include "Freya/WindowOptions.hpp"
 
 #include <Skirnir/Skirnir.hpp>
@@ -279,6 +281,36 @@ namespace FREYA_NAMESPACE
         void ReserveSceneInstances(std::uint32_t count);
         void UploadSceneInstances(std::span<const SceneInstanceUpload> uploads);
         void EndSceneInstances();
+
+        /**
+         * @brief Static batches: instances that stay on the GPU until they
+         * change, for geometry that rarely moves (terrain, vegetation). The
+         * per-frame upload neither copies nor re-expands them.
+         *
+         * - Coordinator thread only. A change takes effect at the next
+         *   EndSceneInstances or Scene::Upload, so keep calling one of them
+         *   every frame.
+         * - An empty batch is valid. Update replaces the whole batch and may
+         *   change its size.
+         * - A null, stale or foreign handle makes these calls return false
+         *   (or a null handle) without effect.
+         * - Batches are rigid: boneOffset is forced to kNoSkin and Skinned is
+         *   removed.
+         * - Batches never produce object motion vectors, even when Update
+         *   moves them.
+         * - A batch belongs to this renderer (window). It is lost with the
+         *   renderer, so create it again after the device is recreated.
+         * - Update or destroy a batch before destroying the meshes or
+         *   materials it uses.
+         */
+        [[nodiscard]] StaticInstancesHandle CreateStaticInstances(
+            std::span<const SceneInstanceUpload> instances);
+        bool UpdateStaticInstances(
+            StaticInstancesHandle                handle,
+            std::span<const SceneInstanceUpload> instances);
+        bool SetStaticInstancesVisible(StaticInstancesHandle handle,
+                                       bool                  visible);
+        bool DestroyStaticInstances(StaticInstancesHandle handle);
 
       private:
         friend class RendererBuilder;

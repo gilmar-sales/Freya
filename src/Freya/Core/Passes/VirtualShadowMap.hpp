@@ -173,10 +173,11 @@ namespace FREYA_NAMESPACE
 
         /// Resolution bias (log2) raised while the page pool runs out and
         /// eased back when it has room, so pages never go missing for long.
-        float         mPoolLodBias       = 0.0f;
-        bool          mResetPending      = true;
-        std::uint32_t mLastInstanceCount = ~0u;
-        std::uint32_t mFrameCounter      = 0;
+        float         mPoolLodBias        = 0.0f;
+        bool          mResetPending       = true;
+        std::uint32_t mLastInstanceCount  = ~0u;
+        std::uint64_t mLastStaticRevision = ~std::uint64_t(0);
+        std::uint32_t mFrameCounter       = 0;
 
         skr::Arc<Buffer> mUniforms;       ///< VsmUniformBuffer ring
         skr::Arc<Buffer> mLevels;         ///< VsmLevelGpu ring

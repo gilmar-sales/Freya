@@ -151,6 +151,15 @@ namespace FREYA_NAMESPACE
         void EndSceneInstances();
         void CommitSceneFrame();
 
+        [[nodiscard]] StaticInstancesHandle CreateStaticInstances(
+            std::span<const SceneInstanceUpload> instances);
+        bool UpdateStaticInstances(
+            StaticInstancesHandle                handle,
+            std::span<const SceneInstanceUpload> instances);
+        bool SetStaticInstancesVisible(StaticInstancesHandle handle,
+                                       bool                  visible);
+        bool DestroyStaticInstances(StaticInstancesHandle handle);
+
         void UploadBoneMatrices(std::span<const Mat4> bones);
         // clang-format off
         void UploadBoneMatrices(std::uint32_t              boneOffset,

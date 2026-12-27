@@ -23,6 +23,26 @@ terrain->Append(instances, transform, entityId);
 renderer->UploadSceneInstances(instances);
 ```
 
+## Static batches
+
+The chunk instances from `Append` only change when the terrain is edited or
+moved. Put them in a static batch so the per-frame upload skips them:
+
+```cpp
+std::vector<fra::SceneInstanceUpload> instances;
+terrain->Append(instances, transform, entityId);
+const auto batch = renderer->CreateStaticInstances(instances);
+
+// After `Sync` applies an edit, append again and replace the batch before the
+// frame's upload ends (`Sync` may have replaced chunk meshes):
+instances.clear();
+terrain->Append(instances, transform, entityId);
+renderer->UpdateStaticInstances(batch, instances);
+```
+
+The contract is the one in [assets.md](assets.md#static-batches): an update
+takes effect at the next `EndSceneInstances` or `Scene::Upload`.
+
 ## Data
 
 The terrain is centred on its local origin. Heights are stored per sample,

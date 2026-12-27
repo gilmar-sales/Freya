@@ -12,8 +12,17 @@ namespace FREYA_NAMESPACE
         None        = 0,
         CastShadows = 1u,
         Translucent = 2u,
-        Skinned     = 4u
+        Skinned     = 4u,
+        // Set by Freya, ignored in uploads.
+        DoubleSided = 8u,  ///< drawn without back-face culling
+        Static      = 16u, ///< in a static batch: no object motion
+        Hidden      = 32u  ///< hidden batch or free slot: never drawn
     };
+
+    /// The Freya-owned bits above: stripped from SceneInstanceUpload::flags.
+    inline constexpr SceneInstanceFlags kSceneInstanceInternalFlags =
+        SceneInstanceFlags::DoubleSided | SceneInstanceFlags::Static |
+        SceneInstanceFlags::Hidden;
 
     enum class MaterialFlags : std::uint32_t
     {

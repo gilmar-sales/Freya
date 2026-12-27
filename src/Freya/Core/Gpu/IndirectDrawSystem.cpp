@@ -46,7 +46,10 @@ namespace FREYA_NAMESPACE
         mExpandSetLayout(expandSetLayout),
         mExpandDescriptorPool(expandDescriptorPool),
         mExpandDescriptorSets(std::move(expandDescriptorSets)),
-        mHiZ(std::move(hiz)), mHizFallbackImage(std::move(hizFallbackImage))
+        mHiZ(std::move(hiz)), mHizFallbackImage(std::move(hizFallbackImage)),
+        mStatics(frameCount, [this](const std::uint32_t materialId) {
+            return mMaterials->IsDoubleSided(materialId);
+        })
     {
         mFrames.resize(mFrameCount);
         mFrameCullDescVersion.assign(mFrameCount, 0);
@@ -263,6 +266,13 @@ namespace FREYA_NAMESPACE
                 .SetDeviceLocal()
                 .Build();
         frame.capacity = capacity;
+
+        // The new buffers hold nothing: every static range and the per-frame
+        // upload must be copied into them again.
+        frame.pendingStaticExpand.clear();
+        mStatics.MarkAllDirty(frameIndex);
+        if (frameIndex < mFrameSceneVersion.size())
+            mFrameSceneVersion[frameIndex] = 0;
 
         bumpCullDescVersion();
         updateCullDescriptors(frameIndex);
@@ -564,10 +574,109 @@ namespace FREYA_NAMESPACE
         }
     }
 
+    SceneInstance IndirectDrawSystem::instanceAt(
+        const std::uint32_t index) const
+    {
+        // Hidden is the safe fallback: a missing record must not be drawn.
+        if (index < mStaticBase)
+        {
+            const auto statics = mStatics.Instances();
+            if (index < statics.size())
+                return statics[index];
+        }
+        else if (index - mStaticBase < mSceneInstances.size())
+        {
+            return mSceneInstances[index - mStaticBase];
+        }
+        return SceneInstance { .flags = SceneInstanceFlags::Hidden };
+    }
+
+    SceneTransform IndirectDrawSystem::transformAt(
+        const std::uint32_t index) const
+    {
+        if (index < mStaticBase)
+        {
+            const auto statics = mStatics.Transforms();
+            if (index < statics.size())
+                return statics[index];
+        }
+        else if (index - mStaticBase < mSceneTransforms.size())
+        {
+            return mSceneTransforms[index - mStaticBase];
+        }
+        return SceneTransform {};
+    }
+
+    void IndirectDrawSystem::syncStatic()
+    {
+        // A material changed sidedness: the batches' flags are stale.
+        const auto sidedness = mMaterials->SidednessRevision();
+        if (sidedness != mSidednessRevision)
+        {
+            mSidednessRevision = sidedness;
+            mStatics.RefreshSidedness();
+        }
+
+        // Photo of the store: the rest of this frame reads these values.
+        mStaticBase          = mStatics.Capacity();
+        mStaticSingleSided   = mStatics.SingleSidedCount();
+        mStaticTechniqueMask = mStatics.TechniqueMask();
+        mStaticRevision      = mStatics.Revision();
+
+        if (mStaticBase != mSyncedStaticBase)
+        {
+            // The per-frame upload moved: every frame copies it again, and
+            // prevSources (indexed by absolute id) starts over.
+            mSyncedStaticBase  = mStaticBase;
+            mPrevInstanceCount = 0;
+            ++mSceneVersion;
+        }
+
+        mInstanceCount     = mStaticBase + mDynamicCount;
+        mSingleSidedCount  = mStaticSingleSided + mDynamicSingleSided;
+        mUsedTechniqueMask = mStaticTechniqueMask | mDynamicTechniqueMask;
+        // No per-frame instances: prevSources is not refreshed, so a later
+        // frame must not read it as the previous pose.
+        if (mDynamicCount == 0)
+            mPrevInstanceCount = mStaticBase;
+
+        auto& frame = currentFrame();
+        if (mInstanceCount == 0)
+        {
+            frame.pendingStaticExpand.clear();
+            return;
+        }
+
+        // The region may have shrunk since the ranges were copied.
+        std::erase_if(frame.pendingStaticExpand, [&](StaticRange& r) {
+            if (r.first >= mStaticBase)
+                return true;
+            r.count = std::min(r.count, mStaticBase - r.first);
+            return false;
+        });
+
+        // Before TakeDirty: a rebuilt frame marks everything dirty.
+        ensureCapacityForFrame(mFrameIndex, mInstanceCount);
+        ensurePrevCapacity(mInstanceCount);
+        for (const auto range : mStatics.TakeDirty(mFrameIndex))
+        {
+            const auto instances  = mStatics.Instances();
+            const auto transforms = mStatics.Transforms();
+            frame.sceneInstances->Copy(instances.data() + range.first,
+                                       sizeof(SceneInstance) * range.count,
+                                       sizeof(SceneInstance) * range.first);
+            frame.sourceTransformsTRS->Copy(
+                transforms.data() + range.first,
+                sizeof(SceneTransform) * range.count,
+                sizeof(SceneTransform) * range.first);
+            frame.pendingStaticExpand.push_back(range);
+        }
+    }
+
     void IndirectDrawSystem::uploadFrameBuffers()
     {
         auto& frame = currentFrame();
-        if (mInstanceCount == 0 || !frame.sceneInstances)
+        if (mDynamicCount == 0 || !frame.sceneInstances)
         {
             return;
         }
@@ -575,18 +684,20 @@ namespace FREYA_NAMESPACE
         // ExpandTransforms fills InstanceTransform (model/prevModel + meta).
         // Host only uploads scene meta + packed TRS.
         // Chunked so large scenes stream into the mapped buffers from
-        // several threads (disjoint byte ranges).
+        // several threads (disjoint byte ranges). The per-frame upload
+        // starts after the static region.
         ParallelFor(
-            mInstanceCount, kParallelInstanceGrain * 4,
+            mDynamicCount, kParallelInstanceGrain * 4,
             [&](const std::uint32_t begin, const std::uint32_t end,
                 std::uint32_t) {
-                const auto n = end - begin;
+                const auto n   = end - begin;
+                const auto dst = mStaticBase + begin;
                 frame.sceneInstances->Copy(
                     mSceneInstances.data() + begin, sizeof(SceneInstance) * n,
-                    sizeof(SceneInstance) * begin);
+                    sizeof(SceneInstance) * dst);
                 frame.sourceTransformsTRS->Copy(
                     mSceneTransforms.data() + begin, sizeof(SceneTransform) * n,
-                    sizeof(SceneTransform) * begin);
+                    sizeof(SceneTransform) * dst);
             });
         mExpandedThisFrame = false;
     }
@@ -614,6 +725,10 @@ namespace FREYA_NAMESPACE
         if (MeshPoolGpuAccess::Revision(*mMeshPool) != mMeshRevision)
             SyncMeshInfo();
 
+        // Before the early return too: static batches change while the
+        // per-frame upload does not.
+        syncStatic();
+
         if (mFrameIndex < mFrameSceneVersion.size() &&
             mFrameSceneVersion[mFrameIndex] == mSceneVersion)
             return;
@@ -636,14 +751,40 @@ namespace FREYA_NAMESPACE
         mStagingUploads.Begin();
     }
 
+    StaticInstancesHandle IndirectDrawSystem::CreateStaticInstances(
+        const std::span<const SceneInstanceUpload> instances)
+    {
+        return mStatics.Create(instances);
+    }
+
+    bool IndirectDrawSystem::UpdateStaticInstances(
+        const StaticInstancesHandle                handle,
+        const std::span<const SceneInstanceUpload> instances)
+    {
+        return mStatics.Update(handle, instances);
+    }
+
+    bool IndirectDrawSystem::SetStaticInstancesVisible(
+        const StaticInstancesHandle handle, const bool visible)
+    {
+        return mStatics.SetVisible(handle, visible);
+    }
+
+    bool IndirectDrawSystem::DestroyStaticInstances(
+        const StaticInstancesHandle handle)
+    {
+        return mStatics.Destroy(handle);
+    }
+
     void IndirectDrawSystem::ReserveSceneInstances(const std::uint32_t count)
     {
         mStagingUploads.Reserve(count);
 
         // Grow GPU FiF slots up-front so End never hits Buffer::~ waitIdle.
+        const auto total = mStatics.Capacity() + count;
         for (std::uint32_t f = 0; f < mFrameCount; ++f)
-            ensureCapacityForFrame(f, count);
-        ensurePrevCapacity(count);
+            ensureCapacityForFrame(f, total);
+        ensurePrevCapacity(total);
         mSceneInstances.reserve(count);
         mSceneTransforms.reserve(count);
     }
@@ -656,32 +797,28 @@ namespace FREYA_NAMESPACE
 
     void IndirectDrawSystem::finalizeStagingToHost()
     {
-        const auto staging = mStagingUploads.End();
-        const auto count   = static_cast<std::uint32_t>(staging.size());
-        mUsedTechniqueMask = 0;
+        const auto staging    = mStagingUploads.End();
+        const auto count      = static_cast<std::uint32_t>(staging.size());
+        mDynamicCount         = count;
+        mDynamicSingleSided   = 0;
+        mDynamicTechniqueMask = 0;
 
+        // Empty is not "no scene": the static batches are synced after this.
         if (count == 0)
         {
-            mInstanceCount    = 0;
-            mSingleSidedCount = 0;
             mSceneInstances.clear();
             mSceneTransforms.clear();
             return;
         }
 
-        // A mirrored transform (odd number of negative scales) flips the
-        // winding, so its "front" faces would be culled: treat it as
-        // double-sided.
         const auto isDoubleSided = [&](const SceneInstanceUpload& up) {
-            const auto& s = up.transform.scale;
-            return (s.x * s.y * s.z) < 0.0f ||
-                   mMaterials->IsDoubleSided(up.material.Index());
+            return IsDoubleSidedInstance(
+                up.transform, mMaterials->IsDoubleSided(up.material.Index()));
         };
 
+        // Draw sidedness is a flag per instance, so order only by entity.
         const auto UploadSortKeyLess =
             [](const UploadSortKey& a, const UploadSortKey& b) {
-                if (a.doubleSided != b.doubleSided)
-                    return !a.doubleSided;
                 if (a.entityId != b.entityId)
                     return a.entityId < b.entityId;
                 return a.uploadIndex < b.uploadIndex;
@@ -702,7 +839,6 @@ namespace FREYA_NAMESPACE
                         for (std::uint32_t i = begin; i < end; ++i)
                         {
                             sortKeys[i] = UploadSortKey {
-                                .doubleSided = isDoubleSided(staging[i]),
                                 .entityId    = staging[i].entityId,
                                 .uploadIndex = i,
                             };
@@ -732,9 +868,8 @@ namespace FREYA_NAMESPACE
             std::sort(sortKeys.begin(), sortKeys.end(), UploadSortKeyLess);
         }
 
-        mInstanceCount = count;
-        mSceneInstances.resize(mInstanceCount);
-        mSceneTransforms.resize(mInstanceCount);
+        mSceneInstances.resize(count);
+        mSceneTransforms.resize(count);
         // InstanceTransform is filled on GPU by ExpandTransforms.
 
         // Per chunk: OR of technique bits, count of single-sided instances.
@@ -747,17 +882,22 @@ namespace FREYA_NAMESPACE
                         std::uint32_t singleSided = 0;
                         for (std::uint32_t dst = begin; dst < end; ++dst)
                         {
-                            const auto& key = sortKeys[dst];
-                            const auto& src = staging[key.uploadIndex];
-                            singleSided += key.doubleSided ? 0u : 1u;
+                            const auto& key         = sortKeys[dst];
+                            const auto& src         = staging[key.uploadIndex];
+                            const bool  doubleSided = isDoubleSided(src);
+                            singleSided += doubleSided ? 0u : 1u;
 
                             std::uint32_t techniqueId = src.techniqueId;
                             if (techniqueId >= kMaxMaterialTechniques)
                                 techniqueId = 0;
 
-                            auto flags = src.flags;
+                            // The app cannot set Freya's bits.
+                            auto flags =
+                                src.flags & ~kSceneInstanceInternalFlags;
                             if (src.boneOffset != kNoSkin)
                                 flags |= SceneInstanceFlags::Skinned;
+                            SetFlag(flags, SceneInstanceFlags::DoubleSided,
+                                    doubleSided);
 
                             mask |= (1u << techniqueId);
 
@@ -777,11 +917,10 @@ namespace FREYA_NAMESPACE
                         mChunkCounts[chunk] = singleSided;
                     });
 
-        mSingleSidedCount = 0;
         for (std::uint32_t c = 0; c < chunks; ++c)
         {
-            mUsedTechniqueMask |= mChunkMasks[c];
-            mSingleSidedCount += mChunkCounts[c];
+            mDynamicTechniqueMask |= mChunkMasks[c];
+            mDynamicSingleSided += mChunkCounts[c];
         }
     }
 
@@ -794,6 +933,7 @@ namespace FREYA_NAMESPACE
             SyncMeshInfo();
 
         finalizeStagingToHost();
+        syncStatic();
 
         if (mInstanceCount > 0)
         {
@@ -911,8 +1051,8 @@ namespace FREYA_NAMESPACE
             local.instanceCount = mInstanceCount;
         if (local.maxDraws == 0)
             local.maxDraws = currentFrame().capacity;
-        // The ranges follow the instance order of the scene uploaded to this
-        // system, whatever the recorded dump says.
+        // The ranges count the instances uploaded to this system (sidedness
+        // comes from their flags), whatever the recorded dump says.
         local.singleSidedCount = mSingleSidedCount;
 
         mLastCullPushConstants = local;
@@ -928,6 +1068,22 @@ namespace FREYA_NAMESPACE
         recordCullBatch(std::span(&entry, 1));
     }
 
+    void IndirectDrawSystem::dispatchExpand(const std::uint32_t firstInstance,
+                                            const std::uint32_t count,
+                                            const std::uint32_t prevCount)
+    {
+        auto& cb = mCommandPool->GetCommandBuffer();
+
+        ExpandPushConstants epc {};
+        epc.instanceCount = count;
+        epc.prevCount     = prevCount;
+        epc.firstInstance = firstInstance;
+        cb.pushConstants(mExpandPipelineLayout,
+                         vk::ShaderStageFlagBits::eCompute, 0, sizeof(epc),
+                         &epc);
+        cb.dispatch((count + 63u) / 64u, 1, 1);
+    }
+
     void IndirectDrawSystem::ensureExpandedThisFrame()
     {
         if (mExpandedThisFrame || mInstanceCount == 0)
@@ -936,6 +1092,11 @@ namespace FREYA_NAMESPACE
         auto& frame = currentFrame();
         if (!frame.sourceTransformsTRS || !frame.sceneInstances ||
             !frame.sourceTransforms || !mPrevSourceTransforms)
+            return;
+
+        // Nothing was copied into this frame since its last expansion.
+        const bool dynamic = mDynamicCount > 0;
+        if (!dynamic && frame.pendingStaticExpand.empty())
             return;
 
         updateExpandDescriptors(mFrameIndex);
@@ -985,41 +1146,50 @@ namespace FREYA_NAMESPACE
                            vk::PipelineStageFlagBits::eComputeShader, {},
                            nullptr, hostToExpand, nullptr);
 
-        ExpandPushConstants epc {};
-        epc.instanceCount = mInstanceCount;
-        epc.prevCount     = mPrevInstanceCount;
-
         cb.bindPipeline(vk::PipelineBindPoint::eCompute, mExpandPipeline);
         cb.bindDescriptorSets(
             vk::PipelineBindPoint::eCompute, mExpandPipelineLayout, 0, 1,
             &mExpandDescriptorSets[mFrameIndex], 0, nullptr);
-        cb.pushConstants(mExpandPipelineLayout,
-                         vk::ShaderStageFlagBits::eCompute, 0, sizeof(epc),
-                         &epc);
-        const auto groups = (mInstanceCount + 63u) / 64u;
-        cb.dispatch(groups, 1, 1);
 
-        const auto expandToCopy = std::array {
-            vk::BufferMemoryBarrier()
-                .setSrcAccessMask(vk::AccessFlagBits::eShaderWrite)
-                .setDstAccessMask(vk::AccessFlagBits::eTransferRead)
-                .setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-                .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-                .setBuffer(frame.sourceTransforms->Get())
-                .setOffset(0)
-                .setSize(VK_WHOLE_SIZE),
-        };
-        cb.pipelineBarrier(vk::PipelineStageFlagBits::eComputeShader,
-                           vk::PipelineStageFlagBits::eTransfer, {}, nullptr,
-                           expandToCopy, nullptr);
+        // Static ranges are disjoint from each other and from the dynamic
+        // range, so no barrier is needed between the dispatches.
+        for (const auto range : frame.pendingStaticExpand)
+            dispatchExpand(range.first, range.count, 0);
+        frame.pendingStaticExpand.clear();
 
-        const auto copyBytes = sizeof(InstanceTransform) *
-                               static_cast<vk::DeviceSize>(mInstanceCount);
-        const auto region =
-            vk::BufferCopy().setSrcOffset(0).setDstOffset(0).setSize(copyBytes);
-        cb.copyBuffer(frame.sourceTransforms->Get(),
-                      mPrevSourceTransforms->Get(), 1, &region);
-        mPrevInstanceCount = mInstanceCount;
+        if (dynamic)
+        {
+            dispatchExpand(mStaticBase, mDynamicCount, mPrevInstanceCount);
+
+            const auto expandToCopy = std::array {
+                vk::BufferMemoryBarrier()
+                    .setSrcAccessMask(vk::AccessFlagBits::eShaderWrite)
+                    .setDstAccessMask(vk::AccessFlagBits::eTransferRead)
+                    .setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
+                    .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
+                    .setBuffer(frame.sourceTransforms->Get())
+                    .setOffset(0)
+                    .setSize(VK_WHOLE_SIZE),
+            };
+            cb.pipelineBarrier(vk::PipelineStageFlagBits::eComputeShader,
+                               vk::PipelineStageFlagBits::eTransfer, {},
+                               nullptr, expandToCopy, nullptr);
+
+            // Only the per-frame range has motion; static ranges never read
+            // prev.
+            const auto copyBytes = sizeof(InstanceTransform) *
+                                   static_cast<vk::DeviceSize>(mDynamicCount);
+            const auto offset    = sizeof(InstanceTransform) *
+                                   static_cast<vk::DeviceSize>(mStaticBase);
+            const auto region =
+                vk::BufferCopy()
+                    .setSrcOffset(offset)
+                    .setDstOffset(offset)
+                    .setSize(copyBytes);
+            cb.copyBuffer(frame.sourceTransforms->Get(),
+                          mPrevSourceTransforms->Get(), 1, &region);
+            mPrevInstanceCount = mInstanceCount;
+        }
 
         const auto copyToCull = std::array {
             vk::BufferMemoryBarrier()
@@ -1210,23 +1380,29 @@ namespace FREYA_NAMESPACE
         out.pushConstants = mLastCullPushConstants;
         out.meshes        = mMeshInfos;
         out.lods          = mMeshLods;
-        out.instances     = mSceneInstances;
-        out.sources.resize(mSceneInstances.size());
-        for (std::uint32_t i = 0; i < out.instances.size(); ++i)
+        out.instances.clear();
+        out.sources.clear();
+        // Holes are not part of the frame: leave them out of the dump.
+        for (std::uint32_t i = 0; i < mInstanceCount; ++i)
         {
-            const auto M           = i < mSceneTransforms.size()
-                                         ? mSceneTransforms[i].ToMatrix()
-                                         : Mat4(1.0f);
-            out.instances[i].model = M;
-            out.sources[i]         = InstanceTransform {
+            const auto inst = instanceAt(i);
+            if (HasFlag(inst.flags, SceneInstanceFlags::Hidden))
+                continue;
+            const auto M = transformAt(i).ToMatrix();
+
+            out.instances.push_back(inst);
+            out.instances.back().model = M;
+            out.sources.push_back(InstanceTransform {
                 .model      = M,
                 .prevModel  = M,
-                .materialId = mSceneInstances[i].materialId,
-                .entityId   = mSceneInstances[i].entityId,
-                .flags      = mSceneInstances[i].flags,
-                .boneOffset = mSceneInstances[i].boneOffset,
-            };
+                .materialId = inst.materialId,
+                .entityId   = inst.entityId,
+                .flags      = inst.flags,
+                .boneOffset = inst.boneOffset,
+            });
         }
+        out.pushConstants.instanceCount =
+            static_cast<std::uint32_t>(out.instances.size());
         out.hiz.present = mHiZ && mHiZ->IsValid();
         out.hiz.ready   = mHiZ && mHiZ->IsReady();
         out.hiz.enabled = mLastCullPushConstants.hizEnabled != CullFlags::None;
@@ -1348,10 +1524,11 @@ namespace FREYA_NAMESPACE
             outSurvivors[i].slot     = slot;
             outSurvivors[i].entityId = kPickMissId;
             outSurvivors[i].meshId   = 0;
-            if (source < mSceneInstances.size())
+            if (source < mInstanceCount)
             {
-                outSurvivors[i].entityId = mSceneInstances[source].entityId;
-                outSurvivors[i].meshId   = mSceneInstances[source].meshId;
+                const auto inst          = instanceAt(source);
+                outSurvivors[i].entityId = inst.entityId;
+                outSurvivors[i].meshId   = inst.meshId;
             }
         }
         mFrameIndex = prevFrame;

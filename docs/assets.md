@@ -429,3 +429,36 @@ adv.ReserveSceneInstances(static_cast<std::uint32_t>(instances.size()));
 adv.UploadSceneInstances(instances);
 adv.EndSceneInstances();
 ```
+
+### Static batches
+
+Geometry that rarely moves (terrain, vegetation, props) can live in a static
+batch: its instances stay in the GPU buffers until you change them. The
+per-frame upload does not copy, reorder or re-expand them.
+
+```cpp
+const auto batch = renderer->CreateStaticInstances(instances);
+
+// Later, only when the batch changes:
+renderer->UpdateStaticInstances(batch, newInstances);
+renderer->SetStaticInstancesVisible(batch, false);
+renderer->DestroyStaticInstances(batch);
+```
+
+- Coordinator thread only. A change takes effect at the next
+  `EndSceneInstances` or `Scene::Upload`, so keep calling one of them every
+  frame, even with nothing dynamic.
+- An empty batch is valid. `Update` replaces the whole batch and may change
+  its size.
+- A null, stale or foreign handle makes the call return `false` (or a null
+  handle) without effect.
+- Batches are rigid: `boneOffset` is forced to `kNoSkin` and `Skinned` is
+  removed.
+- Batches never produce object motion vectors, even when `Update` moves them.
+- A batch belongs to its renderer (window). After the device is recreated,
+  create it again.
+- Update or destroy a batch before destroying the meshes or materials it uses.
+
+Static and per-frame instances draw together. `SetStaticInstancesVisible`
+hides a batch without freeing it. Use per-frame uploads for anything that
+moves every frame.

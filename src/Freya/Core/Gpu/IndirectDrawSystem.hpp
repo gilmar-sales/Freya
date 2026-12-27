@@ -8,12 +8,14 @@
 #include "Freya/Asset/SceneTransform.hpp"
 #include "Freya/Core/Gpu/HiZPyramid.hpp"
 #include "Freya/Core/Gpu/ImpostorGpu.hpp"
+#include "Freya/Core/Gpu/StaticInstanceStore.hpp"
 #include "Freya/Core/Limits.hpp"
 #include "Freya/Core/Vulkan/Buffer.hpp"
 #include "Freya/Core/Vulkan/CommandPool.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/Image.hpp"
 #include "Freya/Debug/CullFrameDump.hpp"
+#include "Freya/Scene/AssetHandle.hpp"
 
 #include "Freya/Core/SpinLock.hpp"
 #include "Freya/Internal/UploadStaging.hpp"
@@ -50,6 +52,9 @@ namespace FREYA_NAMESPACE
      *
      * Frame upload: BeginSceneInstances → Reserve → Upload (any thread) →
      * EndSceneInstances. ExpandTransforms fills model/prevModel before cull.
+     *
+     * GPU instance layout: [0, StaticBase) holds the static batches (see
+     * StaticInstanceStore), [StaticBase, instanceCount) the per-frame upload.
      */
     class IndirectDrawSystem
     {
@@ -85,6 +90,23 @@ namespace FREYA_NAMESPACE
         void EndSceneInstances(std::uint32_t frameIndex);
 
         void CommitSceneFrame(std::uint32_t frameIndex);
+
+        /// Coordinator thread only. Takes effect at the next EndSceneInstances
+        /// or CommitSceneFrame. See Renderer::CreateStaticInstances.
+        [[nodiscard]] StaticInstancesHandle CreateStaticInstances(
+            std::span<const SceneInstanceUpload> instances);
+        bool UpdateStaticInstances(
+            StaticInstancesHandle                handle,
+            std::span<const SceneInstanceUpload> instances);
+        bool SetStaticInstancesVisible(StaticInstancesHandle handle,
+                                       bool                  visible);
+        bool DestroyStaticInstances(StaticInstancesHandle handle);
+
+        /// Static revision as of the last sync (changes when a batch does).
+        [[nodiscard]] std::uint64_t GetStaticRevision() const
+        {
+            return mStaticRevision;
+        }
 
         void SyncMeshInfo();
 
@@ -194,16 +216,17 @@ namespace FREYA_NAMESPACE
       private:
         struct UploadSortKey
         {
-            bool          doubleSided = false;
             std::uint32_t entityId    = 0;
             std::uint32_t uploadIndex = 0;
         };
 
+        /// Mirrors ExpandTransforms.comp: expands the range
+        /// [firstInstance, firstInstance + instanceCount).
         struct ExpandPushConstants
         {
             std::uint32_t instanceCount = 0;
             std::uint32_t prevCount     = 0;
-            std::uint32_t _pad0         = 0;
+            std::uint32_t firstInstance = 0;
             std::uint32_t _pad1         = 0;
         };
 
@@ -229,6 +252,8 @@ namespace FREYA_NAMESPACE
             skr::Arc<Buffer>  impostorSurvivors; ///< uvec2 per instance
             vk::DescriptorSet impostorSet;
             std::uint32_t     capacity = 0;
+            /// Static ranges copied into this frame, not yet expanded.
+            std::vector<StaticRange> pendingStaticExpand;
         };
 
         struct BatchEntry
@@ -244,6 +269,11 @@ namespace FREYA_NAMESPACE
         void ensureCapacityForFrame(std::uint32_t frameIndex,
                                     std::uint32_t instanceCount);
         void ensurePrevCapacity(std::uint32_t instanceCount);
+        [[nodiscard]] SceneInstance  instanceAt(std::uint32_t index) const;
+        [[nodiscard]] SceneTransform transformAt(std::uint32_t index) const;
+        void                         syncStatic();
+        void dispatchExpand(std::uint32_t firstInstance, std::uint32_t count,
+                            std::uint32_t prevCount);
         void updateCullDescriptors(std::uint32_t frameIndex);
         void updateExpandDescriptors(std::uint32_t frameIndex);
         void bumpCullDescVersion();
@@ -292,6 +322,7 @@ namespace FREYA_NAMESPACE
 
         skr::Arc<HiZPyramid> mHiZ;
         skr::Arc<Image>      mHizFallbackImage;
+        StaticInstanceStore  mStatics;
 
         vk::DescriptorSetLayout     mImpostorSetLayout;
         vk::DescriptorPool          mImpostorPool;
@@ -304,8 +335,9 @@ namespace FREYA_NAMESPACE
         std::uint32_t               mPrevInstanceCount = 0;
         std::vector<FrameResources> mFrames;
 
-        std::vector<MeshInfo>       mMeshInfos;
-        std::vector<MeshLodInfo>    mMeshLods;
+        std::vector<MeshInfo>    mMeshInfos;
+        std::vector<MeshLodInfo> mMeshLods;
+        /// Per-frame upload only; the static batches live in mStatics.
         std::vector<SceneInstance>  mSceneInstances;
         std::vector<SceneTransform> mSceneTransforms;
         std::vector<UploadSortKey>  mSortKeys;
@@ -317,8 +349,22 @@ namespace FREYA_NAMESPACE
         UploadStaging<SceneInstanceUpload> mStagingUploads;
         bool                               mStagingOpen = false;
 
-        std::uint32_t mInstanceCount = 0;
-        /// Instances [0, n) are single-sided, [n, mInstanceCount) double.
+        // Per-frame upload (finalizeStagingToHost).
+        std::uint32_t mDynamicCount         = 0;
+        std::uint32_t mDynamicSingleSided   = 0;
+        std::uint32_t mDynamicTechniqueMask = 0;
+
+        // Photo of the static store, taken in syncStatic.
+        std::uint32_t mStaticBase          = 0;
+        std::uint32_t mSyncedStaticBase    = 0;
+        std::uint32_t mStaticSingleSided   = 0;
+        std::uint32_t mStaticTechniqueMask = 0;
+        std::uint64_t mStaticRevision      = 0;
+        std::uint64_t mSidednessRevision   = 0;
+
+        std::uint32_t mInstanceCount = 0; ///< static base + dynamic count
+        /// Draw split: [0, n) single-sided instances, the rest double-sided
+        /// (static and dynamic together).
         std::uint32_t mSingleSidedCount  = 0;
         std::uint32_t mMeshInfoCapacity  = 0;
         std::uint32_t mMeshLodCapacity   = 0;

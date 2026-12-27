@@ -303,6 +303,30 @@ namespace FREYA_NAMESPACE
         mImpl->CommitSceneFrame();
     }
 
+    StaticInstancesHandle Renderer::CreateStaticInstances(
+        const std::span<const SceneInstanceUpload> instances)
+    {
+        return mImpl->CreateStaticInstances(instances);
+    }
+
+    bool Renderer::UpdateStaticInstances(
+        const StaticInstancesHandle                handle,
+        const std::span<const SceneInstanceUpload> instances)
+    {
+        return mImpl->UpdateStaticInstances(handle, instances);
+    }
+
+    bool Renderer::SetStaticInstancesVisible(const StaticInstancesHandle handle,
+                                             const bool visible)
+    {
+        return mImpl->SetStaticInstancesVisible(handle, visible);
+    }
+
+    bool Renderer::DestroyStaticInstances(const StaticInstancesHandle handle)
+    {
+        return mImpl->DestroyStaticInstances(handle);
+    }
+
     void Renderer::UploadBoneMatrices(const std::span<const Mat4> bones)
     {
         mImpl->UploadBoneMatrices(bones);

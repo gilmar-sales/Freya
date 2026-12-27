@@ -30,10 +30,14 @@ struct InstanceTransform {
     uint boneOffset;
 };
 
+// Freya-owned bit (AssetFlags.hpp): a static batch instance has no motion.
+const uint kFlagStatic = 16u;
+
+// Expands the range [firstInstance, firstInstance + instanceCount).
 layout(push_constant) uniform ExpandPC {
     uint instanceCount;
     uint prevCount;
-    uint _pad0;
+    uint firstInstance;
     uint _pad1;
 } pc;
 
@@ -93,14 +97,15 @@ mat4 trsToMat4(SceneTransform t)
 
 void main()
 {
-    uint id = gl_GlobalInvocationID.x;
-    if (id >= pc.instanceCount)
+    if (gl_GlobalInvocationID.x >= pc.instanceCount)
         return;
+    uint id = pc.firstInstance + gl_GlobalInvocationID.x;
 
     SceneInstance inst = instances[id];
     mat4 M = trsToMat4(trs[id]);
     mat4 prev = M;
-    if (id < pc.prevCount &&
+    if ((inst.flags & kFlagStatic) == 0u &&
+        id < pc.prevCount &&
         prevSources[id].entityId == inst.entityId)
     {
         prev = prevSources[id].model;
