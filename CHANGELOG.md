@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.95.1
+
+### Fixed
+
+- The CPU no longer waits for the previous frame on every frame when the
+  swapchain has more images than there are frames in flight. The per-image
+  fence belonged to a flight slot that had already been submitted again, so
+  CPU and GPU ran one after the other.
+
 ## 0.95.0
 
 ### Added
