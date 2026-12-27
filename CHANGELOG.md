@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.96.2
+
+### Fixed
+
+- GPU animation composes each joint once per instance. Forward kinematics ran
+  one pass per joint over every joint, which made the `GpuAnim` pass dominate
+  the frame with a few dozen rigged characters.
+
 ## 0.96.1
 
 ### Fixed
