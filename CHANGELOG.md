@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.95.2
+
+### Fixed
+
+- The SSAO noise texture is created as RGBA8. It used a 24-bit format without
+  querying support, which is invalid Vulkan usage and crashed inside
+  `vkCreateImage` on an NVIDIA GPU.
+- `TexturePool::CreateTextureFromMemory` expands 3-channel pixels to RGBA8
+  instead of reading past the uploaded data.
+
+### Changed
+
+- `TexturePool::CreateTextureFromMemory` rejects channel counts other than
+  1, 3 or 4.
+
 ## 0.95.1
 
 ### Fixed
