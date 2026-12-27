@@ -20,3 +20,33 @@ TEST(SwapChainSync, PresentationSemaphoreFollowsAcquiredImageNotFrameSlot)
     EXPECT_NE(fra::SwapChainSync::PresentationSemaphoreIndex(acquiredImage),
               frameSlot);
 }
+
+TEST(ImageSubmissionTracker, UntouchedImageNeedsNoWait)
+{
+    const fra::ImageSubmissionTracker tracker(4u, 3u);
+
+    EXPECT_FALSE(tracker.SlotToWait(0u));
+}
+
+TEST(ImageSubmissionTracker, WaitsForTheSlotThatStillHoldsTheImage)
+{
+    fra::ImageSubmissionTracker tracker(4u, 3u);
+    tracker.Submitted(2u, 1u);
+
+    EXPECT_EQ(tracker.SlotToWait(2u), 1u);
+}
+
+TEST(ImageSubmissionTracker, MoreImagesThanSlotsDoesNotWaitForNewerFrames)
+{
+    // Four images and three slots: each acquired image was last drawn by the
+    // slot of the previous frame, whose fence now stands for that frame.
+    constexpr std::size_t       images = 4u;
+    constexpr std::size_t       slots  = 3u;
+    fra::ImageSubmissionTracker tracker(images, slots);
+
+    for (std::size_t frame = 0; frame < 24u; ++frame)
+    {
+        EXPECT_FALSE(tracker.SlotToWait(frame % images)) << "frame " << frame;
+        tracker.Submitted(frame % images, frame % slots);
+    }
+}

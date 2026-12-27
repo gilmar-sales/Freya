@@ -1,5 +1,4 @@
 #include "Freya/Core/Vulkan/SwapChain.hpp"
-#include "Freya/Core/Vulkan/SwapChainSync.hpp"
 
 namespace FREYA_NAMESPACE
 {
@@ -92,10 +91,11 @@ namespace FREYA_NAMESPACE
 
         mCurrentImageIndex = imageIndex;
 
-        if (const auto imageFence = mImagesInFlight[mCurrentImageIndex])
+        if (const auto slot = mImageSubmissions.SlotToWait(mCurrentImageIndex))
         {
             if (mDevice->Get().waitForFences(
-                    1, &imageFence, true, UINT64_MAX) != vk::Result::eSuccess)
+                    1, &mInFlightFences[*slot], true, UINT64_MAX) !=
+                vk::Result::eSuccess)
                 throw std::runtime_error("failed to wait for image fence!");
         }
         return mFrames[mCurrentImageIndex];
@@ -145,10 +145,9 @@ namespace FREYA_NAMESPACE
 
         const auto result = mDevice->Present(presentInfo);
 
-        // Tag the image with this slot's fence so a later frame acquiring
-        // the same image waits for this presentation to finish.
-        mImagesInFlight[mCurrentImageIndex] =
-            mInFlightFences[mCurrentFrameIndex];
+        // A later frame acquiring this image waits for this submission,
+        // unless the slot's fence already stands for a newer one.
+        mImageSubmissions.Submitted(mCurrentImageIndex, mCurrentFrameIndex);
 
         mCurrentFrameIndex = (mCurrentFrameIndex + 1) % mInFlightFences.size();
 

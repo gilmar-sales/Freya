@@ -3,6 +3,7 @@
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/Instance.hpp"
 #include "Freya/Core/Vulkan/Surface.hpp"
+#include "Freya/Core/Vulkan/SwapChainSync.hpp"
 
 namespace FREYA_NAMESPACE
 {
@@ -38,9 +39,7 @@ namespace FREYA_NAMESPACE
             mImageAvailableSemaphores(imageAvailableSemaphores),
             mRenderFinishedSemaphores(renderFinishedSemaphores),
             mInFlightFences(inFlightFences),
-            // One entry per swapchain image; non-owning copies of the
-            // flight-slot fence currently using that image (if any).
-            mImagesInFlight(frames.size(), nullptr)
+            mImageSubmissions(frames.size(), inFlightFences.size())
         {
             mExtent = surface->QueryExtent();
         }
@@ -116,10 +115,9 @@ namespace FREYA_NAMESPACE
         std::vector<vk::Semaphore> mImageAvailableSemaphores;
         std::vector<vk::Semaphore> mRenderFinishedSemaphores;
         std::vector<vk::Fence>     mInFlightFences;
-        // Flight-slot fence currently presenting each swapchain image
-        // (non-owning; owned by mInFlightFences). Guards image reuse when
-        // the image count differs from the flight-slot count.
-        std::vector<vk::Fence> mImagesInFlight;
+        // Guards image reuse when the image count differs from the
+        // flight-slot count.
+        ImageSubmissionTracker mImageSubmissions;
 
         std::uint32_t mCurrentFrameIndex;
         std::uint32_t mCurrentImageIndex;
