@@ -62,7 +62,7 @@ namespace FREYA_NAMESPACE
         std::array blurImages   = { blurImage0, blurImage1 };
 
         constexpr std::uint32_t                               kNoiseSize = 4;
-        std::array<std::uint8_t, kNoiseSize * kNoiseSize * 3> noiseData {};
+        std::array<std::uint8_t, kNoiseSize * kNoiseSize * 4> noiseData {};
         std::mt19937                                          rng(42);
         std::uniform_real_distribution<float>                 dist(-1.0f, 1.0f);
         for (std::uint32_t i = 0; i < kNoiseSize * kNoiseSize; ++i)
@@ -71,19 +71,20 @@ namespace FREYA_NAMESPACE
             if (Length(v) < 1e-4f)
                 v = Vec3(1.0f, 0.0f, 0.0f);
             v = Normalize(v);
-            noiseData[i * 3 + 0] =
+            noiseData[i * 4 + 0] =
                 static_cast<std::uint8_t>((v.x * 0.5f + 0.5f) * 255.0f);
-            noiseData[i * 3 + 1] =
+            noiseData[i * 4 + 1] =
                 static_cast<std::uint8_t>((v.y * 0.5f + 0.5f) * 255.0f);
-            noiseData[i * 3 + 2] = 128;
+            noiseData[i * 4 + 2] = 128;
+            noiseData[i * 4 + 3] = 255;
         }
 
         auto noiseImage =
             imageBuilder->SetUsage(ImageUsage::Texture)
-                .SetFormat(vk::Format::eR8G8B8Unorm)
+                .SetFormat(vk::Format::eR8G8B8A8Unorm)
                 .SetWidth(kNoiseSize)
                 .SetHeight(kNoiseSize)
-                .SetChannels(3)
+                .SetChannels(4)
                 .SetMipLevels(1)
                 .SetData(noiseData.data())
                 .Build();
