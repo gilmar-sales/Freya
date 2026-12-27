@@ -119,7 +119,7 @@ namespace FREYA_NAMESPACE
         auto cameraBuffer =
             BufferBuilder(mDevice)
                 .SetUsage(BufferUsage::Uniform)
-                .SetSize(sizeof(SsaoCameraBuffer))
+                .SetSize(sizeof(SsaoCameraBuffer) * SsaoPass::kMaxBindings)
                 .Build();
 
         auto ssaoBindings = std::array {
@@ -210,33 +210,41 @@ namespace FREYA_NAMESPACE
                                            .setLayout(blurPipelineLayout))
                 .value;
 
+        constexpr auto kBindings = SsaoPass::kMaxBindings;
+
+        // Per binding: SSAO set (3 samplers, storage, camera) plus the two blur
+        // sets (3 samplers, storage).
         auto poolSizes = std::array {
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eCombinedImageSampler)
-                .setDescriptorCount(16),
+                .setDescriptorCount(9 * kBindings),
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eStorageImage)
-                .setDescriptorCount(4),
+                .setDescriptorCount(3 * kBindings),
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eUniformBuffer)
-                .setDescriptorCount(1),
+                .setDescriptorCount(kBindings),
         };
         auto descriptorPool = mDevice->Get().createDescriptorPool(
             vk::DescriptorPoolCreateInfo().setPoolSizes(poolSizes).setMaxSets(
-                3));
+                3 * kBindings));
 
         auto layouts = std::vector {
             ssaoSetLayout,
             blurSetLayout,
             blurSetLayout,
         };
-        auto sets = mDevice->Get().allocateDescriptorSets(
-            vk::DescriptorSetAllocateInfo()
-                .setDescriptorPool(descriptorPool)
-                .setSetLayouts(layouts));
-        auto ssaoSet  = sets[0];
-        auto blurSetH = sets[1];
-        auto blurSetV = sets[2];
+        std::array<SsaoPass::Binding, kBindings> bindings {};
+        for (auto& binding : bindings)
+        {
+            auto sets = mDevice->Get().allocateDescriptorSets(
+                vk::DescriptorSetAllocateInfo()
+                    .setDescriptorPool(descriptorPool)
+                    .setSetLayouts(layouts));
+            binding.ssaoSet  = sets[0];
+            binding.blurSetH = sets[1];
+            binding.blurSetV = sets[2];
+        }
 
         mDevice->Get().destroyShaderModule(ssaoShader->Get());
         mDevice->Get().destroyShaderModule(blurShader->Get());
@@ -244,9 +252,9 @@ namespace FREYA_NAMESPACE
         return skr::MakeArc<SsaoPass>(
             mDevice, mWindowOptions, ssaoPipelineLayout, ssaoPipeline,
             blurPipelineLayout, blurPipeline, ssaoSetLayout, blurSetLayout,
-            descriptorPool, ssaoSet, blurSetH, blurSetV, cameraBuffer,
-            nearestSampler, noiseSampler, linearSampler, ssaoRawImage,
-            blurImages, noiseImage, extent, ssaoExtent);
+            descriptorPool, bindings, cameraBuffer, nearestSampler,
+            noiseSampler, linearSampler, ssaoRawImage, blurImages, noiseImage,
+            extent, ssaoExtent);
     }
 
 } // namespace FREYA_NAMESPACE

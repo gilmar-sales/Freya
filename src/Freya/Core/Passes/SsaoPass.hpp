@@ -25,15 +25,29 @@ namespace FREYA_NAMESPACE
     class SsaoPass
     {
       public:
+        /// Depth/normal pairs with their own descriptor sets and camera slice.
+        /// Each frame slot has its own G-buffer, so this covers the frames in
+        /// flight without rewriting sets the GPU is still reading.
+        static constexpr std::uint32_t kMaxBindings = 8;
+
+        struct Binding
+        {
+            vk::ImageView     depthView;
+            vk::ImageView     normalView;
+            vk::DescriptorSet ssaoSet;
+            vk::DescriptorSet blurSetH;
+            vk::DescriptorSet blurSetV;
+        };
+
         SsaoPass(
             const skr::Arc<Device>&        device,
             const skr::Arc<WindowOptions>& freyaOptions,
             vk::PipelineLayout ssaoPipelineLayout, vk::Pipeline ssaoPipeline,
             vk::PipelineLayout blurPipelineLayout, vk::Pipeline blurPipeline,
-            vk::DescriptorSetLayout ssaoSetLayout,
-            vk::DescriptorSetLayout blurSetLayout,
-            vk::DescriptorPool descriptorPool, vk::DescriptorSet ssaoSet,
-            vk::DescriptorSet blurSetH, vk::DescriptorSet blurSetV,
+            vk::DescriptorSetLayout                  ssaoSetLayout,
+            vk::DescriptorSetLayout                  blurSetLayout,
+            vk::DescriptorPool                       descriptorPool,
+            const std::array<Binding, kMaxBindings>& bindings,
             const skr::Arc<Buffer>& cameraBuffer, vk::Sampler nearestSampler,
             vk::Sampler noiseSampler, vk::Sampler linearSampler,
             const skr::Arc<Image>&                ssaoRawImage,
@@ -57,8 +71,10 @@ namespace FREYA_NAMESPACE
                       float power = 1.5f, float intensity = 0.5f) const;
 
       private:
-        void ensureDescriptors(const skr::Arc<Image>& depthImage,
-                               const skr::Arc<Image>& normalImage) const;
+        /// Index of the binding for these views, writing it on first use.
+        std::uint32_t ensureDescriptors(
+            const skr::Arc<Image>& depthImage,
+            const skr::Arc<Image>& normalImage) const;
 
         void barrierColor(const skr::Arc<CommandPool>& commandPool,
                           vk::Image image, vk::ImageLayout oldLayout,
@@ -78,9 +94,6 @@ namespace FREYA_NAMESPACE
         vk::DescriptorSetLayout mSsaoSetLayout;
         vk::DescriptorSetLayout mBlurSetLayout;
         vk::DescriptorPool      mDescriptorPool;
-        vk::DescriptorSet       mSsaoSet;
-        vk::DescriptorSet       mBlurSetH;
-        vk::DescriptorSet       mBlurSetV;
 
         skr::Arc<Buffer>               mCameraBuffer;
         vk::Sampler                    mNearestSampler;
@@ -92,10 +105,9 @@ namespace FREYA_NAMESPACE
         vk::Extent2D                   mFullExtent;
         vk::Extent2D                   mSsaoExtent;
 
-        /// Depth/normal views last written into descriptor sets (stable
-        /// across frames until rebuildSceneResources).
-        mutable vk::ImageView mBoundDepthView  = {};
-        mutable vk::ImageView mBoundNormalView = {};
-        mutable bool          mStaticBound     = false;
+        /// Views stay valid until rebuildSceneResources, which also rebuilds
+        /// this pass.
+        mutable std::array<Binding, kMaxBindings> mBindings;
+        mutable std::uint32_t                     mBindingCount = 0;
     };
 } // namespace FREYA_NAMESPACE

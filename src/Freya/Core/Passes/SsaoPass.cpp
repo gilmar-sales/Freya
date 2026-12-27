@@ -4,19 +4,19 @@
 namespace FREYA_NAMESPACE
 {
     SsaoPass::SsaoPass(
-        const skr::Arc<Device>&        device,
-        const skr::Arc<WindowOptions>& freyaOptions,
-        const vk::PipelineLayout       ssaoPipelineLayout,
-        const vk::Pipeline             ssaoPipeline,
-        const vk::PipelineLayout       blurPipelineLayout,
-        const vk::Pipeline             blurPipeline,
-        const vk::DescriptorSetLayout  ssaoSetLayout,
-        const vk::DescriptorSetLayout  blurSetLayout,
-        const vk::DescriptorPool       descriptorPool,
-        const vk::DescriptorSet ssaoSet, const vk::DescriptorSet blurSetH,
-        const vk::DescriptorSet blurSetV, const skr::Arc<Buffer>& cameraBuffer,
-        const vk::Sampler nearestSampler, const vk::Sampler noiseSampler,
-        const vk::Sampler linearSampler, const skr::Arc<Image>& ssaoRawImage,
+        const skr::Arc<Device>&                  device,
+        const skr::Arc<WindowOptions>&           freyaOptions,
+        const vk::PipelineLayout                 ssaoPipelineLayout,
+        const vk::Pipeline                       ssaoPipeline,
+        const vk::PipelineLayout                 blurPipelineLayout,
+        const vk::Pipeline                       blurPipeline,
+        const vk::DescriptorSetLayout            ssaoSetLayout,
+        const vk::DescriptorSetLayout            blurSetLayout,
+        const vk::DescriptorPool                 descriptorPool,
+        const std::array<Binding, kMaxBindings>& bindings,
+        const skr::Arc<Buffer>& cameraBuffer, const vk::Sampler nearestSampler,
+        const vk::Sampler noiseSampler, const vk::Sampler linearSampler,
+        const skr::Arc<Image>&                ssaoRawImage,
         const std::array<skr::Arc<Image>, 2>& blurImages,
         const skr::Arc<Image>& noiseImage, const vk::Extent2D fullExtent,
         const vk::Extent2D ssaoExtent) :
@@ -24,12 +24,11 @@ namespace FREYA_NAMESPACE
         mSsaoPipelineLayout(ssaoPipelineLayout), mSsaoPipeline(ssaoPipeline),
         mBlurPipelineLayout(blurPipelineLayout), mBlurPipeline(blurPipeline),
         mSsaoSetLayout(ssaoSetLayout), mBlurSetLayout(blurSetLayout),
-        mDescriptorPool(descriptorPool), mSsaoSet(ssaoSet), mBlurSetH(blurSetH),
-        mBlurSetV(blurSetV), mCameraBuffer(cameraBuffer),
+        mDescriptorPool(descriptorPool), mCameraBuffer(cameraBuffer),
         mNearestSampler(nearestSampler), mNoiseSampler(noiseSampler),
         mLinearSampler(linearSampler), mSsaoRawImage(ssaoRawImage),
         mBlurImages(blurImages), mNoiseImage(noiseImage),
-        mFullExtent(fullExtent), mSsaoExtent(ssaoExtent)
+        mFullExtent(fullExtent), mSsaoExtent(ssaoExtent), mBindings(bindings)
     {
     }
 
@@ -84,17 +83,29 @@ namespace FREYA_NAMESPACE
             srcStage, dstStage, {}, nullptr, nullptr, barrier);
     }
 
-    void SsaoPass::ensureDescriptors(const skr::Arc<Image>& depthImage,
-                                     const skr::Arc<Image>& normalImage) const
+    std::uint32_t SsaoPass::ensureDescriptors(
+        const skr::Arc<Image>& depthImage,
+        const skr::Arc<Image>& normalImage) const
     {
         const auto depthView  = depthImage->GetImageView();
         const auto normalView = normalImage->GetImageView();
 
-        if (mStaticBound && mBoundDepthView == depthView &&
-            mBoundNormalView == normalView)
-            return;
+        for (std::uint32_t i = 0; i < mBindingCount; ++i)
+        {
+            if (mBindings[i].depthView == depthView &&
+                mBindings[i].normalView == normalView)
+                return i;
+        }
 
-        mDevice->WaitIdle();
+        // A free set has never been bound, so it can be written right away.
+        // Recycling them needs the GPU to be done with every one.
+        if (mBindingCount == kMaxBindings)
+        {
+            mDevice->WaitIdle();
+            mBindingCount = 0;
+        }
+        const auto index   = mBindingCount++;
+        auto&      binding = mBindings[index];
 
         const auto imageInfos = std::array {
             // 0 depth, 1 normal, 2 noise, 3 ssao raw storage
@@ -150,75 +161,75 @@ namespace FREYA_NAMESPACE
         const auto bufferInfos = std::array {
             vk::DescriptorBufferInfo {}
                 .setBuffer(mCameraBuffer->Get())
-                .setOffset(0)
+                .setOffset(index * sizeof(SsaoCameraBuffer))
                 .setRange(sizeof(SsaoCameraBuffer)),
         };
 
         const auto writes = std::array {
             vk::WriteDescriptorSet {}
-                .setDstSet(mSsaoSet)
+                .setDstSet(binding.ssaoSet)
                 .setDstBinding(0)
                 .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
                 .setImageInfo(imageInfos[0]),
             vk::WriteDescriptorSet {}
-                .setDstSet(mSsaoSet)
+                .setDstSet(binding.ssaoSet)
                 .setDstBinding(1)
                 .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
                 .setImageInfo(imageInfos[1]),
             vk::WriteDescriptorSet {}
-                .setDstSet(mSsaoSet)
+                .setDstSet(binding.ssaoSet)
                 .setDstBinding(2)
                 .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
                 .setImageInfo(imageInfos[2]),
             vk::WriteDescriptorSet {}
-                .setDstSet(mSsaoSet)
+                .setDstSet(binding.ssaoSet)
                 .setDstBinding(3)
                 .setDescriptorType(vk::DescriptorType::eStorageImage)
                 .setImageInfo(imageInfos[3]),
             vk::WriteDescriptorSet {}
-                .setDstSet(mSsaoSet)
+                .setDstSet(binding.ssaoSet)
                 .setDstBinding(4)
                 .setDescriptorType(vk::DescriptorType::eUniformBuffer)
                 .setBufferInfo(bufferInfos[0]),
             // blur H
             vk::WriteDescriptorSet {}
-                .setDstSet(mBlurSetH)
+                .setDstSet(binding.blurSetH)
                 .setDstBinding(0)
                 .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
                 .setImageInfo(imageInfos[4]),
             vk::WriteDescriptorSet {}
-                .setDstSet(mBlurSetH)
+                .setDstSet(binding.blurSetH)
                 .setDstBinding(1)
                 .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
                 .setImageInfo(imageInfos[5]),
             vk::WriteDescriptorSet {}
-                .setDstSet(mBlurSetH)
+                .setDstSet(binding.blurSetH)
                 .setDstBinding(2)
                 .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
                 .setImageInfo(imageInfos[6]),
             vk::WriteDescriptorSet {}
-                .setDstSet(mBlurSetH)
+                .setDstSet(binding.blurSetH)
                 .setDstBinding(3)
                 .setDescriptorType(vk::DescriptorType::eStorageImage)
                 .setImageInfo(imageInfos[7]),
             // blur V
             vk::WriteDescriptorSet {}
-                .setDstSet(mBlurSetV)
+                .setDstSet(binding.blurSetV)
                 .setDstBinding(0)
                 .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
                 .setImageInfo(imageInfos[8]),
             vk::WriteDescriptorSet {}
-                .setDstSet(mBlurSetV)
+                .setDstSet(binding.blurSetV)
                 .setDstBinding(1)
                 .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
                 .setImageInfo(imageInfos[9]),
             vk::WriteDescriptorSet {}
-                .setDstSet(mBlurSetV)
+                .setDstSet(binding.blurSetV)
                 .setDstBinding(2)
                 .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
                 .setImageInfo(imageInfos[10]),
             vk::WriteDescriptorSet {}
-                .setDstSet(mBlurSetV)
+                .setDstSet(binding.blurSetV)
                 .setDstBinding(3)
                 .setDescriptorType(vk::DescriptorType::eStorageImage)
                 .setImageInfo(imageInfos[11]),
@@ -226,9 +237,9 @@ namespace FREYA_NAMESPACE
 
         mDevice->Get().updateDescriptorSets(writes, nullptr);
 
-        mBoundDepthView  = depthView;
-        mBoundNormalView = normalView;
-        mStaticBound     = true;
+        binding.depthView  = depthView;
+        binding.normalView = normalView;
+        return index;
     }
 
     void SsaoPass::Dispatch(
@@ -249,9 +260,16 @@ namespace FREYA_NAMESPACE
         cam.res           = Vec4(1.0f / static_cast<float>(mSsaoExtent.width),
                                  1.0f / static_cast<float>(mSsaoExtent.height),
                                  reverseZ ? 1.0f : 0.0f, 0.0f);
-        mCameraBuffer->Copy(&cam, sizeof(SsaoCameraBuffer), 0);
+        const auto  index = ensureDescriptors(depthImage, normalImage);
+        const auto& binding = mBindings[index];
+        mCameraBuffer->Copy(&cam, sizeof(SsaoCameraBuffer),
+                            index * sizeof(SsaoCameraBuffer));
 
-        ensureDescriptors(depthImage, normalImage);
+        // The AO images are shared by all frames: before overwriting one, wait
+        // for the previous frame's reads and writes of it.
+        constexpr auto kPreviousUse =
+            vk::PipelineStageFlagBits::eComputeShader |
+            vk::PipelineStageFlagBits::eFragmentShader;
 
         const auto groupsX = (mSsaoExtent.width + 7) / 8;
         const auto groupsY = (mSsaoExtent.height + 7) / 8;
@@ -259,15 +277,15 @@ namespace FREYA_NAMESPACE
         mDevice->BeginDebugLabel(commandBuffer, DebugLabel::SsaoAoCompute);
         barrierColor(
             commandPool, mSsaoRawImage->GetImage(), vk::ImageLayout::eUndefined,
-            vk::ImageLayout::eGeneral, {}, vk::AccessFlagBits::eShaderWrite,
-            vk::PipelineStageFlagBits::eTopOfPipe,
+            vk::ImageLayout::eGeneral, vk::AccessFlagBits::eShaderWrite,
+            vk::AccessFlagBits::eShaderWrite, kPreviousUse,
             vk::PipelineStageFlagBits::eComputeShader);
 
         commandBuffer.bindPipeline(
             vk::PipelineBindPoint::eCompute, mSsaoPipeline);
         commandBuffer.bindDescriptorSets(
             vk::PipelineBindPoint::eCompute, mSsaoPipelineLayout, 0, 1,
-            &mSsaoSet, 0, nullptr);
+            &binding.ssaoSet, 0, nullptr);
         commandBuffer.dispatch(groupsX, groupsY, 1);
 
         barrierColor(
@@ -289,53 +307,55 @@ namespace FREYA_NAMESPACE
             Mat4  invProjection;
         };
 
-        auto runBlur = [&](const vk::DescriptorSet set,
-                           const skr::Arc<Image>& dst, const float dirX,
-                           const float dirY, const DebugRegion& region,
-                           const vk::PipelineStageFlags dstStage) {
-            mDevice->BeginDebugLabel(commandBuffer, region);
+        auto runBlur =
+            [&](const vk::DescriptorSet set, const skr::Arc<Image>& dst,
+                const float dirX, const float dirY, const DebugRegion& region,
+                const vk::PipelineStageFlags dstStage) {
+                mDevice->BeginDebugLabel(commandBuffer, region);
 
-            barrierColor(
-                commandPool, dst->GetImage(), vk::ImageLayout::eUndefined,
-                vk::ImageLayout::eGeneral, {}, vk::AccessFlagBits::eShaderWrite,
-                vk::PipelineStageFlagBits::eTopOfPipe,
-                vk::PipelineStageFlagBits::eComputeShader);
+                barrierColor(
+                    commandPool, dst->GetImage(), vk::ImageLayout::eUndefined,
+                    vk::ImageLayout::eGeneral, vk::AccessFlagBits::eShaderWrite,
+                    vk::AccessFlagBits::eShaderWrite, kPreviousUse,
+                    vk::PipelineStageFlagBits::eComputeShader);
 
-            commandBuffer.bindPipeline(
-                vk::PipelineBindPoint::eCompute, mBlurPipeline);
-            commandBuffer.bindDescriptorSets(
-                vk::PipelineBindPoint::eCompute, mBlurPipelineLayout, 0, 1,
-                &set, 0, nullptr);
+                commandBuffer.bindPipeline(
+                    vk::PipelineBindPoint::eCompute, mBlurPipeline);
+                commandBuffer.bindDescriptorSets(
+                    vk::PipelineBindPoint::eCompute, mBlurPipelineLayout, 0, 1,
+                    &set, 0, nullptr);
 
-            // View-space bilateral: sigma ≈ 0.5 → 1/(2σ²) = 2.
-            BlurPush push {
-                { cam.res.x, cam.res.y },
-                { dirX, dirY },
-                2.0f,
-                32.0f,
-                reverseZ ? 1.0f : 0.0f,
-                0.0f,
-                cam.invProjection,
+                // View-space bilateral: sigma ≈ 0.5 → 1/(2σ²) = 2.
+                BlurPush push {
+                    { cam.res.x, cam.res.y },
+                    { dirX, dirY },
+                    2.0f,
+                    32.0f,
+                    reverseZ ? 1.0f : 0.0f,
+                    0.0f,
+                    cam.invProjection,
+                };
+                commandBuffer.pushConstants(
+                    mBlurPipelineLayout, vk::ShaderStageFlagBits::eCompute, 0,
+                    sizeof(BlurPush), &push);
+                commandBuffer.dispatch(groupsX, groupsY, 1);
+
+                barrierColor(
+                    commandPool, dst->GetImage(), vk::ImageLayout::eGeneral,
+                    vk::ImageLayout::eShaderReadOnlyOptimal,
+                    vk::AccessFlagBits::eShaderWrite,
+                    vk::AccessFlagBits::eShaderRead,
+                    vk::PipelineStageFlagBits::eComputeShader, dstStage);
+
+                mDevice->EndDebugLabel(commandBuffer);
             };
-            commandBuffer.pushConstants(
-                mBlurPipelineLayout, vk::ShaderStageFlagBits::eCompute, 0,
-                sizeof(BlurPush), &push);
-            commandBuffer.dispatch(groupsX, groupsY, 1);
 
-            barrierColor(
-                commandPool, dst->GetImage(), vk::ImageLayout::eGeneral,
-                vk::ImageLayout::eShaderReadOnlyOptimal,
-                vk::AccessFlagBits::eShaderWrite,
-                vk::AccessFlagBits::eShaderRead,
-                vk::PipelineStageFlagBits::eComputeShader, dstStage);
-
-            mDevice->EndDebugLabel(commandBuffer);
-        };
-
-        runBlur(mBlurSetH, mBlurImages[0], 1.0f, 0.0f, DebugLabel::SsaoBlurH,
+        runBlur(binding.blurSetH, mBlurImages[0], 1.0f, 0.0f,
+                DebugLabel::SsaoBlurH,
                 vk::PipelineStageFlagBits::eComputeShader);
 
-        runBlur(mBlurSetV, mBlurImages[1], 0.0f, 1.0f, DebugLabel::SsaoBlurV,
+        runBlur(binding.blurSetV, mBlurImages[1], 0.0f, 1.0f,
+                DebugLabel::SsaoBlurV,
                 vk::PipelineStageFlagBits::eFragmentShader);
 
         mDevice->EndDebugLabel(commandBuffer);
