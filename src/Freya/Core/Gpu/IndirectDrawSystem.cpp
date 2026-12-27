@@ -6,6 +6,7 @@
 #include "Freya/Internal/ParallelFor.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 
@@ -18,6 +19,20 @@ namespace FREYA_NAMESPACE
         /// Instances per parallel chunk: below this the work stays on the
         /// calling thread (thread handoff would cost more than it saves).
         constexpr std::uint32_t kParallelInstanceGrain = 4096;
+
+        /// Upper bound of minStorageBufferOffsetAlignment.
+        constexpr std::uint32_t kVisibleAlignment = 256;
+
+        /// count and staticBase, before the IDs.
+        constexpr std::uint32_t kVisibleHeader = 2;
+
+        float MillisecondsSince(
+            const std::chrono::steady_clock::time_point start)
+        {
+            return std::chrono::duration<float, std::milli>(
+                       std::chrono::steady_clock::now() - start)
+                .count();
+        }
     } // namespace
 
     IndirectDrawSystem::IndirectDrawSystem(
@@ -265,6 +280,19 @@ namespace FREYA_NAMESPACE
                 .SetSize(sizeof(std::uint32_t) * 2 * capacity)
                 .SetDeviceLocal()
                 .Build();
+        frame.visibleStride =
+            static_cast<std::uint32_t>(
+                (sizeof(std::uint32_t) * (kVisibleHeader + capacity) +
+                 kVisibleAlignment - 1) /
+                kVisibleAlignment) *
+            kVisibleAlignment;
+        frame.visibleStatics =
+            BufferBuilder(mDevice)
+                .SetUsage(BufferUsage::Storage)
+                .SetSize(frame.visibleStride * (1u + kCpuCullViews))
+                .Build();
+        const std::array<std::uint32_t, kVisibleHeader> identity {};
+        frame.visibleStatics->Copy(identity.data(), sizeof(identity), 0);
         frame.capacity = capacity;
 
         // The new buffers hold nothing: every static range and the per-frame
@@ -351,6 +379,11 @@ namespace FREYA_NAMESPACE
             vk::DescriptorBufferInfo()
                 .setBuffer(frame.impostorSurvivors->Get())
                 .setRange(VK_WHOLE_SIZE);
+        const auto visibleInfo =
+            vk::DescriptorBufferInfo()
+                .setBuffer(frame.visibleStatics->Get())
+                .setOffset(0)
+                .setRange(frame.visibleStride);
         const auto transformInfo =
             vk::DescriptorBufferInfo()
                 .setBuffer(frame.sourceTransforms->Get())
@@ -436,6 +469,13 @@ namespace FREYA_NAMESPACE
                 storageWrite(set, 8, impostorInfo),
                 storageWrite(set, 9, commandInfo),
                 storageWrite(set, 10, survivorInfo),
+                vk::WriteDescriptorSet()
+                    .setDstSet(set)
+                    .setDstBinding(11)
+                    .setDescriptorType(
+                        vk::DescriptorType::eStorageBufferDynamic)
+                    .setDescriptorCount(1)
+                    .setBufferInfo(visibleInfo),
             };
             mDevice->Get().updateDescriptorSets(writes, nullptr);
         };
@@ -635,6 +675,7 @@ namespace FREYA_NAMESPACE
         mInstanceCount     = mStaticBase + mDynamicCount;
         mSingleSidedCount  = mStaticSingleSided + mDynamicSingleSided;
         mUsedTechniqueMask = mStaticTechniqueMask | mDynamicTechniqueMask;
+        syncCullBlocks();
         // No per-frame instances: prevSources is not refreshed, so a later
         // frame must not read it as the previous pose.
         if (mDynamicCount == 0)
@@ -673,6 +714,87 @@ namespace FREYA_NAMESPACE
         }
     }
 
+    void IndirectDrawSystem::syncCullBlocks()
+    {
+        if (!mCpuCulling || (mBlocksStaticRevision == mStaticRevision &&
+                             mBlocksMeshRevision == mMeshRevision))
+            return;
+
+        const auto        start = std::chrono::steady_clock::now();
+        std::vector<Aabb> bounds;
+        bounds.reserve(mMeshInfos.size());
+        for (const auto& mesh : mMeshInfos)
+        {
+            Aabb box { Vec3(mesh.aabbMin), Vec3(mesh.aabbMax) };
+            // An impostor is tested against the bounds of the whole object.
+            if (mesh.impostor != 0u && mesh.impostor <= mImpostorInfos.size())
+            {
+                const auto& impostor = mImpostorInfos[mesh.impostor - 1u];
+                box.Expand(
+                    Aabb { Vec3(impostor.aabbMin), Vec3(impostor.aabbMax) });
+            }
+            bounds.push_back(box);
+        }
+        mCullBlocks.Build(mStatics.Instances(), mStatics.Transforms(), bounds);
+        mVisibleScratch.resize(mCullBlocks.InstanceCount());
+        mBlocksStaticRevision = mStaticRevision;
+        mBlocksMeshRevision   = mMeshRevision;
+        mCpuCullStats.buildMs = MillisecondsSince(start);
+    }
+
+    std::uint32_t IndirectDrawSystem::cpuCullView(const Mat4& viewProj)
+    {
+        if (!mCpuCulling || mStaticBase == 0 ||
+            mBlocksStaticRevision != mStaticRevision ||
+            mBlocksMeshRevision != mMeshRevision)
+            return 0;
+
+        // Cull passes of one camera (per technique, translucent) share it.
+        for (std::uint32_t v = 0; v < mCullViewCount; ++v)
+        {
+            if (std::memcmp(&mCullViews[v].viewProj, &viewProj, sizeof(Mat4)) ==
+                0)
+                return 1 + v;
+        }
+        // A written region stays untouched until the next frame upload: a
+        // recorded dispatch reads it.
+        auto& frame = currentFrame();
+        if (mCullViewCount == kCpuCullViews || !frame.visibleStatics)
+            return 0;
+
+        const auto    start  = std::chrono::steady_clock::now();
+        std::uint32_t blocks = 0;
+        const auto    visible =
+            mCullBlocks.Cull(viewProj, mVisibleScratch.data(), blocks);
+
+        const auto view   = mCullViewCount++;
+        const auto offset = frame.visibleStride * (1u + view);
+        const std::array<std::uint32_t, kVisibleHeader> header { visible,
+                                                                 mStaticBase };
+        frame.visibleStatics->Copy(header.data(), sizeof(header), offset);
+        if (visible > 0)
+        {
+            frame.visibleStatics->Copy(
+                mVisibleScratch.data(), sizeof(std::uint32_t) * visible,
+                offset + sizeof(header));
+        }
+        mCullViews[view] = { .viewProj = viewProj, .visible = visible };
+
+        mCpuCullStats.staticInstances  = mCullBlocks.InstanceCount();
+        mCpuCullStats.visibleInstances = visible;
+        mCpuCullStats.blocks           = mCullBlocks.BlockCount();
+        mCpuCullStats.visibleBlocks    = blocks;
+        mCpuCullStats.cullMs           = MillisecondsSince(start);
+        return 1 + view;
+    }
+
+    CpuCullStats IndirectDrawSystem::GetCpuCullStats() const
+    {
+        if (!mCpuCulling || mStaticBase == 0)
+            return {};
+        return mCpuCullStats;
+    }
+
     void IndirectDrawSystem::uploadFrameBuffers()
     {
         auto& frame = currentFrame();
@@ -708,6 +830,7 @@ namespace FREYA_NAMESPACE
         ++mFrameSerial;
         mCullDescRefreshedThisFrame = false;
         mExpandedThisFrame          = false;
+        mCullViewCount              = 0;
     }
 
     void IndirectDrawSystem::stampSceneVersion()
@@ -1030,11 +1153,14 @@ namespace FREYA_NAMESPACE
                 batchSize = 0;
                 usedLists = 0;
             }
+            // Growing the buffers first keeps the view's region in them.
+            ensureExpandedThisFrame();
             batch[batchSize++] = BatchEntry {
                 .pc = makeCullPushConstants(
                     request.viewProj, request.mode, reverseZ,
                     request.techniqueFilter, request.impostors),
                 .list = list,
+                .view = cpuCullView(request.viewProj),
             };
             usedLists |= bit;
         }
@@ -1293,13 +1419,18 @@ namespace FREYA_NAMESPACE
         cb.bindPipeline(vk::PipelineBindPoint::eCompute, mCullPipeline);
         for (const auto& entry : batch)
         {
-            const auto set = cullSetFor(entry.list);
+            const auto set    = cullSetFor(entry.list);
+            const auto offset = frame.visibleStride * entry.view;
             cb.bindDescriptorSets(vk::PipelineBindPoint::eCompute,
-                                  mCullPipelineLayout, 0, 1, &set, 0, nullptr);
+                                  mCullPipelineLayout, 0, 1, &set, 1, &offset);
             cb.pushConstants(mCullPipelineLayout,
                              vk::ShaderStageFlagBits::eCompute, 0,
                              sizeof(CullPushConstants), &entry.pc);
-            const auto count = std::max(entry.pc.instanceCount, mInstanceCount);
+            auto count = std::max(entry.pc.instanceCount, mInstanceCount);
+            // The listed static slots stand in for the whole static region.
+            if (entry.view != 0)
+                count =
+                    mCullViews[entry.view - 1].visible + (count - mStaticBase);
             const auto groups = (count + 63u) / 64u;
             cb.dispatch(groups, 1, 1);
         }

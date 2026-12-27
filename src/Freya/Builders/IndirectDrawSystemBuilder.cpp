@@ -116,6 +116,12 @@ namespace FREYA_NAMESPACE
                 .setDescriptorType(vk::DescriptorType::eStorageBuffer)
                 .setDescriptorCount(1)
                 .setStageFlags(vk::ShaderStageFlagBits::eCompute),
+            // Visible static slots; the dynamic offset picks the view.
+            vk::DescriptorSetLayoutBinding()
+                .setBinding(11)
+                .setDescriptorType(vk::DescriptorType::eStorageBufferDynamic)
+                .setDescriptorCount(1)
+                .setStageFlags(vk::ShaderStageFlagBits::eCompute),
         };
 
         const auto expandBindings = std::array {
@@ -183,6 +189,9 @@ namespace FREYA_NAMESPACE
                 .setDescriptorCount(8 * frameCount * cullSetsPerFrame),
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eCombinedImageSampler)
+                .setDescriptorCount(frameCount * cullSetsPerFrame),
+            vk::DescriptorPoolSize()
+                .setType(vk::DescriptorType::eStorageBufferDynamic)
                 .setDescriptorCount(frameCount * cullSetsPerFrame),
         };
         const auto cullDescriptorPool = mDevice->Get().createDescriptorPool(

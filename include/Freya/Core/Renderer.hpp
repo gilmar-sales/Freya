@@ -4,6 +4,7 @@
 
 #include "Freya/Asset/SceneInstanceUpload.hpp"
 #include "Freya/Core/BillboardDraw.hpp"
+#include "Freya/Core/CpuCullStats.hpp"
 #include "Freya/Core/DebugDraw.hpp"
 #include "Freya/Core/FrameGpuTiming.hpp"
 #include "Freya/Core/Limits.hpp"
@@ -311,6 +312,20 @@ namespace FREYA_NAMESPACE
         bool SetStaticInstancesVisible(StaticInstancesHandle handle,
                                        bool                  visible);
         bool DestroyStaticInstances(StaticInstancesHandle handle);
+
+        /**
+         * @brief Coarse CPU frustum culling of the static batches, off by
+         * default. The GPU cull then only tests the blocks in view. It pays
+         * off with hundreds of thousands of instances; with tens of
+         * thousands it can cost more than it saves, so measure with
+         * PollFrameGpuTiming. Takes effect at the next EndSceneInstances or
+         * Scene::Upload.
+         */
+        void               SetCpuCulling(bool enabled);
+        [[nodiscard]] bool IsCpuCullingEnabled() const;
+
+        /// What the CPU culling did for the last camera view.
+        [[nodiscard]] CpuCullStats GetCpuCullStats() const;
 
       private:
         friend class RendererBuilder;

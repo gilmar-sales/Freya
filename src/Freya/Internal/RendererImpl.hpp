@@ -148,8 +148,11 @@ namespace FREYA_NAMESPACE
         void BeginSceneInstances();
         void ReserveSceneInstances(std::uint32_t count);
         void UploadSceneInstances(std::span<const SceneInstanceUpload> uploads);
-        void EndSceneInstances();
-        void CommitSceneFrame();
+        void SetCpuCulling(bool enabled);
+        [[nodiscard]] bool         IsCpuCullingEnabled() const;
+        [[nodiscard]] CpuCullStats GetCpuCullStats() const;
+        void                       EndSceneInstances();
+        void                       CommitSceneFrame();
 
         [[nodiscard]] StaticInstancesHandle CreateStaticInstances(
             std::span<const SceneInstanceUpload> instances);

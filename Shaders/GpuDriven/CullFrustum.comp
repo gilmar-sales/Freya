@@ -86,6 +86,15 @@ layout(std430, binding = 6) buffer DrawCountBuffer {
 
 layout(binding = 7) uniform sampler2D hizPyramid;
 
+// Coarse CPU culling of the static region [0, visibleStaticBase): only the
+// listed slots are tested, then every instance from the base on. With
+// {0, 0} invocation x tests instance x.
+layout(std430, binding = 11) readonly buffer VisibleStaticBuffer {
+    uint visibleStaticCount;
+    uint visibleStaticBase;
+    uint visibleStatics[];
+};
+
 #include "Include/impostor.inc"
 
 layout(std430, binding = 8) readonly buffer ImpostorBuffer {
@@ -169,6 +178,29 @@ int clipCornersAtEyePlane(vec4 corners[8], out vec4 clipped[14])
         clipped[count++] = mix(ca, cb, t);
     }
     return count;
+}
+
+// Cheap early out: the local AABB against the six planes of `mvp`. It only
+// rejects boxes with all 8 corners outside one plane, before the costly
+// corner transforms and clipping.
+bool aabbOutsidePlanes(mat4 mvp, vec3 bmin, vec3 bmax)
+{
+    vec3 center  = (bmin + bmax) * 0.5;
+    vec3 extents = (bmax - bmin) * 0.5;
+    mat4 rows    = transpose(mvp);
+
+    vec4 planes[6] = vec4[](
+        rows[3] + rows[0], rows[3] - rows[0],
+        rows[3] + rows[1], rows[3] - rows[1],
+        rows[2], rows[3] - rows[2]);
+
+    for (int i = 0; i < 6; ++i)
+    {
+        vec4 p = planes[i];
+        if (dot(p.xyz, center) + p.w + dot(abs(p.xyz), extents) < 0.0)
+            return true;
+    }
+    return false;
 }
 
 // True only if ALL corners fall outside the same frustum plane
@@ -376,7 +408,10 @@ bool drawAsImpostor(uint id, SceneInstance inst, MeshInfo mesh)
 
 void main()
 {
-    uint id = gl_GlobalInvocationID.x;
+    uint x  = gl_GlobalInvocationID.x;
+    uint id = x < visibleStaticCount
+                  ? visibleStatics[x]
+                  : visibleStaticBase + (x - visibleStaticCount);
     if (id >= cull.instanceCount)
         return;
 
@@ -408,6 +443,8 @@ void main()
         return;
 
     mat4 mvp = cull.viewProj * inst.model;
+    if (aabbOutsidePlanes(mvp, mesh.aabbMin.xyz, mesh.aabbMax.xyz))
+        return;
 
     // Transform the 8 corners ONCE. Everything below reuses this array
     // instead of re-multiplying by mvp (the previous version did this

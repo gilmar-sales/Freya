@@ -462,3 +462,23 @@ renderer->DestroyStaticInstances(batch);
 Static and per-frame instances draw together. `SetStaticInstancesVisible`
 hides a batch without freeing it. Use per-frame uploads for anything that
 moves every frame.
+
+#### CPU culling
+
+The GPU culls every instance. For very large static sets the CPU can first
+drop whole blocks of 64 spatially close instances that are out of view:
+
+```cpp
+renderer->SetCpuCulling(true); // off by default
+
+const auto stats = renderer->GetCpuCullStats();
+// stats.visibleInstances of stats.staticInstances reach the GPU cull
+```
+
+- It covers static batches and the camera culls. Per-frame instances and the
+  virtual shadow map are culled on the GPU only.
+- Any change to a batch, visibility included, rebuilds the blocks on the next
+  frame. A rebuild costs milliseconds at tens of thousands of instances, so
+  leave it off for batches that change often.
+- It adds work at small counts. Compare GPU times with
+  `PollFrameGpuTiming` before turning it on.

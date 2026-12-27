@@ -6,8 +6,10 @@
 #include "Freya/Asset/MeshPool.hpp"
 #include "Freya/Asset/SceneInstanceUpload.hpp"
 #include "Freya/Asset/SceneTransform.hpp"
+#include "Freya/Core/CpuCullStats.hpp"
 #include "Freya/Core/Gpu/HiZPyramid.hpp"
 #include "Freya/Core/Gpu/ImpostorGpu.hpp"
+#include "Freya/Core/Gpu/StaticCullBlocks.hpp"
 #include "Freya/Core/Gpu/StaticInstanceStore.hpp"
 #include "Freya/Core/Limits.hpp"
 #include "Freya/Core/Vulkan/Buffer.hpp"
@@ -109,6 +111,14 @@ namespace FREYA_NAMESPACE
         }
 
         void SyncMeshInfo();
+
+        /// Coarse CPU culling of the static batches (off by default). Takes
+        /// effect at the next EndSceneInstances or CommitSceneFrame.
+        void SetCpuCulling(bool enabled) { mCpuCulling = enabled; }
+
+        [[nodiscard]] bool IsCpuCullingEnabled() const { return mCpuCulling; }
+
+        [[nodiscard]] CpuCullStats GetCpuCullStats() const;
 
         void SetCullView(const Vec3& cameraPos, vk::Extent2D screenSize);
 
@@ -252,6 +262,10 @@ namespace FREYA_NAMESPACE
             skr::Arc<Buffer>  impostorSurvivors; ///< uvec2 per instance
             vk::DescriptorSet impostorSet;
             std::uint32_t     capacity = 0;
+            /// Regions of visibleStride bytes, {count, staticBase, ids...}:
+            /// [0] is the identity {0, 0}, [1 + v] CPU culled view v.
+            skr::Arc<Buffer> visibleStatics;
+            std::uint32_t    visibleStride = 0;
             /// Static ranges copied into this frame, not yet expanded.
             std::vector<StaticRange> pendingStaticExpand;
         };
@@ -260,6 +274,17 @@ namespace FREYA_NAMESPACE
         {
             CullPushConstants pc;
             std::uint32_t     list = 0;
+            std::uint32_t     view = 0; ///< region of visibleStatics
+        };
+
+        /// Distinct camera matrices culled on the CPU per frame; further
+        /// ones test every instance on the GPU.
+        static constexpr std::uint32_t kCpuCullViews = 4;
+
+        struct CpuCullView
+        {
+            Mat4          viewProj { 1.0f };
+            std::uint32_t visible = 0;
         };
 
         [[nodiscard]] static std::uint32_t listIndex(
@@ -272,6 +297,9 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] SceneInstance  instanceAt(std::uint32_t index) const;
         [[nodiscard]] SceneTransform transformAt(std::uint32_t index) const;
         void                         syncStatic();
+        void                         syncCullBlocks();
+        /// Region of visibleStatics to cull viewProj with.
+        [[nodiscard]] std::uint32_t cpuCullView(const Mat4& viewProj);
         void dispatchExpand(std::uint32_t firstInstance, std::uint32_t count,
                             std::uint32_t prevCount);
         void updateCullDescriptors(std::uint32_t frameIndex);
@@ -323,6 +351,16 @@ namespace FREYA_NAMESPACE
         skr::Arc<HiZPyramid> mHiZ;
         skr::Arc<Image>      mHizFallbackImage;
         StaticInstanceStore  mStatics;
+
+        StaticCullBlocks mCullBlocks;
+        /// Revisions mCullBlocks was built from; it is stale otherwise.
+        std::uint64_t mBlocksStaticRevision = ~std::uint64_t(0);
+        std::uint64_t mBlocksMeshRevision   = ~std::uint64_t(0);
+        bool          mCpuCulling           = false;
+        std::array<CpuCullView, kCpuCullViews> mCullViews {};
+        std::uint32_t                          mCullViewCount = 0;
+        std::vector<std::uint32_t>             mVisibleScratch;
+        CpuCullStats                           mCpuCullStats {};
 
         vk::DescriptorSetLayout     mImpostorSetLayout;
         vk::DescriptorPool          mImpostorPool;

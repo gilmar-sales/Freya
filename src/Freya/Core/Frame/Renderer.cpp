@@ -1481,6 +1481,23 @@ namespace FREYA_NAMESPACE
         }
     }
 
+    void Renderer::Impl::SetCpuCulling(const bool enabled)
+    {
+        if (mIndirectDraw)
+            mIndirectDraw->SetCpuCulling(enabled);
+    }
+
+    bool Renderer::Impl::IsCpuCullingEnabled() const
+    {
+        return mIndirectDraw && mIndirectDraw->IsCpuCullingEnabled();
+    }
+
+    CpuCullStats Renderer::Impl::GetCpuCullStats() const
+    {
+        return mIndirectDraw ? mIndirectDraw->GetCpuCullStats()
+                             : CpuCullStats {};
+    }
+
     StaticInstancesHandle Renderer::Impl::CreateStaticInstances(
         const std::span<const SceneInstanceUpload> instances)
     {

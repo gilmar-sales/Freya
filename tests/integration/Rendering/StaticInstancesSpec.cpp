@@ -330,6 +330,8 @@ namespace
             runStep("destroyed", dynamic, false,
                     { .single = { 20 }, .dbl = { 21 }, .singleCount = 1 });
 
+            checkCpuCulling();
+
             // Step 8: a new batch in the same renderer.
             const std::vector<fra::SceneInstanceUpload> second = {
                 Box(mesh, single, 30, -0.3f),
@@ -340,6 +342,72 @@ namespace
             runStep(
                 "second batch", dynamic, false,
                 { .single = { 20, 30 }, .dbl = { 21, 31 }, .singleCount = 2 });
+        }
+
+        /// A field wider than the view, in scattered upload order: CPU
+        /// culling must send less to the GPU and keep the same survivors.
+        void checkCpuCulling()
+        {
+            auto sp = GetMainServiceProvider();
+            auto meshPool =
+                GetRootServiceProvider()->GetService<fra::MeshPool>();
+            auto materialPool =
+                GetRootServiceProvider()->GetService<fra::MaterialPool>();
+            auto indirect    = sp->GetService<fra::IndirectDrawSystem>();
+            auto commandPool = sp->GetService<fra::CommandPool>();
+            auto device      = sp->GetService<fra::Device>();
+
+            const auto mesh     = CreateBox(*meshPool, kBoxHalf);
+            const auto material = fra::MaterialBuilder(materialPool)
+                                      .SetAlbedoFactor({ 1.f, 1.f, 1.f, 1.f })
+                                      .Build();
+
+            constexpr std::uint32_t               kCount = 8000;
+            std::vector<fra::SceneInstanceUpload> field;
+            for (std::uint32_t i = 0; i < kCount; ++i)
+            {
+                // 6151 is coprime with kCount: every column, out of order.
+                const auto column = (i * 6151u) % kCount;
+                field.push_back(
+                    Box(mesh, material, 5000 + i, -40.0f + 0.01f * column));
+            }
+            const auto handle = indirect->CreateStaticInstances(field);
+
+            std::array<std::vector<std::uint32_t>, 2> seen;
+            for (const bool cpu : { false, true })
+            {
+                indirect->SetCpuCulling(cpu);
+                indirect->BeginSceneInstances();
+                indirect->EndSceneInstances(0);
+                std::uint32_t                  count = 0;
+                std::vector<fra::CullSurvivor> survivors;
+                if (!CullFrame(*indirect, *commandPool, *device, 0, count,
+                               survivors))
+                {
+                    gScenario.errors.push_back("cpu cull: readback failed");
+                    return;
+                }
+                for (const auto& s : survivors)
+                    seen[cpu].push_back(s.entityId);
+                std::ranges::sort(seen[cpu]);
+            }
+
+            if (seen[0].empty() || seen[0] != seen[1])
+            {
+                gScenario.errors.push_back(
+                    "cpu cull: " + std::to_string(seen[0].size()) +
+                    " survivors without it, " + std::to_string(seen[1].size()) +
+                    " with it");
+            }
+            const auto stats = indirect->GetCpuCullStats();
+            if (stats.staticInstances < kCount ||
+                stats.visibleInstances >= stats.staticInstances / 2)
+            {
+                gScenario.errors.push_back(
+                    "cpu cull: kept " + std::to_string(stats.visibleInstances) +
+                    " of " + std::to_string(stats.staticInstances));
+            }
+            indirect->DestroyStaticInstances(handle);
         }
 
         bool mDone = false;

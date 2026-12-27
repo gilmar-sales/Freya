@@ -448,6 +448,21 @@ namespace FREYA_NAMESPACE
         mImpl->RemoveModelPreview(preview);
     }
 
+    void Renderer::SetCpuCulling(const bool enabled)
+    {
+        mImpl->SetCpuCulling(enabled);
+    }
+
+    bool Renderer::IsCpuCullingEnabled() const
+    {
+        return mImpl->IsCpuCullingEnabled();
+    }
+
+    CpuCullStats Renderer::GetCpuCullStats() const
+    {
+        return mImpl->GetCpuCullStats();
+    }
+
     bool Renderer::PollFrameGpuTiming(FrameGpuTimingSample& out)
     {
         return mImpl->PollFrameGpuTiming(out);
