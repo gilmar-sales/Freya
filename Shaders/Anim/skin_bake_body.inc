@@ -452,19 +452,44 @@ BakedJoint sampleJoint(ClipHeader h, float timeSec, bool loop, uint joint)
 
 void buildFk(uint base, uint jc, uint skelBase)
 {
-    // Parents may have a higher joint index than children. Propagate one
-    // hierarchy level per pass (same rule as CPU LocalToGlobal).
-    for (uint pass = 0u; pass < jc; ++pass)
+    // Parents may have a higher joint index than children, so a joint is only
+    // composed once its parent is (same rule as CPU LocalToGlobal). Each joint
+    // is composed exactly once; extra sweeps only test bits.
+    uvec4 done      = uvec4(0u); // one bit per joint (kMaxJoints == 128)
+    uint  remaining = jc;
+    while (remaining > 0u)
     {
+        uint before = remaining;
         for (uint j = 0u; j < jc; ++j)
         {
+            if ((done[j >> 5u] & (1u << (j & 31u))) != 0u)
+                continue;
+            int  p         = parents[skelBase + j];
+            bool hasParent = p >= 0 && uint(p) < jc;
+            if (hasParent &&
+                (done[uint(p) >> 5u] & (1u << (uint(p) & 31u))) == 0u)
+                continue;
+
             BakedJoint lj     = localPose[base + j];
             mat4       localM = trsMat(lj.t, lj.q, lj.s);
-            int        p      = parents[skelBase + j];
-            if (p >= 0 && uint(p) < jc)
+            if (hasParent)
                 globalPose[base + j] = globalPose[base + uint(p)] * localM;
             else
                 globalPose[base + j] = localM;
+            done[j >> 5u] |= 1u << (j & 31u);
+            --remaining;
+        }
+        // A parent cycle never resolves: compose what is left as roots.
+        if (remaining == before)
+        {
+            for (uint j = 0u; j < jc; ++j)
+            {
+                if ((done[j >> 5u] & (1u << (j & 31u))) != 0u)
+                    continue;
+                BakedJoint lj        = localPose[base + j];
+                globalPose[base + j] = trsMat(lj.t, lj.q, lj.s);
+            }
+            return;
         }
     }
 }

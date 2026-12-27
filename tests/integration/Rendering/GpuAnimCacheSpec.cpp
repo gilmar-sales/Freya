@@ -4,6 +4,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <exception>
@@ -400,4 +401,153 @@ TEST(GpuAnimCache, SkeletonsPastTheEighthSlotReadTheirOwnAtlasSlab)
     EXPECT_TRUE(state.error.empty()) << state.error;
     EXPECT_EQ(state.capacity, 1024u);
     EXPECT_EQ(state.posesMatched, kAtlasSkeletons);
+}
+
+namespace
+{
+    constexpr std::uint32_t kFkJoints = fra::kGpuAnimMaxJoints;
+
+    struct FkState
+    {
+        std::string error;
+        float       maxError   = 1e9f;
+    };
+
+    FkState* gFkState = nullptr;
+
+    // A binary tree stored under a scrambled index order, so many parents have
+    // a higher index than their children, plus one cross-order root.
+    fra::Skeleton ScrambledSkeleton()
+    {
+        const auto slot = [](const std::uint32_t node) {
+            return (node * 37u + 91u) % kFkJoints;
+        };
+        fra::Skeleton sk;
+        sk.parents.assign(kFkJoints, -1);
+        sk.names.assign(kFkJoints, "j");
+        sk.inverseBind.assign(kFkJoints, fra::Mat4(1.f));
+        for (std::uint32_t node = 1; node < kFkJoints; ++node)
+        {
+            // First 40 nodes form a chain (deep), the rest branch off it.
+            const auto parent = node < 40 ? node - 1 : node / 3;
+            sk.parents[slot(node)] = static_cast<std::int32_t>(slot(parent));
+        }
+        return sk;
+    }
+
+    class FkApp final : public fra::AbstractApplication
+    {
+      public:
+        explicit FkApp(const skr::Arc<skr::ServiceProvider>& services) :
+            AbstractApplication(services)
+        {
+        }
+
+        void StartUp() override
+        {
+            auto& s   = *gFkState;
+            auto& gpu = fra::Advanced(*mRenderer).GpuAnimation();
+            gpu.SetEnabled(true);
+
+            const auto     skeleton = ScrambledSkeleton();
+            fra::LocalPose local;
+            local.joints.assign(kFkJoints, fra::JointTRS {});
+            for (std::uint32_t i = 0; i < kFkJoints; ++i)
+            {
+                const float half = 0.001f * static_cast<float>(i % 7);
+                local.joints[i].translation = { 0.1f, 0.01f * float(i % 5),
+                                                0.f };
+                local.joints[i].rotation =
+                    fra::Quat(std::cos(half), 0.f, 0.f, std::sin(half));
+            }
+
+            fra::BakedClip clip;
+            clip.duration   = 1.f;
+            clip.frameDt    = 0.5f;
+            clip.jointCount = kFkJoints;
+            clip.frameCount = 2;
+            for (std::uint32_t f = 0; f < clip.frameCount; ++f)
+                clip.joints.insert(clip.joints.end(), local.joints.begin(),
+                                   local.joints.end());
+
+            const auto slot = gpu.EnsureSkeletonResident(
+                fra::GpuSkeletonKey("fk"), fra::PackSkeleton(skeleton));
+            const auto header =
+                gpu.EnsureClipResident(fra::GpuClipKey("fk"), clip);
+            if (slot == 0xffffffffu || header == 0xffffffffu)
+            {
+                s.error = "placement failed";
+                return;
+            }
+
+            auto inst         = InstanceFor(header, 0);
+            inst.jointCount   = kFkJoints;
+            inst.skeletonSlot = slot;
+
+            std::vector<fra::Mat4> out(kFkJoints);
+            if (!gpu.DispatchImmediate(std::span(&inst, 1), 0) ||
+                !gpu.ReadbackBones(0, 0, std::span<fra::Mat4>(out)))
+            {
+                s.error = "readback failed";
+                return;
+            }
+
+            const auto expected = fra::LocalToGlobal(skeleton, local);
+            s.maxError          = 0.f;
+            for (std::uint32_t i = 0; i < kFkJoints; ++i)
+                for (int c = 0; c < 4; ++c)
+                    for (int r = 0; r < 4; ++r)
+                        s.maxError = std::max(
+                            s.maxError,
+                            std::abs(out[i][c][r] - expected[i][c][r]));
+        }
+
+        void Update() override { mWindow->Close(); }
+    };
+
+    void ConfigureFk(fra::FreyaExtension freya)
+    {
+        freya.WithOptions([](fra::EngineOptionsBuilder& options) {
+            options.SetShaderRoot(FREYA_SHADER_ROOT);
+            options.SetTitle("Freya gpu anim fk")
+                .SetWidth(64)
+                .SetHeight(64)
+                .SetVSync(false)
+                .SetQuantizeGpuAnimJoints(gQuantize)
+                .SetGpuAnimClipCapacity(kClipHeaders)
+                .SetGpuAnimBakeBytes(1024 * 1024);
+        });
+    }
+
+    void CheckFk(const bool quantize, const float tolerance)
+    {
+        FkState state;
+        gFkState  = &state;
+        gQuantize = quantize;
+        try
+        {
+            skr::ApplicationBuilder()
+                .WithExtension<fra::FreyaExtension>(ConfigureFk)
+                .Build<FkApp>()
+                ->Run();
+        }
+        catch (const std::exception& error)
+        {
+            state.error = error.what();
+        }
+        gFkState = nullptr;
+
+        EXPECT_TRUE(state.error.empty()) << state.error;
+        EXPECT_LT(state.maxError, tolerance);
+    }
+} // namespace
+
+TEST(GpuAnimCache, ForwardKinematicsMatchesCpuWhenParentsFollowChildren)
+{
+    CheckFk(false, 1e-3f);
+}
+
+TEST(GpuAnimCache, ForwardKinematicsMatchesCpuWithQuantizedJoints)
+{
+    CheckFk(true, 0.2f);
 }
