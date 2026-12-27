@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.97.0-rc.1
+
+### Added
+
+- Optional CPU frustum culling of static batches: `Renderer::SetCpuCulling`
+  and `GetCpuCullStats`. Off by default; see `docs/assets.md`.
+
+### Changed
+
+- The GPU cull rejects boxes outside the frustum before transforming their
+  corners.
+
 ## 0.96.2
 
 ### Fixed
