@@ -17,6 +17,7 @@
 #include "Freya/Core/LightService.hpp"
 #include "Freya/Core/Passes/AutoExposurePass.hpp"
 #include "Freya/Core/Passes/BloomPass.hpp"
+#include "Freya/Core/Passes/CloudPass.hpp"
 #include "Freya/Core/Passes/CompositePass.hpp"
 #include "Freya/Core/Passes/DebugDrawPass.hpp"
 #include "Freya/Core/Passes/DeferredCompressedPass.hpp"
@@ -376,40 +377,42 @@ namespace FREYA_NAMESPACE
         skr::Arc<TranslucentPass>        mTranslucentPass;
         skr::Arc<AutoExposurePass>       mAutoExposurePass;
         skr::Arc<VolumetricPass>         mVolumetricPass;
-        skr::Arc<SsrPass>                mSsrPass;
-        skr::Arc<BloomPass>              mBloomPass;
-        skr::Arc<SsaoPass>               mSsaoPass;
-        skr::Arc<CompositePass>          mCompositePass;
-        skr::Arc<MotionBlurPass>         mMotionBlurPass;
-        skr::Arc<IUpscaler>              mUpscaler;
-        skr::Arc<SharpenPass>            mSharpen;
-        skr::Arc<VelocityDilatePass>     mVelocityDilate;
-        skr::Arc<DebugDrawPass>          mDebugDrawPass;
-        skr::Arc<BillboardPass>          mBillboardPass;
-        skr::Arc<UiPass>                 mUiPass;
-        skr::Arc<GpuAnimPass>            mGpuAnimPass;
-        GpuAnimationSystem               mGpuAnimSystem { nullptr };
-        DebugDraw                        mDebugDraw;
-        BillboardDraw                    mBillboardDraw;
-        UiDraw                           mUiDraw;
-        UiContext                        mUiContext { &mUiDraw };
-        float                            mUiLogicalScale   = 1.f;
-        bool                             mDebugDrawEnabled = false;
-        bool                             mTextInputActive  = false;
-        UiMouseCursor                    mSystemCursor = UiMouseCursor::Arrow;
-        skr::Arc<CommandPool>            mCommandPool;
-        skr::Arc<LightService>           mLightService;
-        skr::Arc<ShadowPass>             mShadowPass;
-        skr::Arc<PickPass>               mPickPass;
-        float                            mCameraNear = 1.0f;
-        skr::Arc<EventManager>           mEventManager;
-        skr::Arc<WindowOptions>          mWindowOptions;
-        vk::Extent2D                     mRenderExtent {};
-        SsaoQuality                      mSsaoQuality  = SsaoQuality::Medium;
-        BloomQuality                     mBloomQuality = BloomQuality::Medium;
-        skr::Arc<RenderTarget>           mOutputTarget;
-        skr::Arc<RenderTarget>           mViewportTarget;
-        bool                             mUIPassOpen = false;
+        /// Created while clouds are enabled (see beginComposite).
+        skr::Arc<CloudPass>          mCloudPass;
+        skr::Arc<SsrPass>            mSsrPass;
+        skr::Arc<BloomPass>          mBloomPass;
+        skr::Arc<SsaoPass>           mSsaoPass;
+        skr::Arc<CompositePass>      mCompositePass;
+        skr::Arc<MotionBlurPass>     mMotionBlurPass;
+        skr::Arc<IUpscaler>          mUpscaler;
+        skr::Arc<SharpenPass>        mSharpen;
+        skr::Arc<VelocityDilatePass> mVelocityDilate;
+        skr::Arc<DebugDrawPass>      mDebugDrawPass;
+        skr::Arc<BillboardPass>      mBillboardPass;
+        skr::Arc<UiPass>             mUiPass;
+        skr::Arc<GpuAnimPass>        mGpuAnimPass;
+        GpuAnimationSystem           mGpuAnimSystem { nullptr };
+        DebugDraw                    mDebugDraw;
+        BillboardDraw                mBillboardDraw;
+        UiDraw                       mUiDraw;
+        UiContext                    mUiContext { &mUiDraw };
+        float                        mUiLogicalScale   = 1.f;
+        bool                         mDebugDrawEnabled = false;
+        bool                         mTextInputActive  = false;
+        UiMouseCursor                mSystemCursor     = UiMouseCursor::Arrow;
+        skr::Arc<CommandPool>        mCommandPool;
+        skr::Arc<LightService>       mLightService;
+        skr::Arc<ShadowPass>         mShadowPass;
+        skr::Arc<PickPass>           mPickPass;
+        float                        mCameraNear = 1.0f;
+        skr::Arc<EventManager>       mEventManager;
+        skr::Arc<WindowOptions>      mWindowOptions;
+        vk::Extent2D                 mRenderExtent {};
+        SsaoQuality                  mSsaoQuality  = SsaoQuality::Medium;
+        BloomQuality                 mBloomQuality = BloomQuality::Medium;
+        skr::Arc<RenderTarget>       mOutputTarget;
+        skr::Arc<RenderTarget>       mViewportTarget;
+        bool                         mUIPassOpen = false;
 
         skr::Arc<MeshPool>           mMeshPool;
         skr::Arc<IndirectDrawSystem> mIndirectDraw;
@@ -505,6 +508,18 @@ namespace FREYA_NAMESPACE
         std::unique_ptr<ShaderPassHost>       mShaderPasses;
         std::chrono::steady_clock::time_point mPassClock =
             std::chrono::steady_clock::now();
+        /// Atmosphere state. Offsets are integrated metres (advanceWind).
+        WindSettings       mWind {};
+        CloudSettings      mClouds {};
+        std::vector<CloudRegion> mCloudRegions;
+        Vec2               mWindOffset { 0.0f, 0.0f };
+        Vec2               mPrevWindOffset { 0.0f, 0.0f };
+        Vec2               mCloudOffset { 0.0f, 0.0f };
+        float              mWindClock     = 0.0f;
+        float              mPrevWindClock = 0.0f;
+        [[nodiscard]] Vec2 windDirection() const;
+        void               advanceWind(float seconds);
+
         std::optional<float> mPassTime;
         float                mPrevPassTime = 0.0f;
     };

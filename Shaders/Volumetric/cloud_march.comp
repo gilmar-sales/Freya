@@ -1,0 +1,340 @@
+#version 450
+
+// Volumetric cloud layer: one invocation per half-resolution texel. Marches
+// the view ray through the horizontal slab [altitude, altitude + thickness]
+// and writes in-scattered radiance (rgb, linear HDR) and transmittance (a).
+// composing.frag multiplies the sky behind by a and adds rgb, on sky pixels.
+//
+// Placement comes from the weather map (cloud_weather.comp), read first:
+// R is a rank field, so "cloud where R > 1 - coverage" covers the fraction
+// `coverage` of the sky. Only where the map says cloud is the 3D shape volume
+// sampled; it sculpts the edges and the volume. Density = sculpted footprint
+// times a vertical profile chosen by cloud type, eroded by the detail volume.
+// Lighting: a shape-only march toward the sun, dual-lobe Henyey-Greenstein
+// with three Wrenninge octaves, a powder term for dark edges and a sky-coloured
+// ambient. Each step is integrated analytically:
+// L += T * S * (1 - exp(-sigma dt)), with S = light * sigma.
+//
+// Set 0: per-frame uniforms, depth, shape and detail volumes, weather map.
+// Set 1: this frame's output (storage image).
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+#include "Include/cloud_regions.inc"
+
+layout(std140, set = 0, binding = 0) uniform CloudBlock {
+    mat4 invViewProjection;       // inverse of projection * view
+    vec4 cameraPosition;          // xyz world
+    vec4 sunDirection;            // xyz unit toward the sun (+Y up), w sun intensity
+    vec4 zenith;                  // rgb, w sky intensity
+    vec4 horizon;                 // rgb
+    vec4 layer;                   // x altitude, y thickness, z coverage, w density
+    vec4 shaping;                 // x scale, y detail, z steps, w reverse-Z (1 or 0)
+    vec4 tint;                    // rgb albedo tint
+    vec4 drift;                   // xy metres the clouds have drifted (wind)
+    vec4 outputSize;              // xy output size in texels
+    vec4 distribution;            // x size exponent, y min size, z max size, w clumping
+    vec4 weather;                 // x global type, y seed, z region count,
+                                  // w sky fade start (< 0 = no fade)
+    CloudRegionData regions[kMaxCloudRegions];
+}
+cloud;
+
+layout(set = 0, binding = 1) uniform sampler2D depthTex;
+layout(set = 0, binding = 2) uniform sampler3D shapeTex;
+layout(set = 0, binding = 3) uniform sampler3D detailTex;
+layout(set = 0, binding = 4) uniform sampler2D weatherTex;
+
+layout(set = 1, binding = 0, rgba16f) writeonly uniform image2D cloudOut;
+
+const float kPi          = 3.14159265;
+const float kMaxDistance = 30000.0; // metres; clouds fade out before it
+const float kExtinction  = 0.025;   // per metre at density 1
+// Tile lengths of the 3D volumes. Neither divides the 64 km weather period
+// nor each other, so the repeats do not line up across the sky.
+const float kShapeTile   = 2900.0;  // metres per shape tile at scale 1
+const float kDetailTile  = 730.0;   // metres per detail tile at scale 1
+const float kWeatherTile = 64000.0; // metres per weather map repeat
+const float kSunGain     = 14.0;    // unitless gain on the sun term
+const int   kLightSteps  = 6;
+
+// Interleaved gradient noise: static per pixel dither for the march start.
+float interleavedGradient(vec2 p) {
+    return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
+}
+
+// One column of the sky, from the weather map and the regions.
+struct Column {
+    float mask;    // 0 no cloud here, rising to 1 inside the footprint
+    float type;    // 0 stratus .. 1 cumulus
+    float density; // extinction scale of this column
+    float closed;  // 0 broken cloud .. 1 overcast: fills the noise gaps
+};
+
+// The map is sampled at drifted coordinates (clouds move with the wind); the
+// regions use the true world position (they stay put).
+Column sampleColumn(vec2 worldXZ) {
+    vec4  m    = textureLod(weatherTex, (worldXZ - cloud.drift.xy) / kWeatherTile, 0.0);
+    float cov  = clamp(cloud.layer.z, 0.0, 1.0);
+    float dens = cloud.layer.w;
+    float typ  = cloud.weather.x;
+    int   regions = min(int(cloud.weather.z), kMaxCloudRegions);
+    for (int i = 0; i < regions; ++i)
+        applyRegion(worldXZ, cloud.regions[i], cov, dens, typ);
+
+    // Cloud where R > 1 - coverage. The band is narrow, so the footprint
+    // covers the requested fraction and its edge stays soft.
+    float thr = 1.0 - cov;
+    Column c;
+    c.mask    = cov > 1e-4 ? smoothstep(thr - 0.06, thr + 0.14, m.r) : 0.0;
+    c.type    = clamp(typ + (m.g - 0.5) * 0.8, 0.0, 1.0);
+    c.density = dens * mix(0.7, 1.3, m.b);
+    c.closed  = smoothstep(0.55, 0.95, cov);
+    return c;
+}
+
+// Vertical profile for cloud type t (0 stratus .. 1 cumulus): a flat base,
+// and a top that thins out, higher up with the type.
+float heightProfile(float h, float t) {
+    float top  = mix(0.25, 1.0, t);
+    float base = smoothstep(0.0, 0.07, h);
+    float cap  = 1.0 - smoothstep(top * 0.2, top, h);
+    return base * cap;
+}
+
+// Billowy volume noise (0..1): Perlin-Worley carved by the Worley octaves. A
+// smooth, large-period phase keeps the tile from lining up with itself.
+float billows(vec3 p, float scale) {
+    vec3 q     = vec3(p.x - cloud.drift.x, p.y, p.z - cloud.drift.y);
+    vec3 phase = vec3(sin(q.x * 1.7e-4), 0.0, cos(q.z * 1.3e-4)) * 0.25;
+    vec4 s     = textureLod(shapeTex, q / (kShapeTile * scale) + phase, 0.0);
+    float n    = (s.r - (s.g - 1.0)) / (2.0 - s.g);
+    return clamp((n - 0.38) / 0.45, 0.0, 1.0);
+}
+
+// Coarse density (0..1), the test that gates everything. Outside the map's
+// footprint it costs one 2D fetch and no 3D fetch. The map and the profile
+// say how much of the volume noise survives (Nubis coverage remap), so the
+// outline and the tops are billows, not the map's contour. `dens` is the
+// extinction scale of the column.
+float coarseDensity(vec3 p, float scale, out float dens) {
+    Column c = sampleColumn(p.xz);
+    dens     = c.density;
+    if (c.mask <= 0.0)
+        return 0.0;
+    float h    = (p.y - cloud.layer.x) / cloud.layer.y;
+    float fill = c.mask * heightProfile(h, c.type);
+    if (fill <= 0.0)
+        return 0.0;
+    float n = max(billows(p, scale), c.closed * 0.65);
+    return clamp((n - (1.0 - fill)) / max(fill, 1e-3), 0.0, 1.0) * sqrt(fill);
+}
+
+// Full density (0..1): the coarse density eroded by the detail volume.
+float erodedDensity(vec3 p, float d, float scale) {
+    if (d <= 0.0)
+        return d;
+    vec3 q = vec3(p.x - cloud.drift.x, p.y, p.z - cloud.drift.y);
+    vec3 n = textureLod(detailTex, q / (kDetailTile * scale), 0.0).rgb;
+    float fbm = n.r * 0.625 + n.g * 0.25 + n.b * 0.125;
+    float e = cloud.shaping.y * 0.6;
+    return clamp((d - fbm * e) / (1.0 - fbm * e), 0.0, 1.0);
+}
+
+// Step length multiplier: fine near the camera, coarse far away.
+float stepScale(float t) {
+    return 1.0 + 2.0 * smoothstep(4000.0, 20000.0, t);
+}
+
+// Henyey-Greenstein phase, normalised to integrate to 1 over the sphere.
+// cosTheta = dot(view ray direction, direction to the sun).
+float hgPhase(float cosTheta, float g) {
+    float g2 = g * g;
+    return (1.0 - g2) /
+        (4.0 * kPi * pow(max(1.0 + g2 - 2.0 * g * cosTheta, 1e-4), 1.5));
+}
+
+// Forward and back lobes mixed.
+float dualPhase(float cosTheta, float scale) {
+    return mix(hgPhase(cosTheta, 0.8 * scale),
+               hgPhase(cosTheta, -0.3 * scale), 0.3);
+}
+
+// Optical depth (sigma integrated) from p toward the sun: six steps that
+// grow geometrically, shape-only.
+float sunOpticalDepth(vec3 p, vec3 sunDir, float scale) {
+    float tau = 0.0;
+    float t   = 0.0;
+    float dt  = 40.0;
+    float top = cloud.layer.x + cloud.layer.y;
+    for (int i = 0; i < kLightSteps; ++i) {
+        t += dt;
+        vec3 q = p + sunDir * t;
+        if (q.y > top)
+            break;
+        float dens;
+        float c = coarseDensity(q, scale, dens);
+        tau += c * dens * dt;
+        dt *= 2.0;
+    }
+    return tau * kExtinction;
+}
+
+void main() {
+    ivec2 texel   = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size    = ivec2(cloud.outputSize.xy);
+    bool  inside  = texel.x < size.x && texel.y < size.y;
+    bool  reverseZ = cloud.shaping.w > 0.5;
+
+    // March wherever a sky pixel may sample this texel: the composite's
+    // bilinear upsample reaches one output texel around it, so testing only the
+    // centre would leave a cloudless halo around silhouettes.
+    vec2 texelSize = 1.0 / cloud.outputSize.xy;
+    vec2 uv        = (vec2(texel) + 0.5) * texelSize;
+    if (!inside)
+        return;
+    // Geometry past the sky fade start dissolves into the clouded sky, so it
+    // needs clouds behind it too.
+    float fadeStart = cloud.weather.w;
+    bool  sky       = false;
+    for (int y = -1; y <= 1 && !sky; ++y)
+        for (int x = -1; x <= 1 && !sky; ++x) {
+            float depth =
+                textureLod(depthTex, uv + vec2(x, y) * texelSize, 0.0).r;
+            sky = reverseZ ? depth <= 1e-6 : depth >= 0.999999;
+            if (!sky && fadeStart >= 0.0) {
+                vec2 at = (uv + vec2(x, y) * texelSize) * 2.0 - 1.0;
+                vec4 w  = cloud.invViewProjection * vec4(at, depth, 1.0);
+                sky = distance(w.xyz / w.w, cloud.cameraPosition.xyz) >
+                      fadeStart;
+            }
+        }
+    if (!sky) {
+        imageStore(cloudOut, texel, vec4(0.0, 0.0, 0.0, 1.0));
+        return;
+    }
+
+    // View ray, from two depths on the same ray (as composing.frag does).
+    vec2 ndc = uv * 2.0 - 1.0;
+    vec4 a   = cloud.invViewProjection * vec4(ndc, 0.25, 1.0);
+    vec4 b   = cloud.invViewProjection * vec4(ndc, 0.75, 1.0);
+    vec3 pa  = a.xyz / a.w;
+    vec3 pb  = b.xyz / b.w;
+    vec3 dir = normalize(reverseZ ? pa - pb : pb - pa);
+
+    float bottom = cloud.layer.x;
+    float top    = bottom + cloud.layer.y;
+    float camY   = cloud.cameraPosition.y;
+
+    // Ray / slab. Covers all three cases: below (only rays going up hit),
+    // inside (enter at 0) and above (only rays going down hit). Rays that
+    // point away from the slab, such as below the horizon when the camera is
+    // under the layer, produce tExit <= tEnter and are skipped here.
+    float tEnter;
+    float tExit;
+    if (abs(dir.y) < 1e-5) {
+        // Parallel to the layer: all or nothing.
+        tEnter = 0.0;
+        tExit  = (camY < bottom || camY > top) ? -1.0 : kMaxDistance;
+    } else {
+        float t0 = (bottom - camY) / dir.y;
+        float t1 = (top - camY) / dir.y;
+        tEnter   = max(min(t0, t1), 0.0);
+        tExit    = min(max(t0, t1), kMaxDistance);
+    }
+    if (tExit <= tEnter) {
+        imageStore(cloudOut, texel, vec4(0.0, 0.0, 0.0, 1.0));
+        return;
+    }
+
+    float scale = clamp(cloud.shaping.x, 0.05, 20.0);
+    // Fewer steps looking straight up, where the layer covers less distance
+    // per step of the ray.
+    float steps = clamp(cloud.shaping.z, 8.0, 128.0);
+    steps *= mix(1.0, 0.5, smoothstep(0.5, 0.97, dir.y));
+    int   count = int(clamp(steps, 8.0, 128.0));
+    // Grazing rays cross kilometres of layer: bound the step so billows are
+    // not skipped. The iteration limit below ends very long rays.
+    float dtBase = min((tExit - tEnter) / float(count), 160.0);
+
+    // Sun. Zero intensity or direction means no sun, as in the sky.
+    bool hasSun = dot(cloud.sunDirection.xyz, cloud.sunDirection.xyz) > 1e-8 &&
+                  cloud.sunDirection.w > 0.0;
+    vec3  sunDir  = hasSun ? normalize(cloud.sunDirection.xyz) : vec3(0, 1, 0);
+    float sunFade = hasSun ? smoothstep(-0.05, 0.08, sunDir.y) : 0.0;
+    // Warm near the horizon, white overhead.
+    vec3 sunColor = mix(vec3(1.0, 0.5, 0.25), vec3(1.0, 0.96, 0.88),
+                        smoothstep(-0.02, 0.35, sunDir.y)) *
+                    cloud.sunDirection.w * sunFade * kSunGain;
+    float cosSun = dot(dir, sunDir);
+
+    vec3  cam = cloud.cameraPosition.xyz;
+    vec3  L   = vec3(0.0);
+    float T   = 1.0;
+    float t   = tEnter + interleavedGradient(gl_GlobalInvocationID.xy + 0.5) * dtBase;
+    bool  wasEmpty = false;
+
+    for (int i = 0; i < count * 4 && T > 0.01; ++i) {
+        if (t > tExit)
+            break;
+        vec3  p  = cam + dir * t;
+        float dt = dtBase * stepScale(t);
+        float h  = (p.y - bottom) / cloud.layer.y;
+
+        // Empty space: take a double step. Re-entering a cloud steps back
+        // once, so the entry edge is refined, not skipped.
+        float dens;
+        float coarse = coarseDensity(p, scale, dens);
+        if (coarse <= 0.0) {
+            wasEmpty = true;
+            t += dt * 2.0;
+            continue;
+        }
+        if (wasEmpty) {
+            wasEmpty = false;
+            t -= dt;
+            continue;
+        }
+
+        float d = erodedDensity(p, coarse, scale);
+        if (d > 0.0) {
+            float sigma = d * dens * kExtinction;
+            float trans = exp(-sigma * dt);
+
+            // Ambient from the sky above and at the horizon, by height.
+            vec3 ambient = mix(cloud.horizon.rgb, cloud.zenith.rgb,
+                               clamp(0.2 + 0.8 * h, 0.0, 1.0)) *
+                           cloud.zenith.w * mix(0.3, 0.7, clamp(h, 0.0, 1.0));
+
+            vec3 lit = ambient;
+            if (sunFade > 0.0 && d > 0.02) {
+                float tau = sunOpticalDepth(p, sunDir, scale);
+                // Wrenninge octaves: attenuation, contribution and
+                // eccentricity each halve per octave.
+                float sunSum = 0.0;
+                float a8 = 1.0;
+                float b8 = 1.0;
+                float c8 = 1.0;
+                for (int o = 0; o < 3; ++o) {
+                    sunSum += b8 * dualPhase(cosSun, c8) * exp(-tau * a8);
+                    a8 *= 0.5;
+                    b8 *= 0.5;
+                    c8 *= 0.5;
+                }
+                // Powder: thin edges stay dark, thick cores take full light.
+                float powder = mix(1.0, 1.0 - exp(-2.0 * d), 0.6);
+                lit += sunColor * sunSum * powder;
+            }
+
+            L += T * lit * (1.0 - trans);
+            T *= trans;
+        }
+        t += dt;
+    }
+
+    // Distance fade toward the horizon: the layer dissolves into the sky.
+    float fade = 1.0 - smoothstep(0.5, 1.0, tEnter / kMaxDistance);
+    vec3  rgb  = L * cloud.tint.rgb * fade;
+    float alpha = mix(1.0, T, fade);
+    imageStore(cloudOut, texel, vec4(rgb, alpha));
+}

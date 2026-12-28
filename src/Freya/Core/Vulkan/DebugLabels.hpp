@@ -104,6 +104,8 @@ namespace FREYA_NAMESPACE
         inline constexpr DebugRegion GpuAnim { "GPU Anim", GpuAnimColor };
         inline constexpr DebugRegion Volumetric { "Volumetric Fog",
                                                   VolumetricColor };
+        inline constexpr DebugRegion Clouds { "Volumetric Clouds",
+                                              VolumetricColor };
         inline constexpr DebugRegion Ssr { "Screen-Space Reflections",
                                            SsaoColor };
         inline constexpr DebugRegion SsrApply { "SSR Apply", SsaoColor };

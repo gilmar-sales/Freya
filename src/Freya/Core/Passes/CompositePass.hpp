@@ -32,7 +32,12 @@ namespace FREYA_NAMESPACE
         /// x = procedural sky on, y = reverse-Z depth, z/w = sky fade
         /// start/end distance (off while w <= z)
         Vec4 params = Vec4(0.0f);
-        Vec4 cameraPosition = Vec4(0.0f); ///< xyz world, used by the sky fade
+        Vec4 cameraPosition = Vec4(0.0f); ///< xyz world, sky fade and fog
+        /// x density (0 = no sky fog), y height falloff, z base, w start
+        Vec4 fogParams = Vec4(0.0f);
+        Vec4 fogColor  = Vec4(0.0f); ///< rgb in-scatter, w sun in-scatter
+        /// xyz toward the sun, w cloud layer altitude (0 = no clouds)
+        Vec4 fogSun = Vec4(0.0f);
     };
 
     class CompositePass
@@ -46,7 +51,8 @@ namespace FREYA_NAMESPACE
             const std::vector<vk::Framebuffer>&   framebuffers,
             vk::DescriptorPool                    descriptorPool,
             const vk::DescriptorSetLayout         descriptorSetLayout,
-            const std::vector<vk::DescriptorSet>& descriptorSets);
+            const std::vector<vk::DescriptorSet>& descriptorSets,
+            vk::Sampler cloudSampler, const skr::Arc<Image>& cloudFallback);
 
         ~CompositePass();
 
@@ -125,6 +131,15 @@ namespace FREYA_NAMESPACE
         /// Uploads this frame's sky parameters. Call once the frame's fence has signalled.
         void UpdateSky(std::uint32_t frameIndex, const SkyUniforms& sky);
 
+        /**
+         * @brief Binds the cloud layer (binding 5) of a frame: the CloudPass
+         * output (GENERAL layout), or the 1x1 (0,0,0,1) fallback when null.
+         * Sampled over sky pixels only, so the fallback leaves the sky as is.
+         * The pass keeps the image alive until the frame rebinds.
+         */
+        void SetCloudImage(std::uint32_t          frameIndex,
+                           const skr::Arc<Image>& cloud);
+
       private:
         struct BoundImages
         {
@@ -151,5 +166,16 @@ namespace FREYA_NAMESPACE
         std::vector<BoundImages>       mBoundImages;
         std::vector<skr::Arc<Buffer>>  mExposureBuffers;
         std::vector<skr::Arc<Buffer>>  mSkyBuffers;
+
+        /// Cloud binding of a frame. Holds the image so the view stays valid.
+        struct BoundCloud
+        {
+            vk::ImageView   view {};
+            vk::ImageLayout layout = vk::ImageLayout::eUndefined;
+            skr::Arc<Image> image;
+        };
+        vk::Sampler             mCloudSampler {};
+        skr::Arc<Image>         mCloudFallback;
+        std::vector<BoundCloud> mBoundClouds;
     };
 } // namespace FREYA_NAMESPACE

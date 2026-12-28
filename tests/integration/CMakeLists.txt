@@ -42,6 +42,7 @@ add_executable(FreyaGpuTests
         Rendering/StaticInstancesSpec.cpp
         Rendering/ShaderPassSpec.cpp
         Rendering/ComputeSpec.cpp
+        Rendering/AtmosphereSpec.cpp
         Support/HeadlessTests.cpp
         ${PROJECT_SOURCE_DIR}/Examples/Common/src/CullFrameDumpIo.cpp)
 

@@ -488,6 +488,33 @@ namespace FREYA_NAMESPACE
         mImpl->RemoveQuery(query);
     }
 
+    void Renderer::SetWind(const WindSettings& wind)
+    {
+        mImpl->mWind = wind;
+    }
+
+    const WindSettings& Renderer::GetWind() const
+    {
+        return mImpl->mWind;
+    }
+
+    void Renderer::SetClouds(const CloudSettings& clouds)
+    {
+        mImpl->mClouds = clouds;
+    }
+
+    const CloudSettings& Renderer::GetClouds() const
+    {
+        return mImpl->mClouds;
+    }
+
+    void Renderer::SetCloudRegions(const std::span<const CloudRegion> regions)
+    {
+        const auto count =
+            std::min<std::size_t>(regions.size(), kMaxCloudRegions);
+        mImpl->mCloudRegions.assign(regions.begin(), regions.begin() + count);
+    }
+
     void Renderer::SetPassTime(const float seconds)
     {
         mImpl->SetPassTime(seconds);

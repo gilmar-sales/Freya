@@ -7,6 +7,7 @@
 #include "Freya/Asset/SceneTransform.hpp"
 #include "Freya/Builders/BloomPassBuilder.hpp"
 #include "Freya/Builders/BufferBuilder.hpp"
+#include "Freya/Builders/CloudPassBuilder.hpp"
 #include "Freya/Builders/CompositePassBuilder.hpp"
 #include "Freya/Builders/DeferredCompressedPassBuilder.hpp"
 #include "Freya/Builders/GpuAnimPassBuilder.hpp"
@@ -227,6 +228,7 @@ namespace FREYA_NAMESPACE
         mUiPass.reset();
         mAutoExposurePass.reset();
         mVolumetricPass.reset();
+        mCloudPass.reset();
         mSsrPass.reset();
         mBloomPass.reset();
         mMotionBlurPass.reset();
@@ -670,6 +672,27 @@ namespace FREYA_NAMESPACE
         mPassTime = seconds;
     }
 
+    Vec2 Renderer::Impl::windDirection() const
+    {
+        const float length = std::sqrt(mWind.direction.x * mWind.direction.x +
+                                       mWind.direction.y * mWind.direction.y);
+        return length > 1e-4f ? Vec2(mWind.direction.x / length,
+                                     mWind.direction.y / length)
+                              : Vec2(1.0f, 0.0f);
+    }
+
+    void Renderer::Impl::advanceWind(const float seconds)
+    {
+        const Vec2 direction = windDirection();
+        mPrevWindOffset      = mWindOffset;
+        mPrevWindClock       = mWindClock;
+        mWindOffset.x += direction.x * mWind.speed * seconds;
+        mWindOffset.y += direction.y * mWind.speed * seconds;
+        mCloudOffset.x += direction.x * mClouds.speed * seconds;
+        mCloudOffset.y += direction.y * mClouds.speed * seconds;
+        mWindClock += seconds;
+    }
+
     float Renderer::Impl::GetPassTime() const
     {
         if (mPassTime)
@@ -901,6 +924,81 @@ namespace FREYA_NAMESPACE
     {
         // Debug views are not a rendered frame: leave their sky alone.
         const bool fillSky = tonemapHdr && mDeferredPass;
+
+        // Volumetric clouds, recorded before the composite pass begins. Off
+        // releases the pass; the composite then samples the 1x1 fallback.
+        skr::Arc<Image> cloudImage;
+        if (!mClouds.enabled)
+        {
+            mCloudPass.reset();
+        }
+        else if (fillSky)
+        {
+            const auto depth = mDeferredPass->GetDepthImage(frameIndex);
+            if (depth)
+            {
+                if (!mCloudPass)
+                    mCloudPass =
+                        mServiceProvider->GetService<CloudPassBuilder>()->Build(
+                            mCommandPool);
+
+                CloudUniforms cloud {};
+                cloud.invViewProjection = Inverse(
+                    mCurrentProjection.projection * mCurrentProjection.view);
+                cloud.cameraPosition = Inverse(mCurrentProjection.view)[3];
+                // skySunIntensity only sizes the sky's sun disc (0 by
+                // default); the clouds are lit by the sun either way.
+                cloud.sunDirection =
+                    Vec4(mWindowOptions->skySunDirection,
+                         std::max(1.0f, mWindowOptions->skySunIntensity));
+                cloud.zenith  = Vec4(mWindowOptions->skyZenithColor,
+                                     mWindowOptions->skyIntensity);
+                cloud.horizon = Vec4(mWindowOptions->skyHorizonColor, 0.0f);
+                cloud.layer   = Vec4(mClouds.altitude, mClouds.thickness,
+                                     mClouds.coverage, mClouds.density);
+                cloud.shaping = Vec4(
+                    mClouds.scale, mClouds.detail,
+                    static_cast<float>(
+                        std::clamp<std::uint32_t>(mClouds.steps, 8u, 128u)),
+                    HasFlag(mWindowOptions->renderFlags, RenderFlags::ReverseZ)
+                        ? 1.0f
+                        : 0.0f);
+                cloud.tint = Vec4(mClouds.color, 1.0f);
+                cloud.distribution =
+                    Vec4(mClouds.clusterExponent, mClouds.minSize,
+                         mClouds.maxSize, mClouds.clumping);
+                const auto regionCount = mCloudRegions.size();
+                float      fadeStart   = -1.0f;
+                if (mLightService &&
+                    HasFlag(mWindowOptions->renderFlags, RenderFlags::Fog))
+                {
+                    const auto f = mLightService->GetFogSettings();
+                    if (f.skyFadeEnd > f.skyFadeStart)
+                        fadeStart = f.skyFadeStart;
+                }
+                cloud.weather =
+                    Vec4(mClouds.type, static_cast<float>(mClouds.seed),
+                         static_cast<float>(regionCount), fadeStart);
+                for (std::size_t i = 0; i < regionCount; ++i)
+                {
+                    const auto& r    = mCloudRegions[i];
+                    cloud.regions[i] = {
+                        .area =
+                            Vec4(r.center.x, r.center.y, r.radius, r.falloff),
+                        .values = Vec4(r.coverage, r.density, r.type, 0.0f),
+                    };
+                }
+                cloud.drift = Vec4(mCloudOffset.x, mCloudOffset.y, 0.0f, 0.0f);
+
+                mCloudPass->Resize(getRenderExtent());
+                mCloudPass->Execute(mCommandPool, frameIndex,
+                                    depth->GetImageView(),
+                                    mCompositeDepthSampler, cloud);
+                cloudImage = mCloudPass->GetOutputImage(frameIndex);
+            }
+        }
+        mCompositePass->SetCloudImage(frameIndex, cloudImage);
+
         mCompositePass->UpdateDescriptorSet(
             frameIndex, sceneImage, compositeBloomImage(frameIndex),
             mCompositeSampler,
@@ -919,7 +1017,12 @@ namespace FREYA_NAMESPACE
             fog = mLightService->GetFogSettings();
         const bool fade = fog.skyFadeEnd > fog.skyFadeStart;
 
-        if (procedural || fade)
+        // The same height fog as the geometry, applied to the sky and clouds.
+        // `fog` stays zeroed unless the sky is filled and fog is on.
+        const bool skyFog =
+            fog.density > 0.0f && fillSky && mLightService &&
+            HasFlag(mWindowOptions->renderFlags, RenderFlags::Fog);
+        if (procedural || fade || skyFog)
         {
             sky.invViewProjection = Inverse(
                 mCurrentProjection.projection * mCurrentProjection.view);
@@ -942,6 +1045,14 @@ namespace FREYA_NAMESPACE
         {
             sky.params.z       = fog.skyFadeStart;
             sky.params.w       = fog.skyFadeEnd;
+            sky.cameraPosition = Inverse(mCurrentProjection.view)[3];
+        }
+        if (skyFog)
+        {
+            sky.fogParams = Vec4(fog.density, fog.heightFalloff, fog.baseHeight,
+                                 fog.distanceStart);
+            sky.fogColor  = Vec4(fog.color, fog.sunInScatter);
+            sky.fogSun    = Vec4(mWindowOptions->skySunDirection, 0.0f);
             sky.cameraPosition = Inverse(mCurrentProjection.view)[3];
         }
         mCompositePass->UpdateSky(frameIndex, sky);
@@ -1277,6 +1388,14 @@ namespace FREYA_NAMESPACE
         const auto render     = getRenderExtent();
         upload.renderParams.z = static_cast<float>(render.width);
         upload.renderParams.w = static_cast<float>(render.height);
+
+        const Vec2 direction = windDirection();
+        upload.windParams =
+            Vec4(direction.x, direction.y, mWind.strength, mWind.gustStrength);
+        upload.windOffset = Vec4(
+            mWindOffset.x, mWindOffset.y, mPrevWindOffset.x, mPrevWindOffset.y);
+        upload.windExtra = Vec4(std::max(1.0f, mWind.gustSize),
+                                mWind.turbulence, mWindClock, mPrevWindClock);
         return upload;
     }
 
@@ -2141,6 +2260,8 @@ namespace FREYA_NAMESPACE
                 0.1f, 100.0f);
         mLastFrameStart    = now;
         mHasLastFrameStart = true;
+
+        advanceWind(mFrameTimeDeltaMs * 0.001f);
 
         // The only per-frame write of the camera uniforms. BeginFrame waited
         // for this slot, while the other slots may still be read by the GPU:

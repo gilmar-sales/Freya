@@ -13,14 +13,16 @@ namespace FREYA_NAMESPACE
         const std::vector<vk::Framebuffer>&   framebuffers,
         vk::DescriptorPool                    descriptorPool,
         const vk::DescriptorSetLayout         descriptorSetLayout,
-        const std::vector<vk::DescriptorSet>& descriptorSets) :
+        const std::vector<vk::DescriptorSet>& descriptorSets,
+        const vk::Sampler cloudSampler, const skr::Arc<Image>& cloudFallback) :
         mDevice(device), mWindowOptions(freyaOptions), mSurface(surface),
         mRenderPass(renderPass), mPipelineLayout(pipelineLayout),
         mCompositePipeline(compositePipeline), mFramebuffers(framebuffers),
         mDescriptorPool(descriptorPool),
         mDescriptorSetLayout(descriptorSetLayout),
         mDescriptorSets(descriptorSets), mBoundImages(descriptorSets.size()),
-        mExposureBuffers(descriptorSets.size())
+        mExposureBuffers(descriptorSets.size()), mCloudSampler(cloudSampler),
+        mCloudFallback(cloudFallback), mBoundClouds(descriptorSets.size())
     {
     }
 
@@ -31,6 +33,8 @@ namespace FREYA_NAMESPACE
 
         for (auto& fb : mFramebuffers)
             vkDevice.destroyFramebuffer(fb);
+
+        vkDevice.destroySampler(mCloudSampler);
 
         vkDevice.destroyPipeline(mCompositePipeline);
         vkDevice.destroyPipelineLayout(mPipelineLayout);
@@ -276,5 +280,40 @@ namespace FREYA_NAMESPACE
             return;
 
         mSkyBuffers[frameIndex]->Copy(&sky, sizeof(SkyUniforms));
+    }
+
+    void CompositePass::SetCloudImage(const std::uint32_t    frameIndex,
+                                      const skr::Arc<Image>& cloud)
+    {
+        if (frameIndex >= mBoundClouds.size() || !mCloudFallback)
+            return;
+
+        // Outputs of the CloudPass are GENERAL; the fallback is read-only.
+        const auto& image  = cloud ? cloud : mCloudFallback;
+        const auto  layout = cloud ? vk::ImageLayout::eGeneral
+                                   : vk::ImageLayout::eShaderReadOnlyOptimal;
+        const auto  view   = image->GetImageView();
+
+        auto& bound = mBoundClouds[frameIndex];
+        if (bound.view == view && bound.layout == layout)
+            return;
+
+        bound.view   = view;
+        bound.layout = layout;
+        bound.image  = image;
+
+        const auto info =
+            vk::DescriptorImageInfo()
+                .setImageLayout(layout)
+                .setImageView(view)
+                .setSampler(mCloudSampler);
+        const auto write =
+            vk::WriteDescriptorSet()
+                .setDstSet(mDescriptorSets[frameIndex])
+                .setDstBinding(5)
+                .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
+                .setDescriptorCount(1)
+                .setImageInfo(info);
+        mDevice->Get().updateDescriptorSets(write, nullptr);
     }
 } // namespace FREYA_NAMESPACE

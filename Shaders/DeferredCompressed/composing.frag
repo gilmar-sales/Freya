@@ -1,4 +1,7 @@
 #version 450
+#extension GL_GOOGLE_include_directive : require
+
+#include "Include/fog_math.inc"
 
 layout(binding = 0) uniform sampler2D inScene;
 layout(binding = 1) uniform sampler2D inBloom;
@@ -11,6 +14,10 @@ layout(std430, binding = 2) readonly buffer ExposureBuffer {
 // Scene depth, used to tell sky pixels apart.
 layout(binding = 3) uniform sampler2D inDepth;
 
+// Volumetric clouds (CloudPass), half resolution: rgb = linear in-scatter,
+// a = transmittance over the sky. 1x1 (0,0,0,1) when clouds are off.
+layout(binding = 5) uniform sampler2D inClouds;
+
 // Per-frame sky parameters. Std140 mirror of Freya's SkyUniforms (CompositePass.hpp):
 // keep both in sync. All zero = procedural sky and sky fade off.
 layout(std140, binding = 4) uniform SkyBlock {
@@ -22,6 +29,10 @@ layout(std140, binding = 4) uniform SkyBlock {
     vec4 params;            // x = procedural sky on, y = reverse-Z depth,
                             // z/w = sky fade start/end (off while w <= z)
     vec4 cameraPosition;    // xyz world
+    vec4 fogParams;         // x density (0 = no sky fog), y falloff, z base,
+                            // w distance start
+    vec4 fogColor;          // rgb in-scatter, w sun in-scatter
+    vec4 fogSun;            // xyz toward the sun
 } skyUbo;
 
 layout(push_constant) uniform PushConstants {
@@ -50,7 +61,7 @@ vec3 ACESFilm(vec3 x) {
 
 // Linear HDR radiance of the procedural sky along the view ray through uv.
 // Two depths on the same ray give its direction without the camera position.
-vec3 skyRadiance(vec2 uv) {
+vec3 viewDirection(vec2 uv) {
     vec2 ndc = uv * 2.0 - 1.0;
     vec4 a   = skyUbo.invViewProjection * vec4(ndc, 0.25, 1.0);
     vec4 b   = skyUbo.invViewProjection * vec4(ndc, 0.75, 1.0);
@@ -59,7 +70,32 @@ vec3 skyRadiance(vec2 uv) {
     vec3 dir = skyUbo.params.y > 0.5
         ? normalize(a.xyz / a.w - b.xyz / b.w)
         : normalize(b.xyz / b.w - a.xyz / a.w);
+    return dir;
+}
 
+// Height fog over the sky ray, the same medium the geometry is in, so the
+// horizon and the distant clouds take the fog color. Rays end at
+// kSkyFogDistance, so uniform fog does not depend on an infinite path.
+const float kSkyFogDistance = 2000.0;
+
+float skyFogTransmittance(vec3 dir, float distance) {
+    float od = FogOpticalDepth(skyUbo.fogParams.x, skyUbo.fogParams.y,
+                               skyUbo.fogParams.z, skyUbo.cameraPosition.y,
+                               dir.y, max(distance - skyUbo.fogParams.w, 0.0));
+    return exp(-min(od, kFogMaxExponent));
+}
+
+vec3 skyFogColor(vec3 dir) {
+    vec3 color  = skyUbo.fogColor.rgb;
+    vec3 sunDir = skyUbo.fogSun.xyz;
+    if (skyUbo.fogColor.w > 0.0 && dot(sunDir, sunDir) > 1e-8)
+        color += skyUbo.fogColor.w * 4.0 * 3.14159265 *
+                 FogHenyeyGreenstein(dot(dir, normalize(sunDir)),
+                                     kFogAnisotropy);
+    return color;
+}
+
+vec3 skyRadiance(vec3 dir) {
     vec3 col = dir.y >= 0.0
         ? mix(skyUbo.horizon.rgb, skyUbo.zenith.rgb, pow(dir.y, 0.6))
         : mix(skyUbo.horizon.rgb, skyUbo.ground.rgb, clamp(-dir.y * 4.0, 0.0, 1.0));
@@ -73,12 +109,42 @@ vec3 skyRadiance(vec2 uv) {
     return col;
 }
 
-// Display-referred color of the sky behind uv.
+// Display-referred color of the sky behind uv, clouds and fog included.
+// Clouds are HDR in-scatter (rgb) over the sky with transmittance a. With
+// clouds and fog off the sky is unchanged.
 vec3 skyFill(vec2 uv) {
-    if (skyUbo.params.x <= 0.5)
-        return pc.background.rgb;
-    // Procedural sky: same display referred path as the scene.
-    vec3 fill = skyRadiance(uv);
+    vec4 cloud      = textureLod(inClouds, uv, 0.0);
+    bool procedural = skyUbo.params.x > 0.5;
+    bool fogged     = skyUbo.fogParams.x > 0.0;
+    if (!procedural) {
+        // Clear sky: the background is already display referred, so the
+        // cloud in-scatter and the fog are tonemapped on their own.
+        vec3 cloudRgb = cloud.rgb;
+        if (pc.tonemapHdr > 0.5)
+            cloudRgb = pow(ACESFilm(cloudRgb * exposure.factor), vec3(1.0 / 2.2));
+        vec3 clear = pc.background.rgb * cloud.a + cloudRgb;
+        if (fogged) {
+            vec3 dir     = viewDirection(uv);
+            vec3 fogged3 = skyFogColor(dir);
+            if (pc.tonemapHdr > 0.5)
+                fogged3 = pow(ACESFilm(fogged3 * exposure.factor),
+                              vec3(1.0 / 2.2));
+            vec3 flatDir = vec3(dir.x, max(dir.y, 0.0), dir.z);
+            clear        = mix(fogged3, clear,
+                               skyFogTransmittance(flatDir, kSkyFogDistance));
+        }
+        return clear;
+    }
+    vec3 dir = viewDirection(uv);
+    vec3 sky = skyRadiance(dir);
+    vec3 fill = sky * cloud.a + cloud.rgb;
+    // Below the horizon there is no sky to see through fog: the ray is as
+    // fogged as a level one.
+    if (fogged) {
+        vec3  flatDir = vec3(dir.x, max(dir.y, 0.0), dir.z);
+        float t       = skyFogTransmittance(flatDir, kSkyFogDistance);
+        fill          = mix(skyFogColor(dir), fill, t);
+    }
     if (pc.tonemapHdr > 0.5)
         fill = pow(ACESFilm(fill * exposure.factor), vec3(1.0 / 2.2));
     return fill;

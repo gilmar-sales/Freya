@@ -1,4 +1,5 @@
 #version 450
+#extension GL_GOOGLE_include_directive : require
 
 layout(set = 0, binding = 0) uniform ProjectionUniformBuffer {
     mat4 view;
@@ -11,7 +12,12 @@ layout(set = 0, binding = 0) uniform ProjectionUniformBuffer {
     mat4 prevViewProjection;
     mat4 unjitteredViewProjection; // current, without upscaler jitter
     vec4 renderParams; // x: texture mip LOD bias (upscaler)
+    vec4 windParams;   // xy wind direction (XZ), z strength, w gust strength
+    vec4 windOffset;   // xy gust travel, zw the same one frame ago
+    vec4 windExtra;    // x gust size, y turbulence, z clock, w clock - 1 frame
 } pub;
+
+#include "Include/wind.inc"
 
 layout(std430, set = 3, binding = 0) readonly buffer BoneBuffer {
     mat4 bones[];
@@ -70,6 +76,9 @@ void skinPositionNormal(uint boneOffset, out vec3 pos, out vec3 nrm,
 }
 
 void main() {
+    // Foliage weights are only meaningful for rigid instances; bone weights
+    // of a skinned instance go through the unanalysed path.
+    vec4 rigidWeights = inInstanceIds.w == kNoSkin ? inWeights : vec4(0.0);
     vec3 localPos;
     vec3 localN;
     vec3 prevLocalPos;
@@ -77,6 +86,15 @@ void main() {
 
     vec4 worldPos = inModel * vec4(localPos, 1.0);
     vec4 prevWorldPos = inPrevModel * vec4(prevLocalPos, 1.0);
+    // Foliage wind, as in gbuffer.vert.
+    worldPos.xyz = windDisplace(worldPos.xyz, inModel[3].xyz,
+                                inInstanceIds.z, pub.windParams,
+                                pub.windOffset.xy, pub.windExtra,
+                                pub.windExtra.z, rigidWeights);
+    prevWorldPos.xyz = windDisplace(prevWorldPos.xyz, inPrevModel[3].xyz,
+                                    inInstanceIds.z, pub.windParams,
+                                    pub.windOffset.zw, pub.windExtra,
+                                    pub.windExtra.w, rigidWeights);
     gl_Position = pub.proj * pub.view * worldPos;
     outWorldPos = worldPos.xyz;
     outTexCoord = inTexCoord;

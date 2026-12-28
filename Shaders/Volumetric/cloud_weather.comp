@@ -1,0 +1,258 @@
+#version 450
+
+// Weather map of the cloud layer: one 1024 x 1024 tile that covers 64 km and
+// repeats. Built by four dispatches of this shader (push constant `mode`),
+// recorded in one command buffer by CloudPass when the distribution or the
+// seed changes:
+//   0 cells      one invocation per 4 km parent cell (16 x 16): regional
+//                weight W, whether the cell holds a group, children count.
+//   1 generate   per texel: Neyman-Scott groups of discs (gaussian children
+//                around each parent), a fBm border on every disc, combined by
+//                a soft max; plus the raw type and density channels.
+//   2 histogram  1024-bin histogram of raw R (atomics).
+//   3 remap      R = CDF(raw R), the bins scanned in shared memory. R is
+//                uniform on 0..1, so "cloud where R > 1 - coverage" covers
+//                the fraction `coverage` of the sky for any coverage.
+//
+// Output (rgba8, read by cloud_march.comp):
+//   R rank 0..1, G cloud type / height 0..1 (larger clouds are taller),
+//   B density variation 0..1, A unused.
+//
+// Every noise term is periodic over the 64 km tile (lattice counts are
+// integers, the parents are looked up with wrapped cell ids), so the map
+// tiles without a seam.
+
+layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
+
+layout(set = 0, binding = 0, rgba32f) uniform image2D rawImg;
+layout(set = 0, binding = 1, rgba8) writeonly uniform image2D mapImg;
+layout(std430, set = 0, binding = 2) buffer BinBlock { uint bins[1024]; }
+binBuf;
+layout(std430, set = 0, binding = 3) buffer CellBlock { vec4 cells[256]; }
+cellBuf;
+
+layout(push_constant) uniform WeatherPush {
+    vec4 distribution; // x size law exponent b, y min size m, z max size m,
+                       // w clumping 0 (even) .. 1 (tight groups)
+    uint seed;
+    uint mode;         // 0 cells, 1 generate, 2 histogram, 3 remap
+}
+pc;
+
+const float kPi        = 3.14159265;
+const float kTileKm    = 64.0;   // map period
+const float kCellM     = 4000.0; // parent cell, 16 per tile
+const int   kCells     = 16;
+const int   kReach     = 3;      // cells searched each way (covers 12 km)
+const int   kMaxChild  = 12;
+const uint  kBins      = 1024u;
+const float kTexels    = 1024.0 * 1024.0;
+
+uint hash32(uint x) {
+    x ^= x >> 16;
+    x *= 0x7feb352dU;
+    x ^= x >> 15;
+    x *= 0x846ca68bU;
+    x ^= x >> 16;
+    return x;
+}
+
+// Uniform in [0, 1) from an integer id, a salt and the seed.
+float rnd(uvec3 c, uint salt) {
+    uint h = hash32(pc.seed * 0x27D4EB2FU + salt * 0x165667B1U);
+    h = hash32(h ^ c.x);
+    h = hash32(h ^ (c.y * 0x9E3779B9U));
+    h = hash32(h ^ (c.z * 0x85EBCA77U));
+    return float(h) * (1.0 / 4294967296.0);
+}
+
+// Periodic value noise on the 64 km tile with n lattice cells per tile.
+float vnoise(vec2 km, float n, uint salt) {
+    vec2 p   = km * (n / kTileKm);
+    vec2 ip  = floor(p);
+    vec2 f   = p - ip;
+    vec2 u   = f * f * (3.0 - 2.0 * f);
+    uvec2 i0 = uvec2(mod(ip, n));
+    uvec2 i1 = uvec2(mod(ip + 1.0, n));
+    float a  = rnd(uvec3(i0.x, i0.y, 0u), salt);
+    float b  = rnd(uvec3(i1.x, i0.y, 0u), salt);
+    float c  = rnd(uvec3(i0.x, i1.y, 0u), salt);
+    float d  = rnd(uvec3(i1.x, i1.y, 0u), salt);
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+// Periodic fBm in 0..1, lattice counts n0, 2 n0, 4 n0, ...
+float fbm(vec2 km, float n0, uint salt, int octaves) {
+    float sum = 0.0;
+    float amp = 0.5;
+    float norm = 0.0;
+    float n = n0;
+    for (int i = 0; i < octaves; ++i) {
+        sum += amp * vnoise(km, n, salt + uint(i) * 101u + uint(n));
+        norm += amp;
+        amp *= 0.5;
+        n *= 2.0;
+    }
+    return sum / norm;
+}
+
+// Regional weight, roughly 0..1: domain-warped fBm with features 5..40 km.
+// Its low part gives empty skies, its high part dense groups.
+float regionWeight(vec2 km) {
+    vec2 w = vec2(fbm(km + vec2(5.2, 1.3), 2.0, 11u, 3),
+                  fbm(km + vec2(1.7, 9.2), 2.0, 17u, 3));
+    vec2 d = (w - 0.5) * 2.0 * 6.0; // warp, km, +-6
+    return clamp((fbm(km + d, 2.0, 23u, 3) - 0.5) * 5.0 + 0.5, 0.0, 1.0);
+}
+
+// Pass 0: one invocation per parent cell.
+void buildCells() {
+    uvec2 c      = gl_LocalInvocationID.xy;
+    vec2  centre = (vec2(c) + 0.5) * kCellM * 0.001;
+    float w      = regionWeight(centre);
+    float clump  = clamp(pc.distribution.w, 0.0, 1.0);
+    float maxK   = mix(2.0, 9.0, clump);
+    uvec3 id     = uvec3(c, 0u);
+    float present = rnd(id, 1u) < mix(0.15, 0.95, w) ? 1.0 : 0.0;
+    float k       = 1.0 + floor(rnd(id, 2u) * maxK);
+    cellBuf.cells[c.y * uint(kCells) + c.x] = vec4(w, present, k, 0.0);
+}
+
+// Pass 1: clusters and raw channels, one invocation per texel.
+void generate() {
+    ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+    vec2  km = (vec2(px) + 0.5) / 1024.0 * kTileKm;
+    vec2  xm = km * 1000.0;
+
+    float b       = max(pc.distribution.x, 1.0 + 0.05);
+    float dMin    = max(pc.distribution.y, 10.0);
+    float dMax    = max(pc.distribution.z, dMin * 1.01);
+    float alpha   = max(b - 1.0, 0.05);
+    float tailMin = pow(dMin / dMax, alpha);
+    float clump   = clamp(pc.distribution.w, 0.0, 1.0);
+    // Children spread: wide and sparse when even, tight when clumped.
+    float sigma   = mix(1500.0, 350.0, clump);
+    float maxRad  = 2.5 * sigma;
+
+    // Border distortion, the same field for every disc at this texel.
+    float border = fbm(km, 32.0, 41u, 2);
+
+    float acc      = 0.0; // soft max (probabilistic OR) of the discs
+    float bestV    = 0.0;
+    float bestSize = 0.5; // normalised log size of the strongest disc
+    ivec2 base = ivec2(floor(xm / kCellM));
+    for (int dy = -kReach; dy <= kReach; ++dy) {
+        for (int dx = -kReach; dx <= kReach; ++dx) {
+            ivec2 cu = base + ivec2(dx, dy);                   // unwrapped
+            ivec2 cw = ((cu % kCells) + kCells) % kCells;      // wrapped
+            vec4  info = cellBuf.cells[cw.y * kCells + cw.x];
+            if (info.y < 0.5)
+                continue;
+            uvec3 id     = uvec3(cw, 0u);
+            vec2  parent = vec2(cu) * kCellM +
+                           vec2(rnd(id, 3u), rnd(id, 4u)) * kCellM;
+            int K = int(info.z);
+            for (int k = 0; k < kMaxChild; ++k) {
+                if (k >= K)
+                    break;
+                uvec3 kid = uvec3(cw, uint(k) + 1u);
+                float u1  = max(rnd(kid, 5u), 1e-4);
+                float u2  = rnd(kid, 6u);
+                float rad = min(sqrt(-2.0 * log(u1)) * sigma, maxRad);
+                vec2  c   = parent + rad * vec2(cos(2.0 * kPi * u2),
+                                                sin(2.0 * kPi * u2));
+                // Truncated power law of the diameter.
+                float s = rnd(kid, 7u);
+                float D = dMin * pow(1.0 - s * (1.0 - tailMin), -1.0 / alpha);
+                // Lobes around the centre: small discs are only a few texels
+                // wide, so the fBm border alone leaves them circular. The
+                // angular terms are continuous across the atan branch cut.
+                vec2  off   = xm - c;
+                float theta = atan(off.y, off.x);
+                float lobe  = 1.0 + 0.16 * sin(3.0 * theta + 2.0 * kPi * rnd(kid, 8u)) +
+                              0.08 * sin(5.0 * theta + 2.0 * kPi * rnd(kid, 9u));
+                float rEff = 0.5 * D * (0.8 + 0.4 * border) * lobe;
+                float dist = length(off);
+                float v    = 1.0 - smoothstep(0.55, 1.0, dist / rEff);
+                if (v <= 0.0)
+                    continue;
+                acc = 1.0 - (1.0 - acc) * (1.0 - v);
+                if (v > bestV) {
+                    bestV    = v;
+                    bestSize = clamp((log(D) - log(dMin)) /
+                                         (log(dMax) - log(dMin)),
+                                     0.0, 1.0);
+                }
+            }
+        }
+    }
+
+    float w    = regionWeight(km);
+    float bg   = fbm(km, 16.0, 21u, 3); // faint background, fine: no sheets
+    float raw  = acc * 0.85 + bg * 0.15;
+    float type = clamp(0.5 * w + 0.5 * mix(0.5, bestSize, bestV), 0.0, 1.0);
+    float var  = fbm(km, 16.0, 31u, 3);
+    imageStore(rawImg, px, vec4(raw, type, var, 1.0));
+}
+
+// Pass 2: histogram of raw R.
+void histogram() {
+    ivec2 px  = ivec2(gl_GlobalInvocationID.xy);
+    float r   = imageLoad(rawImg, px).r;
+    uint  bin = min(uint(clamp(r, 0.0, 0.999999) * float(kBins)), kBins - 1u);
+    atomicAdd(binBuf.bins[bin], 1u);
+}
+
+// Pass 3: rank = CDF(raw R). Every workgroup scans the 1024 bins in shared
+// memory (256 threads, 4 bins each), then maps its texels.
+shared uint cnt[1024];
+shared uint pre[1024];
+shared uint part[256];
+
+void sync() {
+    memoryBarrierShared();
+    barrier();
+}
+
+void remap() {
+    uint t = gl_LocalInvocationIndex;
+    for (uint i = 0u; i < 4u; ++i)
+        cnt[4u * t + i] = binBuf.bins[4u * t + i];
+    sync();
+
+    uint s = cnt[4u * t] + cnt[4u * t + 1u] + cnt[4u * t + 2u] +
+             cnt[4u * t + 3u];
+    part[t] = s;
+    sync();
+    for (uint off = 1u; off < 256u; off *= 2u) {
+        uint v = t >= off ? part[t - off] : 0u;
+        sync();
+        part[t] += v;
+        sync();
+    }
+    uint start = part[t] - s;
+    for (uint i = 0u; i < 4u; ++i) {
+        pre[4u * t + i] = start;
+        start += cnt[4u * t + i];
+    }
+    sync();
+
+    ivec2 px  = ivec2(gl_GlobalInvocationID.xy);
+    vec4  raw = imageLoad(rawImg, px);
+    float x   = clamp(raw.r, 0.0, 0.999999) * float(kBins);
+    uint  bin = uint(x);
+    float frac = x - float(bin);
+    float rank = (float(pre[bin]) + frac * float(cnt[bin])) / kTexels;
+    imageStore(mapImg, px, vec4(clamp(rank, 0.0, 1.0), raw.g, raw.b, 1.0));
+}
+
+void main() {
+    if (pc.mode == 0u)
+        buildCells();
+    else if (pc.mode == 1u)
+        generate();
+    else if (pc.mode == 2u)
+        histogram();
+    else
+        remap();
+}

@@ -81,6 +81,13 @@ namespace FREYA_NAMESPACE
                 .setDescriptorCount(1)
                 .setStageFlags(vk::ShaderStageFlagBits::eFragment)
                 .setPImmutableSamplers(nullptr),
+            // Volumetric clouds (CloudPass output or 1x1 fallback).
+            vk::DescriptorSetLayoutBinding()
+                .setBinding(5)
+                .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
+                .setDescriptorCount(1)
+                .setStageFlags(vk::ShaderStageFlagBits::eFragment)
+                .setPImmutableSamplers(nullptr),
         };
 
         auto layoutInfo =
@@ -92,7 +99,7 @@ namespace FREYA_NAMESPACE
         auto poolSizes = std::array {
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eCombinedImageSampler)
-                .setDescriptorCount(3 * mWindowOptions->frameCount),
+                .setDescriptorCount(4 * mWindowOptions->frameCount),
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eStorageBuffer)
                 .setDescriptorCount(mWindowOptions->frameCount),
@@ -226,10 +233,40 @@ namespace FREYA_NAMESPACE
             framebuffers[i] = mDevice->Get().createFramebuffer(fbInfo);
         }
 
+        // Linear, clamp-to-edge: the cloud image is bilinearly upsampled.
+        auto cloudSampler = mDevice->Get().createSampler(
+            vk::SamplerCreateInfo()
+                .setMagFilter(vk::Filter::eLinear)
+                .setMinFilter(vk::Filter::eLinear)
+                .setMipmapMode(vk::SamplerMipmapMode::eNearest)
+                .setAddressModeU(vk::SamplerAddressMode::eClampToEdge)
+                .setAddressModeV(vk::SamplerAddressMode::eClampToEdge)
+                .setAddressModeW(vk::SamplerAddressMode::eClampToEdge));
+
+        // 1x1 (0,0,0,1): transmittance 1, no in-scatter, so the sky is
+        // unchanged while clouds are off.
+        std::uint8_t texel[4] = { 0, 0, 0, 255 };
+        auto         cloudStaging =
+            BufferBuilder(mDevice)
+                .SetUsage(BufferUsage::Staging)
+                .SetSize(sizeof(texel))
+                .SetData(texel)
+                .Build();
+        auto cloudFallback =
+            mServiceProvider->GetService<ImageBuilder>()
+                ->SetUsage(ImageUsage::Texture)
+                .SetFormat(vk::Format::eR8G8B8A8Unorm)
+                .SetWidth(1)
+                .SetHeight(1)
+                .SetChannels(4)
+                .SetStagingBuffer(cloudStaging)
+                .SetData(texel)
+                .Build();
+
         auto pass = skr::MakeArc<CompositePass>(
             mDevice, mWindowOptions, mSurface, renderPass, pipelineLayout,
             compositePipeline, framebuffers, descriptorPool,
-            descriptorSetLayout, descriptorSets);
+            descriptorSetLayout, descriptorSets, cloudSampler, cloudFallback);
 
         // 1.0 fallback: the composite is neutral until auto exposure binds
         // its own factor (see CompositeFrameStage::Rebuild).
@@ -256,6 +293,11 @@ namespace FREYA_NAMESPACE
                            .Build();
             pass->SetSkyBuffer(frame, sky);
         }
+
+        // Every frame starts on the fallback until the renderer binds clouds.
+        for (std::uint32_t frame = 0; frame < mWindowOptions->frameCount;
+             ++frame)
+            pass->SetCloudImage(frame, skr::Arc<Image> {});
 
         return pass;
     }

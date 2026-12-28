@@ -29,6 +29,13 @@ namespace FREYA_NAMESPACE
         /// the scale of the velocity. Read by the G-buffer and OIT vertex
         /// shaders.
         alignas(16) Vec4 renderParams {};
+        /// Wind (Shaders/Include/wind.inc). xy unit direction XZ, z strength,
+        /// w gust strength.
+        alignas(16) Vec4 windParams {};
+        /// xy distance the gusts travelled, zw the same one frame ago.
+        alignas(16) Vec4 windOffset {};
+        /// x gust size, y turbulence, z wind clock, w clock one frame ago.
+        alignas(16) Vec4 windExtra {};
     };
 
     /// Per-frame light header (UBO). The lights themselves live in a

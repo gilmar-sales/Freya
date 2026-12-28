@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Freya/Core/Atmosphere.hpp"
 #include "Freya/Export.hpp"
 
 #include "Freya/Asset/SceneInstanceUpload.hpp"
@@ -258,6 +259,15 @@ namespace FREYA_NAMESPACE
 
         bool AddQuery(const skr::Arc<ComputeQueryBase>& query);
         void RemoveQuery(const skr::Arc<ComputeQueryBase>& query);
+
+        /// Global wind; applies from the next frame.
+        void                              SetWind(const WindSettings& wind);
+        [[nodiscard]] const WindSettings& GetWind() const;
+        /// Volumetric cloud layer; applies from the next frame.
+        void SetClouds(const CloudSettings& clouds);
+        [[nodiscard]] const CloudSettings& GetClouds() const;
+        /// Weather zones of the cloud layer (at most kMaxCloudRegions).
+        void SetCloudRegions(std::span<const CloudRegion> regions);
 
         /// Time the shader passes see (freya.time), in seconds. Starts at 0
         /// with the renderer; set it to drive them from the game clock.

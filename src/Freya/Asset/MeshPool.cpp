@@ -3,6 +3,7 @@
 #include "Freya/Asset/AssimpImport.hpp"
 #include "Freya/Asset/SkinnedModelImportImpl.hpp"
 
+#include "Freya/Asset/FoliageAnalysis.hpp"
 #include "Freya/Asset/MaterialBuilder.hpp"
 #include "Freya/Asset/MaterialPool.hpp"
 #include "Freya/Asset/MeshLod.hpp"
@@ -638,6 +639,21 @@ namespace FREYA_NAMESPACE
                     submesh.materialIndex = materialIndex;
                     model->submeshes.push_back(std::move(submesh));
                 });
+
+            // Foliage weights come from geometry, before any LOD or lock
+            // work. A model without leaves is marked static as a whole.
+            bool anyLeaves = false;
+            for (auto& submesh : model->submeshes)
+            {
+                const auto stats =
+                    AnalyzeFoliage(submesh.vertices, submesh.indices);
+                anyLeaves = anyLeaves || stats.HasLeaves();
+            }
+            if (!anyLeaves)
+            {
+                for (auto& submesh : model->submeshes)
+                    MarkFoliageStatic(submesh.vertices);
+            }
 
             // After the walk: shared borders need every submesh.
             const auto locks =

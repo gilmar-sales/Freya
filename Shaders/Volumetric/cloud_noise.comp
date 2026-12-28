@@ -1,0 +1,101 @@
+#version 450
+
+// Tileable noise volumes for the cloud march. Baked once by compute, then
+// only sampled (repeat addressing), so the march never evaluates noise.
+//
+// kind 0, shape (size 128):
+//   r = Perlin-Worley base shape, g = Worley fbm (4, 8, 16 cells),
+//   b = Worley 8 cells, a = Worley 16 cells. All values 0..1.
+// kind 1, detail (size 32):
+//   r, g, b = inverted Worley at 2, 4 and 8 cells (edge erosion).
+//
+// Every cell count divides the tile, so the volumes wrap seamlessly.
+
+layout(local_size_x = 4, local_size_y = 4, local_size_z = 4) in;
+
+layout(set = 0, binding = 0, rgba8) writeonly uniform image3D outNoise;
+
+layout(push_constant) uniform NoisePush {
+    uint size; // voxels per side
+    uint kind; // 0 shape, 1 detail
+}
+pc;
+
+// Hash of an integer-valued cell id, in [0, 1).
+vec3 hash3(vec3 c) {
+    c = fract(c * vec3(0.1031, 0.1030, 0.0973));
+    c += dot(c, c.yxz + 33.33);
+    return fract((c.xxy + c.yxx) * c.zyx);
+}
+
+// Inverted Worley (F1) noise on a tile of `cells` cells per side. 1 at the
+// feature points, 0 far from them.
+float worleyInv(vec3 uvw, float cells) {
+    vec3 p  = uvw * cells;
+    vec3 ip = floor(p);
+    vec3 fp = p - ip;
+    float d = 1e3;
+    for (int z = -1; z <= 1; ++z) {
+        for (int y = -1; y <= 1; ++y) {
+            for (int x = -1; x <= 1; ++x) {
+                vec3 g    = vec3(x, y, z);
+                vec3 cell = mod(ip + g, cells);
+                vec3 f    = g + hash3(cell) - fp;
+                d         = min(d, dot(f, f));
+            }
+        }
+    }
+    return 1.0 - clamp(sqrt(d), 0.0, 1.0);
+}
+
+// Gradient noise on a tile of `cells` cells per side, roughly -0.7..0.7.
+float gradientNoise(vec3 uvw, float cells) {
+    vec3 p  = uvw * cells;
+    vec3 ip = floor(p);
+    vec3 fp = p - ip;
+    vec3 u  = fp * fp * (3.0 - 2.0 * fp);
+    float v = 0.0;
+    for (int k = 0; k < 2; ++k) {
+        for (int j = 0; j < 2; ++j) {
+            for (int i = 0; i < 2; ++i) {
+                vec3 corner = vec3(i, j, k);
+                vec3 g = hash3(mod(ip + corner, cells)) * 2.0 - 1.0;
+                g = normalize(g + vec3(1e-3));
+                vec3 d = fp - corner;
+                vec3 w = mix(1.0 - u, u, corner);
+                v += dot(g, d) * w.x * w.y * w.z;
+            }
+        }
+    }
+    return v;
+}
+
+void main() {
+    uint n = pc.size;
+    ivec3 id = ivec3(gl_GlobalInvocationID);
+    if (any(greaterThanEqual(id, ivec3(n))))
+        return;
+    vec3 uvw = (vec3(id) + 0.5) / float(n);
+
+    vec4 v;
+    if (pc.kind == 0u) {
+        float w4  = worleyInv(uvw, 4.0);
+        float w8  = worleyInv(uvw, 8.0);
+        float w16 = worleyInv(uvw, 16.0);
+        float wf  = w4 * 0.625 + w8 * 0.25 + w16 * 0.125;
+
+        float p4  = gradientNoise(uvw, 4.0);
+        float p8  = gradientNoise(uvw, 8.0);
+        float p16 = gradientNoise(uvw, 16.0);
+        float pf  = clamp(0.5 + p4 * 0.625 + p8 * 0.25 + p16 * 0.125, 0.0, 1.0);
+
+        // Perlin billows carved by the Worley cells (Nubis-style remap).
+        float r = clamp((pf - 0.3 * (1.0 - wf)) / (1.0 - 0.3 * (1.0 - wf)),
+                        0.0, 1.0);
+        v = vec4(r, wf, w8, w16);
+    } else {
+        v = vec4(worleyInv(uvw, 2.0), worleyInv(uvw, 4.0),
+                 worleyInv(uvw, 8.0), 1.0);
+    }
+    imageStore(outNoise, id, v);
+}
