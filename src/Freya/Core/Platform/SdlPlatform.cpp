@@ -27,6 +27,11 @@ namespace FREYA_NAMESPACE
     SdlPlatform::SdlPlatform(const skr::Arc<skr::Logger<SdlPlatform>>& logger) :
         mLogger(logger)
     {
+        // SDL turns SIGINT/SIGTERM into SDL_EVENT_QUIT, which stops the
+        // application. It must not also follow the last window's close
+        // request, or WindowCloseRequestedEvent::Cancel() would be ignored.
+        SDL_SetHint(SDL_HINT_QUIT_ON_LAST_WINDOW_CLOSE, "0");
+
         mLogger->Assert(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD),
                         "Failed to initialize SDL3");
 
@@ -185,6 +190,7 @@ namespace FREYA_NAMESPACE
 
             const auto type = sdlEvent.type;
             const bool broadcast =
+                type == SDL_EVENT_QUIT ||
                 (type >= SDL_EVENT_DISPLAY_FIRST &&
                  type <= SDL_EVENT_DISPLAY_LAST) ||
                 type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ||

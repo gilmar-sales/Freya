@@ -207,14 +207,20 @@ namespace FREYA_NAMESPACE
 
     void Window::Close()
     {
-        if (!mImpl || !mImpl->running)
+        if (mImpl)
+            mImpl->close();
+    }
+
+    void Window::Impl::close()
+    {
+        if (!running)
             return;
 
-        mImpl->running = false;
-        if (mImpl->platform && mImpl->window)
+        running = false;
+        if (platform && window)
         {
-            mImpl->platform->DestroyNativeWindow(mImpl->window);
-            mImpl->window = nullptr;
+            platform->DestroyNativeWindow(window);
+            window = nullptr;
         }
     }
 
@@ -541,14 +547,13 @@ namespace FREYA_NAMESPACE
                 if (cancelled)
                     break;
 
-                running = false;
-                if (platform && window)
-                {
-                    platform->DestroyNativeWindow(window);
-                    window = nullptr;
-                }
+                close();
                 break;
             }
+            case SDL_EVENT_QUIT:
+                // Ctrl+C or a termination request: not cancellable.
+                close();
+                break;
             case SDL_EVENT_WINDOW_FOCUS_GAINED:
                 publish(WindowFocusGainedEvent {}, id, forwardGlobal);
                 break;

@@ -38,6 +38,8 @@ namespace FREYA_NAMESPACE
         static void DispatchEvent(Impl* impl, const SDL_Event& sdlEvent,
                                   bool forwardGlobal = true);
         void        handleEvent(const SDL_Event& sdlEvent, bool forwardGlobal);
+        /// Leaves the loop and destroys the native window.
+        void close();
 
         /// Sends to this window's subscribers, then to the global ones.
         template <typename T>

@@ -126,6 +126,25 @@ TEST(EventTranslation, CloseRequestCanBeCancelled)
     EXPECT_EQ(requests, 2);
 }
 
+TEST(EventTranslation, QuitStopsTheWindowWithoutAskingToClose)
+{
+    Translator translator;
+    int        requests = 0;
+    translator.impl.applicationEvents
+        ->Subscribe<fra::WindowCloseRequestedEvent>(
+            [&](fra::WindowCloseRequestedEvent& event) {
+                ++requests;
+                event.Cancel();
+            });
+
+    SDL_Event quit {};
+    quit.type = SDL_EVENT_QUIT;
+    translator.Send(quit);
+
+    EXPECT_FALSE(translator.impl.running);
+    EXPECT_EQ(requests, 0);
+}
+
 TEST(EventTranslation, DropFocusAndDisplayEvents)
 {
     Translator                               translator;
