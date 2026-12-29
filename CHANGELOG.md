@@ -1,12 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.98.0
 
 ### Added
 
 - Global material parameters: `MaterialPool::SetGlobalParam` writes one of
   `kMaterialGlobalParams` values that custom techniques read through
   `Include/material_globals.inc` (set 1, binding 3).
+- Foliage wind and volumetric clouds (work in progress).
 
 ### Changed
 
