@@ -110,6 +110,9 @@ namespace FREYA_NAMESPACE
     static_assert(sizeof(SceneInstance) == 96,
                   "SceneInstance must match GLSL std430");
 
+    /// Free vec4 values per material, read only by custom techniques.
+    constexpr std::uint32_t kMaterialCustomParams = 8;
+
     /**
      * @brief Bindless material table entry (std430).
      */
@@ -133,9 +136,11 @@ namespace FREYA_NAMESPACE
         MaterialFlags flags = MaterialFlags::ReceiveShadow; ///< MaterialFlags
         float         transmission = 0.f;  ///< 0–1; OIT refraction when >0
         float         ior          = 1.5f; ///< index of refraction
+        /// Meaning is defined by the technique. Zero unless set.
+        Vec4 custom[kMaterialCustomParams] {};
     };
 
-    static_assert(sizeof(MaterialGPU) == 96, "MaterialGPU must match GLSL");
+    static_assert(sizeof(MaterialGPU) == 224, "MaterialGPU must match GLSL");
 
     /**
      * @brief Cull push constants (Approach B: per-instance compact + LOD).

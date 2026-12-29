@@ -238,6 +238,8 @@ namespace FREYA_NAMESPACE
         gpu.ior                = info.ior > 1e-3f ? info.ior : 1.5f;
 
         gpu.flags = info.flags;
+        for (std::uint32_t i = 0; i < kMaterialCustomParams; ++i)
+            gpu.custom[i] = info.custom[i];
 
         materialsRes->WriteMaterial(index, gpu);
     }

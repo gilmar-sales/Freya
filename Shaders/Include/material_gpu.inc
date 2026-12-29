@@ -9,7 +9,7 @@ const uint kMaterialFlagUnlit         = 2u;
 const uint kMaterialFlagDoubleSided   = 4u;
 const uint kMaterialFlagReceiveShadow = 8u;
 
-// Must match C++ MaterialGPU (std430, 96 bytes).
+// Must match C++ MaterialGPU (std430, 224 bytes).
 struct MaterialGPU
 {
     uint  albedoIndex;
@@ -29,6 +29,7 @@ struct MaterialGPU
     uint  flags;
     float transmission;
     float ior;
+    vec4  custom[8]; // kMaterialCustomParams; meaning is defined by the technique
 };
 
 #endif

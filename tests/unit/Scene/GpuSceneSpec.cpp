@@ -13,7 +13,8 @@ TEST(GpuScene, RecordsKeepGlslStd430Sizes)
     static_assert(sizeof(fra::MeshInfo) == 64);
     static_assert(sizeof(fra::SceneInstance) == 96);
     static_assert(sizeof(fra::CullPushConstants) == 128);
-    static_assert(sizeof(fra::MaterialGPU) == 96);
+    static_assert(sizeof(fra::MaterialGPU) == 224);
+    static_assert(offsetof(fra::MaterialGPU, custom) == 96);
     static_assert(sizeof(fra::SceneTransform) == 40);
     static_assert(fra::kPickMissId == 0xFFFFFFFFu);
     static_assert(fra::kNoSkin == std::numeric_limits<std::uint32_t>::max());

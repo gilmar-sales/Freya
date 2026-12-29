@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- `MaterialGPU` grows from 96 to 224 bytes: `custom[8]` carries per-material
+  values for custom techniques, set with `MaterialBuilder::SetCustomParam`.
+  Custom shaders that declare the material table must be recompiled.
+
 ## 0.97.0
 
 ### Added

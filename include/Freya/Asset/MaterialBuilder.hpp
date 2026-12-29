@@ -3,12 +3,14 @@
 #include "Freya/Export.hpp"
 
 #include "Freya/Asset/AssetFlags.hpp"
+#include "Freya/Asset/GpuScene.hpp"
 #include "Freya/Asset/Material.hpp"
 #include "Freya/Asset/MaterialPool.hpp"
 #include "Freya/Scene/AssetHandle.hpp"
 
 #include <Skirnir/Skirnir.hpp>
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -200,6 +202,19 @@ namespace FREYA_NAMESPACE
         /// @}
 
         /**
+         * @brief Sets one of the values read by custom techniques.
+         *
+         * The stock PBR path ignores them. An index at or above
+         * kMaterialCustomParams is ignored.
+         */
+        MaterialBuilder& SetCustomParam(std::uint32_t index, const Vec4& value)
+        {
+            if (index < kMaterialCustomParams)
+                mData.custom[index] = value;
+            return *this;
+        }
+
+        /**
          * @brief Sets a diagnostic name shown in log output.
          *
          * Applied by Build() and Apply(). An empty name leaves the material's
@@ -252,6 +267,8 @@ namespace FREYA_NAMESPACE
             float         ior                = 1.5f;
             MaterialFlags flags              = MaterialFlags::ReceiveShadow;
             std::uint32_t techniqueId        = 0;
+
+            std::array<Vec4, kMaterialCustomParams> custom {};
         };
 
         skr::Arc<MaterialPool> mPool; ///< Pool that receives the material
