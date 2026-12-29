@@ -201,6 +201,13 @@ namespace FREYA_NAMESPACE
             record->debugName.assign(name);
     }
 
+    void MaterialPool::SetGlobalParam(const std::uint32_t index,
+                                      const Vec4&         value)
+    {
+        SpinLockGuard guard(mImpl->lock);
+        mImpl->materialsRes->WriteGlobal(index, value);
+    }
+
     void MaterialPool::Impl::writeBindlessMaterial(
         const std::uint32_t index, const MaterialBuilder::Data& info)
     {

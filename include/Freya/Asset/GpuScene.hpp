@@ -113,6 +113,9 @@ namespace FREYA_NAMESPACE
     /// Free vec4 values per material, read only by custom techniques.
     constexpr std::uint32_t kMaterialCustomParams = 8;
 
+    /// vec4 values shared by every material, read only by custom techniques.
+    constexpr std::uint32_t kMaterialGlobalParams = 32;
+
     /**
      * @brief Bindless material table entry (std430).
      */

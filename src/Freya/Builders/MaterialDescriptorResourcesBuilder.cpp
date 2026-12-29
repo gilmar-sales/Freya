@@ -198,6 +198,7 @@ namespace FREYA_NAMESPACE
             // The terrain buffer is replaced when the first terrain appears.
             vk::DescriptorBindingFlags {
                 vk::DescriptorBindingFlagBits::eUpdateAfterBind },
+            vk::DescriptorBindingFlags {},
         };
         const auto bindingFlagsInfo =
             vk::DescriptorSetLayoutBindingFlagsCreateInfo().setBindingFlags(
@@ -224,8 +225,16 @@ namespace FREYA_NAMESPACE
                 .setDescriptorCount(1)
                 .setStageFlags(vk::ShaderStageFlagBits::eFragment);
 
-        const auto bindlessBindings =
-            std::array { textureBinding, materialBinding, terrainBinding };
+        const auto globalsBinding =
+            vk::DescriptorSetLayoutBinding()
+                .setBinding(3)
+                .setDescriptorType(vk::DescriptorType::eStorageBuffer)
+                .setDescriptorCount(1)
+                .setStageFlags(vk::ShaderStageFlagBits::eFragment);
+
+        const auto bindlessBindings = std::array {
+            textureBinding, materialBinding, terrainBinding, globalsBinding
+        };
         const auto bindlessLayout = mDevice->Get().createDescriptorSetLayout(
             vk::DescriptorSetLayoutCreateInfo()
                 .setPNext(&bindingFlagsInfo)
@@ -239,7 +248,7 @@ namespace FREYA_NAMESPACE
                 .setDescriptorCount(kMaxBindlessTextures),
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eStorageBuffer)
-                .setDescriptorCount(2),
+                .setDescriptorCount(3),
         };
         const auto bindlessPool = mDevice->Get().createDescriptorPool(
             vk::DescriptorPoolCreateInfo()
@@ -297,6 +306,13 @@ namespace FREYA_NAMESPACE
             fallbackImage, fallbackImageMemory, fallbackImageView,
             fallbackSampler, emissiveFallbackImage, emissiveFallbackMemory,
             emissiveFallbackImageView, emissiveFallbackSampler);
+
+        std::array<Vec4, kMaterialGlobalParams> noGlobals {};
+        resources->SetGlobalsBuffer(BufferBuilder(mDevice)
+                                        .SetUsage(BufferUsage::Storage)
+                                        .SetSize(sizeof(noGlobals))
+                                        .SetData(noGlobals.data())
+                                        .Build());
 
         // Empty terrain table until TerrainPool allocates the real one.
         std::vector<std::byte> noTerrains(kTerrainHeaderBytes);

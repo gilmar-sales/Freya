@@ -58,6 +58,14 @@ namespace FREYA_NAMESPACE
          */
         void SetDebugName(MaterialHandle id, std::string_view name);
 
+        /**
+         * @brief Sets a value every material can read in a custom technique.
+         *
+         * Zero until set. Indices at or above kMaterialGlobalParams are
+         * ignored.
+         */
+        void SetGlobalParam(std::uint32_t index, const Vec4& value);
+
       private:
         friend class MaterialBuilder;
 

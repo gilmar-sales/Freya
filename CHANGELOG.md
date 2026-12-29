@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+
+- Global material parameters: `MaterialPool::SetGlobalParam` writes one of
+  `kMaterialGlobalParams` values that custom techniques read through
+  `Include/material_globals.inc` (set 1, binding 3).
+
 ### Changed
 
 - `MaterialGPU` grows from 96 to 224 bytes: `custom[8]` carries per-material

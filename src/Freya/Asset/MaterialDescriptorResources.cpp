@@ -48,6 +48,7 @@ namespace FREYA_NAMESPACE
 
         mMaterialsBuffer.reset();
         mTerrainBuffer.reset();
+        mGlobalsBuffer.reset();
 
         vkDevice.destroyDescriptorPool(mBindlessPool);
         vkDevice.destroyDescriptorSetLayout(mBindlessLayout);
@@ -98,6 +99,36 @@ namespace FREYA_NAMESPACE
         std::lock_guard lock(mBindlessWriteMutex);
         mDevice->Get().updateDescriptorSets(1, &writer, 0, nullptr);
         mTerrainBuffer = buffer;
+    }
+
+    void MaterialDescriptorResources::SetGlobalsBuffer(
+        const skr::Arc<Buffer>& buffer)
+    {
+        const auto info =
+            vk::DescriptorBufferInfo()
+                .setBuffer(buffer->Get())
+                .setOffset(0)
+                .setRange(vk::WholeSize);
+        const auto writer =
+            vk::WriteDescriptorSet()
+                .setDstSet(mBindlessSet)
+                .setDstBinding(3)
+                .setDescriptorType(vk::DescriptorType::eStorageBuffer)
+                .setDescriptorCount(1)
+                .setBufferInfo(info);
+
+        std::lock_guard lock(mBindlessWriteMutex);
+        mDevice->Get().updateDescriptorSets(1, &writer, 0, nullptr);
+        mGlobalsBuffer = buffer;
+    }
+
+    void MaterialDescriptorResources::WriteGlobal(const std::uint32_t index,
+                                                  const Vec4&         value)
+    {
+        if (index >= kMaterialGlobalParams || !mGlobalsBuffer)
+            return;
+
+        mGlobalsBuffer->Copy(&value, sizeof(Vec4), index * sizeof(Vec4));
     }
 
     void MaterialDescriptorResources::WriteMaterial(

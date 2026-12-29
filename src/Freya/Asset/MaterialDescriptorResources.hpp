@@ -41,6 +41,13 @@ namespace FREYA_NAMESPACE
         /// executing the previous buffer.
         void SetTerrainBuffer(const skr::Arc<Buffer>& buffer);
 
+        /// Binds the global parameter table (set 1, binding 3). Call once,
+        /// before the set is used.
+        void SetGlobalsBuffer(const skr::Arc<Buffer>& buffer);
+
+        /// Writes one global parameter. Out-of-range indices are ignored.
+        void WriteGlobal(std::uint32_t index, const Vec4& value);
+
         /**
          * @brief Map a TexturePool id onto the bindless heap (id + 2).
          */
@@ -117,5 +124,6 @@ namespace FREYA_NAMESPACE
         vk::ImageView    mEmissiveFallbackImageView;
         vk::Sampler      mEmissiveFallbackSampler;
         skr::Arc<Buffer> mTerrainBuffer;
+        skr::Arc<Buffer> mGlobalsBuffer;
     };
 } // namespace FREYA_NAMESPACE
