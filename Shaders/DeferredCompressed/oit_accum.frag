@@ -134,7 +134,6 @@ void main() {
     if ((mat.flags & kMaterialFlagUnlit) == 0u) {
         // Translucents are not tile-culled (the tiles bound opaque depth);
         // a cheap range test skips the lights that cannot reach them.
-        bool hasCoat = clearcoat > 1e-3;
         vec3 energy  = EnergyCompensation(
             F0, texture(brdfLUT, vec2(NdotV, roughness)).rg);
         for (uint i = 0u; i < lights.lightCount; ++i) {
@@ -156,14 +155,7 @@ void main() {
                 light.directionInner.xyz, light.directionInner.w,
                 light.outerIntensity.x, light.outerIntensity.y, inWorldPos,
                 N, V, albedoLin, roughness, metalness, F0, false,
-                coatAtten, energy);
-            if (hasCoat)
-                lit += calculateClearcoatLight(
-                    light.positionType.xyz, light.positionType.w,
-                    light.colorRadius.rgb, light.colorRadius.w, range,
-                    light.directionInner.xyz, light.directionInner.w,
-                    light.outerIntensity.x, light.outerIntensity.y,
-                    inWorldPos, N, V, coatRoughness, clearcoat);
+                coatAtten, energy, coatRoughness, clearcoat);
         }
 
         lit += calculateIBL(N, V, albedoLin, roughness, metalness, F0,

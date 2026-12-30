@@ -45,10 +45,12 @@ namespace
         fra::Vec3 eye       = { 0.0f, 0.0f, 3.0f };
         float     sun       = 0.0f; // shines from sunFrom, or the camera
         std::optional<fra::Vec3> sunFrom;
-        float                    iblIntensity = 0.0f;
-        fra::Vec3                sky = { 0.0f, 0.0f, 0.0f }; // upper hemisphere
-        fra::Vec3                ground = { 0.0f, 0.0f, 0.0f };
-        const char*              name   = "";
+        // A small square between the sun and the surface, shadows on.
+        bool        sunBlocker   = false;
+        float       iblIntensity = 0.0f;
+        fra::Vec3   sky          = { 0.0f, 0.0f, 0.0f }; // upper hemisphere
+        fra::Vec3   ground       = { 0.0f, 0.0f, 0.0f };
+        const char* name         = "";
 
         // Material factors, left unset on the builder when empty.
         std::optional<float> metallic;
@@ -215,12 +217,17 @@ namespace
                 quad.flags |= fra::SceneInstanceFlags::Translucent;
             mScene.Add(quad);
 
+            if (gCase->sunBlocker)
+                AddBlocker(*meshes, materials,
+                           fra::Normalize(*gCase->sunFrom) * 2.0f);
+
             if (gCase->sun > 0.0f)
             {
                 auto sun = fra::MakeDirectionalLight(
                     fra::Normalize(gCase->sunFrom.value_or(gCase->eye)) * -1.0f,
                     fra::Vec3(1.0f), gCase->sun);
-                fra::SetFlag(sun.flags, fra::LightFlags::CastShadows, false);
+                fra::SetFlag(sun.flags, fra::LightFlags::CastShadows,
+                             gCase->sunBlocker);
                 GetMainServiceProvider()
                     ->GetService<fra::LightService>()
                     ->AddLight(sun);
@@ -256,7 +263,9 @@ namespace
                 mWindow->Close();
                 return;
             }
-            if (mFrames >= 4 && !mPending)
+            // Virtual shadow map pages take a few frames to fill.
+            const unsigned settle = gCase->sunBlocker ? 30 : 4;
+            if (mFrames >= settle && !mPending)
                 mPending = advanced.RequestViewportCapture();
 
             // World size of one pixel at the target (45 degree vertical fov).
@@ -275,6 +284,33 @@ namespace
         }
 
       private:
+        /// A square of side 0.8 at @p center, facing the origin.
+        void AddBlocker(fra::MeshPool&                     meshes,
+                        const skr::Arc<fra::MaterialPool>& materials,
+                        const fra::Vec3&                   center)
+        {
+            const fra::Vec3 n          = fra::Normalize(center) * -1.0f;
+            const fra::Vec3 t          = { 1.0f, 0.0f, 0.0f };
+            const fra::Vec3 b          = fra::Cross(n, t);
+            const fra::Vec3 corners[4] = { (t + b) * -1.0f, t - b, t + b,
+                                           b - t };
+            std::vector<fra::Vertex> vertices(4);
+            for (int i = 0; i < 4; ++i)
+            {
+                vertices[i].position = center + corners[i] * 0.4f;
+                vertices[i].color    = fra::Vec3(1.0f);
+                vertices[i].normal   = n;
+                vertices[i].tangent  = t;
+            }
+            fra::Scene::Instance blocker {};
+            blocker.mesh = meshes.CreateMesh(vertices, { 0, 1, 2, 0, 2, 3 });
+            blocker.material = fra::MaterialBuilder(materials).Build();
+            blocker.transform =
+                fra::SceneTransform::FromMatrix(fra::Mat4(1.0f));
+            blocker.entityId = 2;
+            mScene.Add(blocker);
+        }
+
         fra::Scene mScene;
         unsigned   mFrames  = 0;
         bool       mPending = false;
@@ -303,7 +339,9 @@ namespace
                                         .SetIblIntensity(test.iblIntensity)
                                         .SetAmbient(fra::Vec3(0.0f), 0.0f)
                                         .SetShadowQuality(
-                                            fra::ShadowQuality::Off)
+                                            test.sunBlocker
+                                                ? fra::ShadowQuality::Medium
+                                                : fra::ShadowQuality::Off)
                                         .SetSsaoQuality(fra::SsaoQuality::Off)
                                         .SetEnableBloom(false)
                                         .SetEnableFxaa(false);
@@ -911,4 +949,21 @@ TEST(PbrClearcoat, SunHighlightUsesKelemenVisibility)
     const float base = ReferenceLobe(1.0f, nv, nv, 1.0f) *
                        std::pow(1.0f - nv, 5.0f) * (1.0f - fresnel);
     ExpectRadiance(test, (coat + base) * nv * test.sun);
+}
+
+TEST(PbrClearcoat, SunHighlightStaysOutOfTheShadow)
+{
+    Case test;
+    test.name          = "coat_shadow";
+    test.albedo        = 0.0f;
+    test.coatRoughness = 0.8f;
+    test.eye           = { 0.0f, std::sqrt(3.0f), 1.0f };
+    test.sunFrom       = fra::Vec3(0.0f, -std::sqrt(3.0f), 1.0f);
+    test.sun           = 10.0f;
+    test.sunBlocker    = true;
+    Render(test);
+
+    ASSERT_TRUE(test.error.empty()) << test.error;
+    ASSERT_FALSE(test.image.rgba.empty());
+    EXPECT_LE(CenterPixel(test.image)[0], Display(0.02f));
 }
