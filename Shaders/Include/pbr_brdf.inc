@@ -37,4 +37,17 @@ vec3 fresnelSchlick(float cosTheta, vec3 F0) {
     return F0 + (1.0 - F0) * pow(clamp(1.0 - cosTheta, 0.0, 1.0), 5.0);
 }
 
+// Visibility for the clearcoat lobe (Kelemen 2001, Filament 4.9.2).
+float VisibilityKelemen(float LdotH) {
+    return 0.25 / max(LdotH * LdotH, 1e-4);
+}
+
+// Base F0 below a coat of IOR 1.5: the interface is with the coat, not with
+// air (Filament 4.9.6).
+vec3 CoatedBaseF0(vec3 F0, float clearcoat) {
+    vec3 root = sqrt(F0);
+    vec3 ratio = (1.0 - 5.0 * root) / (5.0 - root);
+    return mix(F0, clamp(ratio * ratio, 0.0, 1.0), clearcoat);
+}
+
 #endif

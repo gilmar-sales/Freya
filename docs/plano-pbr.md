@@ -34,6 +34,7 @@ culling por tile e SH para o difuso.
 | B9 | Flag global de flip do `stb_image` | `TexturePool.cpp` | HDR carregado depois de um `TexturePool` entra de cabeça para baixo | Alta (teste) |
 | B10 | Area light vira luz pontual no clearcoat e no OIT | `resolveLight` (`pbr_light.inc`), `pbr_shade.inc`, `oit_accum.frag` | Brilho e forma não acompanham o LTC das superfícies opacas | Alta (leitura de código) |
 | B11 | Instância com escala negativa tem a normal invertida | `gbuffer.frag` (`gl_FrontFacing`) e `gbuffer.vert` | O lado visível é sombreado como verso | Média (leitura de código, sem teste) |
+| B12 | Highlight do clearcoat ignora sombra | `calculateClearcoatLight` | Brilho do coat aparece dentro da sombra | Alta (leitura de código) |
 
 **B1.** Em `NdotH = 1`, o D correto é `1/(π·α²)`. O clamp ativa para roughness
 abaixo de ~0,27:
@@ -139,6 +140,14 @@ testes `PbrEnergy` cobrem um metal branco e um colorido no furnace e o sol
 sobre um metal rugoso. Antes: 129 contra 205 esperado, 118 contra 140 e 113
 contra 163. Superfícies rugosas ficam mais claras, sobretudo metais.
 
+## Clearcoat
+
+![Clearcoat, antes e depois](images/pbr/antes-depois-clearcoat.png)
+
+Os testes `PbrClearcoat` cobrem o furnace em ângulo rasante, o F0 da base e o
+highlight do sol. Antes: 174 contra 146 esperado, 144 contra 118 e 159 contra
+174.
+
 ## Specular AA
 
 Cenário `specaa`, câmera andando 1 pixel em 8 passos
@@ -196,8 +205,13 @@ Tamanho relativo: P, M ou G.
    area lights (com o `r` das tabelas LTC).
 4. ~~**Fresnel do split-sum**~~: ficou `F0 · x + y`, o albedo exato de um
    espalhamento para a BRDF da LUT.
-5. **Clearcoat**: visibilidade de Kelemen, atenuar também o difuso e o IBL base
-   por `1 - Fc`, corrigir o F0 da base e usar a normal geométrica no coat.
+5. **Clearcoat**:
+   - ~~visibilidade de Kelemen nas luzes diretas, `1 - Fc` sobre toda a base e
+     F0 da base sob o coat~~, feito. O F0 segue o Filament; o sample viewer do
+     glTF não o altera, e sob o coat um dielétrico quase perde o especular da
+     base.
+   - **Pendente:** normal geométrica no coat. O G-buffer só guarda uma normal;
+     seria preciso um alvo a mais (cerca de 4 B/px).
 6. ~~`ssr.comp` repete o especular IBL novo~~, feito.
 
 ### Fase 3: aliasing e oclusão (M)

@@ -123,14 +123,14 @@ void main() {
     float NdotV = max(dot(N, V), 0.0);
     vec3 Fr = fresnelSchlick(NdotV, F0);
     float fresnelCoverage = max(Fr.r, max(Fr.g, Fr.b));
-    float coatSpecAtten =
-        (clearcoat < 1e-3)
-            ? 1.0
-            : (1.0 - clearcoat * fresnelCoverage);
+    float coatAtten =
+        1.0 - clearcoat * fresnelSchlick(NdotV, kDielectricF0).r;
+    // Coverage above keeps the uncoated F0: the coat reflects too.
+    F0 = CoatedBaseF0(F0, clearcoat);
 
     vec3 ambient =
         pub.ambientLight.rgb * pub.ambientLight.a * albedoLin * 0.25 * ao;
-    vec3 lit = ambient;
+    vec3 lit = ambient * coatAtten;
     if ((mat.flags & kMaterialFlagUnlit) == 0u) {
         // Translucents are not tile-culled (the tiles bound opaque depth);
         // a cheap range test skips the lights that cannot reach them.
@@ -147,7 +147,7 @@ void main() {
             if (light.positionType.w >= 2.5) {
                 lit += calculateAreaLight(
                     light, inWorldPos, N, V, albedoLin, roughness, metalness,
-                    F0, coatSpecAtten, coatRoughness, clearcoat);
+                    F0, coatAtten, coatRoughness, clearcoat);
                 continue;
             }
             lit += calculateLight(
@@ -156,7 +156,7 @@ void main() {
                 light.directionInner.xyz, light.directionInner.w,
                 light.outerIntensity.x, light.outerIntensity.y, inWorldPos,
                 N, V, albedoLin, roughness, metalness, F0, false,
-                coatSpecAtten, energy);
+                coatAtten, energy);
             if (hasCoat)
                 lit += calculateClearcoatLight(
                     light.positionType.xyz, light.positionType.w,
@@ -167,7 +167,7 @@ void main() {
         }
 
         lit += calculateIBL(N, V, albedoLin, roughness, metalness, F0,
-                            coatSpecAtten) *
+                            coatAtten) *
                ao;
         lit += calculateClearcoatIBL(N, V, coatRoughness, clearcoat);
     }

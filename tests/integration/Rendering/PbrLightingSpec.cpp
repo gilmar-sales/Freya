@@ -38,16 +38,17 @@ namespace
 
     struct Case
     {
-        float       roughness    = 1.0f;
-        float       albedo       = 1.0f;
-        fra::Vec3   normal       = { 0.0f, 0.0f, 1.0f };
-        fra::Vec3   tangent      = { 1.0f, 0.0f, 0.0f };
-        fra::Vec3   eye          = { 0.0f, 0.0f, 3.0f };
-        float       sun          = 0.0f; // shines from the camera
-        float       iblIntensity = 0.0f;
-        fra::Vec3   sky          = { 0.0f, 0.0f, 0.0f }; // upper hemisphere
-        fra::Vec3   ground       = { 0.0f, 0.0f, 0.0f };
-        const char* name         = "";
+        float     roughness = 1.0f;
+        float     albedo    = 1.0f;
+        fra::Vec3 normal    = { 0.0f, 0.0f, 1.0f };
+        fra::Vec3 tangent   = { 1.0f, 0.0f, 0.0f };
+        fra::Vec3 eye       = { 0.0f, 0.0f, 3.0f };
+        float     sun       = 0.0f; // shines from sunFrom, or the camera
+        std::optional<fra::Vec3> sunFrom;
+        float                    iblIntensity = 0.0f;
+        fra::Vec3                sky = { 0.0f, 0.0f, 0.0f }; // upper hemisphere
+        fra::Vec3                ground = { 0.0f, 0.0f, 0.0f };
+        const char*              name   = "";
 
         // Material factors, left unset on the builder when empty.
         std::optional<float> metallic;
@@ -217,8 +218,8 @@ namespace
             if (gCase->sun > 0.0f)
             {
                 auto sun = fra::MakeDirectionalLight(
-                    fra::Normalize(gCase->eye) * -1.0f, fra::Vec3(1.0f),
-                    gCase->sun);
+                    fra::Normalize(gCase->sunFrom.value_or(gCase->eye)) * -1.0f,
+                    fra::Vec3(1.0f), gCase->sun);
                 fra::SetFlag(sun.flags, fra::LightFlags::CastShadows, false);
                 GetMainServiceProvider()
                     ->GetService<fra::LightService>()
@@ -834,4 +835,80 @@ TEST(PbrEnergy, SunOnARoughMetalMatchesTheBrdf)
         ReferenceLobe(test.roughness, nv, nv, nv) * test.albedo * nv *
         test.sun * EnergyCompensation(test.albedo, test.roughness, nv);
     ExpectRadiance(test, expected);
+}
+
+namespace
+{
+    float CoatFresnel(const float nv)
+    {
+        return 0.04f + 0.96f * std::pow(1.0f - nv, 5.0f);
+    }
+
+    /// Share of a furnace that a coat of roughness 0.4 reflects.
+    float CoatAlbedo(const float nv)
+    {
+        const auto ab = DirectionalAlbedo(0.4f, nv);
+        return 0.04f * ab[0] + ab[1];
+    }
+} // namespace
+
+// The coat takes its share of the light before the base does.
+TEST(PbrClearcoat, CoatedWhiteSurfaceReflectsNoMoreThanTheEnvironment)
+{
+    const float nv = 0.17f; // grazing, where the coat reflects the most
+    Case        test;
+    test.name          = "coat_furnace";
+    test.coatRoughness = 0.4f;
+    test.eye           = fra::Vec3(std::sqrt(1.0f - nv * nv), 0.0f, nv) * 3.0f;
+    test.iblIntensity  = 1.0f;
+    test.sky = test.ground = fra::Vec3(0.25f);
+    ExpectRadiance(test, 0.25f * (1.0f - CoatFresnel(nv) + CoatAlbedo(nv)));
+}
+
+// Under the coat the base meets an IOR 1.5 medium instead of air, which
+// lowers its F0 (Filament 4.9.6): 0.5 becomes 0.35.
+TEST(PbrClearcoat, BaseReflectsLessUnderTheCoat)
+{
+    auto test          = MetalFurnaceCase("coat_base", 0.5f);
+    test.roughness     = 0.8f;
+    test.coatRoughness = 0.4f;
+
+    const float root  = std::sqrt(test.albedo);
+    const float ratio = (1.0f - 5.0f * root) / (5.0f - root);
+    const float f0    = ratio * ratio;
+
+    const auto  ab     = DirectionalAlbedo(test.roughness, 1.0f);
+    const float ess    = ab[0] + ab[1];
+    const float single = f0 * ab[0] + ab[1];
+    const float fAvg   = f0 + (1.0f - f0) / 21.0f;
+    const float multi =
+        (1.0f - ess) * single * fAvg / (1.0f - fAvg * (1.0f - ess));
+    ExpectRadiance(test, 0.5f * ((single + multi) * (1.0f - CoatFresnel(1.0f)) +
+                                 CoatAlbedo(1.0f)));
+}
+
+// Analytical lights use Kelemen visibility on the coat. Mirror reflection at
+// 60 degrees off the normal, over a black base.
+TEST(PbrClearcoat, SunHighlightUsesKelemenVisibility)
+{
+    constexpr float kCoat = 0.8f; // 12/15: exact in the G-buffer
+
+    Case test;
+    test.name          = "coat_sun";
+    test.albedo        = 0.0f;
+    test.coatRoughness = kCoat;
+    test.eye           = { 0.0f, std::sqrt(3.0f), 1.0f };
+    test.sunFrom       = fra::Vec3(0.0f, -std::sqrt(3.0f), 1.0f);
+    test.sun           = 10.0f;
+
+    const float nv = 0.5f;
+    const float a2 = kCoat * kCoat * kCoat * kCoat;
+    // H = N, so D = 1 / (pi a^2), and L.H = N.V.
+    const float fresnel = CoatFresnel(nv);
+    const float coat =
+        1.0f / (std::numbers::pi_v<float> * a2) * 0.25f / (nv * nv) * fresnel;
+    // The black base keeps the grazing part of its own reflection (F0 = 0).
+    const float base = ReferenceLobe(1.0f, nv, nv, 1.0f) *
+                       std::pow(1.0f - nv, 5.0f) * (1.0f - fresnel);
+    ExpectRadiance(test, (coat + base) * nv * test.sun);
 }

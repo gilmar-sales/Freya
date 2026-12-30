@@ -172,7 +172,7 @@ uint PixelLightIndex(uint n)
 
 vec3 ShadeLight(uint i, vec3 fragPos, vec3 N, vec3 V, vec3 albedo,
                 float roughness, float metalness, vec3 F0, bool receiveShadow,
-                float coatSpecAtten, bool hasCoat, float coatRoughness,
+                float coatAtten, bool hasCoat, float coatRoughness,
                 float clearcoat, vec3 energy)
 {
     GpuLight light     = lightData.items[i];
@@ -180,7 +180,7 @@ vec3 ShadeLight(uint i, vec3 fragPos, vec3 N, vec3 V, vec3 albedo,
     vec3     result;
     if (lightType >= 2.5)
         return calculateAreaLight(light, fragPos, N, V, albedo, roughness,
-                                  metalness, F0, coatSpecAtten, coatRoughness,
+                                  metalness, F0, coatAtten, coatRoughness,
                                   clearcoat);
 
     result = calculateLight(
@@ -188,7 +188,7 @@ vec3 ShadeLight(uint i, vec3 fragPos, vec3 N, vec3 V, vec3 albedo,
         light.colorRadius.w, light.tangentRange.w,
         light.directionInner.xyz, light.directionInner.w,
         light.outerIntensity.x, light.outerIntensity.y, fragPos, N, V,
-        albedo, roughness, metalness, F0, receiveShadow, coatSpecAtten,
+        albedo, roughness, metalness, F0, receiveShadow, coatAtten,
         energy);
     if (hasCoat)
     {
@@ -374,21 +374,22 @@ void main()
     vec3 N  = GBufferUnpackNormal(normalSample);
     vec3 V  = normalize(lights.viewPosition.xyz - fragPos);
     vec3 F0 = mix(kDielectricF0, albedo, metalness);
+    F0      = CoatedBaseF0(F0, clearcoat);
 
     float NdotV = max(dot(N, V), 0.0);
     vec3  Fc    = fresnelSchlick(NdotV, kDielectricF0);
-    float coatSpecAtten =
+    float coatAtten =
         (clearcoat < 1e-3) ? 1.0
                            : (1.0 - clearcoat * max(Fc.r, max(Fc.g, Fc.b)));
 
     bool receiveShadow = (flags == kGBufferFlagReceiveShadow);
     vec3 totalLighting =
-        calculateIBL(N, V, albedo, roughness, metalness, F0, coatSpecAtten) *
+        calculateIBL(N, V, albedo, roughness, metalness, F0, coatAtten) *
         ao;
     totalLighting += calculateClearcoatIBL(N, V, coatRoughness, clearcoat) * ao;
     // Constant ambient fill (Renderer::SetAmbient): color * intensity * albedo.
     totalLighting += camera.ambientLight.rgb * camera.ambientLight.a *
-                     albedo * ao;
+                     albedo * ao * coatAtten;
 
     bool hasCoat    = clearcoat > 1e-3;
     vec3 energy     = EnergyCompensation(
@@ -398,7 +399,7 @@ void main()
     {
         totalLighting += ShadeLight(PixelLightIndex(n), fragPos, N, V,
                                     albedo, roughness, metalness, F0,
-                                    receiveShadow, coatSpecAtten, hasCoat,
+                                    receiveShadow, coatAtten, hasCoat,
                                     coatRoughness, clearcoat, energy);
     }
 

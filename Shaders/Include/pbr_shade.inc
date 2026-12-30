@@ -9,7 +9,7 @@ vec3 calculateLight(int lightIndex, vec3 lightPos, float lightType,
                     float innerCutoff, float outerCutoff, float intensity,
                     vec3 worldPos, vec3 N, vec3 V, vec3 albedo,
                     float roughness, float metalness, vec3 F0,
-                    bool receiveShadow, float coatSpecAtten, vec3 energy) {
+                    bool receiveShadow, float coatAtten, vec3 energy) {
     vec3 L;
     float attenuation;
     resolveLight(lightPos, lightType, radius, range, lightDir, innerCutoff,
@@ -38,7 +38,7 @@ vec3 calculateLight(int lightIndex, vec3 lightPos, float lightType,
     vec3 kD = (vec3(1.0) - kS) * (1.0 - metalness) * PBR_DIFFUSE_SCALE;
 
     vec3 radiance = lightColor * intensity * attenuation;
-    return (kD * albedo / PI + specular * coatSpecAtten) * radiance * NdotL *
+    return (kD * albedo / PI + specular) * coatAtten * radiance * NdotL *
            shadowFactor;
 }
 
@@ -60,7 +60,7 @@ vec3 calculateClearcoatLight(vec3 lightPos, float lightType, vec3 lightColor,
     vec3 H = normalize(V + L);
     vec3 F0c = kDielectricF0;
     float NDF = DistributionGGX(N, H, coatRoughness);
-    float Vis = VisibilitySmithGGX(max(dot(N, V), 0.0), NdotL, coatRoughness);
+    float Vis = VisibilityKelemen(max(dot(L, H), 0.0));
     vec3 F = fresnelSchlick(max(dot(H, V), 0.0), F0c);
     vec3 specular = NDF * Vis * F;
     vec3 radiance = lightColor * intensity * attenuation;

@@ -89,7 +89,7 @@ vec3 LTC_Specular(vec3 N, vec3 V, vec3 P, vec3 points[4], float roughness,
 // A rectangular light: base specular and diffuse plus the clearcoat lobe.
 vec3 calculateAreaLight(GpuLight light, vec3 worldPos, vec3 N, vec3 V,
                         vec3 albedo, float roughness, float metalness,
-                        vec3 F0, float coatSpecAtten, float coatRoughness,
+                        vec3 F0, float coatAtten, float coatRoughness,
                         float clearcoat) {
     vec3 center = light.positionType.xyz;
     float halfWidth = light.outerIntensity.x;
@@ -110,8 +110,8 @@ vec3 calculateAreaLight(GpuLight light, vec3 worldPos, vec3 N, vec3 V,
     float diff =
         LTC_Evaluate(N, V, worldPos, mat3(1.0), points, true);
     vec3 result = albedo * (1.0 - metalness) * diff * PBR_DIFFUSE_SCALE;
-    result += LTC_Specular(N, V, worldPos, points, roughness, F0) *
-              coatSpecAtten;
+    result += LTC_Specular(N, V, worldPos, points, roughness, F0);
+    result *= coatAtten;
     if (clearcoat >= 1e-3)
         result += LTC_Specular(N, V, worldPos, points, coatRoughness,
                                kDielectricF0) *
