@@ -132,6 +132,9 @@ namespace FREYA_NAMESPACE
         /// Exposure of a Physical window (see Ev100FromCamera).
         WindowOptionsBuilder& SetEv100(float ev100);
 
+        /// Illuminance where automatic light ranges end (Physical windows).
+        WindowOptionsBuilder& SetLightCutoffLux(float lux);
+
         /// Range of auto exposure in a Physical window.
         WindowOptionsBuilder& SetAutoExposureEv100Range(float minEv100,
                                                         float maxEv100);

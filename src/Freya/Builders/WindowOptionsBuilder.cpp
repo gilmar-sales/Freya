@@ -136,6 +136,13 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
+    WindowOptionsBuilder& WindowOptionsBuilder::SetLightCutoffLux(
+        const float lux)
+    {
+        mWindowOptions->lightCutoffLux = lux;
+        return *this;
+    }
+
     WindowOptionsBuilder& WindowOptionsBuilder::SetAutoExposure(bool enable)
     {
         SetFlag(mWindowOptions->renderFlags, RenderFlags::AutoExposure, enable);

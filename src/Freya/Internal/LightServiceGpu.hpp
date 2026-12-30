@@ -26,6 +26,9 @@ namespace FREYA_NAMESPACE
         float            mExposure     = 0.7f;
         LightUnits       mUnits        = LightUnits::Relative;
         float            mEv100        = 15.0f;
+        /// Physical windows: automatic light range ends at this illuminance.
+        float mLightCutoffLux = 0.1f;
+        float rangeOf(const Light& light) const;
         /// Metered exposure of this frame (Physical with auto exposure).
         std::optional<float> mMeteredExposure;
         float                effectiveExposure() const

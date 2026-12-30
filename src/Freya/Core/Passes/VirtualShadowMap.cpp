@@ -718,7 +718,7 @@ namespace FREYA_NAMESPACE
                 if (light->type == LightType::Area)
                     continue;
 
-                const float range = EffectiveLightRange(*light);
+                const float range = lights.GetLightRange(*light);
                 // Lights reaching the camera first, then by how far their
                 // influence starts.
                 const float priority =

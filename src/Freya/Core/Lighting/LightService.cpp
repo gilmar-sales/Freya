@@ -28,6 +28,27 @@ namespace FREYA_NAMESPACE
         return d2 > 0.0f ? std::sqrt(d2) : 1e-3f;
     }
 
+    float LightService::Impl::rangeOf(const Light& light) const
+    {
+        if (mUnits == LightUnits::Relative || light.range > 0.0f ||
+            light.type == LightType::Directional ||
+            light.type == LightType::Area)
+            return EffectiveLightRange(light);
+        // candela / d^2 = cutoff lux  ->  d. Independent of the exposure, so
+        // culling does not change with the camera.
+        const float candela =
+            std::max({ light.color.x, light.color.y, light.color.z }) *
+            light.intensity;
+        return std::max(std::sqrt(candela / std::max(mLightCutoffLux, 1e-6f)),
+                        1e-3f);
+    }
+
+    float LightService::GetLightRange(const Light& light) const
+    {
+        SpinLockGuard lock(mImpl->mLock);
+        return mImpl->rangeOf(light);
+    }
+
     LightService::LightService(
         const skr::Arc<skr::ServiceProvider>& serviceProvider) :
         mImpl(std::make_unique<Impl>())
@@ -35,16 +56,17 @@ namespace FREYA_NAMESPACE
         const auto device  = serviceProvider->GetService<Device>();
         const auto options = serviceProvider->GetService<WindowOptions>();
 
-        mImpl->mDevice       = device;
-        mImpl->mFrameCount   = options->frameCount;
-        mImpl->mMaxLights    = std::min(options->maxLights, kMaxLights);
-        mImpl->mLightCount   = 0;
-        mImpl->mLayout       = nullptr;
-        mImpl->mPool         = nullptr;
-        mImpl->mIblIntensity = options->iblIntensity;
-        mImpl->mExposure     = options->exposure;
-        mImpl->mUnits        = options->lightUnits;
-        mImpl->mEv100        = options->ev100;
+        mImpl->mDevice         = device;
+        mImpl->mFrameCount     = options->frameCount;
+        mImpl->mMaxLights      = std::min(options->maxLights, kMaxLights);
+        mImpl->mLightCount     = 0;
+        mImpl->mLayout         = nullptr;
+        mImpl->mPool           = nullptr;
+        mImpl->mIblIntensity   = options->iblIntensity;
+        mImpl->mExposure       = options->exposure;
+        mImpl->mUnits          = options->lightUnits;
+        mImpl->mEv100          = options->ev100;
+        mImpl->mLightCutoffLux = options->lightCutoffLux;
         mImpl->mAutoExposureCompensationEv =
             options->autoExposureCompensationEv;
         mImpl->mFog        = options->fog;
@@ -113,7 +135,8 @@ namespace FREYA_NAMESPACE
             const std::vector<Light>&        lights,
             const std::vector<std::uint8_t>& alive,
             const std::uint32_t maxPacked, const RenderFlags renderFlags,
-            const LightFlags typeFlags[4], std::vector<GpuLight>& out)
+            const LightFlags typeFlags[4], std::vector<GpuLight>& out,
+            const LightService::Impl& impl)
         {
             const bool shadowsEnabled =
                 HasFlag(renderFlags, RenderFlags::Shadows);
@@ -139,15 +162,18 @@ namespace FREYA_NAMESPACE
                     if (!on)
                         continue;
 
-                    const float range =
-                        globalPass ? 0.0f : EffectiveLightRange(light);
-                    const bool castShadows =
+                    const float range = globalPass ? 0.0f : impl.rangeOf(light);
+                    // A negative radius selects inverse-square falloff.
+                    const float radius = impl.mUnits == LightUnits::Physical
+                                             ? -1.0f
+                                             : light.radius;
+                    const bool  castShadows =
                         shadowsEnabled &&
                         HasFlag(light.flags, LightFlags::CastShadows);
                     out.push_back(GpuLight {
                         .positionType = Vec4(light.position,
                                              static_cast<float>(light.type)),
-                        .colorRadius  = Vec4(light.color, light.radius),
+                        .colorRadius  = Vec4(light.color, radius),
                         .directionInner =
                             Vec4(light.direction, light.innerCutoff),
                         .outerIntensity =
@@ -409,7 +435,7 @@ namespace FREYA_NAMESPACE
             static_cast<float>(kVolumetricSlices));
         header.globalLightCount =
             PackLights(i.mLights, i.mAlive, i.mMaxLights, i.mRenderFlags,
-                       i.mTypeFlags, i.mPacked);
+                       i.mTypeFlags, i.mPacked, i);
         header.lightCount = static_cast<std::uint32_t>(i.mPacked.size());
 
         i.mBuffer->Copy(&header, sizeof(LightUniformBuffer),

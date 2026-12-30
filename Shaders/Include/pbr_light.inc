@@ -13,6 +13,15 @@ float LightRangeWindow(float dist, float range) {
     return t * t;
 }
 
+// Falloff of a punctual light. A negative radius marks a Physical window:
+// candela over the squared distance, floored at 1 cm.
+float PunctualAttenuation(float dist, float radius, float range)
+{
+    float falloff = radius < 0.0 ? 1.0 / max(dist * dist, 1e-4)
+                                 : radius / (dist * dist + 1.0);
+    return falloff * LightRangeWindow(dist, range);
+}
+
 // Point / directional / spot / area-as-point. The deferred and translucent
 // passes shade area rects with LTC (ltc.inc); this fallback is for paths
 // without the LTC tables.
@@ -26,8 +35,7 @@ void resolveLight(vec3 lightPos, float lightType, float radius, float range,
         vec3 toLight = lightPos - worldPos;
         float dist = length(toLight);
         L = normalize(toLight);
-        attenuation =
-            radius / (dist * dist + 1.0) * LightRangeWindow(dist, range);
+        attenuation = PunctualAttenuation(dist, radius, range);
     } else if (lightType < 1.5) {
         L = -normalize(lightDir);
         attenuation = 1.0;
@@ -38,14 +46,12 @@ void resolveLight(vec3 lightPos, float lightType, float radius, float range,
 
         float spotCos = dot(L, -normalize(lightDir));
         float spotFactor = smoothstep(outerCutoff, innerCutoff, spotCos);
-        attenuation = spotFactor * radius / (dist * dist + 1.0) *
-                      LightRangeWindow(dist, range);
+        attenuation = spotFactor * PunctualAttenuation(dist, radius, range);
     } else {
         vec3 toLight = lightPos - worldPos;
         float dist = length(toLight);
         L = normalize(toLight);
-        attenuation =
-            radius / (dist * dist + 1.0) * LightRangeWindow(dist, range);
+        attenuation = PunctualAttenuation(dist, radius, range);
     }
 }
 

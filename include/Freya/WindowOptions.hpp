@@ -406,8 +406,11 @@ namespace FREYA_NAMESPACE
         LightUnits lightUnits = LightUnits::Relative;
         /// Exposure of a Physical window, and where auto exposure starts.
         /// About 15 for a sunny day, 7 for a lit room.
-        float      ev100      = 15.0f;
-        Tonemapper tonemapper = Tonemapper::Aces;
+        float ev100 = 15.0f;
+        /// Physical windows: a point or spot light without an explicit range
+        /// ends where its illuminance drops below this.
+        float      lightCutoffLux = 0.1f;
+        Tonemapper tonemapper     = Tonemapper::Aces;
 
         // --- Auto exposure (RenderFlags::AutoExposure) ---
         /// Log2 luminance range of the histogram; also clamps the exposure

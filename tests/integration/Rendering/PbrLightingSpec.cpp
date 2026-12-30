@@ -86,6 +86,10 @@ namespace
         std::optional<float> coatRoughness; // full clearcoat when set
         bool                 blend = false; // drawn by the translucent pass
         std::optional<Rect>  area;
+        // A punctual light of this many candela, toward sunFrom or the camera.
+        std::optional<float> candela;
+        float                distance = 2.0f;
+        bool                 spot     = false;
         // Tangent-space normal stored as (x, y) in a BC5 normal map.
         std::optional<std::array<std::uint8_t, 2>> bc5Normal;
         float                                      tangentSign = 1.0f;
@@ -345,6 +349,24 @@ namespace
                 GetMainServiceProvider()
                     ->GetService<fra::LightService>()
                     ->AddLight(sun);
+            }
+
+            if (gCase->candela)
+            {
+                const auto from =
+                    fra::Normalize(gCase->sunFrom.value_or(gCase->eye));
+                auto light =
+                    gCase->spot
+                        ? fra::MakeSpotLight(from * gCase->distance,
+                                             from * -1.0f, fra::Vec3(1.0f),
+                                             1.0f, 0.3f, 0.6f, *gCase->candela)
+                        : fra::MakePointLight(from * gCase->distance,
+                                              fra::Vec3(1.0f), 1.0f,
+                                              *gCase->candela);
+                fra::SetFlag(light.flags, fra::LightFlags::CastShadows, false);
+                GetMainServiceProvider()
+                    ->GetService<fra::LightService>()
+                    ->AddLight(light);
             }
 
             if (gCase->area)
@@ -894,6 +916,51 @@ TEST(PbrPhysical, AutoExposureSettlesAtTheMeteredEv100)
         EXPECT_NEAR(std::log2(test.preExposure * nits * 9.6f), 0.0f, 0.15f)
             << lux << " lux";
     }
+}
+
+// I candela at d metres light a surface as I / d^2 lux do.
+TEST(PbrPhysical, PointAndSpotFallWithTheSquareOfTheDistance)
+{
+    Case sun;
+    sun.name  = "physical_sun";
+    sun.ev100 = 12.0f;
+    sun.sun   = 5000.0f;
+    Render(sun);
+    ASSERT_TRUE(sun.error.empty()) << sun.error;
+
+    for (const bool spot : { false, true })
+    {
+        for (const float distance : { 2.0f, 4.0f })
+        {
+            Case test;
+            test.name     = "physical_punctual";
+            test.ev100    = 12.0f;
+            test.candela  = 5000.0f * distance * distance;
+            test.distance = distance;
+            test.spot     = spot;
+            Render(test);
+            ASSERT_TRUE(test.error.empty()) << test.error;
+            EXPECT_NEAR(CenterPixel(test.image)[0], CenterPixel(sun.image)[0],
+                        3)
+                << (spot ? "spot at " : "point at ") << distance << " m";
+        }
+    }
+}
+
+// A panel of L nits that covers almost the hemisphere lights with pi L lux.
+TEST(PbrPhysical, AreaLightIsInNits)
+{
+    Case test;
+    test.name   = "physical_area";
+    test.albedo = 0.5f;
+    test.ev100  = 12.0f;
+    test.area   = Rect { { 0.0f, 0.0f, 5.0f }, 200.0f, 200.0f, 3000.0f };
+    Render(test);
+
+    ASSERT_TRUE(test.error.empty()) << test.error;
+    const float exposure = fra::ExposureFromEv100(12.0f);
+    EXPECT_GE(CenterPixel(test.image)[0], Display(0.46f * 3000.0f * exposure));
+    EXPECT_LE(CenterPixel(test.image)[0], Display(0.52f * 3000.0f * exposure));
 }
 
 TEST(PbrPhysical, OneStopOfEvHalvesTheExposure)

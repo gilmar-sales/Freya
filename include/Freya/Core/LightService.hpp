@@ -60,6 +60,14 @@ namespace FREYA_NAMESPACE
     /**
      * @brief Light source data for the lighting system (host API).
      *
+     * In a LightUnits::Physical window @c color * @c intensity is in lux for
+     * a directional light, candela for a point or spot light and nits for an
+     * area light (see Photometry.hpp for lumens), and @c radius is ignored.
+     *
+     * In a LightUnits::Physical window @c color * @c intensity is in lux for
+     * a directional light, candela for a point or spot light and nits for an
+     * area light (see Photometry.hpp for lumens), and @c radius is ignored.
+     *
      * GPU UBO packing converts @c type to float; apps use LightType.
      */
     struct Light
@@ -80,8 +88,8 @@ namespace FREYA_NAMESPACE
          *
          * The light fades smoothly to zero at this distance and is culled
          * beyond it, so smaller ranges make lights cheaper. 0 (default)
-         * derives it from color, intensity and radius: the distance where
-         * the light falls below 1% of unit radiance.
+         * derives it: where the light falls below 1% of unit radiance, or
+         * below WindowOptions::lightCutoffLux in a Physical window.
          */
         float range = 0.0f;
     };
@@ -102,6 +110,7 @@ namespace FREYA_NAMESPACE
      * @brief Influence range of a point / spot light: Light::range, or the
      * automatic range when that is 0 (where it falls below 1% of unit
      * radiance). Directional and area lights are unbounded (returns 0).
+     * For Relative windows: see LightService::GetLightRange otherwise.
      */
     [[nodiscard]] FRA_API float EffectiveLightRange(const Light& light);
 
@@ -189,6 +198,8 @@ namespace FREYA_NAMESPACE
         /// Factor scene radiance is multiplied by this frame.
         float                    GetExposure() const;
         [[nodiscard]] LightUnits GetLightUnits() const;
+        /// EffectiveLightRange in this window's units.
+        [[nodiscard]] float GetLightRange(const Light& light) const;
         /// Exposure of a Physical window. Takes effect from the next frame.
         /// With auto exposure on, it only seeds the metering.
         void  SetEv100(float ev100);
