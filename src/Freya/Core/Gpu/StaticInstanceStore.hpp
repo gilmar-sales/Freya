@@ -43,7 +43,10 @@ namespace FREYA_NAMESPACE
         /// True when the material is double-sided.
         using SideQuery = std::function<bool(std::uint32_t materialId)>;
 
-        StaticInstanceStore(std::uint32_t frameCount, SideQuery isDoubleSided);
+        /// @p isBlended routes instances of blended materials to the
+        /// translucent pass; unset, only the instance's own flag does.
+        StaticInstanceStore(std::uint32_t frameCount, SideQuery isDoubleSided,
+                            SideQuery isBlended = {});
 
         [[nodiscard]] StaticInstancesHandle Create(
             std::span<const SceneInstanceUpload> instances);
@@ -52,7 +55,7 @@ namespace FREYA_NAMESPACE
         bool SetVisible(StaticInstancesHandle handle, bool visible);
         bool Destroy(StaticInstancesHandle handle);
 
-        /// Re-reads the sidedness of every instance (a material changed).
+        /// Re-reads what every instance takes from its material.
         void RefreshSidedness();
 
         [[nodiscard]] std::uint32_t                   Capacity() const;
@@ -96,7 +99,10 @@ namespace FREYA_NAMESPACE
         void markDirty(StaticRange range);
         void shrinkIfUnused();
 
-        SideQuery                             mIsDoubleSided;
+        SideQuery mIsDoubleSided;
+        SideQuery mIsBlended;
+        /// Per slot: the app asked for the translucent pass itself.
+        std::vector<std::uint8_t>             mAskedTranslucent;
         std::vector<Batch>                    mBatches;
         std::vector<SceneInstance>            mInstances;
         std::vector<SceneTransform>           mTransforms;

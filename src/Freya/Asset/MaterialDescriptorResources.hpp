@@ -77,8 +77,15 @@ namespace FREYA_NAMESPACE
                    mDoubleSided[materialId] != 0;
         }
 
-        /// Bumped whenever a material's IsDoubleSided value changes, so the
-        /// static batches know to re-read their sidedness.
+        /// CPU mirror of AlphaMode::Blend: its instances are drawn by the
+        /// translucent pass, the opaque one would discard them.
+        [[nodiscard]] bool IsBlended(std::uint32_t materialId) const
+        {
+            return materialId < mBlended.size() && mBlended[materialId] != 0;
+        }
+
+        /// Bumped whenever a material's IsDoubleSided or IsBlended value
+        /// changes, so the static batches know to re-read them.
         [[nodiscard]] std::uint64_t SidednessRevision() const
         {
             return mSidednessRevision.load(std::memory_order_acquire);
@@ -112,6 +119,7 @@ namespace FREYA_NAMESPACE
         skr::Arc<Buffer>           mMaterialsBuffer;
         std::uint32_t              mMaterialCapacity = MAX_MATERIAL_SETS;
         std::vector<std::uint8_t>  mDoubleSided; ///< per material, see above
+        std::vector<std::uint8_t>  mBlended;     ///< per material
         std::atomic<std::uint64_t> mSidednessRevision { 0 };
 
         vk::Image        mFallbackImage;

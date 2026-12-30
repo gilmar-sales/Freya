@@ -145,7 +145,8 @@ namespace FREYA_NAMESPACE
         /// the volume; w: that distance, 0 to tint at the surface instead.
         Vec4 attenuation = Vec4(1.0f, 1.0f, 1.0f, 0.0f);
         /// x: dielectric reflectance at normal incidence; y: volume thickness
-        /// in mesh units, 0 for a thin wall.
+        /// in mesh units, 0 for a thin wall; z: bindless index of the
+        /// transmission map.
         Vec4 optics = Vec4(0.04f, 0.0f, 0.0f, 0.0f);
     };
 

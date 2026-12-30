@@ -1006,10 +1006,13 @@ namespace FREYA_NAMESPACE
             }
 
             float cutoffValue = 0.5f;
-            if (mat->Get(AI_MATKEY_GLTF_ALPHACUTOFF, cutoffValue) == AI_SUCCESS)
+            // assimp writes a cutoff for every glTF material: it only means
+            // something on a masked one.
+            if (alphaMode == AlphaMode::Mask)
+            {
+                mat->Get(AI_MATKEY_GLTF_ALPHACUTOFF, cutoffValue);
                 alphaCutoff = cutoffValue;
-            else if (alphaMode == AlphaMode::Mask)
-                alphaCutoff = 0.5f;
+            }
 
             int twoSided = 0;
             if (mat->Get(AI_MATKEY_TWOSIDED, twoSided) == AI_SUCCESS)
@@ -1034,7 +1037,9 @@ namespace FREYA_NAMESPACE
                 AI_SUCCESS)
             {
                 transmission = transmissionValue;
-                if (transmission > 1e-3f && alphaMode == AlphaMode::Opaque)
+                // Masked glass too: the cutoff still cuts it out, and only
+                // the translucent pass transmits.
+                if (transmission > 1e-3f)
                     alphaMode = AlphaMode::Blend;
             }
             // Other formats write an index of 1 or a Phong "specular factor"
@@ -1080,6 +1085,9 @@ namespace FREYA_NAMESPACE
                 .SetClearcoat(clearcoat)
                 .SetClearcoatRoughness(clearcoatRoughness)
                 .SetTransmission(transmission)
+                .SetTransmissionTexture(
+                    loadFirstTexture(mat, scene, directory,
+                                     { aiTextureType_TRANSMISSION }, cache))
                 .SetIor(ior)
                 .SetSpecularWeight(specularWeight)
                 .SetThickness(thickness)

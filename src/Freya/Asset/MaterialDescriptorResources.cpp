@@ -1,5 +1,7 @@
 #include "Freya/Asset/MaterialDescriptorResources.hpp"
 
+#include "Freya/Asset/Material.hpp"
+
 namespace FREYA_NAMESPACE
 {
     MaterialDescriptorResources::MaterialDescriptorResources(
@@ -142,11 +144,17 @@ namespace FREYA_NAMESPACE
 
         // Unregistered materials read as double-sided (IsDoubleSided).
         const bool doubleSided = HasFlag(gpu.flags, MaterialFlags::DoubleSided);
-        if (IsDoubleSided(materialId) != doubleSided)
+        const bool blended =
+            gpu.alphaMode == static_cast<std::uint32_t>(AlphaMode::Blend);
+        if (IsDoubleSided(materialId) != doubleSided ||
+            IsBlended(materialId) != blended)
             mSidednessRevision.fetch_add(1, std::memory_order_release);
 
         if (mDoubleSided.size() <= materialId)
             mDoubleSided.resize(materialId + 1u, 1u);
         mDoubleSided[materialId] = doubleSided ? 1u : 0u;
+        if (mBlended.size() <= materialId)
+            mBlended.resize(materialId + 1u, 0u);
+        mBlended[materialId] = blended ? 1u : 0u;
     }
 } // namespace FREYA_NAMESPACE

@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <numbers>
 #include <vector>
 
 // Glass in front of a backdrop that is black on the left and glows on the
@@ -30,12 +31,48 @@ namespace
         float     transmission = 1.0f;
         float     emissive     = 0.0f; // of the pane
         float     opacity      = 1.0f;
+        // A small, tightly curved sphere instead of the pane.
+        bool sphere = false;
 
         std::string          error;
         fra::ViewportCapture image;
     };
 
     Shot* gShot = nullptr;
+
+    fra::MeshHandle Sphere(fra::MeshPool& meshes, const float radius)
+    {
+        constexpr int              kRings = 32, kSegments = 64;
+        std::vector<fra::Vertex>   vertices;
+        std::vector<std::uint32_t> indices;
+        for (int r = 0; r <= kRings; ++r)
+        {
+            const float theta = std::numbers::pi_v<float> * r / kRings;
+            for (int s = 0; s <= kSegments; ++s)
+            {
+                const float phi =
+                    2.0f * std::numbers::pi_v<float> * s / kSegments;
+                fra::Vertex vertex {};
+                vertex.normal   = { std::sin(theta) * std::cos(phi),
+                                    std::cos(theta),
+                                    std::sin(theta) * std::sin(phi) };
+                vertex.position = vertex.normal * radius;
+                vertex.color    = fra::Vec3(1.0f);
+                vertex.tangent  = { 1.0f, 0.0f, 0.0f };
+                vertices.push_back(vertex);
+            }
+        }
+        for (int r = 0; r < kRings; ++r)
+            for (int s = 0; s < kSegments; ++s)
+            {
+                const auto a =
+                    static_cast<std::uint32_t>(r * (kSegments + 1) + s);
+                const auto b = a + kSegments + 1;
+                for (const auto i : { a, a + 1, b, a + 1, b + 1, b })
+                    indices.push_back(i);
+            }
+        return meshes.CreateMesh(vertices, indices);
+    }
 
     class GlassApp final : public fra::AbstractApplication
     {
@@ -83,8 +120,11 @@ namespace
             if (gShot->glass)
             {
                 fra::Scene::Instance pane {};
-                pane.mesh = rectangle(-0.8f / gShot->scale, 0.8f / gShot->scale,
-                                      0.8f / gShot->scale, 0.0f);
+                pane.mesh =
+                    gShot->sphere
+                        ? Sphere(*meshes, 0.1f)
+                        : rectangle(-0.8f / gShot->scale, 0.8f / gShot->scale,
+                                    0.8f / gShot->scale, 0.0f);
                 auto builder = fra::MaterialBuilder(materials);
                 builder.SetAlbedoFactor({ 1.f, 1.f, 1.f, gShot->opacity })
                     .SetRoughnessFactor(gShot->roughness)
@@ -99,7 +139,6 @@ namespace
                 model[0][0] = model[1][1] = model[2][2] = gShot->scale;
                 pane.transform = fra::SceneTransform::FromMatrix(model);
                 pane.entityId  = 2;
-                pane.flags |= fra::SceneInstanceFlags::Translucent;
                 mScene.Add(pane);
             }
 
@@ -293,4 +332,15 @@ TEST(Transmission, GlassGlowsAsAnOpaqueSurfaceDoes)
     glass.emissive = 0.2f;
     Render(glass);
     EXPECT_NEAR(At(glass), At(opaque), 3);
+}
+
+// Curvature raises the specular anti-aliasing's roughness: it must not blur
+// what a clear sphere shows. Head on at its center the edge stays sharp.
+TEST(Transmission, CurvedClearGlassStaysSharp)
+{
+    Shot shot;
+    shot.sphere = true;
+    Render(shot);
+    EXPECT_LE(At(shot, -2), 8);
+    EXPECT_GE(At(shot, 2), Behind(0.85f));
 }

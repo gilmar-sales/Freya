@@ -389,3 +389,25 @@ TEST(StaticInstanceStore, UploadedFlagsAreRigidAndStaticOnly)
     EXPECT_TRUE(fra::HasFlag(inst.flags, SceneInstanceFlags::Static));
     EXPECT_FALSE(fra::HasFlag(inst.flags, SceneInstanceFlags::Hidden));
 }
+
+TEST(StaticInstanceStore, BlendMaterialsAreRoutedToTheTranslucentPass)
+{
+    std::unordered_set<std::uint32_t> blended { kDoubleMat };
+    StaticInstanceStore store { kFrames, [](std::uint32_t) { return false; },
+                                [&blended](const std::uint32_t material) {
+                                    return blended.contains(material);
+                                } };
+    (void) store.Create(std::vector { Up(1, kDoubleMat), Up(2, kSingleMat) });
+
+    const auto translucent = [&store](const std::uint32_t entityId) {
+        return fra::HasFlag(Live(store, entityId).flags,
+                            SceneInstanceFlags::Translucent);
+    };
+    EXPECT_TRUE(translucent(1));
+    EXPECT_FALSE(translucent(2));
+
+    // The material turns opaque: the flag the store added goes away.
+    blended.clear();
+    store.RefreshSidedness();
+    EXPECT_FALSE(translucent(1));
+}

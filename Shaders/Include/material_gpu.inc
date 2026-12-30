@@ -44,7 +44,8 @@ struct MaterialGPU
     float ior;
     vec4  custom[8]; // kMaterialCustomParams; meaning is defined by the technique
     vec4  attenuation; // rgb color, w distance (0: tint at the surface)
-    vec4  optics;      // x dielectric F0, y thickness (0: thin wall)
+    vec4  optics;      // x dielectric F0, y thickness (0: thin wall),
+                       // z transmission map index
 };
 
 #endif

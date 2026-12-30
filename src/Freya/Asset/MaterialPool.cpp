@@ -301,6 +301,9 @@ namespace FREYA_NAMESPACE
         gpu.optics.x =
             std::clamp(info.specularWeight * root * root, 0.0f, 1.0f);
         gpu.optics.y = std::max(info.thickness, 0.0f);
+        // A heap index is small enough to be exact in a float; 0 is white.
+        gpu.optics.z = static_cast<float>(
+            resolveIndex(info.transmissionMap, kBindlessWhiteTexture));
 
         materialsRes->WriteMaterial(index, gpu);
     }

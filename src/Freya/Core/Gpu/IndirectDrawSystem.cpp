@@ -62,9 +62,14 @@ namespace FREYA_NAMESPACE
         mExpandDescriptorPool(expandDescriptorPool),
         mExpandDescriptorSets(std::move(expandDescriptorSets)),
         mHiZ(std::move(hiz)), mHizFallbackImage(std::move(hizFallbackImage)),
-        mStatics(frameCount, [this](const std::uint32_t materialId) {
-            return mMaterials->IsDoubleSided(materialId);
-        })
+        mStatics(
+            frameCount,
+            [this](const std::uint32_t materialId) {
+                return mMaterials->IsDoubleSided(materialId);
+            },
+            [this](const std::uint32_t materialId) {
+                return mMaterials->IsBlended(materialId);
+            })
     {
         mFrames.resize(mFrameCount);
         mFrameCullDescVersion.assign(mFrameCount, 0);
@@ -1021,6 +1026,9 @@ namespace FREYA_NAMESPACE
                                 flags |= SceneInstanceFlags::Skinned;
                             SetFlag(flags, SceneInstanceFlags::DoubleSided,
                                     doubleSided);
+                            // The opaque pass discards blended materials.
+                            if (mMaterials->IsBlended(src.material.Index()))
+                                flags |= SceneInstanceFlags::Translucent;
 
                             mask |= (1u << techniqueId);
 

@@ -99,6 +99,14 @@ namespace FREYA_NAMESPACE
             return *this;
         }
 
+        /// Sampled as .r, multiplies the transmission factor.
+        MaterialBuilder& SetTransmissionTexture(
+            std::optional<TextureHandle> texture)
+        {
+            mData.transmissionMap = texture;
+            return *this;
+        }
+
         /// Ambient occlusion, sampled as .r.
         MaterialBuilder& SetOcclusion(std::optional<TextureHandle> texture)
         {
@@ -209,9 +217,7 @@ namespace FREYA_NAMESPACE
          * @brief Sets every parameter from an OpenPBR surface.
          *
          * Alpha mode becomes Blend when the surface transmits or is not fully
-         * opaque, else Opaque; transmissive instances also need
-         * SceneInstanceFlags::Translucent. Textures, flags and technique are
-         * kept.
+         * opaque, else Opaque. Textures, flags and technique are kept.
          */
         MaterialBuilder& SetOpenPbr(const OpenPbrSurface& surface);
 
@@ -295,6 +301,7 @@ namespace FREYA_NAMESPACE
             std::optional<TextureHandle> emissive;
             std::optional<TextureHandle> metalness;
             std::optional<TextureHandle> occlusion;
+            std::optional<TextureHandle> transmissionMap;
 
             Vec4  albedoFactor { 1.f, 1.f, 1.f, 1.f };
             float roughnessFactor = 1.f;

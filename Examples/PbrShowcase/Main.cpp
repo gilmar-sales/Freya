@@ -142,7 +142,7 @@ namespace
               "emissive strength" },
             { "transmission",
               Content::Models,
-              kOutdoor,
+              kStudio,
               0.8f,
               1.0f,
               { "TransmissionTest.glb" },
@@ -529,6 +529,13 @@ namespace
                     add(part.mesh, part.material, model);
             }
             mEye = { 0.0f, 0.0f, count > 1.0f ? 7.0f : 4.6f };
+            // Framed as the model's reference screenshot: the backdrop fills
+            // the view and the floor runs out of it.
+            if (gScene->name == "transmission")
+            {
+                mEye    = { 0.0f, -0.2f, 2.5f };
+                mTarget = { 0.0f, -0.2f, 0.0f };
+            }
         }
 
         skr::Arc<fra::MeshPool>     mMeshes;
@@ -588,6 +595,9 @@ int main(const int argc, const char** argv)
                 .SetSsaoQuality(fra::SsaoQuality::Off)
                 .SetEnableBloom(false)
                 .SetEnableFxaa(true);
+            // What the glass model's reference screenshot is graded with.
+            if (gScene->name == "transmission")
+                o.SetTonemapper(fra::Tonemapper::KhronosNeutral);
             if (gScene->content == Content::FurnaceGrid)
                 o.SetClearColor(fra::Vec4(
                     kFurnaceDisplay, kFurnaceDisplay, kFurnaceDisplay, 1.0f));

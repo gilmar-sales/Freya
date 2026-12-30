@@ -56,9 +56,10 @@ namespace FREYA_NAMESPACE
     } // namespace
 
     StaticInstanceStore::StaticInstanceStore(const std::uint32_t frameCount,
-                                             SideQuery isDoubleSided) :
+                                             SideQuery           isDoubleSided,
+                                             SideQuery           isBlended) :
         mIsDoubleSided(std::move(isDoubleSided)),
-        mDirty(std::max(1u, frameCount))
+        mIsBlended(std::move(isBlended)), mDirty(std::max(1u, frameCount))
     {
     }
 
@@ -181,6 +182,10 @@ namespace FREYA_NAMESPACE
 
                 auto flags = mBaseFlags[slot];
                 SetFlag(flags, SceneInstanceFlags::DoubleSided, doubleSide);
+                SetFlag(flags, SceneInstanceFlags::Translucent,
+                        mAskedTranslucent[slot] != 0 ||
+                            (mIsBlended &&
+                             mIsBlended(mInstances[slot].materialId)));
                 if (flags == mBaseFlags[slot])
                     continue;
                 mBaseFlags[slot]       = flags;
@@ -292,6 +297,10 @@ namespace FREYA_NAMESPACE
             // Static batches have no bone palette: rigid, never Skinned.
             auto flags = up.flags & ~kSceneInstanceInternalFlags;
             flags &= ~SceneInstanceFlags::Skinned;
+            mAskedTranslucent[slot] =
+                HasFlag(flags, SceneInstanceFlags::Translucent) ? 1u : 0u;
+            if (mIsBlended && mIsBlended(up.material.Index()))
+                flags |= SceneInstanceFlags::Translucent;
             const bool doubleSided = IsDoubleSidedInstance(
                 up.transform, mIsDoubleSided(up.material.Index()));
             SetFlag(flags, SceneInstanceFlags::DoubleSided, doubleSided);
@@ -336,6 +345,7 @@ namespace FREYA_NAMESPACE
         mInstances.resize(newCapacity);
         mTransforms.resize(newCapacity);
         mBaseFlags.resize(newCapacity, SceneInstanceFlags::None);
+        mAskedTranslucent.resize(newCapacity, 0u);
         for (auto slot = oldCapacity; slot < newCapacity; ++slot)
             writeHole(slot);
         // The new slots hold stale GPU data in every frame until copied.
@@ -431,6 +441,7 @@ namespace FREYA_NAMESPACE
         mInstances.clear();
         mTransforms.clear();
         mBaseFlags.clear();
+        mAskedTranslucent.clear();
         mFree.clear();
     }
 

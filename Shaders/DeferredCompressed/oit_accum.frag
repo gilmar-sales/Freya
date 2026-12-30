@@ -131,6 +131,12 @@ void main() {
         texture(uTextures[nonuniformEXT(mat.albedoIndex)], inTexCoord,
                 inMaterialMipBias);
     float baseAlpha = clamp(albedoSample.a * mat.albedoFactor.a, 0.0, 1.0);
+    // Masked glass comes here to be transmitted: kept texels are solid.
+    if (mat.alphaCutoff > 0.0) {
+        if (baseAlpha < mat.alphaCutoff)
+            discard;
+        baseAlpha = 1.0;
+    }
     if (baseAlpha < 1e-4 && mat.transmission < 1e-3)
         discard;
 
@@ -151,7 +157,12 @@ void main() {
     metalness = clamp(metalness, 0.0, 1.0);
     float clearcoat = clamp(mat.clearcoat, 0.0, 1.0);
     float coatRoughness = max(mat.clearcoatRoughness, kMinRoughness);
-    float transmission = clamp(mat.transmission, 0.0, 1.0);
+    float transmission = clamp(
+        mat.transmission *
+            texture(uTextures[nonuniformEXT(uint(mat.optics.z))], inTexCoord,
+                    inMaterialMipBias)
+                .r,
+        0.0, 1.0);
     float ior = max(mat.ior, 1.0);
 
     vec3 N = normalize(inWorldNormal);
@@ -159,6 +170,10 @@ void main() {
     if (dot(N, V) < 0.0)
         N = -N;
 
+    // What shows through blurs with the material alone: the floor and the
+    // specular anti-aliasing below would soften perfectly clear glass.
+    float surfaceRoughness =
+        clamp((roughness - kMinRoughness) / (1.0 - kMinRoughness), 0.0, 1.0);
     roughness     = FilterRoughness(roughness, N);
     coatRoughness = FilterRoughness(coatRoughness, N);
 
@@ -226,9 +241,9 @@ void main() {
                         ? pow(max(mat.attenuation.rgb, vec3(1e-4)),
                               vec3(path / mat.attenuation.w))
                         : mat.attenuation.rgb;
-        vec3 through = TransmittedScene(uv, roughness, ior) * albedoLin * tint *
-                       transmission * (1.0 - metalness) * (1.0 - Fr) *
-                       coatAtten;
+        vec3 through = TransmittedScene(uv, surfaceRoughness, ior) *
+                       albedoLin * tint * transmission * (1.0 - metalness) *
+                       (1.0 - Fr) * coatAtten;
 
         // The background is already fogged by the opaque pass; only this
         // surface's own radiance takes fog.
@@ -245,6 +260,11 @@ void main() {
     }
 
     float w = wboitWeight(max(inViewZ, 1e-3), alpha);
+    // The front of a glass object hides its inside, which a weighted average
+    // would not do: the back faces weigh next to nothing wherever a front one
+    // covers the pixel, and alone they still show through cut-outs.
+    if (transmission > 1e-3 && !gl_FrontFacing)
+        w *= 1e-3;
     // The accumulation target is 16F: a sharp highlight times w overflows.
     C        = min(C, vec3(kMaxHdrRadiance / w));
     outAccum = vec4(C * alpha * w, alpha * w);
