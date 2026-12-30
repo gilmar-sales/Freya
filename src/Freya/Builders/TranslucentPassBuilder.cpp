@@ -82,6 +82,7 @@ namespace FREYA_NAMESPACE
         std::vector<skr::Arc<Image>> translucentVelocity(frameCount);
         std::vector<skr::Arc<Image>> transparencyComposition(frameCount);
         std::vector<skr::Arc<Image>> opaqueMips(frameCount);
+        std::vector<skr::Arc<Image>> background(frameCount);
         const auto                   mipCount = static_cast<std::uint32_t>(
             std::bit_width(std::max(extent.width, extent.height)));
         for (std::uint32_t i = 0; i < frameCount; ++i)
@@ -102,6 +103,8 @@ namespace FREYA_NAMESPACE
                 builder->SetMipLevels(mipCount);
                 opaqueMips[i] = builder->Build();
             }
+            background[i] = createImage(
+                ImageUsage::GBufferSceneColor, RenderFormats::OitBackground);
             reactiveMask[i] =
                 createImage(ImageUsage::Color, RenderFormats::ReactiveMask);
             oitVelocityAccum[i] =
@@ -151,6 +154,15 @@ namespace FREYA_NAMESPACE
                 .setInitialLayout(vk::ImageLayout::eUndefined)
                 .setFinalLayout(vk::ImageLayout::eShaderReadOnlyOptimal),
             vk::AttachmentDescription()
+                .setFormat(RenderFormats::OitBackground)
+                .setSamples(vk::SampleCountFlagBits::e1)
+                .setLoadOp(vk::AttachmentLoadOp::eClear)
+                .setStoreOp(vk::AttachmentStoreOp::eStore)
+                .setStencilLoadOp(vk::AttachmentLoadOp::eDontCare)
+                .setStencilStoreOp(vk::AttachmentStoreOp::eDontCare)
+                .setInitialLayout(vk::ImageLayout::eUndefined)
+                .setFinalLayout(vk::ImageLayout::eShaderReadOnlyOptimal),
+            vk::AttachmentDescription()
                 .setFormat(depthFormat)
                 .setSamples(vk::SampleCountFlagBits::e1)
                 .setLoadOp(vk::AttachmentLoadOp::eLoad)
@@ -168,9 +180,11 @@ namespace FREYA_NAMESPACE
                 vk::ImageLayout::eColorAttachmentOptimal),
             vk::AttachmentReference().setAttachment(2).setLayout(
                 vk::ImageLayout::eColorAttachmentOptimal),
+            vk::AttachmentReference().setAttachment(3).setLayout(
+                vk::ImageLayout::eColorAttachmentOptimal),
         };
         auto accumDepthRef =
-            vk::AttachmentReference().setAttachment(3).setLayout(
+            vk::AttachmentReference().setAttachment(4).setLayout(
                 vk::ImageLayout::eDepthStencilReadOnlyOptimal);
 
         auto accumSubpass =
@@ -703,8 +717,12 @@ namespace FREYA_NAMESPACE
                 .setAlphaBlendOp(vk::BlendOp::eAdd)
                 .setColorWriteMask(vk::ColorComponentFlagBits::eR |
                                    vk::ColorComponentFlagBits::eG);
+        // The least light let through: see BackgroundShare in oit_accum.frag.
+        auto accumBlend3 = accumBlend0;
+        accumBlend3.setColorBlendOp(vk::BlendOp::eMin)
+            .setAlphaBlendOp(vk::BlendOp::eMin);
         auto accumBlendAttachments =
-            std::array { accumBlend0, accumBlend1, accumBlend2 };
+            std::array { accumBlend0, accumBlend1, accumBlend2, accumBlend3 };
         auto accumBlendState =
             vk::PipelineColorBlendStateCreateInfo().setAttachments(
                 accumBlendAttachments);
@@ -805,6 +823,7 @@ namespace FREYA_NAMESPACE
                 oitAccum[i]->GetImageView(),
                 oitReveal[i]->GetImageView(),
                 oitVelocityAccum[i]->GetImageView(),
+                background[i]->GetImageView(),
                 depthImage->GetImageView(),
             };
             accumulateFramebuffers[i] = mDevice->Get().createFramebuffer(
@@ -841,7 +860,8 @@ namespace FREYA_NAMESPACE
             std::move(oitVelocityAccum), std::move(translucentVelocity),
             std::move(transparencyComposition),
             std::move(accumulateFramebuffers), std::move(resolveFramebuffers),
-            std::move(opaqueMips), sampler, depthFormat, extent);
+            std::move(opaqueMips), std::move(background), sampler, depthFormat,
+            extent);
     }
 
 } // namespace FREYA_NAMESPACE

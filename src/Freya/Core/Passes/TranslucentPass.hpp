@@ -57,7 +57,8 @@ namespace FREYA_NAMESPACE
             std::vector<skr::Arc<Image>>          transparencyComposition,
             std::vector<vk::Framebuffer>          accumulateFramebuffers,
             std::vector<vk::Framebuffer>          resolveFramebuffers,
-            std::vector<skr::Arc<Image>> opaqueMips, vk::Sampler sampler,
+            std::vector<skr::Arc<Image>>          opaqueMips,
+            std::vector<skr::Arc<Image>> background, vk::Sampler sampler,
             vk::Format depthFormat, vk::Extent2D extent);
 
         ~TranslucentPass();
@@ -73,6 +74,17 @@ namespace FREYA_NAMESPACE
             if (frameIndex >= mSceneWithTranslucency.size())
                 return {};
             return mSceneWithTranslucency[frameIndex];
+        }
+
+        /// How much of the composite background shows through (render
+        /// resolution). Null until the frame has been accumulated once.
+        [[nodiscard]] skr::Arc<Image> GetBackgroundShare(
+            std::uint32_t frameIndex) const
+        {
+            if (frameIndex >= mBackground.size() ||
+                !mBackgroundWritten[frameIndex])
+                return {};
+            return mBackground[frameIndex];
         }
 
         /// Translucent coverage (R8, render resolution), written by Resolve
@@ -147,6 +159,8 @@ namespace FREYA_NAMESPACE
         /// Copy of the opaque color with a full mip chain: rough glass reads
         /// the lower mips.
         std::vector<skr::Arc<Image>> mOpaqueMips;
+        std::vector<skr::Arc<Image>> mBackground;
+        mutable std::vector<bool>    mBackgroundWritten;
 
         vk::DescriptorSetLayout        mResolveSetLayout;
         vk::DescriptorPool             mResolveDescriptorPool;

@@ -14,7 +14,8 @@ namespace FREYA_NAMESPACE
         vk::DescriptorPool                    descriptorPool,
         const vk::DescriptorSetLayout         descriptorSetLayout,
         const std::vector<vk::DescriptorSet>& descriptorSets,
-        const vk::Sampler cloudSampler, const skr::Arc<Image>& cloudFallback) :
+        const vk::Sampler cloudSampler, const skr::Arc<Image>& cloudFallback,
+        const skr::Arc<Image>& backgroundFallback) :
         mDevice(device), mWindowOptions(freyaOptions), mSurface(surface),
         mRenderPass(renderPass), mPipelineLayout(pipelineLayout),
         mCompositePipeline(compositePipeline), mFramebuffers(framebuffers),
@@ -22,7 +23,9 @@ namespace FREYA_NAMESPACE
         mDescriptorSetLayout(descriptorSetLayout),
         mDescriptorSets(descriptorSets), mBoundImages(descriptorSets.size()),
         mExposureBuffers(descriptorSets.size()), mCloudSampler(cloudSampler),
-        mCloudFallback(cloudFallback), mBoundClouds(descriptorSets.size())
+        mCloudFallback(cloudFallback), mBoundClouds(descriptorSets.size()),
+        mBackgroundFallback(backgroundFallback),
+        mBoundBackgrounds(descriptorSets.size())
     {
     }
 
@@ -314,6 +317,33 @@ namespace FREYA_NAMESPACE
             vk::WriteDescriptorSet()
                 .setDstSet(mDescriptorSets[frameIndex])
                 .setDstBinding(5)
+                .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
+                .setDescriptorCount(1)
+                .setImageInfo(info);
+        mDevice->Get().updateDescriptorSets(write, nullptr);
+    }
+
+    void CompositePass::SetBackgroundShare(const std::uint32_t    frameIndex,
+                                           const skr::Arc<Image>& share)
+    {
+        if (frameIndex >= mBoundBackgrounds.size() || !mBackgroundFallback)
+            return;
+
+        const auto& image = share ? share : mBackgroundFallback;
+        if (mBoundBackgrounds[frameIndex] == image)
+            return;
+        // Holds the image so the view stays valid.
+        mBoundBackgrounds[frameIndex] = image;
+
+        const auto info =
+            vk::DescriptorImageInfo()
+                .setImageLayout(vk::ImageLayout::eShaderReadOnlyOptimal)
+                .setImageView(image->GetImageView())
+                .setSampler(mCloudSampler); // only texelFetch reads it
+        const auto write =
+            vk::WriteDescriptorSet()
+                .setDstSet(mDescriptorSets[frameIndex])
+                .setDstBinding(6)
                 .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
                 .setDescriptorCount(1)
                 .setImageInfo(info);

@@ -33,6 +33,8 @@ namespace
         float     opacity      = 1.0f;
         // A small, tightly curved sphere instead of the pane.
         bool sphere = false;
+        // Display-referred color behind everything.
+        fra::Vec3 clear = { 0.0f, 0.0f, 0.0f };
 
         std::string          error;
         fra::ViewportCapture image;
@@ -188,6 +190,9 @@ namespace
                                         .SetWidth(kSize)
                                         .SetHeight(kSize)
                                         .SetVSync(false)
+                                        .SetClearColor(fra::Vec4(
+                                            gShot->clear.x, gShot->clear.y,
+                                            gShot->clear.z, 1.0f))
                                         .SetExposure(1.0f)
                                         .SetIblIntensity(0.0f)
                                         .SetAmbient(fra::Vec3(1.0f), 0.0f)
@@ -342,4 +347,41 @@ TEST(Transmission, CurvedClearGlassStaysSharp)
     Render(shot);
     EXPECT_LE(At(shot, -2), 8);
     EXPECT_GE(At(shot, 2), Behind(0.85f));
+}
+
+// Where nothing was drawn behind, the clear color is what is behind: it takes
+// the tint of the glass like anything else.
+TEST(Transmission, TheClearColorBehindIsTintedToo)
+{
+    Shot shot;
+    shot.edge  = 0.0f; // nothing left of the center, a glow right of it
+    shot.glass = false;
+    shot.clear = { 0.8f, 0.8f, 0.8f };
+    Render(shot);
+    ASSERT_NEAR(At(shot, -40), 204, 2);
+
+    // The clear color is display referred: a linear share s scales it by
+    // s^(1/2.2). The glass keeps 96% after its reflection.
+    const auto through = [](const float share) {
+        return static_cast<int>(
+            std::lround(204.0f * std::pow(share, 1.0f / 2.2f)));
+    };
+    shot.glass = true;
+    shot.color = { 1.0f, 0.25f, 0.0625f };
+    Render(shot);
+    EXPECT_NEAR(At(shot, -40, 0), through(0.96f), 4);
+    EXPECT_NEAR(At(shot, -40, 1), through(0.96f * 0.25f), 4);
+    EXPECT_NEAR(At(shot, -40, 2), through(0.96f * 0.0625f), 4);
+
+    // Half covered: half of it arrives untouched.
+    shot.opacity = 0.5f;
+    Render(shot);
+    EXPECT_NEAR(At(shot, -40, 1), through(0.5f + 0.5f * 0.96f * 0.25f), 4);
+
+    // A closed shape tints once: its front face wins over its back.
+    shot.opacity = 1.0f;
+    shot.sphere  = true;
+    Render(shot);
+    EXPECT_NEAR(At(shot, -5, 1), through(0.96f * 0.25f), 6);
+    EXPECT_NEAR(At(shot, -60, 1), 204, 2);
 }

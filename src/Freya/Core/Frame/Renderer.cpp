@@ -1020,6 +1020,11 @@ namespace FREYA_NAMESPACE
             }
         }
         mCompositePass->SetCloudImage(frameIndex, cloudImage);
+        mCompositePass->SetBackgroundShare(
+            frameIndex,
+            fillSky && mTranslucentPass
+                ? mTranslucentPass->GetBackgroundShare(frameIndex)
+                : skr::Arc<Image> {});
 
         mCompositePass->UpdateDescriptorSet(
             frameIndex, sceneImage, compositeBloomImage(frameIndex),

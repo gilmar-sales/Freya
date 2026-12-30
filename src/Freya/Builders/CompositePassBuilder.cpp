@@ -88,6 +88,13 @@ namespace FREYA_NAMESPACE
                 .setDescriptorCount(1)
                 .setStageFlags(vk::ShaderStageFlagBits::eFragment)
                 .setPImmutableSamplers(nullptr),
+            // Background seen through translucent surfaces (or 1x1 white).
+            vk::DescriptorSetLayoutBinding()
+                .setBinding(6)
+                .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
+                .setDescriptorCount(1)
+                .setStageFlags(vk::ShaderStageFlagBits::eFragment)
+                .setPImmutableSamplers(nullptr),
         };
 
         auto layoutInfo =
@@ -99,7 +106,7 @@ namespace FREYA_NAMESPACE
         auto poolSizes = std::array {
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eCombinedImageSampler)
-                .setDescriptorCount(4 * mWindowOptions->frameCount),
+                .setDescriptorCount(5 * mWindowOptions->frameCount),
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eStorageBuffer)
                 .setDescriptorCount(mWindowOptions->frameCount),
@@ -263,10 +270,30 @@ namespace FREYA_NAMESPACE
                 .SetData(texel)
                 .Build();
 
+        // 1x1 white: the whole background, until something translucent.
+        std::uint8_t white[4] = { 255, 255, 255, 255 };
+        auto         whiteStaging =
+            BufferBuilder(mDevice)
+                .SetUsage(BufferUsage::Staging)
+                .SetSize(sizeof(white))
+                .SetData(white)
+                .Build();
+        auto backgroundFallback =
+            mServiceProvider->GetService<ImageBuilder>()
+                ->SetUsage(ImageUsage::Texture)
+                .SetFormat(vk::Format::eR8G8B8A8Unorm)
+                .SetWidth(1)
+                .SetHeight(1)
+                .SetChannels(4)
+                .SetStagingBuffer(whiteStaging)
+                .SetData(white)
+                .Build();
+
         auto pass = skr::MakeArc<CompositePass>(
             mDevice, mWindowOptions, mSurface, renderPass, pipelineLayout,
             compositePipeline, framebuffers, descriptorPool,
-            descriptorSetLayout, descriptorSets, cloudSampler, cloudFallback);
+            descriptorSetLayout, descriptorSets, cloudSampler, cloudFallback,
+            backgroundFallback);
 
         // 1.0 fallback: the composite is neutral until auto exposure binds
         // its own factor (see CompositeFrameStage::Rebuild).
@@ -297,7 +324,10 @@ namespace FREYA_NAMESPACE
         // Every frame starts on the fallback until the renderer binds clouds.
         for (std::uint32_t frame = 0; frame < mWindowOptions->frameCount;
              ++frame)
+        {
             pass->SetCloudImage(frame, skr::Arc<Image> {});
+            pass->SetBackgroundShare(frame, skr::Arc<Image> {});
+        }
 
         return pass;
     }

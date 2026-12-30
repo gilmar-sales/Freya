@@ -52,7 +52,8 @@ namespace FREYA_NAMESPACE
             vk::DescriptorPool                    descriptorPool,
             const vk::DescriptorSetLayout         descriptorSetLayout,
             const std::vector<vk::DescriptorSet>& descriptorSets,
-            vk::Sampler cloudSampler, const skr::Arc<Image>& cloudFallback);
+            vk::Sampler cloudSampler, const skr::Arc<Image>& cloudFallback,
+            const skr::Arc<Image>& backgroundFallback);
 
         ~CompositePass();
 
@@ -140,6 +141,13 @@ namespace FREYA_NAMESPACE
         void SetCloudImage(std::uint32_t          frameIndex,
                            const skr::Arc<Image>& cloud);
 
+        /**
+         * @brief Binds how much background each pixel lets through (binding
+         * 6): the TranslucentPass image, or a 1x1 white fallback when null.
+         */
+        void SetBackgroundShare(std::uint32_t          frameIndex,
+                                const skr::Arc<Image>& share);
+
       private:
         struct BoundImages
         {
@@ -177,5 +185,8 @@ namespace FREYA_NAMESPACE
         vk::Sampler             mCloudSampler {};
         skr::Arc<Image>         mCloudFallback;
         std::vector<BoundCloud> mBoundClouds;
+
+        skr::Arc<Image>              mBackgroundFallback;
+        std::vector<skr::Arc<Image>> mBoundBackgrounds;
     };
 } // namespace FREYA_NAMESPACE

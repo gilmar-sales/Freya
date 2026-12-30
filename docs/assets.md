@@ -281,6 +281,8 @@ The importer reads the transmission, IOR, thickness and attenuation factors and
 the transmission texture (not the thickness texture). A transmissive glTF
 material becomes Blend, also when it was Mask. Glass sees the opaque pass only,
 not other translucent surfaces behind it.
+Where nothing opaque is behind, the clear color or the sky shows through with
+the glass tint and opacity, but never blurred by roughness.
 
 `clearcoat` (>0) enables a second dielectric GGX lobe in deferred lighting
 (F0=0.04). Its weight and roughness share the G-buffer channel that otherwise

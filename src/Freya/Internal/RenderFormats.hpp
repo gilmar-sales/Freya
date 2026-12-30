@@ -46,6 +46,9 @@ namespace FREYA_NAMESPACE::RenderFormats
     /// WBOIT revealage.
     inline constexpr vk::Format OitReveal = vk::Format::eR8Unorm;
 
+    /// Share of the composite background seen through translucent surfaces.
+    inline constexpr vk::Format OitBackground = HdrScene;
+
     /// Responsive / reactive mask for the upscaler: 1 where a translucent or
     /// billboard covers the pixel (its velocity is not the surface's).
     inline constexpr vk::Format ReactiveMask = vk::Format::eR8Unorm;

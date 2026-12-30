@@ -40,7 +40,8 @@ namespace FREYA_NAMESPACE
         std::vector<skr::Arc<Image>>                 transparencyComposition,
         std::vector<vk::Framebuffer>                 accumulateFramebuffers,
         std::vector<vk::Framebuffer>                 resolveFramebuffers,
-        std::vector<skr::Arc<Image>> opaqueMips, const vk::Sampler sampler,
+        std::vector<skr::Arc<Image>>                 opaqueMips,
+        std::vector<skr::Arc<Image>> background, const vk::Sampler sampler,
         const vk::Format depthFormat, const vk::Extent2D extent) :
         mDevice(device), mWindowOptions(freyaOptions),
         mMaterialResources(materialResources), mBoneResources(boneResources),
@@ -66,7 +67,8 @@ namespace FREYA_NAMESPACE
         mAccumulateFramebuffers(std::move(accumulateFramebuffers)),
         mResolveFramebuffers(std::move(resolveFramebuffers)), mSampler(sampler),
         mDepthFormat(depthFormat), mExtent(extent),
-        mOpaqueMips(std::move(opaqueMips)),
+        mOpaqueMips(std::move(opaqueMips)), mBackground(std::move(background)),
+        mBackgroundWritten(mBackground.size(), false),
         mBoundOpaqueViews(resolveSets.size())
     {
     }
@@ -102,6 +104,7 @@ namespace FREYA_NAMESPACE
         mTranslucentVelocity.clear();
         mTransparencyComposition.clear();
         mOpaqueMips.clear();
+        mBackground.clear();
         mUniformBuffer.reset();
         mMaterialResources.reset();
         mBoneResources.reset();
@@ -214,9 +217,14 @@ namespace FREYA_NAMESPACE
                 vk::ClearColorValue(std::array { 1.f, 0.f, 0.f, 0.f })),
             vk::ClearValue().setColor(
                 vk::ClearColorValue(std::array { 0.f, 0.f, 0.f, 0.f })),
+            // White: a back face letting everything through, i.e. nothing.
+            vk::ClearValue().setColor(
+                vk::ClearColorValue(std::array { 1.f, 1.f, 1.f, 1.f })),
             vk::ClearValue().setDepthStencil(
                 vk::ClearDepthStencilValue().setDepth(0.f)),
         };
+
+        mBackgroundWritten[frameIndex] = true;
 
         commandBuffer.beginRenderPass(
             vk::RenderPassBeginInfo()

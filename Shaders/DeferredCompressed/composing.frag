@@ -17,6 +17,9 @@ layout(binding = 3) uniform sampler2D inDepth;
 // Volumetric clouds (CloudPass), half resolution: rgb = linear in-scatter,
 // a = transmittance over the sky. 1x1 (0,0,0,1) when clouds are off.
 layout(binding = 5) uniform sampler2D inClouds;
+// Share of the background each translucent pixel lets through, encoded by
+// BackgroundShare in oit_accum.frag. White without translucent surfaces.
+layout(binding = 6) uniform sampler2D inBackground;
 
 // Per-frame sky parameters. Std140 mirror of Freya's SkyUniforms (CompositePass.hpp):
 // keep both in sync. All zero = procedural sky and sky fade off.
@@ -224,6 +227,18 @@ vec3 skyFill(vec2 uv) {
     return fill;
 }
 
+// Tint of the background behind the translucent surfaces at uv, as a factor
+// on display-referred color.
+vec3 backgroundShare(vec2 uv) {
+    ivec2 size  = textureSize(inBackground, 0);
+    ivec2 texel = clamp(ivec2(uv * vec2(size)), ivec2(0), size - 1);
+    vec3  code  = texelFetch(inBackground, texel, 0).rgb;
+    vec3  share = mix((code - 0.6) / 0.4, code / 0.4,
+                      lessThan(code, vec3(0.5)));
+    // Never pow(0): undefined for some drivers.
+    return pow(clamp(share, 1e-6, 1.0), vec3(1.0 / 2.2));
+}
+
 // 0 = untouched, 1 = the geometry at uv is fully replaced by the sky.
 float skyFade(vec2 uv, float depth) {
     if (skyUbo.params.w <= skyUbo.params.z)
@@ -251,7 +266,8 @@ vec3 compositeColor(vec2 uv) {
         bool  sky =
             pc.useCoverage > 3.5 ? depth <= 1e-6 : depth >= 0.999999;
         if (sky) {
-            color += skyFill(uv) * (1.0 - clamp(color, 0.0, 1.0));
+            color += skyFill(uv) * backgroundShare(uv) *
+                     (1.0 - clamp(color, 0.0, 1.0));
         } else {
             // Blended after tonemapping, so far geometry matches the sky
             // exactly whatever the exposure is.

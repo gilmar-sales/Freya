@@ -18,6 +18,7 @@ layout (location = 1) out float outReveal;
 // Weighted pixel velocity: sum(v * alpha * w / kVelocityWeight). Resolve
 // divides by the same sum of alpha * w / kVelocityWeight (accum.a).
 layout (location = 2) out vec2 outVelocity;
+layout (location = 3) out vec4 outBackground;
 
 layout (set = 0, binding = 0) uniform ProjectionUniformBuffer {
     mat4 view;
@@ -119,6 +120,14 @@ vec3 TransmittedScene(vec2 uv, float roughness, float ior) {
     if (lod <= low)
         return a;
     return mix(a, SceneBicubic(uv, low + 1.0), lod - low);
+}
+
+// What the surface lets through of the background the composite paints later
+// (clear color or sky). Blended by min: front faces write [0, 0.4] and back
+// faces [0.6, 1], so a front face wins wherever both cover the pixel.
+vec4 BackgroundShare(vec3 share) {
+    vec3 code = clamp(share, 0.0, 1.0) * 0.4;
+    return vec4(gl_FrontFacing ? code : code + 0.6, 1.0);
 }
 
 void main() {
@@ -238,9 +247,10 @@ void main() {
                         ? pow(max(mat.attenuation.rgb, vec3(1e-4)),
                               vec3(path / mat.attenuation.w))
                         : mat.attenuation.rgb;
-        vec3 through = TransmittedScene(uv, surfaceRoughness, ior) *
-                       albedoLin * tint * transmission * (1.0 - metalness) *
-                       (1.0 - Fr) * coatAtten;
+        vec3 throughput = albedoLin * tint * transmission * (1.0 - metalness) *
+                          (1.0 - Fr) * coatAtten;
+        vec3 through =
+            TransmittedScene(uv, surfaceRoughness, ior) * throughput;
 
         // The background is already fogged by the opaque pass; only this
         // surface's own radiance takes fog.
@@ -249,11 +259,14 @@ void main() {
         // The background is part of C: compositing any of it again would show
         // it sharp over the refraction. Only the opacity uncovers it.
         alpha = baseAlpha;
+        outBackground =
+            BackgroundShare(throughput * alpha + vec3(1.0 - alpha));
     } else {
         C = ApplyFog(lit * (1.0 - Fr) + lit * Fr * 2.5,
                      inWorldPos, lights.viewPosition.xyz) +
             emissiveLin;
         alpha = clamp(max(baseAlpha, fresnelCoverage * 0.85), 0.0, 1.0);
+        outBackground = BackgroundShare(vec3(1.0 - alpha));
     }
 
     float w = wboitWeight(max(inViewZ, 1e-3), alpha);
