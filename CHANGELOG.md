@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.99.0-rc.3
+
+### Fixed
+
+- Lights, scene instances and bone matrices uploaded before `BeginFrame` no
+  longer overwrite buffers that a frame in flight is still reading.
+- Growing the GPU scene buffers no longer rewrites the descriptor sets of
+  frames in flight, also when the upload happens in the documented order.
+
 ## 0.99.0-rc.2
 
 ### Added
