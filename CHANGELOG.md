@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.99.0-rc.1
+
+### Added
+
+- Transmission with roughness, thickness, absorption and a transmission
+  texture (`KHR_materials_transmission` / `volume`).
+- OpenPBR parameters: `OpenPbrSurface`, `MaterialBuilder::SetOpenPbr` and
+  `SetSpecularWeight`; the importer reads IOR and specular.
+- AgX and Khronos PBR Neutral tonemappers.
+- Local reflection probes with box parallax correction.
+- GTAO, specular occlusion and geometric specular antialiasing.
+- `PbrShowcase` example.
+
+### Changed
+
+- Emissive is shown as authored: the x2 gain is gone. Double the factor to
+  keep the old look.
+- Albedo and emissive maps are sampled as sRGB, and the output uses the exact
+  sRGB curve with dithering.
+- Instances of `AlphaMode::Blend` materials are translucent without
+  `SceneInstanceFlags::Translucent`.
+- The environment is prefiltered on the GPU, and the procedural sky lights the
+  scene.
+- Energy-conserving specular, layered clearcoat and LTC area lights.
+
+### Fixed
+
+- Translucent surfaces and billboards are occluded by the depth of their own
+  frame, so they stay aligned while the camera moves.
+- The clear color and sky behind glass take its tint and opacity.
+- GGX peak, IBL diffuse, mirrored UVs and transforms, BC5 normals, and
+  metalness and emissive factors without a map.
+- The device is released when the application is destroyed.
+- Camera projections use the output's aspect ratio.
+- SIGINT/SIGTERM close windows that cancel close requests.
+
 ## 0.98.0
 
 ### Added
