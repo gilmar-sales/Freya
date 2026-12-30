@@ -211,6 +211,23 @@ cd build/Examples/LodShowcase
 ./LodShowcase
 ```
 
+## PbrShowcase
+
+Location: `Examples/PbrShowcase/`
+
+One scene per PBR situation (white furnace, IBL orientation, specular
+highlights, metal / roughness, clearcoat, normal maps, emissive, transmission,
+area light), with fixed cameras for before / after comparisons.
+
+```sh
+cd build/Examples/PbrShowcase
+./PbrShowcase --list
+./PbrShowcase furnace              # interactive
+./PbrShowcase furnace furnace.ppm  # hidden window, one capture
+```
+
+`capture.py` renders every scene and compares two sets (needs Pillow).
+
 ## Creating a new example
 
 1. Add `Examples/<Name>/Main.cpp` and an `Examples/<Name>/Resources/`
