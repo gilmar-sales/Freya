@@ -77,6 +77,7 @@ layout (set = 4, binding = 5) uniform sampler2D ltcAmplMap;
 #define FREYA_PROBE_BLOCK_BINDING 7
 #include "Include/pbr_ibl.inc"
 #include "Include/specular_aa.inc"
+#include "Include/exposure.inc"
 
 // Upper bound of wboitWeight: scales the velocity sum into half-float range.
 const float kVelocityWeight = 3e3;
@@ -255,9 +256,9 @@ void main() {
         // The background is already fogged by the opaque pass; only this
         // surface's own radiance takes fog.
         // What is transmitted was exposed with the opaque pass already.
-        C = (ApplyFog(lit, inWorldPos, lights.viewPosition.xyz) +
-             emissiveLin) *
-                lights.exposure +
+        C = PreExpose(ApplyFog(lit, inWorldPos, lights.viewPosition.xyz) +
+                          emissiveLin,
+                      lights.exposure) +
             through;
         // The background is part of C: compositing any of it again would show
         // it sharp over the refraction. Only the opacity uncovers it.
@@ -265,10 +266,10 @@ void main() {
         outBackground =
             BackgroundShare(throughput * alpha + vec3(1.0 - alpha));
     } else {
-        C = (ApplyFog(lit * (1.0 - Fr) + lit * Fr * 2.5,
-                      inWorldPos, lights.viewPosition.xyz) +
-             emissiveLin) *
-            lights.exposure;
+        C = PreExpose(ApplyFog(lit * (1.0 - Fr) + lit * Fr * 2.5,
+                               inWorldPos, lights.viewPosition.xyz) +
+                          emissiveLin,
+                      lights.exposure);
         alpha = clamp(max(baseAlpha, fresnelCoverage * 0.85), 0.0, 1.0);
         outBackground = BackgroundShare(vec3(1.0 - alpha));
     }

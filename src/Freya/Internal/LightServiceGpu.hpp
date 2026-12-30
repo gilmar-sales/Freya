@@ -7,6 +7,7 @@
 #include "Freya/Core/Vulkan/UniformBuffer.hpp"
 
 #include <atomic>
+#include <optional>
 #include <vector>
 
 #include <vulkan/vulkan.hpp>
@@ -17,12 +18,22 @@ namespace FREYA_NAMESPACE
     {
         void createDescriptorResources();
 
-        skr::Arc<Device>      mDevice;
-        std::uint32_t         mFrameCount {};
-        std::uint32_t         mMaxLights {};
-        std::uint32_t         mLightCount {};
-        float                 mIblIntensity               = 0.7f;
-        float                 mExposure                   = 0.7f;
+        skr::Arc<Device> mDevice;
+        std::uint32_t    mFrameCount {};
+        std::uint32_t    mMaxLights {};
+        std::uint32_t    mLightCount {};
+        float            mIblIntensity = 0.7f;
+        float            mExposure     = 0.7f;
+        LightUnits       mUnits        = LightUnits::Relative;
+        float            mEv100        = 15.0f;
+        /// Metered exposure of this frame (Physical with auto exposure).
+        std::optional<float> mMeteredExposure;
+        float                effectiveExposure() const
+        {
+            if (mUnits == LightUnits::Relative)
+                return mExposure;
+            return mMeteredExposure.value_or(ExposureFromEv100(mEv100));
+        }
         float                 mAutoExposureCompensationEv = 0.0f;
         FogSettings           mFog {};
         VolumetricFogSettings mVolumetric {};
@@ -50,6 +61,19 @@ namespace FREYA_NAMESPACE
 
     struct LightServiceGpu
     {
+        /// Overrides the manual EV100 of a Physical window with the metered
+        /// exposure, also in the header already written for @p frameIndex.
+        /// Call once the frame slot's previous work has retired.
+        static void SetMeteredExposure(LightService&        lights,
+                                       std::uint32_t        frameIndex,
+                                       std::optional<float> exposure);
+
+        /// Keeps a LightService on Relative units in a Physical window.
+        static void SetRelativeUnits(LightService& lights)
+        {
+            lights.mImpl->mUnits = LightUnits::Relative;
+        }
+
         static vk::DescriptorSetLayout Layout(const LightService& lights)
         {
             return lights.mImpl->mLayout;

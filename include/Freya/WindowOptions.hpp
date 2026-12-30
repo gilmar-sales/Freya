@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Freya/Core/Photometry.hpp"
 #include "Freya/Export.hpp"
 
 #include "Freya/Config.hpp"
@@ -401,7 +402,12 @@ namespace FREYA_NAMESPACE
         std::uint32_t maxLights    = 1024;
         float         iblIntensity = 0.7f;
         float         exposure     = 0.7f;
-        Tonemapper    tonemapper   = Tonemapper::Aces;
+        /// Physical windows ignore `exposure` and iblIntensity: see ev100.
+        LightUnits lightUnits = LightUnits::Relative;
+        /// Exposure of a Physical window, and where auto exposure starts.
+        /// About 15 for a sunny day, 7 for a lit room.
+        float      ev100      = 15.0f;
+        Tonemapper tonemapper = Tonemapper::Aces;
 
         // --- Auto exposure (RenderFlags::AutoExposure) ---
         /// Log2 luminance range of the histogram; also clamps the exposure

@@ -184,8 +184,15 @@ namespace FREYA_NAMESPACE
 
         void  SetIblIntensity(float intensity);
         float GetIblIntensity() const;
-        void  SetExposure(float exposure);
-        float GetExposure() const;
+        /// Relative windows only.
+        void SetExposure(float exposure);
+        /// Factor scene radiance is multiplied by this frame.
+        float                    GetExposure() const;
+        [[nodiscard]] LightUnits GetLightUnits() const;
+        /// Exposure of a Physical window. Takes effect from the next frame.
+        /// With auto exposure on, it only seeds the metering.
+        void  SetEv100(float ev100);
+        float GetEv100() const;
         /// Extra EV on top of the metered exposure while
         /// RenderFlags::AutoExposure is on. Takes effect from the next frame.
         void  SetAutoExposureCompensation(float ev);

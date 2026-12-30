@@ -43,6 +43,8 @@ namespace FREYA_NAMESPACE
         mImpl->mPool         = nullptr;
         mImpl->mIblIntensity = options->iblIntensity;
         mImpl->mExposure     = options->exposure;
+        mImpl->mUnits        = options->lightUnits;
+        mImpl->mEv100        = options->ev100;
         mImpl->mAutoExposureCompensationEv =
             options->autoExposureCompensationEv;
         mImpl->mFog        = options->fog;
@@ -391,12 +393,15 @@ namespace FREYA_NAMESPACE
 
         LightUniformBuffer header = {};
         header.iblIntensity       = i.mIblIntensity;
-        header.exposure           = i.mExposure;
-        header.viewPosition       = Vec4(viewPosition, 1.0f);
-        header.cameraForward      = Vec4(cameraForward, 0.0f);
-        header.fogParams  = Vec4(i.mFog.density, i.mFog.heightFalloff,
-                                 i.mFog.baseHeight, i.mFog.distanceStart);
-        header.fogColor   = Vec4(i.mFog.color, i.mFog.sunInScatter);
+        header.exposure           = i.effectiveExposure();
+        // Cel bands quantize exposed light in a Physical window.
+        header.celScale =
+            i.mUnits == LightUnits::Physical ? header.exposure : 1.0f;
+        header.viewPosition  = Vec4(viewPosition, 1.0f);
+        header.cameraForward = Vec4(cameraForward, 0.0f);
+        header.fogParams     = Vec4(i.mFog.density, i.mFog.heightFalloff,
+                                    i.mFog.baseHeight, i.mFog.distanceStart);
+        header.fogColor      = Vec4(i.mFog.color, i.mFog.sunInScatter);
         header.fogEnabled = HasFlag(i.mRenderFlags, RenderFlags::Fog) ? 1u : 0u;
         header.volumeParams = Vec4(
             HasFlag(i.mRenderFlags, RenderFlags::VolumetricFog) ? 1.0f : 0.0f,
@@ -453,7 +458,43 @@ namespace FREYA_NAMESPACE
     float LightService::GetExposure() const
     {
         SpinLockGuard lock(mImpl->mLock);
-        return mImpl->mExposure;
+        return mImpl->effectiveExposure();
+    }
+
+    LightUnits LightService::GetLightUnits() const
+    {
+        SpinLockGuard lock(mImpl->mLock);
+        return mImpl->mUnits;
+    }
+
+    void LightService::SetEv100(const float ev100)
+    {
+        SpinLockGuard lock(mImpl->mLock);
+        mImpl->mEv100 = ev100;
+    }
+
+    float LightService::GetEv100() const
+    {
+        SpinLockGuard lock(mImpl->mLock);
+        return mImpl->mEv100;
+    }
+
+    void LightServiceGpu::SetMeteredExposure(
+        LightService& lights, const std::uint32_t frameIndex,
+        const std::optional<float> exposure)
+    {
+        auto&         i = *lights.mImpl;
+        SpinLockGuard lock(i.mLock);
+        i.mMeteredExposure = exposure;
+        if (i.mUnits != LightUnits::Physical || frameIndex >= i.mFrameCount)
+            return;
+
+        const float value = i.effectiveExposure();
+        const auto  base  = frameIndex * sizeof(LightUniformBuffer);
+        i.mBuffer->Copy(&value, sizeof(value),
+                        base + offsetof(LightUniformBuffer, exposure));
+        i.mBuffer->Copy(&value, sizeof(value),
+                        base + offsetof(LightUniformBuffer, celScale));
     }
 
     void LightService::SetAutoExposureCompensation(const float ev)

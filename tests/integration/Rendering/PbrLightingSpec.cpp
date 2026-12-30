@@ -63,6 +63,8 @@ namespace
         // The whole sky takes the zenith's gray.
         bool  uniformSky = false;
         float exposure   = 1.0f;
+        // Physical units, exposed at this EV100.
+        std::optional<float> ev100;
         // Radiance of one environment texel, about 20 degrees above +Z.
         std::optional<float> sunTexel;
         // Show the ambient occlusion buffer instead of the lit frame.
@@ -490,6 +492,9 @@ namespace
                                                       ? *test.skyZenith
                                                       : 0.0f))
                                     .SetSkyIntensity(1.0f);
+                            if (test.ev100)
+                                options.SetLightUnits(fra::LightUnits::Physical)
+                                    .SetEv100(*test.ev100);
                             if (test.tonemapper)
                                 options.SetTonemapper(*test.tonemapper);
                             options.SetTitle("Freya PBR lighting")
@@ -837,6 +842,48 @@ TEST(PbrExposure, EmissiveLitAndSkyShareOneExposure)
     EXPECT_NEAR(CenterPixel(glow.image)[0], expected, 4);
     EXPECT_NEAR(CenterPixel(blend.image)[0], expected, 4);
     EXPECT_NEAR(sky.image.rgba[(4 * sky.image.width + 4) * 4], expected, 4);
+}
+
+// A white Lambertian surface under E lux shows E / pi nits (with the 4% of a
+// rough dielectric taken by its specular lobe), exposed by EV100.
+TEST(PbrPhysical, SunnySixteen)
+{
+    Case test;
+    test.name  = "sunny16";
+    test.ev100 = 15.0f;
+    test.sun   = 100000.0f; // lux
+    Render(test);
+
+    ASSERT_TRUE(test.error.empty()) << test.error;
+    const float nits = test.sun * (0.96f / std::numbers::pi_v<float> +
+                                   0.04f * ReferenceLobe(1.0f, 1, 1, 1));
+    EXPECT_NEAR(CenterPixel(test.image)[0],
+                Display(nits * fra::ExposureFromEv100(15.0f)), 4);
+}
+
+TEST(PbrPhysical, OneStopOfEvHalvesTheExposure)
+{
+    for (const float ev : { 13.0f, 14.0f })
+    {
+        Case test;
+        test.name     = "physical_emissive";
+        test.albedo   = 0.0f;
+        test.emissive = 3000.0f; // nits
+        test.ev100    = ev;
+        Render(test);
+
+        ASSERT_TRUE(test.error.empty()) << test.error;
+        EXPECT_NEAR(CenterPixel(test.image)[0],
+                    Display(3000.0f * fra::ExposureFromEv100(ev)), 4)
+            << "EV " << ev;
+
+        test.name  = "physical_blend";
+        test.blend = true;
+        Render(test);
+        EXPECT_NEAR(CenterPixel(test.image)[0],
+                    Display(3000.0f * fra::ExposureFromEv100(ev)), 4)
+            << "translucent, EV " << ev;
+    }
 }
 
 TEST(PbrMaterial, MetalnessFactorWithoutATextureMakesAMetal)

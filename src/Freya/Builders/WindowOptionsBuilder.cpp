@@ -123,6 +123,19 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
+    WindowOptionsBuilder& WindowOptionsBuilder::SetLightUnits(
+        const LightUnits units)
+    {
+        mWindowOptions->lightUnits = units;
+        return *this;
+    }
+
+    WindowOptionsBuilder& WindowOptionsBuilder::SetEv100(const float ev100)
+    {
+        mWindowOptions->ev100 = ev100;
+        return *this;
+    }
+
     WindowOptionsBuilder& WindowOptionsBuilder::SetAutoExposure(bool enable)
     {
         SetFlag(mWindowOptions->renderFlags, RenderFlags::AutoExposure, enable);

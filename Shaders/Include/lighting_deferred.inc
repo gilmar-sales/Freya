@@ -35,6 +35,7 @@ layout(set = 0, binding = 5) uniform LightBuffer
     vec4  fogColor;  // rgb in-scatter color, w sunInScatter
     uint  fogEnabled;
     vec4  volumeParams; // x enabled, y near, z far, w slices (froxel volume)
+    float celScale;     // cel shading quantizes light under this scale
 }
 lights;
 
@@ -145,6 +146,7 @@ layout(std430, set = 0, binding = 26) readonly buffer VsmLightViews
 #include "Include/shadows.inc"
 #include "Include/pbr_shade.inc"
 #include "Include/gbuffer.inc"
+#include "Include/exposure.inc"
 
 vec3 ReconstructWorldPos(vec2 uv, float depth)
 {
@@ -407,14 +409,13 @@ void main()
         vec3        lumaW       = vec3(0.2126, 0.7152, 0.0722);
         float       luma        = max(dot(totalLighting, lumaW), 0.0);
         float       albedoLuma  = max(dot(albedo, lumaW), 1e-4);
-        float       light       = luma / albedoLuma;
+        float       light       = luma / albedoLuma * lights.celScale;
         float       soft        = light * (1.0 - kShadowLift) + kShadowLift;
         float       cel         = floor(soft * kBands + 1e-4) / kBands;
-        radiance                = albedo * cel;
+        radiance                = albedo * cel / lights.celScale;
     }
 #endif
     radiance = ApplyFog(max(radiance, vec3(0.0)), fragPos, lights.viewPosition.xyz);
     radiance = ApplyVolumetric(radiance, inUV, fragPos);
-    outColor = vec4(
-        clamp(radiance * lights.exposure, 0.0, kMaxHdrRadiance), 0.0);
+    outColor = vec4(PreExpose(radiance, lights.exposure), 0.0);
 }

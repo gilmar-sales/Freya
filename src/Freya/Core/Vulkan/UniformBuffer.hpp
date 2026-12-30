@@ -59,6 +59,8 @@ namespace FREYA_NAMESPACE
         /// Froxel volume: x 1 when RenderFlags::VolumetricFog is set, y near,
         /// z far (the last slice boundary), w slice count.
         alignas(16) Vec4 volumeParams {};
+        /// Scale under which cel shading quantizes (1 in Relative windows).
+        float celScale = 1.0f;
     };
 
     /// One packed light, std430. Mirrors Shaders/Include/light_data.inc.
@@ -99,5 +101,7 @@ namespace FREYA_NAMESPACE
                   "LightUniformBuffer::fogEnabled offset");
     static_assert(offsetof(LightUniformBuffer, volumeParams) == 96,
                   "LightUniformBuffer::volumeParams offset");
+    static_assert(offsetof(LightUniformBuffer, celScale) == 112,
+                  "LightUniformBuffer::celScale offset");
 
 } // namespace FREYA_NAMESPACE

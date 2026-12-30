@@ -47,6 +47,7 @@
 #include "Freya/Core/DebugDraw.hpp"
 #include "Freya/Core/FrameGpuTiming.hpp"
 #include "Freya/Core/LightService.hpp"
+#include "Freya/Core/Photometry.hpp"
 #include "Freya/Core/ParticleEmitter.hpp"
 #include "Freya/Core/PerformanceWindow.hpp"
 #include "Freya/Core/ReflectionProbe.hpp"

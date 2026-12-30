@@ -126,6 +126,12 @@ namespace FREYA_NAMESPACE
 
         WindowOptionsBuilder& SetExposure(float exposure);
 
+        /// Relative (default) or Physical lighting units for this window.
+        WindowOptionsBuilder& SetLightUnits(LightUnits units);
+
+        /// Exposure of a Physical window (see Ev100FromCamera).
+        WindowOptionsBuilder& SetEv100(float ev100);
+
         /**
          * @brief Enables or disables RenderFlags::AutoExposure.
          */

@@ -323,6 +323,8 @@ namespace FREYA_NAMESPACE
             if (!lights)
             {
                 lights = skr::MakeArc<LightService>(serviceProvider);
+                // The preview has its own light rig, in relative units.
+                LightServiceGpu::SetRelativeUnits(*lights);
                 lights->AddLight(MakeDirectionalLight(
                     Normalize(Vec3(-0.35f, -1.f, -0.25f)),
                     Vec3(1.f, 0.97f, 0.92f), 2.5f));
