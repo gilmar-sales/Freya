@@ -18,9 +18,10 @@ namespace FREYA_NAMESPACE
      * are GGX importance-sampled per face (split-sum prefilter); sample them
      * with the reflection direction, `texture(samplerCube, R)`.
      * Built at construction from WindowOptions (procedural sky or Radiance
-     * .hdr path). CPU bake results (prefiltered env, irradiance, BRDF LUT)
-     * are cached under ./Resources/Environments/.ibl_cache/ with versioned
-     * keys (HDR identity = stem + size + mtime).
+     * .hdr path). The specular cube is prefiltered on the GPU (IblBaker); the
+     * CPU bakes (irradiance, BRDF LUT) are cached under
+     * ./Resources/Environments/.ibl_cache/ with versioned keys (HDR identity =
+     * stem + size + mtime).
      */
     class IBLService
     {
@@ -78,15 +79,10 @@ namespace FREYA_NAMESPACE
                          int& width, int& height) const;
         void downsampleEquirect(std::vector<float>& data, int& width,
                                 int& height, int maxWidth) const;
-        void prefilterSpecularCube(const std::vector<float>& src, int srcW,
-                                   int srcH, std::vector<float>& packed,
-                                   int& faceSize, int& mipCount) const;
         void generateBrdfLut(std::vector<float>& out, int size) const;
         skr::Arc<Image> uploadFloatRgb(const std::vector<float>& rgba,
                                        int width, int height,
                                        bool generateMips) const;
-        skr::Arc<Image> uploadFloatCubeMipChain(
-            const std::vector<float>& packed, int faceSize, int mipCount) const;
 
         skr::Arc<Device>                  mDevice;
         skr::Arc<skr::ServiceProvider>    mServiceProvider;

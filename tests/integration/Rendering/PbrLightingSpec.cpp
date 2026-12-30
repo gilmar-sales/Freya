@@ -53,6 +53,8 @@ namespace
         bool ridges = false;
 
         std::optional<float> occlusion; // material AO factor
+        // Radiance of one environment texel, about 20 degrees above +Z.
+        std::optional<float> sunTexel;
         // Show the ambient occlusion buffer instead of the lit frame.
         bool viewAo = false;
         // A wall 0.15 to the right of the origin, standing on the square.
@@ -119,16 +121,22 @@ namespace
         return meshes.CreateMesh(vertices, indices);
     }
 
+    constexpr int kSunColumn = 192; // of 256, facing +Z
+    constexpr int kSunRow    = 50;  // of 128, about 19 degrees up
+
     // Flat Radiance RGBE equirect, sky on the top half. Always rewritten: the
     // IBL disk cache is keyed on the mtime, so every run bakes again.
     std::string WriteEnvironment(const Case& test)
     {
         const std::string path = std::string("pbr_") + test.name + ".hdr";
         std::ofstream     out(path, std::ios::binary);
-        out << "#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 32 +X 64\n";
-        for (int y = 0; y < 32; ++y)
+        // A small sun needs small texels.
+        const int height = test.sunTexel ? 128 : 32;
+        out << "#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y " << height << " +X "
+            << 2 * height << "\n";
+        for (int y = 0; y < height; ++y)
         {
-            const fra::Vec3 c     = y < 16 ? test.sky : test.ground;
+            const fra::Vec3 c     = y < height / 2 ? test.sky : test.ground;
             const float     peak  = std::max({ c.x, c.y, c.z, 1e-6f });
             int             e     = 0;
             const float     scale = std::frexp(peak, &e) * 256.0f / peak;
@@ -138,8 +146,18 @@ namespace
                 static_cast<std::uint8_t>(c.z * scale),
                 static_cast<std::uint8_t>(e + 128),
             };
-            for (int x = 0; x < 64; ++x)
-                out.write(reinterpret_cast<const char*>(rgbe.data()), 4);
+            for (int x = 0; x < 2 * height; ++x)
+            {
+                auto texel = rgbe;
+                if (test.sunTexel && x == kSunColumn && y == kSunRow)
+                {
+                    int        se   = 0;
+                    const auto mant = std::frexp(*test.sunTexel, &se) * 256.0f;
+                    texel.fill(static_cast<std::uint8_t>(mant));
+                    texel[3] = static_cast<std::uint8_t>(se + 128);
+                }
+                out.write(reinterpret_cast<const char*>(texel.data()), 4);
+            }
         }
         return path;
     }
@@ -1183,4 +1201,54 @@ TEST(PbrOcclusion, BrightSurfacesRecoverLightBouncingInCreases)
     const float b   = -4.7951f * rho + 0.6417f;
     const float c   = 2.7552f * rho + 0.6903f;
     ExpectRadiance(test, rho * std::max(x, ((a * x + b) * x + c) * x));
+}
+
+// A small bright source must reach the rough reflection with the weight the
+// lobe gives it, not the luck of a few samples.
+TEST(PbrEnergy, RoughMetalGathersASmallBrightSource)
+{
+    constexpr float kPi  = std::numbers::pi_v<float>;
+    auto            test = MetalFurnaceCase("sun_texel", 1.0f);
+    test.sky = test.ground = fra::Vec3(0.0f);
+    test.roughness         = 0.5f;
+    test.sunTexel          = 1300.0f;
+
+    // Split sum around R = N = V: the environment weighted by D / 4 and NdotL.
+    const float a2  = std::pow(test.roughness, 4.0f);
+    const auto  pdf = [&](const float cosTheta) {
+        const float cosHalf = std::sqrt((1.0f + cosTheta) / 2.0f);
+        const float d       = cosHalf * cosHalf * (a2 - 1.0f) + 1.0f;
+        return a2 / (kPi * d * d) / 4.0f;
+    };
+    float norm = 0.0f;
+    for (int i = 0; i < 4096; ++i)
+    {
+        const float theta = (i + 0.5f) / 4096.0f * kPi / 2.0f;
+        norm += pdf(std::cos(theta)) * std::cos(theta) * std::sin(theta) *
+                2.0f * kPi * (kPi / 2.0f / 4096.0f);
+    }
+    // The texel, seen from +Z: elevation e and azimuth offset f.
+    float weighted = 0.0f;
+    float solid    = 0.0f;
+    float cosine   = 0.0f;
+    for (int i = 0; i < 64; ++i)
+        for (int j = 0; j < 64; ++j)
+        {
+            const float theta  = (kSunRow + (i + 0.5f) / 64.0f) / 128.0f * kPi;
+            const float f      = (j + 0.5f) / 64.0f * 2.0f * kPi / 256.0f;
+            const float dOmega = std::sin(theta) * (kPi / 128.0f / 64.0f) *
+                                 (2.0f * kPi / 256.0f / 64.0f);
+            const float cosTheta = std::sin(theta) * std::cos(f);
+            weighted += pdf(cosTheta) * cosTheta * dOmega;
+            cosine += cosTheta * dOmega;
+            solid += dOmega;
+        }
+    const float reflected  = *test.sunTexel * weighted / norm;
+    const float irradiance = *test.sunTexel * cosine / kPi;
+    const auto  ab         = DirectionalAlbedo(test.roughness, 1.0f);
+    const float once       = ab[0] + ab[1];
+    ASSERT_GT(solid, 0.0f);
+    std::cout << "reference " << reflected << " + " << irradiance << "\n";
+    ExpectRadiance(test, reflected * once + irradiance * (1.0f - once));
+    std::cout << CenterPixel(test.image)[0] << "\n";
 }

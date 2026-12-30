@@ -3,7 +3,8 @@
 
 #include "Freya/Builders/BufferBuilder.hpp"
 #include "Freya/Builders/ImageBuilder.hpp"
-#include "Freya/Internal/CubeFaceMath.hpp"
+#include "Freya/Core/Lighting/IblBaker.hpp"
+#include "Freya/EngineOptions.hpp"
 #include "Freya/Internal/IrradianceSh.hpp"
 #include "Freya/Vendor/ltc/LtcTables.hpp"
 #include "Freya/Vendor/stb_image.h"
@@ -118,19 +119,16 @@ namespace FREYA_NAMESPACE
         // v2: specular prefilter is a cube map (six faces per mip).
         // v3: irradiance texels follow IrradianceTexelDirection; HDR files
         //     are no longer flipped by the texture loader's global flag.
-        constexpr std::uint32_t kIblCacheVersion   = 4;
+        constexpr std::uint32_t kIblCacheVersion   = 5;
         constexpr int           kSrcDownsampleMaxW = 1024;
-        constexpr int           kEnvPrefilterMaxW  = 512;
-        // Face size of the specular cube at mip 0. 128 keeps the mirror-like
-        // lobe at about the texel density of the former 512-wide equirect.
-        constexpr int         kCubeFaceSize = 128;
-        constexpr int         kIrrW         = 64;
-        constexpr int         kIrrH         = 32;
-        constexpr int         kLutSize      = 256;
-        constexpr const char* kIblCacheDir =
+        // Face size of the specular cube at mip 0.
+        constexpr std::uint32_t kCubeFaceSize = 256;
+        constexpr int           kIrrW         = 64;
+        constexpr int           kIrrH         = 32;
+        constexpr int           kLutSize      = 256;
+        constexpr const char*   kIblCacheDir =
             "./Resources/Environments/.ibl_cache";
-        constexpr char kFloatMapMagic[4]  = { 'F', 'M', 'A', 'P' };
-        constexpr char kEnvBundleMagic[4] = { 'F', 'I', 'B', 'E' };
+        constexpr char kFloatMapMagic[4] = { 'F', 'M', 'A', 'P' };
 
         struct FloatMapHeader
         {
@@ -140,19 +138,6 @@ namespace FREYA_NAMESPACE
             std::uint32_t height;
             std::uint32_t mipCount;
             std::uint32_t floatCount;
-        };
-
-        struct EnvBundleHeader
-        {
-            char          magic[4];
-            std::uint32_t version;
-            std::uint32_t envWidth;
-            std::uint32_t envHeight;
-            std::uint32_t mipCount;
-            std::uint32_t envFloatCount;
-            std::uint32_t irrWidth;
-            std::uint32_t irrHeight;
-            std::uint32_t irrFloatCount;
         };
 
         std::string SanitizeCacheToken(std::string token)
@@ -186,10 +171,10 @@ namespace FREYA_NAMESPACE
                    std::to_string(kLutSize) + "_s128.fmap";
         }
 
-        std::string EnvCacheFileName(const std::string& keyToken)
+        std::string IrradianceCacheFileName(const std::string& keyToken)
         {
-            return "env_v" + std::to_string(kIblCacheVersion) + "_" +
-                   SanitizeCacheToken(keyToken) + ".fibe";
+            return "irr_v" + std::to_string(kIblCacheVersion) + "_" +
+                   SanitizeCacheToken(keyToken) + ".fmap";
         }
 
         std::string MakeHdrCacheToken(const std::string& path)
@@ -309,99 +294,6 @@ namespace FREYA_NAMESPACE
             });
         }
 
-        bool LoadEnvBundle(const std::filesystem::path& path,
-                           std::vector<float>& envOut, int& envW, int& envH,
-                           int& mipCount, std::vector<float>& irrOut)
-        {
-            std::ifstream in(path, std::ios::binary);
-            if (!in)
-            {
-                return false;
-            }
-
-            EnvBundleHeader header {};
-            in.read(reinterpret_cast<char*>(&header), sizeof(header));
-            if (!in || std::memcmp(header.magic, kEnvBundleMagic, 4) != 0 ||
-                header.version != kIblCacheVersion ||
-                header.irrWidth != static_cast<std::uint32_t>(kIrrW) ||
-                header.irrHeight != static_cast<std::uint32_t>(kIrrH) ||
-                header.mipCount == 0)
-            {
-                return false;
-            }
-
-            if (header.envWidth != header.envHeight)
-            {
-                return false;
-            }
-            const auto envExpected =
-                CubeMipChainFloatCount(static_cast<int>(header.envWidth),
-                                       static_cast<int>(header.mipCount));
-            const auto irrExpected =
-                static_cast<std::size_t>(kIrrW) * kIrrH * 4;
-            if (header.envFloatCount != envExpected ||
-                header.irrFloatCount != irrExpected)
-            {
-                return false;
-            }
-
-            envOut.resize(envExpected);
-            irrOut.resize(irrExpected);
-            in.read(reinterpret_cast<char*>(envOut.data()),
-                    static_cast<std::streamsize>(envExpected * sizeof(float)));
-            in.read(reinterpret_cast<char*>(irrOut.data()),
-                    static_cast<std::streamsize>(irrExpected * sizeof(float)));
-            if (!in)
-            {
-                return false;
-            }
-
-            envW     = static_cast<int>(header.envWidth);
-            envH     = static_cast<int>(header.envHeight);
-            mipCount = static_cast<int>(header.mipCount);
-            return true;
-        }
-
-        bool SaveEnvBundle(const std::filesystem::path& path,
-                           const std::vector<float>& envData, int envW,
-                           int envH, int mipCount,
-                           const std::vector<float>& irrData)
-        {
-            if (envW != envH)
-            {
-                return false;
-            }
-            const auto envExpected = CubeMipChainFloatCount(envW, mipCount);
-            const auto irrExpected =
-                static_cast<std::size_t>(kIrrW) * kIrrH * 4;
-            if (envData.size() != envExpected || irrData.size() != irrExpected)
-            {
-                return false;
-            }
-
-            EnvBundleHeader header {};
-            std::memcpy(header.magic, kEnvBundleMagic, 4);
-            header.version       = kIblCacheVersion;
-            header.envWidth      = static_cast<std::uint32_t>(envW);
-            header.envHeight     = static_cast<std::uint32_t>(envH);
-            header.mipCount      = static_cast<std::uint32_t>(mipCount);
-            header.envFloatCount = static_cast<std::uint32_t>(envExpected);
-            header.irrWidth      = static_cast<std::uint32_t>(kIrrW);
-            header.irrHeight     = static_cast<std::uint32_t>(kIrrH);
-            header.irrFloatCount = static_cast<std::uint32_t>(irrExpected);
-
-            return WriteAtomic(path, [&](std::ostream& out) {
-                out.write(reinterpret_cast<const char*>(&header),
-                          sizeof(header));
-                out.write(
-                    reinterpret_cast<const char*>(envData.data()),
-                    static_cast<std::streamsize>(envExpected * sizeof(float)));
-                out.write(
-                    reinterpret_cast<const char*>(irrData.data()),
-                    static_cast<std::streamsize>(irrExpected * sizeof(float)));
-                return static_cast<bool>(out);
-            });
-        }
     } // namespace
 
     IBLService::IBLService(
@@ -632,85 +524,6 @@ namespace FREYA_NAMESPACE
         }
     }
 
-    void IBLService::prefilterSpecularCube(
-        const std::vector<float>& src, int srcW, int srcH,
-        std::vector<float>& packed, int& faceSize, int& mipCount) const
-    {
-        // Cap the source resolution so CPU GGX stays interactive at startup.
-        std::vector<float> env    = src;
-        int                width  = srcW;
-        int                height = srcH;
-        downsampleEquirect(env, width, height, kEnvPrefilterMaxW);
-
-        faceSize = kCubeFaceSize;
-        mipCount = static_cast<int>(std::floor(std::log2(faceSize))) + 1;
-        mipCount = std::max(mipCount, 1);
-        packed.assign(CubeMipChainFloatCount(faceSize, mipCount), 0.0f);
-
-        constexpr std::uint32_t kSampleCount = 64;
-
-        std::size_t writeOffset = 0;
-        for (int mip = 0; mip < mipCount; ++mip)
-        {
-            const int   side = std::max(1, faceSize >> mip);
-            const float roughness =
-                static_cast<float>(mip) / static_cast<float>(mipCount - 1);
-
-            for (std::uint32_t face = 0; face < kCubeFaceCount; ++face)
-            {
-                for (int y = 0; y < side; ++y)
-                {
-                    for (int x = 0; x < side; ++x)
-                    {
-                        const float u = (x + 0.5f) / static_cast<float>(side);
-                        const float v = (y + 0.5f) / static_cast<float>(side);
-                        // Split-sum: R = N = V for the prefilter lobe.
-                        const Vec3 N = CubeFaceDirection(face, u, v);
-                        const Vec3 V = N;
-
-                        Vec3 color(0.0f);
-                        if (mip == 0)
-                        {
-                            // Sharp specular: direct lookup of the source.
-                            color = SampleEquirect(env, width, height, N);
-                        }
-                        else
-                        {
-                            float weightSum = 0.0f;
-                            for (std::uint32_t i = 0; i < kSampleCount; ++i)
-                            {
-                                const Vec2 Xi = Hammersley(i, kSampleCount);
-                                const Vec3 H =
-                                    ImportanceSampleGGX(Xi, N, roughness);
-                                const Vec3 L =
-                                    Normalize(2.0f * Dot(V, H) * H - V);
-                                const float NdotL = std::max(Dot(N, L), 0.0f);
-                                if (NdotL <= 0.0f)
-                                {
-                                    continue;
-                                }
-
-                                color += SampleEquirect(env, width, height, L) *
-                                         NdotL;
-                                weightSum += NdotL;
-                            }
-
-                            if (weightSum > 1e-4f)
-                            {
-                                color /= weightSum;
-                            }
-                        }
-
-                        packed[writeOffset++] = color.x;
-                        packed[writeOffset++] = color.y;
-                        packed[writeOffset++] = color.z;
-                        packed[writeOffset++] = 1.0f;
-                    }
-                }
-            }
-        }
-    }
-
     skr::Arc<Image> IBLService::uploadFloatRgb(const std::vector<float>& rgba,
                                                int width, int height,
                                                bool generateMips) const
@@ -733,22 +546,6 @@ namespace FREYA_NAMESPACE
         return builder.Build();
     }
 
-    skr::Arc<Image> IBLService::uploadFloatCubeMipChain(
-        const std::vector<float>& packed, int faceSize, int mipCount) const
-    {
-        auto* data = const_cast<float*>(packed.data());
-        return mServiceProvider->GetService<ImageBuilder>()
-            ->SetUsage(ImageUsage::Texture)
-            .SetFormat(vk::Format::eR32G32B32A32Sfloat)
-            .SetWidth(static_cast<std::uint32_t>(faceSize))
-            .SetHeight(static_cast<std::uint32_t>(faceSize))
-            .SetChannels(16)
-            .SetMipLevels(static_cast<std::uint32_t>(std::max(mipCount, 1)))
-            .SetCubeFaces(true)
-            .SetData(data)
-            .Build();
-    }
-
     void IBLService::buildFromEquirect(const std::string& environmentMapPath)
     {
         std::string envKey = "procedural_v1";
@@ -768,84 +565,55 @@ namespace FREYA_NAMESPACE
 
         mLogger->LogTrace("\tBuilding IBL (cache key '{}')", envKey);
 
-        std::vector<float> prefiltered;
-        std::vector<float> irradiance;
-        int                envW     = 0;
-        int                envH     = 0;
-        int                mipCount = 1;
-        const auto         envPath  = CacheFilePath(EnvCacheFileName(envKey));
+        std::vector<float> src;
+        int                width  = 512;
+        int                height = 256;
 
-        if (LoadEnvBundle(envPath, prefiltered, envW, envH, mipCount,
-                          irradiance))
+        if (!environmentMapPath.empty())
         {
-            mLogger->LogTrace("\tEnv cache hit {}x{} mips={}", envW, envH,
-                              mipCount);
-        }
-        else
-        {
-            std::vector<float> src;
-            int                width  = 512;
-            int                height = 256;
-
-            if (!environmentMapPath.empty())
+            mLogger->LogTrace("\tLoading HDR: {}", environmentMapPath);
+            if (loadHdrFile(environmentMapPath, src, width, height))
             {
-                mLogger->LogTrace("\tLoading HDR: {}", environmentMapPath);
-                if (loadHdrFile(environmentMapPath, src, width, height))
-                {
-                    mLogger->LogTrace("\tLoaded HDR {}x{}", width, height);
-                    downsampleEquirect(src, width, height, kSrcDownsampleMaxW);
-                    mLogger->LogTrace("\tDownsampled equirect to {}x{}", width,
-                                      height);
-                    const auto token = MakeHdrCacheToken(environmentMapPath);
-                    if (!token.empty())
-                    {
-                        envKey = token;
-                    }
-                }
-                else
-                {
-                    envKey = "procedural_v1";
-                    mLogger->LogTrace(
-                        "\tHDR load failed; generating procedural sky");
-                    generateProceduralSky(src, width, height);
-                }
+                mLogger->LogTrace("\tLoaded HDR {}x{}", width, height);
+                downsampleEquirect(src, width, height, kSrcDownsampleMaxW);
             }
             else
             {
-                mLogger->LogTrace("\tGenerating procedural sky");
+                envKey = "procedural_v1";
+                mLogger->LogTrace(
+                    "\tHDR load failed; generating procedural sky");
                 generateProceduralSky(src, width, height);
             }
+        }
+        else
+        {
+            mLogger->LogTrace("\tGenerating procedural sky");
+            generateProceduralSky(src, width, height);
+        }
 
-            mLogger->LogTrace("\tEnv cache miss; baking from equirect {}x{}",
-                              width, height);
-            mLogger->LogTrace("\tPrefiltering specular cube faces {}",
-                              kCubeFaceSize);
-            prefilterSpecularCube(src, width, height, prefiltered, envW,
-                                  mipCount);
-            envH = envW;
+        mLogger->LogTrace("\tPrefiltering specular cube faces {}",
+                          kCubeFaceSize);
+        const auto equirect = uploadFloatRgb(src, width, height, false);
+        IblBaker   baker(
+            mDevice, mServiceProvider,
+            mServiceProvider->GetService<EngineOptions>()->shaderRoot);
+        mEnvironment = baker.Bake(equirect, kCubeFaceSize);
+
+        std::vector<float> irradiance;
+        const auto irrPath = CacheFilePath(IrradianceCacheFileName(envKey));
+        if (!LoadFloatMap(irrPath, irradiance, kIrrW, kIrrH))
+        {
             mLogger->LogTrace("\tConvolving irradiance {}x{}", kIrrW, kIrrH);
             irradiance = ConvolveIrradiance(
                 [&](const Vec3& dir) {
                     return SampleEquirect(src, width, height, dir);
                 },
                 kIrrW, kIrrH);
-
-            const auto writePath = CacheFilePath(EnvCacheFileName(envKey));
-            if (SaveEnvBundle(writePath, prefiltered, envW, envH, mipCount,
-                              irradiance))
-            {
-                mLogger->LogTrace("\tWrote env cache {}", writePath.string());
-            }
-            else
-            {
-                mLogger->LogTrace("\tFailed to write env cache {}",
-                                  writePath.string());
-            }
+            if (!SaveFloatMap(irrPath, irradiance, kIrrW, kIrrH))
+                mLogger->LogTrace("\tFailed to write irradiance cache {}",
+                                  irrPath.string());
         }
 
-        mLogger->LogTrace("\tUploading specular cube {} mips={}", envW,
-                          mipCount);
-        mEnvironment = uploadFloatCubeMipChain(prefiltered, envW, mipCount);
         mLogger->LogTrace("\tUploading irradiance");
         mIrradiance = uploadFloatRgb(irradiance, kIrrW, kIrrH, false);
 

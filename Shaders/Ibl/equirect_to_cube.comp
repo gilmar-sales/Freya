@@ -1,0 +1,25 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+
+// Resamples the equirectangular environment into the cube the specular
+// prefilter reads. One dispatch covers the six faces (z = face).
+
+#include "Include/ibl_bake.inc"
+
+layout(binding = 0) uniform sampler2D equirect;
+layout(binding = 1, rgba16f) writeonly uniform image2DArray cube;
+
+void main() {
+    ivec3 texel = ivec3(gl_GlobalInvocationID);
+    ivec2 size = imageSize(cube).xy;
+    if (any(greaterThanEqual(texel.xy, size)))
+        return;
+
+    vec3 d = CubeFaceDirection(uint(texel.z),
+                               (vec2(texel.xy) + 0.5) / vec2(size));
+    vec2 uv = vec2(atan(d.z, d.x) / (2.0 * kPi) + 0.5,
+                   acos(clamp(d.y, -1.0, 1.0)) / kPi);
+    // Half floats end at 65504.
+    vec3 color = min(textureLod(equirect, uv, 0.0).rgb, vec3(65000.0));
+    imageStore(cube, texel, vec4(color, 1.0));
+}

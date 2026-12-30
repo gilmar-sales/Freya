@@ -237,10 +237,13 @@ Fazer logo depois de B1: com o D correto, os highlights vão cintilar.
 
 ### Fase 4: qualidade do IBL (M/G)
 
-1. **Filtered importance sampling** no prefilter (GPU Gems 3, cap. 20): mips do
-   ambiente e escolha do mip por PDF. Hoje são 64 amostras sobre uma fonte
-   reduzida com um único toque bilinear, o que gera fireflies com o sol.
-2. Levar o bake para compute shader. Permite faces 256² e probes em runtime.
+1. ~~**Filtered importance sampling**~~, feito (GPU Gems 3, cap. 20): o
+   ambiente vira um cubo com mips e cada amostra lê o mip do tamanho do ângulo
+   sólido que representa. As manchas das superfícies rugosas sumiram.
+2. ~~Bake em compute shader~~, feito (`IblBaker`, `Shaders/Ibl/`): faces de
+   256². A irradiância e a LUT de BRDF continuam na CPU, com cache em disco.
+
+   ![Prefilter antes e depois](images/pbr/antes-depois-prefilter.png)
 3. Ligar o IBL ao céu procedural, para atmosfera e iluminação concordarem.
 4. **Reflection probes** locais com correção de paralaxe.
 
