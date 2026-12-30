@@ -17,9 +17,10 @@ namespace FREYA_NAMESPACE
      * LUT, and LTC matrices for rectangular area lights. Specular cube mips
      * are GGX importance-sampled per face (split-sum prefilter); sample them
      * with the reflection direction, `texture(samplerCube, R)`.
-     * Built at construction from WindowOptions (procedural sky or Radiance
-     * .hdr path). The specular cube is prefiltered on the GPU (IblBaker); the
-     * CPU bakes (irradiance, BRDF LUT) are cached under
+     * Built at construction from WindowOptions: the procedural sky when
+     * skyMode is Procedural, else the Radiance .hdr path (or a default sky).
+     * The specular cube is prefiltered on the GPU (IblBaker); the CPU bakes
+     * (irradiance, BRDF LUT) are cached under
      * ./Resources/Environments/.ibl_cache/ with versioned keys (HDR identity =
      * stem + size + mtime).
      */
@@ -72,7 +73,12 @@ namespace FREYA_NAMESPACE
 
       private:
         void createSamplers();
-        void buildFromEquirect(const std::string& environmentMapPath);
+        void buildEnvironment(const WindowOptions& options);
+        /// The procedural sky as drawn, without the sun disk: the sun is a
+        /// light of its own.
+        void generateSkyGradient(const WindowOptions& options,
+                                 std::vector<float>& out, int width,
+                                 int height) const;
         void generateProceduralSky(std::vector<float>& out, int width,
                                    int height) const;
         bool loadHdrFile(const std::string& path, std::vector<float>& out,

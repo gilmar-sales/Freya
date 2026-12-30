@@ -305,7 +305,7 @@ namespace FREYA_NAMESPACE
         mIntensity(options->iblIntensity)
     {
         mLogger->LogTrace("Building 'fra::IBLService':");
-        buildFromEquirect(options->environmentMapPath);
+        buildEnvironment(*options);
         createSamplers();
     }
 
@@ -546,10 +546,41 @@ namespace FREYA_NAMESPACE
         return builder.Build();
     }
 
-    void IBLService::buildFromEquirect(const std::string& environmentMapPath)
+    void IBLService::generateSkyGradient(const WindowOptions& options,
+                                         std::vector<float>& out, int width,
+                                         int height) const
     {
-        std::string envKey = "procedural_v1";
-        if (!environmentMapPath.empty())
+        out.resize(static_cast<std::size_t>(width) * height * 4);
+        for (int y = 0; y < height; ++y)
+        {
+            // Same gradient as skyRadiance in composing.frag.
+            const float up = DirectionFromEquirect(0.0f, (y + 0.5f) / height).y;
+            const Vec3  color =
+                (up >= 0.0f
+                     ? Mix(options.skyHorizonColor, options.skyZenithColor,
+                           std::pow(up, 0.6f))
+                     : Mix(options.skyHorizonColor, options.skyGroundColor,
+                           std::min(-up * 4.0f, 1.0f))) *
+                options.skyIntensity;
+
+            for (int x = 0; x < width; ++x)
+            {
+                const std::size_t i =
+                    (static_cast<std::size_t>(y) * width + x) * 4;
+                out[i]     = color.x;
+                out[i + 1] = color.y;
+                out[i + 2] = color.z;
+                out[i + 3] = 1.0f;
+            }
+        }
+    }
+
+    void IBLService::buildEnvironment(const WindowOptions& options)
+    {
+        const bool  sky                = options.skyMode == SkyMode::Procedural;
+        const auto& environmentMapPath = options.environmentMapPath;
+        std::string envKey             = "procedural_v1";
+        if (!sky && !environmentMapPath.empty())
         {
             namespace fs = std::filesystem;
             std::error_code ec;
@@ -569,7 +600,12 @@ namespace FREYA_NAMESPACE
         int                width  = 512;
         int                height = 256;
 
-        if (!environmentMapPath.empty())
+        if (sky)
+        {
+            mLogger->LogTrace("\tLighting from the procedural sky");
+            generateSkyGradient(options, src, width, height);
+        }
+        else if (!environmentMapPath.empty())
         {
             mLogger->LogTrace("\tLoading HDR: {}", environmentMapPath);
             if (loadHdrFile(environmentMapPath, src, width, height))
@@ -601,7 +637,7 @@ namespace FREYA_NAMESPACE
 
         std::vector<float> irradiance;
         const auto irrPath = CacheFilePath(IrradianceCacheFileName(envKey));
-        if (!LoadFloatMap(irrPath, irradiance, kIrrW, kIrrH))
+        if (sky || !LoadFloatMap(irrPath, irradiance, kIrrW, kIrrH))
         {
             mLogger->LogTrace("\tConvolving irradiance {}x{}", kIrrW, kIrrH);
             irradiance = ConvolveIrradiance(
@@ -609,7 +645,7 @@ namespace FREYA_NAMESPACE
                     return SampleEquirect(src, width, height, dir);
                 },
                 kIrrW, kIrrH);
-            if (!SaveFloatMap(irrPath, irradiance, kIrrW, kIrrH))
+            if (!sky && !SaveFloatMap(irrPath, irradiance, kIrrW, kIrrH))
                 mLogger->LogTrace("\tFailed to write irradiance cache {}",
                                   irrPath.string());
         }

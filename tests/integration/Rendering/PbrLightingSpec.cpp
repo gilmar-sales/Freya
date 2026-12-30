@@ -53,6 +53,8 @@ namespace
         bool ridges = false;
 
         std::optional<float> occlusion; // material AO factor
+        // Gray level of the procedural sky's zenith; the rest of it is black.
+        std::optional<float> skyZenith;
         // Radiance of one environment texel, about 20 degrees above +Z.
         std::optional<float> sunTexel;
         // Show the ambient occlusion buffer instead of the lit frame.
@@ -415,6 +417,12 @@ namespace
                         freya.WithOptions([&](fra::EngineOptionsBuilder&
                                                   options) {
                             options.SetShaderRoot(FREYA_SHADER_ROOT);
+                            if (test.skyZenith)
+                                options.SetSkyMode(fra::SkyMode::Procedural)
+                                    .SetSkyColors(fra::Vec3(*test.skyZenith),
+                                                  fra::Vec3(0.0f),
+                                                  fra::Vec3(0.0f))
+                                    .SetSkyIntensity(1.0f);
                             options.SetTitle("Freya PBR lighting")
                                 .SetWidth(256)
                                 .SetHeight(256)
@@ -1251,4 +1259,16 @@ TEST(PbrEnergy, RoughMetalGathersASmallBrightSource)
     std::cout << "reference " << reflected << " + " << irradiance << "\n";
     ExpectRadiance(test, reflected * once + irradiance * (1.0f - once));
     std::cout << CenterPixel(test.image)[0] << "\n";
+}
+
+// The sky that is drawn is the sky that lights: a mirror facing up shows the
+// zenith of the procedural sky, not the environment file.
+TEST(PbrEnergy, ProceduralSkyLightsTheSurfaces)
+{
+    auto test = MetalFurnaceCase("sky_ibl", 1.0f);
+    test.sky = test.ground = fra::Vec3(0.0f);
+    test.skyZenith         = 0.5f;
+    test.roughness         = 0.05f;
+    test.normal            = fra::Normalize(fra::Vec3(0.0f, 1.0f, 1.0f));
+    ExpectRadiance(test, 0.5f);
 }

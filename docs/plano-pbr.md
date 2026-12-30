@@ -244,7 +244,9 @@ Fazer logo depois de B1: com o D correto, os highlights vão cintilar.
    256². A irradiância e a LUT de BRDF continuam na CPU, com cache em disco.
 
    ![Prefilter antes e depois](images/pbr/antes-depois-prefilter.png)
-3. Ligar o IBL ao céu procedural, para atmosfera e iluminação concordarem.
+3. ~~Ligar o IBL ao céu procedural~~, feito: com `SkyMode::Procedural` o
+   ambiente é o gradiente desenhado, sem o disco do sol (ele é uma luz). Lido
+   na inicialização; nuvens e névoa não iluminam.
 4. **Reflection probes** locais com correção de paralaxe.
 
 ### Fase 5: cor, texturas e unidades (M)

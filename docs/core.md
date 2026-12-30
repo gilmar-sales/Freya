@@ -430,6 +430,11 @@ sampling). Sample it with the reflection direction
 `Resources/` into example binary dirs). Set the path to empty to force the
 procedural sky; if the file is missing, the procedural sky is used as well.
 
+With `skyMode == SkyMode::Procedural` the environment is the sky that is drawn
+(`SetSkyColors`, `SetSkyIntensity`) and the environment file is ignored, so
+background and lighting agree. The sun disk stays out: add a directional light
+for the sun. Clouds and fog do not light the scene.
+
 | Resource | Role |
 |----------|------|
 | Environment | Specular IBL: `textureLod` on a `samplerCube` (GGX prefiltered mips) |
