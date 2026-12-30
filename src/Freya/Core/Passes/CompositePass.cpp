@@ -123,7 +123,10 @@ namespace FREYA_NAMESPACE
                    background ? background->y : 0.f,
                    background ? background->z : 0.f,
                    background ? background->w : 0.f },
-                 tonemapHdr,
+                 // 0 = passthrough, else 1 + the Tonemapper.
+                 tonemapHdr > 0.5f
+                     ? 1.0f + static_cast<float>(mWindowOptions->tonemapper)
+                     : 0.0f,
                  // Debug output has no bloom; bloom stage is skipped too.
                  IsDeferredDebugActive(mWindowOptions->deferredDebugView)
                      ? 0.f

@@ -3,8 +3,9 @@
 **Objetivo**: corrigir os erros de energia do shading atual e depois evoluir o
 modelo até o nível de referência (Filament, Frostbite, Unreal).
 
-**Status**: B1, B2, B3, B8 e B9 corrigidos e specular AA geométrico (fase 3,
-item 1) feito, com testes. O resto é proposta.
+**Status**: fases 0 a 5 feitas, com testes, exceto as unidades físicas
+(fase 5, item 4), a normal geométrica do clearcoat (fase 2) e a captura de cena
+para probes (fase 4). A fase 6 é sob demanda. Seguem abertos B13 e B14.
 Comparação visual em [Antes e depois](#antes-e-depois).
 
 ## 1. O que existe hoje
@@ -261,10 +262,11 @@ Fazer logo depois de B1: com o D correto, os highlights vão cintilar.
 2. ~~Curva sRGB exata na saída e dithering~~, feito no composite (ruído de
    gradiente intercalado, meio código). Os tons escuros ficam mais escuros que
    com a potência 1/2,2.
-3. Tonemapper selecionável (ACES atual, AgX, Khronos PBR Neutral).
+3. ~~Tonemapper selecionável~~, feito: `Tonemapper::Aces` (padrão), `AgX` e
+   `KhronosNeutral` (`SetTonemapper`).
 4. Unidades físicas (lux, lumen, candela, EV100), como no Frostbite. É uma
    **mudança de API**: hoje `radius` funciona como intensidade. Vale um modo
-   opcional.
+   opcional. **Fora desta rodada**, por decisão do autor.
 
 ### Fase 6: materiais novos (G, sob demanda)
 

@@ -39,7 +39,8 @@ layout(push_constant) uniform PushConstants {
     // vec4 first: it needs 16-byte alignment, the floats pack after it.
     vec4  background;    // straight RGBA, used when useCoverage > 0.5
                          // (window sky fill reads rgb only)
-    float tonemapHdr;    // 1 = ACES+gamma, 0 = LDR passthrough
+    float tonemapHdr;    // 0 = LDR passthrough, 1 = ACES, 2 = AgX,
+                         // 3 = Khronos PBR Neutral, then sRGB
     float bloomStrength;
     float fxaaEnabled;
     float sceneBlur;     // UI backdrop blur radius in pixels, 0 = off
@@ -65,9 +66,72 @@ vec3 ACESFilm(vec3 x) {
     return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
 }
 
+// Sigmoid of AgX, a polynomial fit over its normalized log2 range.
+vec3 agxContrast(vec3 x) {
+    vec3 x2 = x * x;
+    vec3 x4 = x2 * x2;
+    return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x +
+           0.4298 * x2 + 0.1191 * x - 0.00232;
+}
+
+// AgX (Sobotka), as in three.js: inset in Rec.2020, log2, sigmoid, outset.
+// Linear sRGB in and out. Columns of each matrix on their own lines.
+vec3 agxTonemap(vec3 color) {
+    const mat3 toRec2020 = mat3(0.6274, 0.0691, 0.0164,
+                                0.3293, 0.9195, 0.0880,
+                                0.0433, 0.0113, 0.8956);
+    const mat3 fromRec2020 = mat3(1.6605, -0.1246, -0.0182,
+                                  -0.5876, 1.1329, -0.1006,
+                                  -0.0728, -0.0083, 1.1187);
+    const mat3 inset = mat3(
+        0.856627153315983, 0.137318972929847, 0.11189821299995,
+        0.0951212405381588, 0.761241990602591, 0.0767994186031903,
+        0.0482516061458583, 0.101439036467562, 0.811302368396859);
+    const mat3 outset = mat3(
+        1.1271005818144368, -0.1413297634984383, -0.14132976349843826,
+        -0.11060664309660323, 1.157823702216272, -0.11060664309660294,
+        -0.016493938717834573, -0.016493938717834257, 1.2519364065950405);
+    const float kMinEv = -12.47393;
+    const float kMaxEv = 4.026069;
+
+    color = inset * (toRec2020 * color);
+    color = log2(max(color, vec3(1e-10)));
+    color = clamp((color - kMinEv) / (kMaxEv - kMinEv), 0.0, 1.0);
+    color = outset * agxContrast(color);
+    color = pow(max(color, vec3(0.0)), vec3(2.2));
+    return clamp(fromRec2020 * color, 0.0, 1.0);
+}
+
+// Khronos PBR Neutral: base colors pass unchanged, only highlights are
+// compressed and desaturated.
+vec3 neutralTonemap(vec3 color) {
+    const float startCompression = 0.8 - 0.04;
+    const float desaturation = 0.15;
+
+    float x = min(color.r, min(color.g, color.b));
+    float offset = x < 0.08 ? x - 6.25 * x * x : 0.04;
+    color -= offset;
+
+    float peak = max(color.r, max(color.g, color.b));
+    if (peak < startCompression)
+        return color;
+
+    const float d = 1.0 - startCompression;
+    float newPeak = 1.0 - d * d / (peak + d - startCompression);
+    color *= newPeak / peak;
+
+    float g = 1.0 - 1.0 / (desaturation * (peak - newPeak) + 1.0);
+    return mix(color, vec3(newPeak), g);
+}
+
 // Display-referred color of linear scene radiance.
 vec3 displayColor(vec3 radiance) {
-    return encodeSrgb(ACESFilm(radiance * exposure.factor));
+    vec3 exposed = radiance * exposure.factor;
+    if (pc.tonemapHdr > 2.5)
+        return encodeSrgb(clamp(neutralTonemap(exposed), 0.0, 1.0));
+    if (pc.tonemapHdr > 1.5)
+        return encodeSrgb(agxTonemap(exposed));
+    return encodeSrgb(ACESFilm(exposed));
 }
 
 // Linear HDR radiance of the procedural sky along the view ray through uv.

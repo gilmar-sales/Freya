@@ -408,6 +408,16 @@ namespace FREYA_NAMESPACE
         mImpl->SetAmbient(color, intensity);
     }
 
+    void Renderer::SetTonemapper(const Tonemapper tonemapper)
+    {
+        mImpl->mWindowOptions->tonemapper = tonemapper;
+    }
+
+    Tonemapper Renderer::GetTonemapper() const
+    {
+        return mImpl->mWindowOptions->tonemapper;
+    }
+
     bool Renderer::SetReflectionProbe(const std::uint32_t    slot,
                                       const ReflectionProbe& probe)
     {

@@ -445,6 +445,18 @@ for the sun. Clouds and fog do not light the scene.
 Configure with `SetIblIntensity` / `SetEnvironmentMapPath` on
 `WindowOptionsBuilder`. Deferred lighting bindings 7–9 sample IBL; 10–11 are LTC.
 
+## Output transform
+
+The composite multiplies by the exposure, applies the tonemapper
+(`WindowOptions::tonemapper`), encodes with the sRGB curve and dithers by up to
+half a code before the 8-bit store.
+
+| `Tonemapper` | Look |
+|--------------|------|
+| `Aces` (default) | Filmic ACES fit: contrasty, saturated colors shift in the highlights |
+| `AgX` | Soft roll-off that holds hues; flatter midtones |
+| `KhronosNeutral` | Base colors stay as authored; only highlights compress |
+
 ## Reflection probes
 
 `Renderer::SetReflectionProbe(slot, probe)` places a local specular environment

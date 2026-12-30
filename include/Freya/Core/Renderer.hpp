@@ -198,6 +198,9 @@ namespace FREYA_NAMESPACE
                           float farPlane);
 
         void SetAmbient(const Vec3& color, float intensity);
+        /// Takes effect the next frame.
+        void                     SetTonemapper(Tonemapper tonemapper);
+        [[nodiscard]] Tonemapper GetTonemapper() const;
 
         /**
          * @brief Places a local reflection probe in one of

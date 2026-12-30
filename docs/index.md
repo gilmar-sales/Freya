@@ -153,6 +153,7 @@ freya.WithOptions([](fra::WindowOptionsBuilder& freyaOptions) {
 | `maxLights` | `std::uint32_t` | `1024` | Max analytical lights (clamped to `kMaxLights` = 4096) |
 | `iblIntensity` | `float` | `0.7f` | Image-based lighting scale |
 | `exposure` | `float` | `0.7f` | HDR exposure before ACES tonemap |
+| `tonemapper` | `Tonemapper` | `Aces` | `Aces`, `AgX` or `KhronosNeutral`; `Renderer::SetTonemapper` changes it at runtime |
 | `environmentMapPath` | `std::string` | `./Resources/Environments/studio_small_09_4k.hdr` | Radiance `.hdr` (empty = procedural sky) |
 | `ambientColor` | `fra::Vec3` | `{1,1,1}` | Flat ambient tint |
 | `ambientIntensity` | `float` | `0.03f` | Flat ambient fill |

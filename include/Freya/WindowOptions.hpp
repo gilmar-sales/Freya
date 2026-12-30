@@ -146,6 +146,16 @@ namespace FREYA_NAMESPACE
     };
 
     /**
+     * @brief Curve that brings the HDR scene into the display range.
+     */
+    enum class Tonemapper : std::uint32_t
+    {
+        Aces = 0,       ///< filmic ACES fit (Narkowicz): contrasty, default
+        AgX,            ///< soft roll-off, keeps hues in bright colors
+        KhronosNeutral, ///< Khronos PBR Neutral: base colors stay true
+    };
+
+    /**
      * @brief Temporal upscaler that renders below the output resolution.
      *
      * None renders at the output resolution. A backend that is not built in
@@ -391,6 +401,7 @@ namespace FREYA_NAMESPACE
         std::uint32_t maxLights    = 1024;
         float         iblIntensity = 0.7f;
         float         exposure     = 0.7f;
+        Tonemapper    tonemapper   = Tonemapper::Aces;
 
         // --- Auto exposure (RenderFlags::AutoExposure) ---
         /// Log2 luminance range of the histogram; also clamps the exposure

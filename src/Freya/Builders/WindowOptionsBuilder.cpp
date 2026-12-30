@@ -167,15 +167,21 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
+    WindowOptionsBuilder& WindowOptionsBuilder::SetTonemapper(
+        const Tonemapper tonemapper)
+    {
+        mWindowOptions->tonemapper = tonemapper;
+        return *this;
+    }
+
     WindowOptionsBuilder& WindowOptionsBuilder::SetSkyMode(const SkyMode mode)
     {
         mWindowOptions->skyMode = mode;
         return *this;
     }
 
-    WindowOptionsBuilder& WindowOptionsBuilder::SetSkyColors(const Vec3& zenith,
-                                                             const Vec3& horizon,
-                                                             const Vec3& ground)
+    WindowOptionsBuilder& WindowOptionsBuilder::SetSkyColors(
+        const Vec3& zenith, const Vec3& horizon, const Vec3& ground)
     {
         mWindowOptions->skyZenithColor  = zenith;
         mWindowOptions->skyHorizonColor = horizon;
@@ -191,7 +197,8 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
-    WindowOptionsBuilder& WindowOptionsBuilder::SetSkyIntensity(const float intensity)
+    WindowOptionsBuilder& WindowOptionsBuilder::SetSkyIntensity(
+        const float intensity)
     {
         mWindowOptions->skyIntensity = std::max(0.0f, intensity);
         return *this;

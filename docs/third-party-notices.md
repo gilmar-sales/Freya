@@ -41,3 +41,16 @@ CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
+
+## Tonemapping curves
+
+`Shaders/DeferredCompressed/composing.frag` re-implements:
+
+- **AgX** by Troy Sobotka, following the version in
+  [three.js](https://github.com/mrdoob/three.js) (MIT License, Copyright
+  three.js authors), whose sigmoid fit comes from Benjamin Wrensch's minimal
+  AgX.
+- **Khronos PBR Neutral** from
+  [KhronosGroup/ToneMapping](https://github.com/KhronosGroup/ToneMapping)
+  (Apache License 2.0).
+

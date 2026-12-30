@@ -52,7 +52,8 @@ namespace
         // Normal map with columns tilted +-37 degrees, one texel each.
         bool ridges = false;
 
-        std::optional<float> occlusion; // material AO factor
+        std::optional<float>           occlusion; // material AO factor
+        std::optional<fra::Tonemapper> tonemapper;
         // Albedo map of black and white texels, stored as sRGB.
         bool srgbChecker = false;
         // Box probe in slot 0: gray above its horizon, black below.
@@ -446,6 +447,8 @@ namespace
                                                   fra::Vec3(0.0f),
                                                   fra::Vec3(0.0f))
                                     .SetSkyIntensity(1.0f);
+                            if (test.tonemapper)
+                                options.SetTonemapper(*test.tonemapper);
                             options.SetTitle("Freya PBR lighting")
                                 .SetWidth(256)
                                 .SetHeight(256)
@@ -1406,4 +1409,43 @@ TEST(PbrOutput, ValuesBetweenCodesAreDithered)
     EXPECT_GT(lower, 64);
     EXPECT_GT(upper, 64);
     EXPECT_NEAR(sum / 256.0f, kTarget, 0.15f);
+}
+
+namespace
+{
+    /// A white surface under white ambient 1, so the linear radiance is 1.
+    void ExpectWhiteMapsTo(const fra::Tonemapper tonemapper, const char* name,
+                           const float display)
+    {
+        Case test;
+        test.name       = name;
+        test.ambient    = 1.0f;
+        test.tonemapper = tonemapper;
+        Render(test);
+        ASSERT_TRUE(test.error.empty()) << test.error;
+
+        const float encoded = 1.055f * std::pow(display, 1.f / 2.4f) - 0.055f;
+        EXPECT_NEAR(CenterPixel(test.image)[0], std::lround(255.f * encoded),
+                    2);
+    }
+} // namespace
+
+// Khronos PBR Neutral: below the compression start colors pass through less a
+// small toe; 1.0 gives 0.96, compressed to 1 - 0.24^2 / 0.44.
+TEST(PbrOutput, KhronosNeutralCompressesOnlyTheHighlights)
+{
+    ExpectWhiteMapsTo(fra::Tonemapper::KhronosNeutral, "tonemap_neutral",
+                      1.0f - 0.24f * 0.24f / 0.44f);
+}
+
+// AgX: the log2 range of -12.47 to 4.03, the fitted sigmoid, then its 2.2
+// linearization. Gray stays gray through its matrices.
+TEST(PbrOutput, AgxRollsOffTheHighlights)
+{
+    const float x  = 12.47393f / (12.47393f + 4.026069f);
+    const float x2 = x * x;
+    const float x4 = x2 * x2;
+    const float y  = 15.5f * x4 * x2 - 40.14f * x4 * x + 31.96f * x4 -
+                     6.868f * x2 * x + 0.4298f * x2 + 0.1191f * x - 0.00232f;
+    ExpectWhiteMapsTo(fra::Tonemapper::AgX, "tonemap_agx", std::pow(y, 2.2f));
 }
