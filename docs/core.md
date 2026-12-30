@@ -314,7 +314,7 @@ drop them.
 | Point | `MakePointLight(pos, color, radius, intensity)` | Attenuates by distance |
 | Directional | `MakeDirectionalLight(dir, color, intensity)` | Direction is normalized |
 | Spot | `MakeSpotLight(pos, dir, color, radius, innerRad, outerRad, intensity)` | Cone angles in radians; stored as cosines |
-| Area | `MakeAreaLight(center, normal, tangent, halfW, halfH, color, intensity)` | Rect panel; LTC in Deferred lighting |
+| Area | `MakeAreaLight(center, normal, tangent, halfW, halfH, color, intensity)` | Rect panel; LTC in deferred and translucent lighting |
 
 Spot/inner and outer cutoffs on `Light` are **cosines** of the cone half-angles.
 The spot factory converts radians for you.

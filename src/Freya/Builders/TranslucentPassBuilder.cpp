@@ -356,6 +356,16 @@ namespace FREYA_NAMESPACE
                 .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
                 .setDescriptorCount(1)
                 .setStageFlags(vk::ShaderStageFlagBits::eFragment),
+            vk::DescriptorSetLayoutBinding()
+                .setBinding(4)
+                .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
+                .setDescriptorCount(1)
+                .setStageFlags(vk::ShaderStageFlagBits::eFragment),
+            vk::DescriptorSetLayoutBinding()
+                .setBinding(5)
+                .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
+                .setDescriptorCount(1)
+                .setStageFlags(vk::ShaderStageFlagBits::eFragment),
         };
         auto glassSetLayout = mDevice->Get().createDescriptorSetLayout(
             vk::DescriptorSetLayoutCreateInfo().setBindings(glassBindings));
@@ -363,7 +373,7 @@ namespace FREYA_NAMESPACE
         auto glassPoolSizes = std::array {
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eCombinedImageSampler)
-                .setDescriptorCount(4 * mWindowOptions->frameCount),
+                .setDescriptorCount(6 * mWindowOptions->frameCount),
         };
         auto glassPool = mDevice->Get().createDescriptorPool(
             vk::DescriptorPoolCreateInfo()
@@ -391,6 +401,17 @@ namespace FREYA_NAMESPACE
             vk::DescriptorImageInfo()
                 .setSampler(mIblService->GetBrdfSampler())
                 .setImageView(mIblService->GetBrdfLut()->GetImageView())
+                .setImageLayout(vk::ImageLayout::eShaderReadOnlyOptimal);
+
+        auto ltcMatrixInfo =
+            vk::DescriptorImageInfo()
+                .setSampler(mIblService->GetLtcSampler())
+                .setImageView(mIblService->GetLtcMatrixMap()->GetImageView())
+                .setImageLayout(vk::ImageLayout::eShaderReadOnlyOptimal);
+        auto ltcAmplInfo =
+            vk::DescriptorImageInfo()
+                .setSampler(mIblService->GetLtcSampler())
+                .setImageView(mIblService->GetLtcAmplMap()->GetImageView())
                 .setImageLayout(vk::ImageLayout::eShaderReadOnlyOptimal);
 
         auto placeholderOpaque =
@@ -430,6 +451,20 @@ namespace FREYA_NAMESPACE
                         vk::DescriptorType::eCombinedImageSampler)
                     .setDescriptorCount(1)
                     .setImageInfo(brdfInfo),
+                vk::WriteDescriptorSet()
+                    .setDstSet(glassSets[i])
+                    .setDstBinding(4)
+                    .setDescriptorType(
+                        vk::DescriptorType::eCombinedImageSampler)
+                    .setDescriptorCount(1)
+                    .setImageInfo(ltcMatrixInfo),
+                vk::WriteDescriptorSet()
+                    .setDstSet(glassSets[i])
+                    .setDstBinding(5)
+                    .setDescriptorType(
+                        vk::DescriptorType::eCombinedImageSampler)
+                    .setDescriptorCount(1)
+                    .setImageInfo(ltcAmplInfo),
             };
             mDevice->Get().updateDescriptorSets(
                 static_cast<std::uint32_t>(writes.size()), writes.data(), 0,

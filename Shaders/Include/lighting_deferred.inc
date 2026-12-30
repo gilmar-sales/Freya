@@ -179,23 +179,16 @@ vec3 ShadeLight(uint i, vec3 fragPos, vec3 N, vec3 V, vec3 albedo,
     float    lightType = light.positionType.w;
     vec3     result;
     if (lightType >= 2.5)
-    {
-        result = calculateAreaLight(
-            light.positionType.xyz, light.colorRadius.rgb,
-            light.directionInner.xyz, light.tangentRange.xyz,
-            light.outerIntensity.x, light.outerIntensity.z,
-            light.outerIntensity.y, fragPos, N, V, albedo, roughness,
-            metalness, F0, coatSpecAtten);
-    }
-    else
-    {
-        result = calculateLight(
-            int(i), light.positionType.xyz, lightType, light.colorRadius.rgb,
-            light.colorRadius.w, light.tangentRange.w,
-            light.directionInner.xyz, light.directionInner.w,
-            light.outerIntensity.x, light.outerIntensity.y, fragPos, N, V,
-            albedo, roughness, metalness, F0, receiveShadow, coatSpecAtten);
-    }
+        return calculateAreaLight(light, fragPos, N, V, albedo, roughness,
+                                  metalness, F0, coatSpecAtten, coatRoughness,
+                                  clearcoat);
+
+    result = calculateLight(
+        int(i), light.positionType.xyz, lightType, light.colorRadius.rgb,
+        light.colorRadius.w, light.tangentRange.w,
+        light.directionInner.xyz, light.directionInner.w,
+        light.outerIntensity.x, light.outerIntensity.y, fragPos, N, V,
+        albedo, roughness, metalness, F0, receiveShadow, coatSpecAtten);
     if (hasCoat)
     {
         result += calculateClearcoatLight(

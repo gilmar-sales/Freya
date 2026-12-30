@@ -52,6 +52,8 @@ namespace
         // Material factors, left unset on the builder when empty.
         std::optional<float> metallic;
         std::optional<float> emissive;
+        std::optional<float> coatRoughness; // full clearcoat when set
+        bool                 blend = false; // drawn by the translucent pass
         std::optional<Rect>  area;
         // Tangent-space normal stored as (x, y) in a BC5 normal map.
         std::optional<std::array<std::uint8_t, 2>> bc5Normal;
@@ -192,6 +194,11 @@ namespace
                     root->GetService<fra::TexturePool>()
                         ->CreateTextureFromMemory(white, 1, 1, 4, 1));
             }
+            if (gCase->coatRoughness)
+                builder.SetClearcoat(1.0f).SetClearcoatRoughness(
+                    *gCase->coatRoughness);
+            if (gCase->blend)
+                builder.SetAlphaMode(fra::AlphaMode::Blend);
             if (gCase->bc5Normal)
             {
                 const auto map = CreateBc5(
@@ -203,6 +210,8 @@ namespace
             quad.material  = builder.Build();
             quad.transform = fra::SceneTransform::FromMatrix(fra::Mat4(1.0f));
             quad.entityId  = 1;
+            if (gCase->blend)
+                quad.flags |= fra::SceneInstanceFlags::Translucent;
             mScene.Add(quad);
 
             if (gCase->sun > 0.0f)
@@ -664,4 +673,65 @@ TEST(PbrMaterial, MirroredMappingFlipsTheBitangent)
     ASSERT_FALSE(mirrored.image.rgba.empty());
     EXPECT_GE(CenterPixel(test.image)[0], Display(0.25f));
     EXPECT_LE(CenterPixel(mirrored.image)[0], Display(0.05f));
+}
+
+namespace
+{
+    /// A black surface under a coat, mirroring the light to the eye: only the
+    /// coat (a dielectric, F0 = 0.04) shows.
+    Case CoatAreaCase(const char* name)
+    {
+        auto test           = MirrorAreaCase(name, 1.0f);
+        test.albedo         = 0.0f;
+        test.metallic       = 0.0f;
+        test.coatRoughness  = 0.4f; // 6/15: exact in the G-buffer
+        test.area->radiance = 10.0f;
+        return test;
+    }
+
+    float ReferenceCoat(Case test)
+    {
+        test.roughness = *test.coatRoughness;
+        test.albedo    = 0.04f;
+        return ReferenceMetal(test);
+    }
+
+    /// The translucent pass boosts reflections by 1 + 1.5 * Fresnel.
+    float TranslucentBoost(const float f0)
+    {
+        const float nv = std::numbers::sqrt2_v<float> / 2.0f;
+        return 1.0f + 1.5f * (f0 + (1.0f - f0) * std::pow(1.0f - nv, 5.0f));
+    }
+
+    void ExpectRadiance(Case& test, const float expected)
+    {
+        Render(test);
+
+        ASSERT_TRUE(test.error.empty()) << test.error;
+        ASSERT_FALSE(test.image.rgba.empty());
+        EXPECT_NEAR(CenterPixel(test.image)[0], Display(expected), 12)
+            << "reference radiance " << expected;
+    }
+} // namespace
+
+TEST(PbrAreaLight, ClearcoatReflectsTheRectangle)
+{
+    auto test = CoatAreaCase("area_coat");
+    ExpectRadiance(test, ReferenceCoat(test));
+}
+
+TEST(PbrAreaLight, TranslucentSurfaceReflectsTheRectangle)
+{
+    auto test           = MirrorAreaCase("area_blend", 0.6f);
+    test.blend          = true;
+    test.area->radiance = 3.0f;
+    const float lit     = ReferenceMetal(test);
+    ExpectRadiance(test, lit * TranslucentBoost(test.albedo));
+}
+
+TEST(PbrAreaLight, TranslucentClearcoatReflectsTheRectangle)
+{
+    auto test  = CoatAreaCase("area_blend_coat");
+    test.blend = true;
+    ExpectRadiance(test, ReferenceCoat(test) * TranslucentBoost(0.04f));
 }

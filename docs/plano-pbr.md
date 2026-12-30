@@ -174,7 +174,9 @@ Tamanho relativo: P, M ou G.
    importação (o `mBitangents` do Assimp não serve: o sentido muda conforme o
    arquivo traga ou não `TANGENT`). MikkTSpace continua por avaliar.
 5. ~~Trocar a heurística "normal branca > 0,99" por comparação de índice~~, feito.
-6. B10: area lights por LTC no clearcoat e no OIT.
+6. ~~B10~~, feito. `calculateAreaLight` avalia o lóbulo base e o do coat, e o
+   passe transparente passou a ter as duas LUTs. Testes `PbrAreaLight` com
+   clearcoat e com material `Blend`.
 
 ### Fase 2: energia e BRDF (M)
 

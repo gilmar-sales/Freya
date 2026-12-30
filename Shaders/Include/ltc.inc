@@ -2,6 +2,7 @@
 #define LTC_INC
 
 #include "pbr_common.inc"
+#include "light_data.inc"
 
 // Requires sampler2D ltcMatrixMap and ltcAmplMap.
 const float LUT_SIZE = 64.0;
@@ -65,21 +66,9 @@ float LTC_Evaluate(vec3 N, vec3 V, vec3 P, mat3 Minv, vec3 points[4],
     return max(sum, 0.0);
 }
 
-vec3 calculateAreaLight(vec3 center, vec3 lightColor, vec3 normal,
-                        vec3 tangent, float halfWidth, float halfHeight,
-                        float intensity, vec3 worldPos, vec3 N, vec3 V,
-                        vec3 albedo, float roughness, float metalness,
-                        vec3 F0, float coatSpecAtten) {
-    vec3 Nn = normalize(normal);
-    vec3 T = normalize(tangent - Nn * dot(tangent, Nn));
-    vec3 B = cross(Nn, T);
-
-    vec3 points[4];
-    points[0] = center - T * halfWidth - B * halfHeight;
-    points[1] = center + T * halfWidth - B * halfHeight;
-    points[2] = center + T * halfWidth + B * halfHeight;
-    points[3] = center - T * halfWidth + B * halfHeight;
-
+// Fraction of the rectangle's radiance that a GGX lobe reflects toward V.
+vec3 LTC_Specular(vec3 N, vec3 V, vec3 P, vec3 points[4], float roughness,
+                  vec3 F0) {
     float NdotV = clamp(dot(N, V), 0.0, 1.0);
     vec2 uv = vec2(roughness, sqrt(1.0 - NdotV));
     uv = uv * LUT_SCALE + LUT_BIAS;
@@ -91,17 +80,42 @@ vec3 calculateAreaLight(vec3 center, vec3 lightColor, vec3 normal,
                      vec3(0.0, 1.0, 0.0),
                      vec3(t1.z, 0.0, t1.w));
 
-    float spec = LTC_Evaluate(N, V, worldPos, Minv, points, true);
-    float diff =
-        LTC_Evaluate(N, V, worldPos, mat3(1.0), points, true);
+    return (F0 * t2.x + (1.0 - F0) * t2.y) *
+           LTC_Evaluate(N, V, P, Minv, points, true);
+}
 
-    vec3 specular = F0 * t2.x + (1.0 - F0) * t2.y;
-    specular *= spec * coatSpecAtten;
-    vec3 diffuse = albedo * (1.0 - metalness) * diff;
+// A rectangular light: base specular and diffuse plus the clearcoat lobe.
+vec3 calculateAreaLight(GpuLight light, vec3 worldPos, vec3 N, vec3 V,
+                        vec3 albedo, float roughness, float metalness,
+                        vec3 F0, float coatSpecAtten, float coatRoughness,
+                        float clearcoat) {
+    vec3 center = light.positionType.xyz;
+    float halfWidth = light.outerIntensity.x;
+    float halfHeight = light.outerIntensity.z;
+    vec3 Nn = normalize(light.directionInner.xyz);
+    vec3 tangent = light.tangentRange.xyz;
+    vec3 T = normalize(tangent - Nn * dot(tangent, Nn));
+    vec3 B = cross(Nn, T);
+
+    vec3 points[4];
+    points[0] = center - T * halfWidth - B * halfHeight;
+    points[1] = center + T * halfWidth - B * halfHeight;
+    points[2] = center + T * halfWidth + B * halfHeight;
+    points[3] = center - T * halfWidth + B * halfHeight;
 
     // The form factors are already divided by pi: LTC_Evaluate returns 1
     // for a light covering the whole hemisphere.
-    return lightColor * intensity * (diffuse + specular);
+    float diff =
+        LTC_Evaluate(N, V, worldPos, mat3(1.0), points, true);
+    vec3 result = albedo * (1.0 - metalness) * diff * PBR_DIFFUSE_SCALE;
+    result += LTC_Specular(N, V, worldPos, points, roughness, F0) *
+              coatSpecAtten;
+    if (clearcoat >= 1e-3)
+        result += LTC_Specular(N, V, worldPos, points, coatRoughness,
+                               kDielectricF0) *
+                  clearcoat;
+
+    return light.colorRadius.rgb * light.outerIntensity.y * result;
 }
 
 #endif

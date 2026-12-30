@@ -16,4 +16,9 @@ vec3 linearToSrgb(vec3 c) {
     return pow(max(c, vec3(0.0)), vec3(1.0 / 2.2));
 }
 
+// Diffuse weight of the analytical lights; the translucent pass lowers it.
+#ifndef PBR_DIFFUSE_SCALE
+#define PBR_DIFFUSE_SCALE 1.0
+#endif
+
 #endif

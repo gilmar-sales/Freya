@@ -13,8 +13,9 @@ float LightRangeWindow(float dist, float range) {
     return t * t;
 }
 
-// Point / directional / spot / area-as-point. Area rects use LTC instead
-// (see ltc.inc); this fallback is for OIT and any path without LTC LUTs.
+// Point / directional / spot / area-as-point. The deferred and translucent
+// passes shade area rects with LTC (ltc.inc); this fallback is for paths
+// without the LTC tables.
 void resolveLight(vec3 lightPos, float lightType, float radius, float range,
                   vec3 lightDir, float innerCutoff, float outerCutoff,
                   vec3 worldPos, out vec3 L, out float attenuation) {

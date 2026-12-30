@@ -31,6 +31,8 @@ layout (set = 0, binding = 0) uniform ProjectionUniformBuffer {
 
 layout (set = 1, binding = 0) uniform sampler2D uTextures[];
 
+// Read by pbr_common.inc, so it must come before the includes.
+#define PBR_DIFFUSE_SCALE 0.15
 #include "Include/material_gpu.inc"
 #include "Include/pbr_sample.inc"
 
@@ -63,11 +65,13 @@ layout (set = 4, binding = 0) uniform sampler2D opaqueScene;
 layout (set = 4, binding = 1) uniform sampler2D irradianceMap;
 layout (set = 4, binding = 2) uniform samplerCube prefilterMap;
 layout (set = 4, binding = 3) uniform sampler2D brdfLUT;
+layout (set = 4, binding = 4) uniform sampler2D ltcMatrixMap;
+layout (set = 4, binding = 5) uniform sampler2D ltcAmplMap;
 
 const float kEmissiveIntensity = 1.25;
 
-#define PBR_DIFFUSE_SCALE 0.15
 #include "Include/pbr_shade.inc"
+#include "Include/ltc.inc"
 #include "Include/pbr_ibl.inc"
 #include "Include/specular_aa.inc"
 
@@ -138,6 +142,12 @@ void main() {
             if (i >= lights.globalLightCount && range > 0.0 &&
                 dot(toLight, toLight) >= range * range)
                 continue;
+            if (light.positionType.w >= 2.5) {
+                lit += calculateAreaLight(
+                    light, inWorldPos, N, V, albedoLin, roughness, metalness,
+                    F0, coatSpecAtten, coatRoughness, clearcoat);
+                continue;
+            }
             lit += calculateLight(
                 int(i), light.positionType.xyz, light.positionType.w,
                 light.colorRadius.rgb, light.colorRadius.w, range,

@@ -4,10 +4,6 @@
 #include "pbr_brdf.inc"
 #include "pbr_light.inc"
 
-#ifndef PBR_DIFFUSE_SCALE
-#define PBR_DIFFUSE_SCALE 1.0
-#endif
-
 vec3 calculateLight(int lightIndex, vec3 lightPos, float lightType,
                     vec3 lightColor, float radius, float range, vec3 lightDir,
                     float innerCutoff, float outerCutoff, float intensity,
