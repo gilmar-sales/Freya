@@ -48,6 +48,7 @@
 #include "Freya/Core/LightService.hpp"
 #include "Freya/Core/ParticleEmitter.hpp"
 #include "Freya/Core/PerformanceWindow.hpp"
+#include "Freya/Core/ReflectionProbe.hpp"
 #include "Freya/Core/RibbonEmitter.hpp"
 #include "Freya/Core/SplineRope.hpp"
 #include "Freya/Core/UiContext.hpp"

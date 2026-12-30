@@ -349,6 +349,8 @@ namespace FREYA_NAMESPACE
             ssboBinding(26),
             cisBinding(27), // emissive copy (debug view only)
             cisBinding(28), // froxel volumetric fog (vol_integrate.comp)
+            cisBinding(29).setDescriptorCount(kMaxReflectionProbes),
+            uboBinding(30), // reflection probe boxes
         };
         // The froxel inject and integrate compute passes read this set too
         // (set 0), so every binding must be visible to the compute stage.
@@ -362,10 +364,11 @@ namespace FREYA_NAMESPACE
         std::array lightingPoolSizes = {
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eCombinedImageSampler)
-                .setDescriptorCount(15 * mWindowOptions->frameCount),
+                .setDescriptorCount(
+                    (15 + kMaxReflectionProbes) * mWindowOptions->frameCount),
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eUniformBuffer)
-                .setDescriptorCount(4 * mWindowOptions->frameCount),
+                .setDescriptorCount(5 * mWindowOptions->frameCount),
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eStorageBuffer)
                 .setDescriptorCount(5 * mWindowOptions->frameCount),
@@ -653,6 +656,27 @@ namespace FREYA_NAMESPACE
                     .setBufferInfo(irradianceShInfo);
             mDevice->Get().updateDescriptorSets(
                 1, &irradianceShWrite, 0, nullptr);
+
+            const auto probeMaps = mIblService->GetProbeMapInfos();
+            const auto probeBlock =
+                vk::DescriptorBufferInfo()
+                    .setBuffer(mIblService->GetProbeBuffer()->Get())
+                    .setOffset(0)
+                    .setRange(vk::WholeSize);
+            const std::array probeWrites {
+                vk::WriteDescriptorSet()
+                    .setDstSet(set)
+                    .setDstBinding(29)
+                    .setDescriptorType(
+                        vk::DescriptorType::eCombinedImageSampler)
+                    .setImageInfo(probeMaps),
+                vk::WriteDescriptorSet()
+                    .setDstSet(set)
+                    .setDstBinding(30)
+                    .setDescriptorType(vk::DescriptorType::eUniformBuffer)
+                    .setBufferInfo(probeBlock),
+            };
+            mDevice->Get().updateDescriptorSets(probeWrites, nullptr);
         }
 
         auto lightingPushRange =

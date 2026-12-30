@@ -21,10 +21,14 @@ namespace FREYA_NAMESPACE
                  const skr::Arc<skr::ServiceProvider>& serviceProvider,
                  const std::string&                    shaderRoot);
 
+        /// A cube map with a full mip chain, black and ready to sample.
+        [[nodiscard]] skr::Arc<Image> CreateEmpty(std::uint32_t faceSize);
+
+        /// Bakes @p equirect into @p target (from CreateEmpty), which the GPU
+        /// must not be using.
         /// @param equirect sampled image in SHADER_READ_ONLY_OPTIMAL.
-        /// @return cube map with a full mip chain, ready to sample.
-        [[nodiscard]] skr::Arc<Image> Bake(const skr::Arc<Image>& equirect,
-                                           std::uint32_t          faceSize);
+        void Bake(const skr::Arc<Image>& equirect,
+                  const skr::Arc<Image>& target, std::uint32_t faceSize);
 
       private:
         skr::Arc<Device>               mDevice;

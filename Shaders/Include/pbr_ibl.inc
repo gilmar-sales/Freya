@@ -32,6 +32,8 @@ vec3 EvalIrradianceSh(vec3 n) {
 }
 #endif
 
+#include "Include/probes.inc"
+
 // Occlusion with the light that keeps bouncing inside the crease, fitted to
 // path traced results (Jimenez 2016). Meant for diffuse light only.
 vec3 MultiBounceAo(float ao, vec3 albedo) {
@@ -41,7 +43,7 @@ vec3 MultiBounceAo(float ao, vec3 albedo) {
     return max(vec3(ao), ((a * ao + b) * ao + c) * ao);
 }
 
-vec3 calculateIBL(vec3 N, vec3 V, vec3 albedo, float roughness, float metalness,
+vec3 calculateIBL(vec3 worldPos, vec3 N, vec3 V, vec3 albedo, float roughness, float metalness,
                   vec3 F0, float coatAtten, float ao) {
     float NdotV = max(dot(N, V), 0.0);
     vec3 R = reflect(-V, N);
@@ -51,8 +53,7 @@ vec3 calculateIBL(vec3 N, vec3 V, vec3 albedo, float roughness, float metalness,
 #else
     vec3 irradiance = texture(irradianceMap, SampleSphericalMap(N)).rgb;
 #endif
-    float maxLod = float(textureQueryLevels(prefilterMap) - 1);
-    vec3 prefilteredColor = textureLod(prefilterMap, R, roughness * maxLod).rgb;
+    vec3 prefilteredColor = SamplePrefiltered(worldPos, R, roughness);
     vec2 dfg = texture(brdfLUT, vec2(NdotV, roughness)).rg;
 
     // Single scattering, then the further bounces between microfacets, which
@@ -74,16 +75,14 @@ vec3 calculateIBL(vec3 N, vec3 V, vec3 albedo, float roughness, float metalness,
     return (diffuse + specular) * coatAtten * lights.iblIntensity;
 }
 
-vec3 calculateClearcoatIBL(vec3 N, vec3 V, float coatRoughness,
+vec3 calculateClearcoatIBL(vec3 worldPos, vec3 N, vec3 V, float coatRoughness,
                            float clearcoat, float ao) {
     if (clearcoat < 1e-3)
         return vec3(0.0);
     float NdotV = max(dot(N, V), 0.0);
     vec3 R = reflect(-V, N);
     vec3 F0c = kDielectricF0;
-    float maxLod = float(textureQueryLevels(prefilterMap) - 1);
-    vec3 prefilteredColor =
-        textureLod(prefilterMap, R, coatRoughness * maxLod).rgb;
+    vec3 prefilteredColor = SamplePrefiltered(worldPos, R, coatRoughness);
     vec2 brdf = texture(brdfLUT, vec2(NdotV, coatRoughness)).rg;
     return prefilteredColor * (F0c * brdf.x + brdf.y) * clearcoat *
            SpecularOcclusion(NdotV, ao, coatRoughness) * lights.iblIntensity;

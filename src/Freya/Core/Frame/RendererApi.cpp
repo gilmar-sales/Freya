@@ -408,6 +408,17 @@ namespace FREYA_NAMESPACE
         mImpl->SetAmbient(color, intensity);
     }
 
+    bool Renderer::SetReflectionProbe(const std::uint32_t    slot,
+                                      const ReflectionProbe& probe)
+    {
+        return mImpl->SetReflectionProbe(slot, probe);
+    }
+
+    void Renderer::ClearReflectionProbe(const std::uint32_t slot)
+    {
+        mImpl->ClearReflectionProbe(slot);
+    }
+
     void Renderer::SetDebugDrawEnabled(const bool enabled)
     {
         mImpl->mDebugDrawEnabled = enabled;

@@ -53,6 +53,8 @@ namespace
         bool ridges = false;
 
         std::optional<float> occlusion; // material AO factor
+        // Box probe in slot 0: gray above its horizon, black below.
+        std::optional<fra::ReflectionProbe> probe;
         // Gray level of the procedural sky's zenith; the rest of it is black.
         std::optional<float> skyZenith;
         // Radiance of one environment texel, about 20 degrees above +Z.
@@ -302,6 +304,10 @@ namespace
                         fra::Vec3(0.0f, 1.0f, 0.0f), rect.halfWidth,
                         rect.halfHeight, fra::Vec3(1.0f), rect.radiance));
             }
+
+            if (gCase->probe &&
+                !mRenderer->SetReflectionProbe(0, *gCase->probe))
+                gCase->error = "Failed to set the reflection probe";
 
             if (!fra::Advanced(*mRenderer).SetViewportTarget(kWidth, kHeight))
                 gCase->error = "Failed to set the viewport target";
@@ -1271,4 +1277,51 @@ TEST(PbrEnergy, ProceduralSkyLightsTheSurfaces)
     test.roughness         = 0.05f;
     test.normal            = fra::Normalize(fra::Vec3(0.0f, 1.0f, 1.0f));
     ExpectRadiance(test, 0.5f);
+}
+
+// A probe replaces the global environment inside its box, and the box keeps
+// what it reflects in place (parallax correction).
+namespace
+{
+    /// Mirror at the origin facing +Z, probe 0.8 below or above it, in a box
+    /// of side 2. The probe's environment is 0.5 above its horizon.
+    Case ProbeCase(const char* name, const float probeHeight)
+    {
+        Case sky;
+        sky.name = "probe_env";
+        sky.sky  = fra::Vec3(0.5f);
+
+        auto test = MetalFurnaceCase(name, 1.0f);
+        test.sky = test.ground = fra::Vec3(0.0f);
+        test.roughness         = 0.05f;
+
+        fra::ReflectionProbe probe;
+        probe.position           = { 0.0f, probeHeight, 0.0f };
+        probe.environmentMapPath = WriteEnvironment(sky);
+        test.probe               = probe;
+        return test;
+    }
+} // namespace
+
+// The ray leaves the box at (0, 0, 1): above a probe set low, so it sees the
+// probe's sky.
+TEST(PbrProbe, LowProbeSeesTheWallAboveIt)
+{
+    auto test = ProbeCase("probe_low", -0.8f);
+    ExpectRadiance(test, 0.5f);
+}
+
+TEST(PbrProbe, HighProbeSeesTheWallBelowIt)
+{
+    auto test = ProbeCase("probe_high", 0.8f);
+    ExpectRadiance(test, 0.0f);
+}
+
+TEST(PbrProbe, SurfaceOutsideTheBoxKeepsTheGlobalEnvironment)
+{
+    auto test          = ProbeCase("probe_outside", -0.8f);
+    test.probe->boxMin = { 2.0f, 2.0f, 2.0f };
+    test.probe->boxMax = { 3.0f, 3.0f, 3.0f };
+    test.sky = test.ground = fra::Vec3(0.2f);
+    ExpectRadiance(test, 0.2f);
 }

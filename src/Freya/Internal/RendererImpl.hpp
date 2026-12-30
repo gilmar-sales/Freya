@@ -218,6 +218,9 @@ namespace FREYA_NAMESPACE
                           float farPlane);
 
         void SetAmbient(const Vec3& color, float intensity);
+        bool SetReflectionProbe(std::uint32_t          slot,
+                                const ReflectionProbe& probe);
+        void ClearReflectionProbe(std::uint32_t slot);
 
         void AddModelPreview(UiModelPreview* preview);
         void RemoveModelPreview(UiModelPreview* preview);
@@ -509,16 +512,16 @@ namespace FREYA_NAMESPACE
         std::chrono::steady_clock::time_point mPassClock =
             std::chrono::steady_clock::now();
         /// Atmosphere state. Offsets are integrated metres (advanceWind).
-        WindSettings       mWind {};
-        CloudSettings      mClouds {};
+        WindSettings             mWind {};
+        CloudSettings            mClouds {};
         std::vector<CloudRegion> mCloudRegions;
-        Vec2               mWindOffset { 0.0f, 0.0f };
-        Vec2               mPrevWindOffset { 0.0f, 0.0f };
-        Vec2               mCloudOffset { 0.0f, 0.0f };
-        float              mWindClock     = 0.0f;
-        float              mPrevWindClock = 0.0f;
-        [[nodiscard]] Vec2 windDirection() const;
-        void               advanceWind(float seconds);
+        Vec2                     mWindOffset { 0.0f, 0.0f };
+        Vec2                     mPrevWindOffset { 0.0f, 0.0f };
+        Vec2                     mCloudOffset { 0.0f, 0.0f };
+        float                    mWindClock     = 0.0f;
+        float                    mPrevWindClock = 0.0f;
+        [[nodiscard]] Vec2       windDirection() const;
+        void                     advanceWind(float seconds);
 
         std::optional<float> mPassTime;
         float                mPrevPassTime = 0.0f;

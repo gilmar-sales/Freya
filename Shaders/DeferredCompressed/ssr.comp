@@ -56,6 +56,11 @@ layout(set = 0, binding = 7) uniform samplerCube prefilterMap;
 layout(set = 0, binding = 8) uniform sampler2D brdfLUT;
 layout(set = 0, binding = 15) uniform sampler2D inSsao;
 
+#define FREYA_PROBE_SET 0
+#define FREYA_PROBE_MAPS_BINDING 29
+#define FREYA_PROBE_BLOCK_BINDING 30
+#include "Include/probes.inc"
+
 // ---- Set 1: this pass's output and the lit scene -------------------------
 
 layout(set = 1, binding = 0, rgba16f) writeonly uniform image2D ssrOut;
@@ -235,9 +240,7 @@ void main()
 
             // The IBL specular exactly as lighting_deferred.inc adds it, in
             // exposed units: this is what the reflection replaces.
-            float maxLod = float(textureQueryLevels(prefilterMap) - 1);
-            vec3  prefiltered =
-                textureLod(prefilterMap, R, roughness * maxLod).rgb;
+            vec3 prefiltered = SamplePrefiltered(P, R, roughness);
             vec3 iblSpecular = prefiltered * specCoef * coatAtten *
                                lights.iblIntensity * specAo * lights.exposure;
 

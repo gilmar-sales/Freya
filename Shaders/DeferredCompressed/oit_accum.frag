@@ -72,6 +72,9 @@ const float kEmissiveIntensity = 1.25;
 
 #include "Include/pbr_shade.inc"
 #include "Include/ltc.inc"
+#define FREYA_PROBE_SET 4
+#define FREYA_PROBE_MAPS_BINDING 6
+#define FREYA_PROBE_BLOCK_BINDING 7
 #include "Include/pbr_ibl.inc"
 #include "Include/specular_aa.inc"
 
@@ -158,9 +161,9 @@ void main() {
                 coatAtten, energy, coatRoughness, clearcoat);
         }
 
-        lit += calculateIBL(N, V, albedoLin, roughness, metalness, F0,
+        lit += calculateIBL(inWorldPos, N, V, albedoLin, roughness, metalness, F0,
                             coatAtten, ao);
-        lit += calculateClearcoatIBL(N, V, coatRoughness, clearcoat, 1.0);
+        lit += calculateClearcoatIBL(inWorldPos, N, V, coatRoughness, clearcoat, 1.0);
     }
 
     vec3 C;

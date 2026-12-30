@@ -366,6 +366,16 @@ namespace FREYA_NAMESPACE
                 .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
                 .setDescriptorCount(1)
                 .setStageFlags(vk::ShaderStageFlagBits::eFragment),
+            vk::DescriptorSetLayoutBinding()
+                .setBinding(6)
+                .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
+                .setDescriptorCount(kMaxReflectionProbes)
+                .setStageFlags(vk::ShaderStageFlagBits::eFragment),
+            vk::DescriptorSetLayoutBinding()
+                .setBinding(7)
+                .setDescriptorType(vk::DescriptorType::eUniformBuffer)
+                .setDescriptorCount(1)
+                .setStageFlags(vk::ShaderStageFlagBits::eFragment),
         };
         auto glassSetLayout = mDevice->Get().createDescriptorSetLayout(
             vk::DescriptorSetLayoutCreateInfo().setBindings(glassBindings));
@@ -373,7 +383,11 @@ namespace FREYA_NAMESPACE
         auto glassPoolSizes = std::array {
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eCombinedImageSampler)
-                .setDescriptorCount(6 * mWindowOptions->frameCount),
+                .setDescriptorCount(
+                    (6 + kMaxReflectionProbes) * mWindowOptions->frameCount),
+            vk::DescriptorPoolSize()
+                .setType(vk::DescriptorType::eUniformBuffer)
+                .setDescriptorCount(mWindowOptions->frameCount),
         };
         auto glassPool = mDevice->Get().createDescriptorPool(
             vk::DescriptorPoolCreateInfo()
@@ -420,6 +434,13 @@ namespace FREYA_NAMESPACE
                 .setImageView(sceneWithTranslucency[0]->GetImageView())
                 .setImageLayout(vk::ImageLayout::eShaderReadOnlyOptimal);
 
+        const auto probeMaps = mIblService->GetProbeMapInfos();
+        const auto probeBlock =
+            vk::DescriptorBufferInfo()
+                .setBuffer(mIblService->GetProbeBuffer()->Get())
+                .setOffset(0)
+                .setRange(vk::WholeSize);
+
         for (std::uint32_t i = 0; i < mWindowOptions->frameCount; ++i)
         {
             auto writes = std::array {
@@ -465,6 +486,17 @@ namespace FREYA_NAMESPACE
                         vk::DescriptorType::eCombinedImageSampler)
                     .setDescriptorCount(1)
                     .setImageInfo(ltcAmplInfo),
+                vk::WriteDescriptorSet()
+                    .setDstSet(glassSets[i])
+                    .setDstBinding(6)
+                    .setDescriptorType(
+                        vk::DescriptorType::eCombinedImageSampler)
+                    .setImageInfo(probeMaps),
+                vk::WriteDescriptorSet()
+                    .setDstSet(glassSets[i])
+                    .setDstBinding(7)
+                    .setDescriptorType(vk::DescriptorType::eUniformBuffer)
+                    .setBufferInfo(probeBlock),
             };
             mDevice->Get().updateDescriptorSets(
                 static_cast<std::uint32_t>(writes.size()), writes.data(), 0,

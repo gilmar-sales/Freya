@@ -123,9 +123,11 @@ namespace FREYA_NAMESPACE
         constexpr int           kSrcDownsampleMaxW = 1024;
         // Face size of the specular cube at mip 0.
         constexpr std::uint32_t kCubeFaceSize = 256;
-        constexpr int           kIrrW         = 64;
-        constexpr int           kIrrH         = 32;
-        constexpr int           kLutSize      = 256;
+        // Probes cover a room, not the sky: a quarter of the memory.
+        constexpr std::uint32_t kProbeFaceSize = 128;
+        constexpr int           kIrrW          = 64;
+        constexpr int           kIrrH          = 32;
+        constexpr int           kLutSize       = 256;
         constexpr const char*   kIblCacheDir =
             "./Resources/Environments/.ibl_cache";
         constexpr char kFloatMapMagic[4] = { 'F', 'M', 'A', 'P' };
@@ -307,6 +309,7 @@ namespace FREYA_NAMESPACE
         mLogger->LogTrace("Building 'fra::IBLService':");
         buildEnvironment(*options);
         createSamplers();
+        createProbes(*options);
     }
 
     IBLService::~IBLService()
@@ -329,6 +332,87 @@ namespace FREYA_NAMESPACE
         {
             vkDevice.destroySampler(mLtcSampler);
         }
+    }
+
+    std::string IBLService::shaderRoot() const
+    {
+        return mServiceProvider->GetService<EngineOptions>()->shaderRoot;
+    }
+
+    void IBLService::createProbes(const WindowOptions& options)
+    {
+        IblBaker baker(mDevice, mServiceProvider, shaderRoot());
+        for (auto& map : mProbeMaps)
+            map = baker.CreateEmpty(kProbeFaceSize);
+
+        mProbeBuffer =
+            BufferBuilder(mDevice)
+                .SetUsage(BufferUsage::Uniform)
+                .SetSize(sizeof(mProbeData))
+                .SetData(mProbeData.data())
+                .Build();
+
+        for (std::uint32_t slot = 0; slot < kMaxReflectionProbes; ++slot)
+            if (const auto& probe = options.reflectionProbes[slot])
+                SetProbe(slot, *probe);
+    }
+
+    bool IBLService::SetProbe(const std::uint32_t    slot,
+                              const ReflectionProbe& probe)
+    {
+        const bool box =
+            probe.boxMin.x < probe.boxMax.x &&
+            probe.boxMin.y < probe.boxMax.y && probe.boxMin.z < probe.boxMax.z;
+        if (slot >= kMaxReflectionProbes || !box || !mServiceProvider)
+            return false;
+
+        std::vector<float> src;
+        int                width  = 0;
+        int                height = 0;
+        if (!loadHdrFile(probe.environmentMapPath, src, width, height))
+        {
+            mLogger->LogWarning("Reflection probe: cannot load '{}'",
+                                probe.environmentMapPath);
+            return false;
+        }
+        downsampleEquirect(src, width, height, kSrcDownsampleMaxW);
+
+        // Frames in flight may be sampling the slot.
+        mDevice->WaitIdle();
+        IblBaker baker(mDevice, mServiceProvider, shaderRoot());
+        baker.Bake(uploadFloatRgb(src, width, height, false), mProbeMaps[slot],
+                   kProbeFaceSize);
+
+        mProbeData[slot] = { Vec4(probe.position, probe.intensity),
+                             Vec4(probe.boxMin, probe.blendDistance),
+                             Vec4(probe.boxMax, 0.0f) };
+        writeProbeBuffer();
+        return true;
+    }
+
+    void IBLService::ClearProbe(const std::uint32_t slot)
+    {
+        if (slot >= kMaxReflectionProbes)
+            return;
+        mDevice->WaitIdle();
+        mProbeData[slot] = {};
+        writeProbeBuffer();
+    }
+
+    void IBLService::writeProbeBuffer()
+    {
+        mProbeBuffer->Copy(mProbeData.data(), sizeof(mProbeData));
+    }
+
+    std::array<vk::DescriptorImageInfo, kMaxReflectionProbes> IBLService::
+        GetProbeMapInfos() const
+    {
+        std::array<vk::DescriptorImageInfo, kMaxReflectionProbes> infos;
+        for (std::uint32_t i = 0; i < kMaxReflectionProbes; ++i)
+            infos[i] = vk::DescriptorImageInfo(
+                mEnvironmentSampler, mProbeMaps[i]->GetImageView(),
+                vk::ImageLayout::eShaderReadOnlyOptimal);
+        return infos;
     }
 
     void IBLService::createSamplers()
@@ -630,10 +714,9 @@ namespace FREYA_NAMESPACE
         mLogger->LogTrace("\tPrefiltering specular cube faces {}",
                           kCubeFaceSize);
         const auto equirect = uploadFloatRgb(src, width, height, false);
-        IblBaker   baker(
-            mDevice, mServiceProvider,
-            mServiceProvider->GetService<EngineOptions>()->shaderRoot);
-        mEnvironment = baker.Bake(equirect, kCubeFaceSize);
+        IblBaker   baker(mDevice, mServiceProvider, shaderRoot());
+        mEnvironment = baker.CreateEmpty(kCubeFaceSize);
+        baker.Bake(equirect, mEnvironment, kCubeFaceSize);
 
         std::vector<float> irradiance;
         const auto irrPath = CacheFilePath(IrradianceCacheFileName(envKey));

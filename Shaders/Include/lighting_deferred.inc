@@ -136,6 +136,9 @@ layout(std430, set = 0, binding = 26) readonly buffer VsmLightViews
 
 #define PBR_WITH_SHADOWS
 #define FREYA_IBL_SH
+#define FREYA_PROBE_SET 0
+#define FREYA_PROBE_MAPS_BINDING 29
+#define FREYA_PROBE_BLOCK_BINDING 30
 #define FREYA_DIRECTIONAL_SHADOW_MASK
 #include "Include/ltc.inc"
 #include "Include/pbr_ibl.inc"
@@ -375,8 +378,8 @@ void main()
 
     bool receiveShadow = (flags == kGBufferFlagReceiveShadow);
     vec3 totalLighting =
-        calculateIBL(N, V, albedo, roughness, metalness, F0, coatAtten, ao);
-    totalLighting += calculateClearcoatIBL(N, V, coatRoughness, clearcoat, ao);
+        calculateIBL(fragPos, N, V, albedo, roughness, metalness, F0, coatAtten, ao);
+    totalLighting += calculateClearcoatIBL(fragPos, N, V, coatRoughness, clearcoat, ao);
     // Constant ambient fill (Renderer::SetAmbient): color * intensity * albedo.
     totalLighting += camera.ambientLight.rgb * camera.ambientLight.a *
                      albedo * MultiBounceAo(ao, albedo) * coatAtten;

@@ -1,11 +1,14 @@
 #pragma once
 
+#include "Freya/Core/ReflectionProbe.hpp"
 #include "Freya/Core/Vulkan/Buffer.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
 #include "Freya/Core/Vulkan/Image.hpp"
 #include "Freya/WindowOptions.hpp"
 
 #include <Skirnir/Skirnir.hpp>
+
+#include <array>
 
 namespace FREYA_NAMESPACE
 {
@@ -55,6 +58,16 @@ namespace FREYA_NAMESPACE
         vk::Sampler GetBrdfSampler() const { return mBrdfSampler; }
         vk::Sampler GetLtcSampler() const { return mLtcSampler; }
 
+        /// Bakes @p probe into its slot. False, leaving the slot as it was,
+        /// for a bad slot or box, or a file that does not load.
+        bool SetProbe(std::uint32_t slot, const ReflectionProbe& probe);
+        void ClearProbe(std::uint32_t slot);
+        /// One cube per slot, black while the slot is unused.
+        std::array<vk::DescriptorImageInfo, kMaxReflectionProbes>
+        GetProbeMapInfos() const;
+        /// std140 `ReflectionProbeBlock` of Shaders/Include/probes.inc.
+        skr::Arc<Buffer> GetProbeBuffer() const { return mProbeBuffer; }
+
         float         GetIntensity() const { return mIntensity; }
         void          SetIntensity(float intensity) { mIntensity = intensity; }
         std::uint32_t GetEnvironmentMipCount() const
@@ -72,8 +85,11 @@ namespace FREYA_NAMESPACE
         void ReleaseServiceProvider() { mServiceProvider = nullptr; }
 
       private:
-        void createSamplers();
-        void buildEnvironment(const WindowOptions& options);
+        void        createSamplers();
+        void        createProbes(const WindowOptions& options);
+        void        writeProbeBuffer();
+        std::string shaderRoot() const;
+        void        buildEnvironment(const WindowOptions& options);
         /// The procedural sky as drawn, without the sun disk: the sun is a
         /// light of its own.
         void generateSkyGradient(const WindowOptions& options,
@@ -101,6 +117,18 @@ namespace FREYA_NAMESPACE
         skr::Arc<Image>  mBrdfLut;
         skr::Arc<Image>  mLtcMatrix;
         skr::Arc<Image>  mLtcAmpl;
+
+        /// std140 mirror of one probes.inc ReflectionProbe.
+        struct ProbeData
+        {
+            Vec4 position; ///< w = intensity, 0 = unused
+            Vec4 boxMin;   ///< w = blend distance
+            Vec4 boxMax;
+        };
+
+        std::array<skr::Arc<Image>, kMaxReflectionProbes> mProbeMaps;
+        std::array<ProbeData, kMaxReflectionProbes>       mProbeData {};
+        skr::Arc<Buffer>                                  mProbeBuffer;
 
         vk::Sampler mEnvironmentSampler = nullptr;
         vk::Sampler mIrradianceSampler  = nullptr;

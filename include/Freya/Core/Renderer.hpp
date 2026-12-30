@@ -199,6 +199,18 @@ namespace FREYA_NAMESPACE
 
         void SetAmbient(const Vec3& color, float intensity);
 
+        /**
+         * @brief Places a local reflection probe in one of
+         * kMaxReflectionProbes slots, loading and prefiltering its
+         * environment. Waits for the GPU: call it when a level loads, not
+         * every frame.
+         * @return false, leaving the slot as it was, for a bad slot, an empty
+         * box or a file that does not load.
+         */
+        bool SetReflectionProbe(std::uint32_t          slot,
+                                const ReflectionProbe& probe);
+        void ClearReflectionProbe(std::uint32_t slot);
+
         void                         SetDebugDrawFlags(DebugDrawFlags flags);
         [[nodiscard]] DebugDrawFlags GetDebugDrawFlags() const;
         void                         SetDebugDrawEnabled(bool enabled);

@@ -102,13 +102,41 @@ namespace FREYA_NAMESPACE
     {
     }
 
-    skr::Arc<Image> IblBaker::Bake(const skr::Arc<Image>& equirect,
-                                   const std::uint32_t    faceSize)
+    skr::Arc<Image> IblBaker::CreateEmpty(const std::uint32_t faceSize)
+    {
+        const auto cube = CreateCube(mDevice, faceSize);
+        const auto commandPool =
+            mServiceProvider->GetService<CommandPoolBuilder>()
+                ->SetCount(1)
+                .Build();
+        const auto commands = commandPool->CreateCommandBuffer();
+        commands.begin(vk::CommandBufferBeginInfo().setFlags(
+            vk::CommandBufferUsageFlagBits::eOneTimeSubmit));
+        const auto all = cube->GetMipLevels();
+        Transition(commands, cube->GetImage(), 0, all,
+                   vk::ImageLayout::eUndefined,
+                   vk::ImageLayout::eTransferDstOptimal);
+        commands.clearColorImage(
+            cube->GetImage(), vk::ImageLayout::eTransferDstOptimal,
+            vk::ClearColorValue(std::array { 0.0f, 0.0f, 0.0f, 1.0f }),
+            Mips(0, all));
+        Transition(commands, cube->GetImage(), 0, all,
+                   vk::ImageLayout::eTransferDstOptimal,
+                   vk::ImageLayout::eShaderReadOnlyOptimal);
+        commands.end();
+        mDevice->SubmitAndWait(mDevice->GetGraphicsQueue(),
+                               vk::SubmitInfo().setCommandBuffers(commands));
+        commandPool->FreeCommandBuffer(commands);
+        return cube;
+    }
+
+    void IblBaker::Bake(const skr::Arc<Image>& equirect,
+                        const skr::Arc<Image>& target,
+                        const std::uint32_t    faceSize)
     {
         auto& vkDevice = mDevice->Get();
 
         const auto source = CreateCube(mDevice, faceSize);
-        const auto target = CreateCube(mDevice, faceSize);
         const auto mips   = target->GetMipLevels();
 
         // The equirect wraps around the horizon.
@@ -291,8 +319,6 @@ namespace FREYA_NAMESPACE
         vkDevice.destroyPipelineLayout(pipelineLayout);
         vkDevice.destroyDescriptorSetLayout(setLayout);
         vkDevice.destroySampler(sampler);
-
-        return target;
     }
 
 } // namespace FREYA_NAMESPACE

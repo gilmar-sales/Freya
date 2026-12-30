@@ -445,6 +445,29 @@ for the sun. Clouds and fog do not light the scene.
 Configure with `SetIblIntensity` / `SetEnvironmentMapPath` on
 `WindowOptionsBuilder`. Deferred lighting bindings 7–9 sample IBL; 10–11 are LTC.
 
+## Reflection probes
+
+`Renderer::SetReflectionProbe(slot, probe)` places a local specular environment
+in one of `kMaxReflectionProbes` (4) slots. Surfaces inside the probe's box
+reflect its environment instead of the global one, the ray intersected with the
+box so the reflection stays in place (parallax correction). It fades in over
+`blendDistance` from the faces; where boxes overlap, the lower slot covers the
+higher one. The opaque, translucent and SSR paths all use it.
+
+```cpp
+fra::ReflectionProbe room;
+room.position           = { 0.0f, 1.5f, 0.0f }; // where the .hdr was captured
+room.boxMin             = { -4.0f, 0.0f, -3.0f };
+room.boxMax             = { 4.0f, 3.0f, 3.0f };
+room.environmentMapPath = "./Resources/Environments/room.hdr";
+renderer->SetReflectionProbe(0, room);
+```
+
+The environment is an equirectangular `.hdr` you provide (rendered offline or
+captured elsewhere): the engine does not capture the scene. Diffuse light stays
+the global environment's. Setting a probe waits for the GPU, so do it when a
+level loads. UI model previews share the probes of their window.
+
 ## Shadows
 
 Every shadowed light uses a **virtual shadow map** (`VirtualShadowMap`,

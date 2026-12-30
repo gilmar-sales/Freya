@@ -1531,6 +1531,25 @@ namespace FREYA_NAMESPACE
         mCurrentProjection.ambientLight    = Vec4(color, intensity);
     }
 
+    bool Renderer::Impl::SetReflectionProbe(const std::uint32_t    slot,
+                                            const ReflectionProbe& probe)
+    {
+        if (!mServiceProvider ||
+            !mServiceProvider->GetService<IBLService>()->SetProbe(slot, probe))
+            return false;
+        // Kept with the options so a rebuilt device bakes it again.
+        mWindowOptions->reflectionProbes[slot] = probe;
+        return true;
+    }
+
+    void Renderer::Impl::ClearReflectionProbe(const std::uint32_t slot)
+    {
+        if (!mServiceProvider || slot >= kMaxReflectionProbes)
+            return;
+        mServiceProvider->GetService<IBLService>()->ClearProbe(slot);
+        mWindowOptions->reflectionProbes[slot].reset();
+    }
+
     void Renderer::Impl::AddModelPreview(UiModelPreview* preview)
     {
         if (!preview)

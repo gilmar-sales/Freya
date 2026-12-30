@@ -4,9 +4,12 @@
 
 #include "Freya/Config.hpp"
 #include "Freya/Core/Flags.hpp"
+#include "Freya/Core/ReflectionProbe.hpp"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -413,6 +416,9 @@ namespace FREYA_NAMESPACE
 
         std::string environmentMapPath =
             "./Resources/Environments/studio_small_09_4k.hdr";
+        /// Local reflection probes by slot (Renderer::SetReflectionProbe).
+        std::array<std::optional<ReflectionProbe>, kMaxReflectionProbes>
+              reflectionProbes;
         Vec3  ambientColor     = Vec3(1.0f);
         float ambientIntensity = 0.03f;
 
@@ -421,11 +427,13 @@ namespace FREYA_NAMESPACE
         SkyMode skyMode = SkyMode::Clear;
         /// Scales the procedural sky radiance (zenith.w in the shader).
         float skyIntensity = 1.0f;
-        /// Procedural gradient: zenith (straight up), horizon and ground below it.
+        /// Procedural gradient: zenith (straight up), horizon and ground below
+        /// it.
         Vec3 skyZenithColor  = Vec3(0.20f, 0.42f, 0.85f);
         Vec3 skyHorizonColor = Vec3(0.70f, 0.80f, 0.92f);
         Vec3 skyGroundColor  = Vec3(0.18f, 0.16f, 0.14f);
-        /// Direction towards the sun, +Y up. Normalised on use; zero disables the sun.
+        /// Direction towards the sun, +Y up. Normalised on use; zero disables
+        /// the sun.
         Vec3 skySunDirection = Vec3(0.4f, 0.7f, 0.3f);
         /// Sun glow intensity. 0 disables the sun.
         float skySunIntensity = 0.0f;

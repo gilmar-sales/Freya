@@ -247,7 +247,10 @@ Fazer logo depois de B1: com o D correto, os highlights vão cintilar.
 3. ~~Ligar o IBL ao céu procedural~~, feito: com `SkyMode::Procedural` o
    ambiente é o gradiente desenhado, sem o disco do sol (ele é uma luz). Lido
    na inicialização; nuvens e névoa não iluminam.
-4. **Reflection probes** locais com correção de paralaxe.
+4. ~~**Reflection probes**~~, feito: 4 probes por janela, com caixa,
+   fade e correção de paralaxe (`Renderer::SetReflectionProbe`). O ambiente vem
+   de um `.hdr` fornecido pela aplicação; **capturar a cena em runtime ficou de
+   fora**, e o difuso continua o do ambiente global.
 
 ### Fase 5: cor, texturas e unidades (M)
 
