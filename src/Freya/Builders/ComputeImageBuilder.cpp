@@ -26,8 +26,8 @@ namespace FREYA_NAMESPACE
 
     skr::Arc<ComputeImage::Storage> ComputeImageBuilder::Build() const
     {
-        const auto limit = mVolume ? mLimits.maxImageDimension3D
-                                   : mLimits.maxImageDimension2D;
+        const auto limit =
+            mVolume ? mLimits.maxImageDimension3D : mLimits.maxImageDimension2D;
         if (mDesc.width == 0 || mDesc.height == 0 || mDepth == 0 ||
             std::max({ mDesc.width, mDesc.height, mDepth }) > limit)
             throw std::invalid_argument("Invalid compute image size");
@@ -38,10 +38,11 @@ namespace FREYA_NAMESPACE
         result->extent = vk::Extent3D(mDesc.width, mDesc.height, mDepth);
         result->volume = mVolume;
 
-        const auto features = mDevice->GetPhysicalDevice()
-                                  ->Get()
-                                  .getFormatProperties(result->format)
-                                  .optimalTilingFeatures;
+        const auto features =
+            mDevice->GetPhysicalDevice()
+                ->Get()
+                .getFormatProperties(result->format)
+                .optimalTilingFeatures;
         using Feature = vk::FormatFeatureFlagBits;
         if (!(features & Feature::eStorageImage))
             throw std::runtime_error("Unsupported compute image format");
@@ -68,9 +69,8 @@ namespace FREYA_NAMESPACE
         const auto filter = features & Feature::eSampledImageFilterLinear
                                 ? vk::Filter::eLinear
                                 : vk::Filter::eNearest;
-        result->sampler = device.createSampler(vk::SamplerCreateInfo()
-                                                   .setMagFilter(filter)
-                                                   .setMinFilter(filter));
+        result->sampler   = device.createSampler(
+            vk::SamplerCreateInfo().setMagFilter(filter).setMinFilter(filter));
         return result;
     }
 } // namespace FREYA_NAMESPACE

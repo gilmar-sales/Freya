@@ -64,8 +64,8 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] static std::uint64_t Ticks();
 
         /// "wayland", "x11", "windows"...; empty before initialization.
-        [[nodiscard]] static std::string VideoDriver();
-        [[nodiscard]] static std::vector<DisplayInfo> GetDisplays();
+        [[nodiscard]] static std::string                VideoDriver();
+        [[nodiscard]] static std::vector<DisplayInfo>   GetDisplays();
         [[nodiscard]] static std::optional<DisplayInfo> GetPrimaryDisplay();
 
         /// Position relative to the window with mouse focus, in window units.

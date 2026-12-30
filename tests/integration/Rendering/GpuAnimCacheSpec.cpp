@@ -410,7 +410,7 @@ namespace
     struct FkState
     {
         std::string error;
-        float       maxError   = 1e9f;
+        float       maxError = 1e9f;
     };
 
     FkState* gFkState = nullptr;
@@ -429,7 +429,7 @@ namespace
         for (std::uint32_t node = 1; node < kFkJoints; ++node)
         {
             // First 40 nodes form a chain (deep), the rest branch off it.
-            const auto parent = node < 40 ? node - 1 : node / 3;
+            const auto parent      = node < 40 ? node - 1 : node / 3;
             sk.parents[slot(node)] = static_cast<std::int32_t>(slot(parent));
         }
         return sk;

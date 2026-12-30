@@ -31,9 +31,8 @@ namespace FREYA_NAMESPACE
 
         [[nodiscard]] ComputeCommand Dispatch(std::uint32_t x, std::uint32_t y,
                                               std::uint32_t z);
-        [[nodiscard]] ComputeCommand DispatchThreads(std::uint32_t x,
-                                                     std::uint32_t y,
-                                                     std::uint32_t z);
+        [[nodiscard]] ComputeCommand DispatchThreads(
+            std::uint32_t x, std::uint32_t y, std::uint32_t z);
         [[nodiscard]] ComputeCommand DispatchIndirect(
             const ComputeRawBuffer& args);
 
@@ -47,8 +46,7 @@ namespace FREYA_NAMESPACE
         };
 
         const ComputeSlot& slot(std::uint32_t binding) const;
-        ComputeCommand     command(
-            std::function<void(vk::CommandBuffer)> dispatch);
+        ComputeCommand command(std::function<void(vk::CommandBuffer)> dispatch);
         skr::Arc<ComputeDescriptors> descriptors();
 
         skr::Arc<ComputeProgram>          mProgram;

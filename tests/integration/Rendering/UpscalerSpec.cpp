@@ -270,17 +270,16 @@ TEST(Upscaler, Fsr3SurvivesDegenerateViewportSizes)
 
     const auto app =
         skr::ApplicationBuilder()
-            .WithExtension<fra::FreyaExtension>(
-                [](fra::FreyaExtension freya) {
-                    freya.WithOptions([](fra::EngineOptionsBuilder& options) {
-                        options.SetShaderRoot(FREYA_SHADER_ROOT);
-                        options.SetTitle("Freya degenerate viewport")
-                            .SetWidth(256)
-                            .SetHeight(256)
-                            .SetVSync(false)
-                            .SetUpscaler(fra::UpscalerKind::Fsr3);
-                    });
-                })
+            .WithExtension<fra::FreyaExtension>([](fra::FreyaExtension freya) {
+                freya.WithOptions([](fra::EngineOptionsBuilder& options) {
+                    options.SetShaderRoot(FREYA_SHADER_ROOT);
+                    options.SetTitle("Freya degenerate viewport")
+                        .SetWidth(256)
+                        .SetHeight(256)
+                        .SetVSync(false)
+                        .SetUpscaler(fra::UpscalerKind::Fsr3);
+                });
+            })
             .Build<DegenerateViewportApp>();
     app->Run();
 }

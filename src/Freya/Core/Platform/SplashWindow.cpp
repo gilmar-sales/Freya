@@ -102,8 +102,8 @@ namespace FREYA_NAMESPACE
         stbi_uc* pixels = stbi_load(path.c_str(), &w, &h, nullptr, 4);
         if (!pixels)
             return;
-        if (auto* image = SDL_CreateSurfaceFrom(w, h, SDL_PIXELFORMAT_RGBA32,
-                                                pixels, w * 4))
+        if (auto* image = SDL_CreateSurfaceFrom(
+                w, h, SDL_PIXELFORMAT_RGBA32, pixels, w * 4))
         {
             const auto area =
                 Impl::Rect(x, y, width, height, mImpl->Unit(target));
@@ -114,11 +114,9 @@ namespace FREYA_NAMESPACE
         stbi_image_free(pixels);
     }
 
-    void SplashWindow::CenteredText(const std::string&     fontPath,
-                                    const std::string_view text,
-                                    const float            pixelHeight,
-                                    const float            baseline,
-                                    const SplashColor      color)
+    void SplashWindow::CenteredText(
+        const std::string& fontPath, const std::string_view text,
+        const float pixelHeight, const float baseline, const SplashColor color)
     {
         auto* target = mImpl->Surface();
         if (!target)
@@ -133,9 +131,10 @@ namespace FREYA_NAMESPACE
         if (data.empty() || !stbtt_InitFont(&font, data.data(), 0))
             return;
 
-        const float unit  = mImpl->Unit(target);
-        const float scale = stbtt_ScaleForPixelHeight(&font, pixelHeight * unit);
-        const auto  advanceOf = [&](const char character) {
+        const float unit = mImpl->Unit(target);
+        const float scale =
+            stbtt_ScaleForPixelHeight(&font, pixelHeight * unit);
+        const auto advanceOf = [&](const char character) {
             int advance = 0;
             stbtt_GetCodepointHMetrics(&font, character, &advance, nullptr);
             return static_cast<float>(advance) * scale;
@@ -162,10 +161,10 @@ namespace FREYA_NAMESPACE
                 if (auto* image = SDL_CreateSurfaceFrom(
                         w, h, SDL_PIXELFORMAT_RGBA32, glyph.data(), w * 4))
                 {
-                    const SDL_Rect area { Impl::Round(x) + offsetX,
-                                          Impl::Round(baseline * unit) +
-                                              offsetY,
-                                          w, h };
+                    const SDL_Rect area {
+                        Impl::Round(x) + offsetX,
+                        Impl::Round(baseline * unit) + offsetY, w, h
+                    };
                     SDL_BlitSurface(image, nullptr, target, &area);
                     SDL_DestroySurface(image);
                 }

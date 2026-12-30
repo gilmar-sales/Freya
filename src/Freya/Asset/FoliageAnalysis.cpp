@@ -15,13 +15,13 @@ namespace FREYA_NAMESPACE
     namespace
     {
         /// Vertices closer than this (metres) weld into one.
-        constexpr double kWeldQuantum = 1e-4;
-        constexpr double kCardLambda  = 0.8;
-        constexpr double kBladeLambda = 0.6;
-        constexpr double kMinBoundary = 0.4;
-        constexpr double kGroundBand  = 0.03;
+        constexpr double        kWeldQuantum         = 1e-4;
+        constexpr double        kCardLambda          = 0.8;
+        constexpr double        kBladeLambda         = 0.6;
+        constexpr double        kMinBoundary         = 0.4;
+        constexpr double        kGroundBand          = 0.03;
         constexpr std::uint32_t kMaxFoliageTriangles = 32;
-        constexpr float kHangingBaseWeight           = 0.7f;
+        constexpr float         kHangingBaseWeight   = 0.7f;
         constexpr std::uint32_t kNone =
             std::numeric_limits<std::uint32_t>::max();
 
@@ -34,12 +34,12 @@ namespace FREYA_NAMESPACE
 
         struct Component
         {
-            Kind  kind     = Kind::Solid;
+            Kind  kind        = Kind::Solid;
             float centroid[3] = {};
-            float minY     = 0.f;
-            float height   = 0.f; ///< maxY - minY of the component
-            float maxDist  = 0.f; ///< farthest vertex from the centroid
-            float phase    = 0.f;
+            float minY        = 0.f;
+            float height      = 0.f; ///< maxY - minY of the component
+            float maxDist     = 0.f; ///< farthest vertex from the centroid
+            float phase       = 0.f;
         };
 
         /// Per-component sums, accumulated in one pass over the faces.
@@ -47,9 +47,9 @@ namespace FREYA_NAMESPACE
         {
             double nn[6] = {}; ///< sum area * n n^T: xx, yy, zz, xy, xz, yz
             double area  = 0.0;
-            double centroid[3] = {};
-            double minY = std::numeric_limits<double>::max();
-            double maxY = std::numeric_limits<double>::lowest();
+            double centroid[3]     = {};
+            double minY            = std::numeric_limits<double>::max();
+            double maxY            = std::numeric_limits<double>::lowest();
             std::uint32_t tris     = 0;
             std::uint32_t edges    = 0;
             std::uint32_t boundary = 0;
@@ -65,7 +65,7 @@ namespace FREYA_NAMESPACE
         struct PosKey
         {
             std::int64_t x, y, z;
-            bool operator==(const PosKey&) const = default;
+            bool         operator==(const PosKey&) const = default;
         };
 
         struct PosKeyHash
@@ -73,8 +73,8 @@ namespace FREYA_NAMESPACE
             std::size_t operator()(const PosKey& k) const noexcept
             {
                 std::uint64_t h = Mix(static_cast<std::uint64_t>(k.x));
-                h = Mix(h ^ static_cast<std::uint64_t>(k.y));
-                h = Mix(h ^ static_cast<std::uint64_t>(k.z));
+                h               = Mix(h ^ static_cast<std::uint64_t>(k.y));
+                h               = Mix(h ^ static_cast<std::uint64_t>(k.z));
                 return static_cast<std::size_t>(h);
             }
         };
@@ -82,7 +82,7 @@ namespace FREYA_NAMESPACE
         struct TriKey
         {
             std::uint32_t v[3];
-            bool operator==(const TriKey&) const = default;
+            bool          operator==(const TriKey&) const = default;
         };
 
         struct TriKeyHash
@@ -90,8 +90,8 @@ namespace FREYA_NAMESPACE
             std::size_t operator()(const TriKey& k) const noexcept
             {
                 std::uint64_t h = Mix(k.v[0]);
-                h = Mix(h ^ k.v[1]);
-                h = Mix(h ^ k.v[2]);
+                h               = Mix(h ^ k.v[1]);
+                h               = Mix(h ^ k.v[2]);
                 return static_cast<std::size_t>(h);
             }
         };
@@ -106,7 +106,7 @@ namespace FREYA_NAMESPACE
         /// Union-find with path halving and union by size.
         class DisjointSet
         {
-        public:
+          public:
             explicit DisjointSet(std::size_t n) : mParent(n), mSize(n, 1)
             {
                 for (std::size_t i = 0; i < n; ++i)
@@ -135,7 +135,7 @@ namespace FREYA_NAMESPACE
                 mSize[a] += mSize[b];
             }
 
-        private:
+          private:
             std::vector<std::uint32_t> mParent;
             std::vector<std::uint32_t> mSize;
         };
@@ -152,7 +152,7 @@ namespace FREYA_NAMESPACE
 
             const double p2 = (a - q) * (a - q) + (b - q) * (b - q) +
                               (c - q) * (c - q) + 2.0 * p1;
-            const double p = std::sqrt(p2 / 6.0);
+            const double p  = std::sqrt(p2 / 6.0);
 
             // B = (M - qI) / p
             const double ba = (a - q) / p;
@@ -161,9 +161,9 @@ namespace FREYA_NAMESPACE
             const double bd = d / p;
             const double be = e / p;
             const double bf = f / p;
-            const double det = ba * (bb * bc - bf * bf) -
-                               bd * (bd * bc - bf * be) +
-                               be * (bd * bf - bb * be);
+            const double det =
+                ba * (bb * bc - bf * bf) - bd * (bd * bc - bf * be) +
+                be * (bd * bf - bb * be);
 
             const double r   = std::clamp(det / 2.0, -1.0, 1.0);
             const double phi = std::acos(r) / 3.0;
@@ -189,7 +189,7 @@ namespace FREYA_NAMESPACE
     FoliageStats AnalyzeFoliage(std::span<Vertex>              vertices,
                                 std::span<const std::uint32_t> indices)
     {
-        FoliageStats stats;
+        FoliageStats      stats;
         const std::size_t n = vertices.size();
         if (n == 0)
             return stats;
@@ -202,7 +202,7 @@ namespace FREYA_NAMESPACE
             ids.reserve(n);
             for (std::size_t i = 0; i < n; ++i)
             {
-                const auto& p = vertices[i].position;
+                const auto&  p = vertices[i].position;
                 const PosKey key {
                     std::llround(static_cast<double>(p.x) / kWeldQuantum),
                     std::llround(static_cast<double>(p.y) / kWeldQuantum),
@@ -217,7 +217,7 @@ namespace FREYA_NAMESPACE
 
         // 2. Unique, non-degenerate triangles. Double-sided cards repeat
         // every face with the opposite winding; keep the first copy.
-        const std::size_t triCount = indices.size() / 3;
+        const std::size_t          triCount = indices.size() / 3;
         std::vector<std::uint32_t> faces; // first triangle of each unique face
         faces.reserve(triCount);
         {
@@ -236,16 +236,16 @@ namespace FREYA_NAMESPACE
                 if (a == b || b == c || a == c)
                     continue;
 
-                const auto& pa = vertices[i0].position;
-                const auto& pb = vertices[i1].position;
-                const auto& pc = vertices[i2].position;
+                const auto&  pa  = vertices[i0].position;
+                const auto&  pb  = vertices[i1].position;
+                const auto&  pc  = vertices[i2].position;
                 const double e1x = pb.x - pa.x, e1y = pb.y - pa.y,
                              e1z = pb.z - pa.z;
                 const double e2x = pc.x - pa.x, e2y = pc.y - pa.y,
                              e2z = pc.z - pa.z;
-                const double cx = e1y * e2z - e1z * e2y;
-                const double cy = e1z * e2x - e1x * e2z;
-                const double cz = e1x * e2y - e1y * e2x;
+                const double cx  = e1y * e2z - e1z * e2y;
+                const double cy  = e1z * e2x - e1x * e2z;
+                const double cz  = e1x * e2y - e1y * e2x;
                 if (cx * cx + cy * cy + cz * cz <= 0.0)
                     continue;
 
@@ -304,9 +304,9 @@ namespace FREYA_NAMESPACE
         // 5. Area-weighted normal tensor and bounds per component.
         for (const auto t : faces)
         {
-            const auto i0 = indices[3 * t];
-            const auto i1 = indices[3 * t + 1];
-            const auto i2 = indices[3 * t + 2];
+            const auto  i0 = indices[3 * t];
+            const auto  i1 = indices[3 * t + 1];
+            const auto  i2 = indices[3 * t + 2];
             const auto& pa = vertices[i0].position;
             const auto& pb = vertices[i1].position;
             const auto& pc = vertices[i2].position;
@@ -314,11 +314,11 @@ namespace FREYA_NAMESPACE
             const double e1x = pb.x - pa.x, e1y = pb.y - pa.y,
                          e1z = pb.z - pa.z;
             const double e2x = pc.x - pa.x, e2y = pc.y - pa.y,
-                         e2z = pc.z - pa.z;
-            double cx = e1y * e2z - e1z * e2y;
-            double cy = e1z * e2x - e1x * e2z;
-            double cz = e1x * e2y - e1y * e2x;
-            const double len = std::sqrt(cx * cx + cy * cy + cz * cz);
+                         e2z  = pc.z - pa.z;
+            double       cx   = e1y * e2z - e1z * e2y;
+            double       cy   = e1z * e2x - e1x * e2z;
+            double       cz   = e1x * e2y - e1y * e2x;
+            const double len  = std::sqrt(cx * cx + cy * cy + cz * cz);
             const double area = 0.5 * len;
             cx /= len;
             cy /= len;
@@ -397,9 +397,15 @@ namespace FREYA_NAMESPACE
 
             switch (out.kind)
             {
-            case Kind::Card: ++stats.cards; break;
-            case Kind::Blade: ++stats.blades; break;
-            case Kind::Solid: ++stats.solid; break;
+                case Kind::Card:
+                    ++stats.cards;
+                    break;
+                case Kind::Blade:
+                    ++stats.blades;
+                    break;
+                case Kind::Solid:
+                    ++stats.solid;
+                    break;
             }
         }
 
@@ -417,10 +423,10 @@ namespace FREYA_NAMESPACE
             const auto c = compOf[i];
             if (c == kNone || comps[c].kind != Kind::Card)
                 continue;
-            const auto& p = vertices[i].position;
-            const float dx = p.x - comps[c].centroid[0];
-            const float dy = p.y - comps[c].centroid[1];
-            const float dz = p.z - comps[c].centroid[2];
+            const auto& p    = vertices[i].position;
+            const float dx   = p.x - comps[c].centroid[0];
+            const float dy   = p.y - comps[c].centroid[1];
+            const float dz   = p.z - comps[c].centroid[2];
             comps[c].maxDist = std::max(
                 comps[c].maxDist, std::sqrt(dx * dx + dy * dy + dz * dz));
         }
@@ -439,35 +445,32 @@ namespace FREYA_NAMESPACE
             const Component& comp = comps[c];
             switch (comp.kind)
             {
-            case Kind::Card:
-            {
-                const auto& p = vertices[i].position;
-                const float dx = p.x - comp.centroid[0];
-                const float dy = p.y - comp.centroid[1];
-                const float dz = p.z - comp.centroid[2];
-                const float d =
-                    std::sqrt(dx * dx + dy * dy + dz * dz);
-                const float t =
-                    comp.maxDist > 0.f ? std::clamp(d / comp.maxDist, 0.f, 1.f)
-                                       : 0.f;
-                w.y = kHangingBaseWeight + (1.f - kHangingBaseWeight) * t;
-                w.z = comp.phase;
-                break;
-            }
-            case Kind::Blade:
-            {
-                const float t =
-                    comp.height > 0.f
-                        ? std::clamp((vertices[i].position.y - comp.minY) /
-                                         comp.height,
-                                     0.f, 1.f)
-                        : 0.f;
-                w.y = t;
-                w.z = comp.phase;
-                break;
-            }
-            case Kind::Solid:
-                break;
+                case Kind::Card: {
+                    const auto& p  = vertices[i].position;
+                    const float dx = p.x - comp.centroid[0];
+                    const float dy = p.y - comp.centroid[1];
+                    const float dz = p.z - comp.centroid[2];
+                    const float d  = std::sqrt(dx * dx + dy * dy + dz * dz);
+                    const float t = comp.maxDist > 0.f
+                                        ? std::clamp(d / comp.maxDist, 0.f, 1.f)
+                                        : 0.f;
+                    w.y = kHangingBaseWeight + (1.f - kHangingBaseWeight) * t;
+                    w.z = comp.phase;
+                    break;
+                }
+                case Kind::Blade: {
+                    const float t =
+                        comp.height > 0.f
+                            ? std::clamp((vertices[i].position.y - comp.minY) /
+                                             comp.height,
+                                         0.f, 1.f)
+                            : 0.f;
+                    w.y = t;
+                    w.z = comp.phase;
+                    break;
+                }
+                case Kind::Solid:
+                    break;
             }
         }
 

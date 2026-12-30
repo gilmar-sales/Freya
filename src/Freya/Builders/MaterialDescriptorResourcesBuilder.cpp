@@ -232,9 +232,9 @@ namespace FREYA_NAMESPACE
                 .setDescriptorCount(1)
                 .setStageFlags(vk::ShaderStageFlagBits::eFragment);
 
-        const auto bindlessBindings = std::array {
-            textureBinding, materialBinding, terrainBinding, globalsBinding
-        };
+        const auto bindlessBindings =
+            std::array { textureBinding, materialBinding, terrainBinding,
+                         globalsBinding };
         const auto bindlessLayout = mDevice->Get().createDescriptorSetLayout(
             vk::DescriptorSetLayoutCreateInfo()
                 .setPNext(&bindingFlagsInfo)
@@ -308,11 +308,12 @@ namespace FREYA_NAMESPACE
             emissiveFallbackImageView, emissiveFallbackSampler);
 
         std::array<Vec4, kMaterialGlobalParams> noGlobals {};
-        resources->SetGlobalsBuffer(BufferBuilder(mDevice)
-                                        .SetUsage(BufferUsage::Storage)
-                                        .SetSize(sizeof(noGlobals))
-                                        .SetData(noGlobals.data())
-                                        .Build());
+        resources->SetGlobalsBuffer(
+            BufferBuilder(mDevice)
+                .SetUsage(BufferUsage::Storage)
+                .SetSize(sizeof(noGlobals))
+                .SetData(noGlobals.data())
+                .Build());
 
         // Empty terrain table until TerrainPool allocates the real one.
         std::vector<std::byte> noTerrains(kTerrainHeaderBytes);

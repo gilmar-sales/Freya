@@ -76,7 +76,7 @@ namespace FREYA_NAMESPACE
             for (std::uint32_t i = 0; i < block.member_count; ++i)
             {
                 const auto& member = block.members[i];
-                end = std::max(end, member.offset + member.size);
+                end                = std::max(end, member.offset + member.size);
             }
             return (end + 3u) & ~3u;
         }
@@ -144,8 +144,8 @@ namespace FREYA_NAMESPACE
         pipeline.setLayout =
             device.createDescriptorSetLayoutUnique({ {}, bindings });
 
-        const vk::PushConstantRange range(compute, 0,
-                                          pipeline.layout.constantsSize);
+        const vk::PushConstantRange range(
+            compute, 0, pipeline.layout.constantsSize);
         vk::PipelineLayoutCreateInfo info;
         info.setSetLayouts(*pipeline.setLayout);
         if (range.size > 0)

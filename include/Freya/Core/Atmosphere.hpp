@@ -38,14 +38,14 @@ namespace FREYA_NAMESPACE
         float         speed = 10.0f; ///< drift along the wind direction, m/s
         Vec3          color = Vec3(1.0f); ///< albedo tint
         std::uint32_t steps = 48;         ///< primary raymarch steps (quality)
-    
+
         // Distribution (the weather map is rebuilt when these change).
-        float clusterExponent = 1.9f;    ///< b of the size law n(D) ~ D^-b
-        float minSize         = 300.0f;  ///< smallest cloud diameter, m
-        float maxSize         = 4000.0f; ///< largest cloud diameter, m
-        float clumping        = 0.6f;    ///< 0 even .. 1 tight groups
-        float type            = 0.75f;   ///< 0 stratus .. 1 cumulus
-        std::uint32_t seed    = 1;
+        float         clusterExponent = 1.9f; ///< b of the size law n(D) ~ D^-b
+        float         minSize         = 300.0f;  ///< smallest cloud diameter, m
+        float         maxSize         = 4000.0f; ///< largest cloud diameter, m
+        float         clumping        = 0.6f;    ///< 0 even .. 1 tight groups
+        float         type            = 0.75f;   ///< 0 stratus .. 1 cumulus
+        std::uint32_t seed            = 1;
     };
 
     /// Regions beyond this count are ignored.

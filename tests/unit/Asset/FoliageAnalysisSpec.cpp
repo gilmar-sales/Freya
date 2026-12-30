@@ -84,8 +84,8 @@ namespace
         };
         for (const auto& q : quads)
         {
-            m.indices.insert(m.indices.end(), { q[0], q[1], q[2], q[0], q[2],
-                                                q[3] });
+            m.indices.insert(m.indices.end(),
+                             { q[0], q[1], q[2], q[0], q[2], q[3] });
         }
         return m;
     }
@@ -99,12 +99,11 @@ namespace
             const float lat = std::numbers::pi_v<float> * r / rings;
             for (int s = 0; s < segments; ++s)
             {
-                const float lon = 2.0f * std::numbers::pi_v<float> * s /
-                                  segments;
-                m.vertices.push_back(
-                    V(radius * std::sin(lat) * std::cos(lon),
-                      radius * std::cos(lat),
-                      radius * std::sin(lat) * std::sin(lon)));
+                const float lon =
+                    2.0f * std::numbers::pi_v<float> * s / segments;
+                m.vertices.push_back(V(radius * std::sin(lat) * std::cos(lon),
+                                       radius * std::cos(lat),
+                                       radius * std::sin(lat) * std::sin(lon)));
             }
         }
         m.vertices.push_back(V(0.f, -radius, 0.f)); // bottom pole
@@ -112,7 +111,7 @@ namespace
         const auto S      = static_cast<std::uint32_t>(segments);
         const auto top    = 0u;
         const auto bottom = static_cast<std::uint32_t>(m.vertices.size() - 1);
-        auto ring         = [S](std::uint32_t r, std::uint32_t s) {
+        auto       ring   = [S](std::uint32_t r, std::uint32_t s) {
             return 1 + (r - 1) * S + (s % S);
         };
         const auto R = static_cast<std::uint32_t>(rings);
@@ -123,10 +122,10 @@ namespace
         {
             for (std::uint32_t s = 0; s < S; ++s)
             {
-                m.indices.insert(m.indices.end(),
-                                 { ring(r, s), ring(r + 1, s),
-                                   ring(r + 1, s + 1), ring(r, s),
-                                   ring(r + 1, s + 1), ring(r, s + 1) });
+                m.indices.insert(
+                    m.indices.end(),
+                    { ring(r, s), ring(r + 1, s), ring(r + 1, s + 1),
+                      ring(r, s), ring(r + 1, s + 1), ring(r, s + 1) });
             }
         }
         for (std::uint32_t s = 0; s < S; ++s)
@@ -141,12 +140,12 @@ namespace
     /// The second quad is bent by `bendDeg` from the first.
     Mesh Ribbon(float bendDeg)
     {
-        const float rad = bendDeg * std::numbers::pi_v<float> / 180.f;
+        const float     rad = bendDeg * std::numbers::pi_v<float> / 180.f;
         const fra::Vec3 c0(0.f, 0.f, 0.f);
         const fra::Vec3 c1(0.f, 0.5f, 0.f);
         const fra::Vec3 c2(c1.x + 0.5f * std::sin(rad),
                            c1.y + 0.5f * std::cos(rad), 0.f);
-        Mesh m;
+        Mesh            m;
         for (const auto& c : { c0, c1, c2 })
         {
             m.vertices.push_back(V(c.x, c.y, -0.1f));
@@ -160,8 +159,8 @@ namespace
     Mesh Moved(Mesh m, float dx, float dy, float dz)
     {
         for (auto& v : m.vertices)
-            v.position = fra::Vec3(v.position.x + dx, v.position.y + dy,
-                                   v.position.z + dz);
+            v.position = fra::Vec3(
+                v.position.x + dx, v.position.y + dy, v.position.z + dz);
         return m;
     }
 
@@ -215,7 +214,7 @@ TEST(FoliageAnalysisSpec, RaisedQuadIsOneCard)
 TEST(FoliageAnalysisSpec, TiltedAndReversedQuadIsStillACard)
 {
     // Rotated about X by 0.7 rad, then lifted; winding reversed.
-    const float a = 0.7f;
+    const float              a = 0.7f;
     std::array<fra::Vec3, 4> c = FlatSquare(0.f);
     for (auto& p : c)
     {
@@ -223,7 +222,7 @@ TEST(FoliageAnalysisSpec, TiltedAndReversedQuadIsStillACard)
         const float z = p.y * std::sin(a) + p.z * std::cos(a);
         p             = fra::Vec3(p.x, y + 3.f, z);
     }
-    auto m       = Quad(c, true);
+    auto       m = Quad(c, true);
     const auto s = Analyze(m);
 
     EXPECT_EQ(s.cards, 1u);
@@ -246,13 +245,13 @@ TEST(FoliageAnalysisSpec, DoubleSidedQuadSharingIndicesIsOneCard)
 
 TEST(FoliageAnalysisSpec, DoubleSidedQuadWithDuplicatedVerticesIsOneCard)
 {
-    Mesh front = Quad(
-        { fra::Vec3(-0.5f, 2.f, -0.5f), fra::Vec3(0.5f, 2.f, -0.5f),
-          fra::Vec3(0.5f, 2.f, 0.5f), fra::Vec3(-0.5f, 2.f, 0.5f) });
-    Mesh back = Quad(
-        { fra::Vec3(-0.5f, 2.f, -0.5f), fra::Vec3(0.5f, 2.f, -0.5f),
-          fra::Vec3(0.5f, 2.f, 0.5f), fra::Vec3(-0.5f, 2.f, 0.5f) },
-        true);
+    Mesh front =
+        Quad({ fra::Vec3(-0.5f, 2.f, -0.5f), fra::Vec3(0.5f, 2.f, -0.5f),
+               fra::Vec3(0.5f, 2.f, 0.5f), fra::Vec3(-0.5f, 2.f, 0.5f) });
+    Mesh back =
+        Quad({ fra::Vec3(-0.5f, 2.f, -0.5f), fra::Vec3(0.5f, 2.f, -0.5f),
+               fra::Vec3(0.5f, 2.f, 0.5f), fra::Vec3(-0.5f, 2.f, 0.5f) },
+             true);
     Append(front, back);
 
     const auto s = Analyze(front);
@@ -263,9 +262,9 @@ TEST(FoliageAnalysisSpec, DoubleSidedQuadWithDuplicatedVerticesIsOneCard)
 TEST(FoliageAnalysisSpec, UvSeamDuplicatesAreWeldedIntoOneCard)
 {
     // Each corner is repeated per triangle, as after a UV split.
-    Mesh m;
+    Mesh                           m;
     const std::array<fra::Vec3, 4> c = FlatSquare(2.f);
-    m.vertices = {
+    m.vertices                       = {
         V(c[0].x, c[0].y, c[0].z), V(c[1].x, c[1].y, c[1].z),
         V(c[2].x, c[2].y, c[2].z), V(c[0].x, c[0].y, c[0].z),
         V(c[2].x, c[2].y, c[2].z), V(c[3].x, c[3].y, c[3].z),
@@ -315,7 +314,7 @@ TEST(FoliageAnalysisSpec, OpenEightSidedTubeIsNotACard)
 
 TEST(FoliageAnalysisSpec, ClosedCubeIsSolid)
 {
-    Mesh m       = Cube();
+    Mesh       m = Cube();
     const auto s = Analyze(m);
     EXPECT_EQ(s.cards, 0u);
     EXPECT_EQ(s.blades, 0u);
@@ -326,7 +325,7 @@ TEST(FoliageAnalysisSpec, ClosedCubeIsSolid)
 
 TEST(FoliageAnalysisSpec, ClosedSphereIsSolid)
 {
-    Mesh m       = UvSphere(12, 8, 0.5f);
+    Mesh       m = UvSphere(12, 8, 0.5f);
     const auto s = Analyze(m);
     EXPECT_EQ(s.cards, 0u);
     EXPECT_EQ(s.blades, 0u);
@@ -336,7 +335,7 @@ TEST(FoliageAnalysisSpec, ClosedSphereIsSolid)
 
 TEST(FoliageAnalysisSpec, BentRibbonOnGroundIsABladeRootedAtZero)
 {
-    Mesh m       = Ribbon(60.f); // λ1 = 0.75: thin, but bent
+    Mesh       m = Ribbon(60.f); // λ1 = 0.75: thin, but bent
     const auto s = Analyze(m);
 
     EXPECT_EQ(s.cards, 0u);
@@ -359,7 +358,7 @@ TEST(FoliageAnalysisSpec, BentRibbonOnGroundIsABladeRootedAtZero)
 TEST(FoliageAnalysisSpec, NearlyFlatGrassBladeOnGroundIsABlade)
 {
     // λ1 = 0.98: flat enough to match the card rule, but rooted on y = 0.
-    Mesh m       = Ribbon(15.f);
+    Mesh       m = Ribbon(15.f);
     const auto s = Analyze(m);
     EXPECT_EQ(s.cards, 0u);
     EXPECT_EQ(s.blades, 1u);
@@ -370,7 +369,7 @@ TEST(FoliageAnalysisSpec, NearlyFlatGrassBladeOnGroundIsABlade)
 TEST(FoliageAnalysisSpec, NearlyFlatRibbonRaisedOffGroundIsACard)
 {
     // Same piece lifted off y = 0: not rooted, so a card.
-    Mesh m       = Moved(Ribbon(15.f), 0.f, 2.f, 0.f);
+    Mesh       m = Moved(Ribbon(15.f), 0.f, 2.f, 0.f);
     const auto s = Analyze(m);
     EXPECT_EQ(s.cards, 1u);
     EXPECT_EQ(s.blades, 0u);
@@ -380,7 +379,7 @@ TEST(FoliageAnalysisSpec, NearlyFlatRibbonRaisedOffGroundIsACard)
 TEST(FoliageAnalysisSpec, RibbonBentNinetyDegreesIsSolid)
 {
     // λ1 = 0.5 is below the blade threshold: too sharp to be a blade.
-    Mesh m       = Ribbon(90.f);
+    Mesh       m = Ribbon(90.f);
     const auto s = Analyze(m);
     EXPECT_EQ(s.cards, 0u);
     EXPECT_EQ(s.blades, 0u);
@@ -426,7 +425,7 @@ TEST(FoliageAnalysisSpec, EachCardHasItsOwnPhase)
 
 TEST(FoliageAnalysisSpec, ModelWithoutLeavesIsMarkedStatic)
 {
-    Mesh m       = Cube();
+    Mesh       m = Cube();
     const auto s = Analyze(m);
     ASSERT_FALSE(s.HasLeaves());
 

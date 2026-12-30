@@ -28,8 +28,8 @@ namespace FREYA_NAMESPACE
             style.Color(UiCol::Border)      = { .2f, .29f, .38f, 1 };
             style.Color(UiCol::Text)        = { .92f, .96f, 1, 1 };
             style.Color(UiCol::TextOutline) = { 0, 0, 0, 0 };
-            for (auto c : { UiCol::ProgressFill, UiCol::CheckMark,
-                            UiCol::FocusRing })
+            for (auto c :
+                 { UiCol::ProgressFill, UiCol::CheckMark, UiCol::FocusRing })
                 style.Color(c) = kAccent;
         }
 
@@ -79,9 +79,8 @@ namespace FREYA_NAMESPACE
                 ui.LabelColored(name, kMuted, 14);
                 ui.LabelColored(value, kAccent, 23);
             };
-            metric("FPS", frameMs > 1e-3f
-                              ? Format("%.0f", 1000.f / frameMs)
-                              : "--");
+            metric("FPS",
+                   frameMs > 1e-3f ? Format("%.0f", 1000.f / frameMs) : "--");
             ui.NextColumn();
             metric("Frame ms", Format("%.2f", frameMs));
             ui.NextColumn();
@@ -89,10 +88,10 @@ namespace FREYA_NAMESPACE
             ui.EndColumns();
             const auto size  = ui.LogicalSize();
             const auto scale = ui.Scale();
-            const auto info  = Format(
-                "%.0f x %.0f     Index %u of %u", size.x * scale,
-                size.y * scale, renderer.GetCurrentFrameIndex(),
-                renderer.GetFrameCount());
+            const auto info =
+                Format("%.0f x %.0f     Index %u of %u", size.x * scale,
+                       size.y * scale, renderer.GetCurrentFrameIndex(),
+                       renderer.GetFrameCount());
             ui.Label(updateMs < 0.f
                          ? info
                          : Format("Update %.2f ms     ", updateMs) + info,

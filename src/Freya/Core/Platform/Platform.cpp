@@ -1,6 +1,6 @@
+#include "Freya/Platform/Platform.hpp"
 #include "Freya/Platform/Clipboard.hpp"
 #include "Freya/Platform/Paths.hpp"
-#include "Freya/Platform/Platform.hpp"
 
 #include "Freya/Core/Platform/SdlConversions.hpp"
 
@@ -56,8 +56,7 @@ namespace FREYA_NAMESPACE
     std::filesystem::path Paths::PrefPath(const std::string& organization,
                                           const std::string& application)
     {
-        char* raw =
-            SDL_GetPrefPath(organization.c_str(), application.c_str());
+        char* raw = SDL_GetPrefPath(organization.c_str(), application.c_str());
         if (!raw)
             return {};
         auto path = FromUtf8(raw);

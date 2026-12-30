@@ -32,7 +32,7 @@ namespace FREYA_NAMESPACE
 
     /// Finds leaf cards and blades by connected component, from geometry only,
     /// and writes weights y/z/w of every vertex (w = kFoliageAnalysed).
-    FRA_API FoliageStats AnalyzeFoliage(std::span<Vertex> vertices,
+    FRA_API FoliageStats AnalyzeFoliage(std::span<Vertex>              vertices,
                                         std::span<const std::uint32_t> indices);
 
     /// Marks vertices of a model in which no mesh has leaves: it never sways.

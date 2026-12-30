@@ -29,8 +29,9 @@ namespace
         template <typename T>
         std::vector<T>& Capture(std::vector<T>& out)
         {
-            impl.eventManager->Subscribe<T>(
-                [&out](T& event) { out.push_back(event); });
+            impl.eventManager->Subscribe<T>([&out](T& event) {
+                out.push_back(event);
+            });
             return out;
         }
 
@@ -66,19 +67,16 @@ TEST(EventTranslation, KeyKeepsScancodeAndAddsLayoutKeyModifiersRepeat)
     translator.Capture(keys);
 
     // AZERTY: the key at the QWERTY "Q" position types "a".
-    translator.Send(Key(SDL_SCANCODE_Q, SDLK_A,
-                        SDL_KMOD_LCTRL | SDL_KMOD_RSHIFT, true));
+    translator.Send(
+        Key(SDL_SCANCODE_Q, SDLK_A, SDL_KMOD_LCTRL | SDL_KMOD_RSHIFT, true));
     translator.Send(Key(SDL_SCANCODE_F5, SDLK_F5, SDL_KMOD_NONE, false));
 
     ASSERT_EQ(keys.size(), 2u);
     EXPECT_EQ(keys[0].key, fra::KeyCode::Q);
     EXPECT_EQ(keys[0].layoutKey, fra::KeyCode::A);
-    EXPECT_TRUE(
-        fra::HasModifier(keys[0].modifiers, fra::KeyModifiers::Ctrl));
-    EXPECT_TRUE(
-        fra::HasModifier(keys[0].modifiers, fra::KeyModifiers::Shift));
-    EXPECT_FALSE(
-        fra::HasModifier(keys[0].modifiers, fra::KeyModifiers::Alt));
+    EXPECT_TRUE(fra::HasModifier(keys[0].modifiers, fra::KeyModifiers::Ctrl));
+    EXPECT_TRUE(fra::HasModifier(keys[0].modifiers, fra::KeyModifiers::Shift));
+    EXPECT_FALSE(fra::HasModifier(keys[0].modifiers, fra::KeyModifiers::Alt));
     EXPECT_TRUE(keys[0].repeat);
     EXPECT_EQ(keys[0].windowId, 7u);
     EXPECT_EQ(keys[1].layoutKey, keys[1].key);
@@ -147,11 +145,11 @@ TEST(EventTranslation, QuitStopsTheWindowWithoutAskingToClose)
 
 TEST(EventTranslation, DropFocusAndDisplayEvents)
 {
-    Translator                               translator;
-    std::vector<fra::DropFileEvent>          files;
-    std::vector<fra::WindowFocusLostEvent>   focus;
-    std::vector<fra::WindowMovedEvent>       moves;
-    std::vector<fra::DisplayRemovedEvent>    displays;
+    Translator                             translator;
+    std::vector<fra::DropFileEvent>        files;
+    std::vector<fra::WindowFocusLostEvent> focus;
+    std::vector<fra::WindowMovedEvent>     moves;
+    std::vector<fra::DisplayRemovedEvent>  displays;
     translator.Capture(files);
     translator.Capture(focus);
     translator.Capture(moves);
@@ -198,9 +196,9 @@ TEST(EventTranslation, RemovedGamepadIsClosedAndForgotten)
 
     SDL_VirtualJoystickDesc desc;
     SDL_INIT_INTERFACE(&desc);
-    desc.type     = SDL_JOYSTICK_TYPE_GAMEPAD;
-    desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
-    desc.naxes    = SDL_GAMEPAD_AXIS_COUNT;
+    desc.type               = SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.nbuttons           = SDL_GAMEPAD_BUTTON_COUNT;
+    desc.naxes              = SDL_GAMEPAD_AXIS_COUNT;
     const SDL_JoystickID id = SDL_AttachVirtualJoystick(&desc);
     ASSERT_NE(id, 0u) << SDL_GetError();
 

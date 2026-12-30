@@ -25,8 +25,8 @@ namespace FREYA_NAMESPACE
         std::atomic<bool> ready { false };
         Callback          callback;
 
-        static void SDLCALL Complete(void*              userdata,
-                                     const char* const* files, int) noexcept
+        static void SDLCALL Complete(void* userdata, const char* const* files,
+                                     int) noexcept
         {
             const std::unique_ptr<skr::Arc<State>> request(
                 static_cast<skr::Arc<State>*>(userdata));
@@ -97,12 +97,12 @@ namespace FREYA_NAMESPACE
                                        count, initial, false);
                 break;
             case FileDialogKind::SaveFile:
-                SDL_ShowSaveFileDialog(State::Complete, userdata, parent, list,
-                                       count, initial);
+                SDL_ShowSaveFileDialog(
+                    State::Complete, userdata, parent, list, count, initial);
                 break;
             case FileDialogKind::OpenFolder:
-                SDL_ShowOpenFolderDialog(State::Complete, userdata, parent,
-                                         initial, false);
+                SDL_ShowOpenFolderDialog(
+                    State::Complete, userdata, parent, initial, false);
                 break;
         }
     }
