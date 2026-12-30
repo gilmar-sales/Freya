@@ -40,3 +40,22 @@ TEST(SceneTransform, PositiveNonuniformScaleRoundTripsAcrossRotations)
         fra::test::ExpectMatrixNear(restored.ToMatrix(), transform.ToMatrix());
     }
 }
+
+// A reflection survives as one negative scale.
+TEST(SceneTransform, MirroredMatrixRoundTrips)
+{
+    for (int axis = 0; axis < 3; ++axis)
+    {
+        SCOPED_TRACE(axis);
+        fra::SceneTransform transform;
+        transform.position = { 1, -2, 3 };
+        transform.scale    = { 2.f, 3.f, 4.f };
+        transform.rotation =
+            fra::AngleAxis(0.7f, fra::Normalize(fra::Vec3(1, 2, 3)));
+        auto matrix         = transform.ToMatrix();
+        matrix[axis]        = matrix[axis] * -1.0f;
+        const auto restored = fra::SceneTransform::FromMatrix(matrix);
+        EXPECT_LT(restored.scale.x * restored.scale.y * restored.scale.z, 0.f);
+        fra::test::ExpectMatrixNear(restored.ToMatrix(), matrix);
+    }
+}

@@ -133,5 +133,9 @@ void main() {
     T = normalize(T - N * dot(N, T));
     vec3 B = cross(N, T) * inTangent.w;
 
-    outTBN = mat3(T, B, N);
+    // A mirrored instance flips the winding, so its front shows up as a back
+    // face and the fragment shaders negate the normal; negating the basis
+    // here cancels that. The bitangent is mirrored too.
+    float mirror = determinant(mat3(inModel)) < 0.0 ? -1.0 : 1.0;
+    outTBN = mat3(T, B * mirror, N) * mirror;
 }

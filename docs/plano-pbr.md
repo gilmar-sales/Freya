@@ -33,7 +33,7 @@ culling por tile e SH para o difuso.
 | B8 | Material sem textura usa a textura preta em metalness e emissivo | `MaterialPool.cpp` (`resolveIndex`) | `metallicFactor` e `emissiveFactor` ignorados | Alta (renderizado) |
 | B9 | Flag global de flip do `stb_image` | `TexturePool.cpp` | HDR carregado depois de um `TexturePool` entra de cabeça para baixo | Alta (teste) |
 | B10 | Area light vira luz pontual no clearcoat e no OIT | `resolveLight` (`pbr_light.inc`), `pbr_shade.inc`, `oit_accum.frag` | Brilho e forma não acompanham o LTC das superfícies opacas | Alta (leitura de código) |
-| B11 | Instância com escala negativa tem a normal invertida | `gbuffer.frag` (`gl_FrontFacing`) e `gbuffer.vert` | O lado visível é sombreado como verso | Média (leitura de código, sem teste) |
+| B11 (corrigido) | Instância espelhada: `SceneTransform::FromMatrix` descartava o espelhamento e o shader invertia a normal | `SceneTransform.cpp`, `gbuffer.vert` | Transformação errada; lado visível sombreado como verso | Alta (teste) |
 | B12 (corrigido) | Highlight do clearcoat ignora sombra | `calculateClearcoatLight` | Brilho do coat aparece dentro da sombra | Alta (leitura de código) |
 
 **B1.** Em `NdotH = 1`, o D correto é `1/(π·α²)`. O clamp ativa para roughness

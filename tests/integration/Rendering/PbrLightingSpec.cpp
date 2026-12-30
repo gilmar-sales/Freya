@@ -47,6 +47,7 @@ namespace
         std::optional<fra::Vec3> sunFrom;
         // A small square between the sun and the surface, shadows on.
         bool        sunBlocker   = false;
+        bool        mirrored     = false; // instance scaled by -1 in x
         float       iblIntensity = 0.0f;
         fra::Vec3   sky          = { 0.0f, 0.0f, 0.0f }; // upper hemisphere
         fra::Vec3   ground       = { 0.0f, 0.0f, 0.0f };
@@ -210,8 +211,11 @@ namespace
                     gCase->error = "Failed to create the BC5 normal map";
                 builder.SetNormal(map);
             }
-            quad.material  = builder.Build();
-            quad.transform = fra::SceneTransform::FromMatrix(fra::Mat4(1.0f));
+            quad.material = builder.Build();
+            fra::Mat4 model(1.0f);
+            if (gCase->mirrored)
+                model[0][0] = -1.0f;
+            quad.transform = fra::SceneTransform::FromMatrix(model);
             quad.entityId  = 1;
             if (gCase->blend)
                 quad.flags |= fra::SceneInstanceFlags::Translucent;
@@ -966,4 +970,31 @@ TEST(PbrClearcoat, SunHighlightStaysOutOfTheShadow)
     ASSERT_TRUE(test.error.empty()) << test.error;
     ASSERT_FALSE(test.image.rgba.empty());
     EXPECT_LE(CenterPixel(test.image)[0], Display(0.02f));
+}
+
+// A mirrored instance shows its front with the winding reversed. The map
+// tilts toward the texture's +x, which the mirroring turns away from the sun.
+TEST(PbrMaterial, MirroredInstanceKeepsItsNormal)
+{
+    Case plain;
+    plain.name        = "instance_plain";
+    plain.albedo      = 0.5f;
+    plain.sun         = 2.0f;
+    Case mirrored     = plain;
+    mirrored.name     = "instance_mirrored";
+    mirrored.mirrored = true;
+    Render(plain);
+    Render(mirrored);
+    ASSERT_TRUE(plain.error.empty()) << plain.error;
+    ASSERT_TRUE(mirrored.error.empty()) << mirrored.error;
+    EXPECT_NEAR(CenterPixel(mirrored.image)[0], CenterPixel(plain.image)[0], 3);
+
+    Case tilted      = mirrored;
+    tilted.name      = "instance_tilted";
+    tilted.eye       = { 2.0f, 0.0f, 2.0f };
+    tilted.bc5Normal = { { 242, 128 } };
+    tilted.frames.clear();
+    Render(tilted);
+    ASSERT_TRUE(tilted.error.empty()) << tilted.error;
+    EXPECT_LE(CenterPixel(tilted.image)[0], Display(0.05f));
 }
