@@ -46,6 +46,90 @@ namespace FREYA_NAMESPACE
     } // namespace IrradianceShDetail
 
     /**
+     * @brief Direction of the irradiance map texel at (u, v), the inverse of
+     * the lighting shader's `SampleSphericalMap` (v = 0 looks down).
+     *
+     * The bake and every reader must use it: the map is not laid out like the
+     * source environment (v = 0 up).
+     */
+    inline Vec3 IrradianceTexelDirection(const float u, const float v)
+    {
+        constexpr float kPi = std::numbers::pi_v<float>;
+
+        const float lat = (v - 0.5f) * kPi;
+        const float phi = (u - 0.5f) * 2.0f * kPi;
+        return Vec3(std::cos(lat) * std::cos(phi), std::sin(lat),
+                    std::cos(lat) * std::sin(phi));
+    }
+
+    /**
+     * @brief Bakes an RGBA32F equirect irradiance map (width x height).
+     *
+     * @p radiance maps a unit direction to the environment's RGB radiance.
+     * Texels store the irradiance E (pi for a constant radiance of 1).
+     */
+    template <typename Radiance>
+    std::vector<float> ConvolveIrradiance(Radiance&& radiance, const int width,
+                                          const int height)
+    {
+        constexpr float kPi           = std::numbers::pi_v<float>;
+        constexpr int   kPhiSamples   = 48;
+        constexpr int   kThetaSamples = 16;
+
+        std::vector<float> dst(
+            static_cast<std::size_t>(width) * height * 4, 0.0f);
+
+        for (int y = 0; y < height; ++y)
+        {
+            for (int x = 0; x < width; ++x)
+            {
+                const Vec3 N = IrradianceTexelDirection(
+                    (x + 0.5f) / width, (y + 0.5f) / height);
+
+                const Vec3 up =
+                    std::abs(N.z) < 0.999f ? Vec3(0, 0, 1) : Vec3(1, 0, 0);
+                const Vec3 tangent   = Normalize(Cross(up, N));
+                const Vec3 bitangent = Cross(N, tangent);
+
+                Vec3  irradiance(0.0f);
+                float weightSum = 0.0f;
+
+                for (int phiI = 0; phiI < kPhiSamples; ++phiI)
+                {
+                    const float phi = (phiI + 0.5f) / kPhiSamples * 2.0f * kPi;
+                    for (int thetaI = 0; thetaI < kThetaSamples; ++thetaI)
+                    {
+                        // Elevation above the tangent plane.
+                        const float theta =
+                            (thetaI + 0.5f) / kThetaSamples * 0.5f * kPi;
+                        const float sinT = std::sin(theta);
+                        const float cosT = std::cos(theta);
+
+                        const Vec3 sampleDir = Normalize(
+                            tangent * (std::sin(phi) * cosT) +
+                            bitangent * (std::cos(phi) * cosT) + N * sinT);
+
+                        // Cosine to the normal (sinT) times solid angle.
+                        const float w = cosT * sinT;
+                        irradiance += radiance(sampleDir) * w;
+                        weightSum += w;
+                    }
+                }
+
+                irradiance = kPi * irradiance / std::max(weightSum, 1e-4f);
+
+                const std::size_t i =
+                    (static_cast<std::size_t>(y) * width + x) * 4;
+                dst[i]     = irradiance.x;
+                dst[i + 1] = irradiance.y;
+                dst[i + 2] = irradiance.z;
+                dst[i + 3] = 1.0f;
+            }
+        }
+        return dst;
+    }
+
+    /**
      * @brief Projects an RGBA32F irradiance map onto SH9.
      *
      * Texel (u, v) is mapped to the normal that the lighting shader's
@@ -68,10 +152,8 @@ namespace FREYA_NAMESPACE
 
             for (int x = 0; x < width; ++x)
             {
-                const float u   = (static_cast<float>(x) + 0.5f) / width;
-                const float phi = (u - 0.5f) * 2.0f * kPi;
-                const Vec3  n(std::cos(lat) * std::cos(phi), std::sin(lat),
-                              std::cos(lat) * std::sin(phi));
+                const float u = (static_cast<float>(x) + 0.5f) / width;
+                const Vec3  n = IrradianceTexelDirection(u, v);
 
                 const auto basis = IrradianceShDetail::Basis(n);
 

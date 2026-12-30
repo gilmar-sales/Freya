@@ -424,5 +424,6 @@ void main()
 #endif
     radiance = ApplyFog(max(radiance, vec3(0.0)), fragPos, lights.viewPosition.xyz);
     radiance = ApplyVolumetric(radiance, inUV, fragPos);
-    outColor = vec4(max(radiance * lights.exposure, 0.0), 0.0);
+    outColor = vec4(
+        clamp(radiance * lights.exposure, 0.0, kMaxHdrRadiance), 0.0);
 }

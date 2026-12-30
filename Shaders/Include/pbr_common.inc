@@ -3,6 +3,9 @@
 
 const float PI = 3.14159265359;
 const float kMinRoughness = 0.045;
+// Largest radiance written to the HDR targets (16F / B10G11R11 overflow to
+// infinity just above it).
+const float kMaxHdrRadiance = 64000.0;
 const vec3 kDielectricF0 = vec3(0.04);
 
 vec3 srgbToLinear(vec3 c) {

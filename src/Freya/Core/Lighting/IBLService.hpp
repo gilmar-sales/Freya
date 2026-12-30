@@ -78,9 +78,6 @@ namespace FREYA_NAMESPACE
                          int& width, int& height) const;
         void downsampleEquirect(std::vector<float>& data, int& width,
                                 int& height, int maxWidth) const;
-        void convolveIrradiance(const std::vector<float>& src, int srcW,
-                                int srcH, std::vector<float>& dst, int dstW,
-                                int dstH) const;
         void prefilterSpecularCube(const std::vector<float>& src, int srcW,
                                    int srcH, std::vector<float>& packed,
                                    int& faceSize, int& mipCount) const;

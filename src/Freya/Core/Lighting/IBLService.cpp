@@ -117,7 +117,9 @@ namespace FREYA_NAMESPACE
         // Disk cache for CPU IBL bakes. Bump kIblCacheVersion when sample
         // counts, resolutions, or packing change.
         // v2: specular prefilter is a cube map (six faces per mip).
-        constexpr std::uint32_t kIblCacheVersion   = 2;
+        // v3: irradiance texels follow IrradianceTexelDirection; HDR files
+        //     are no longer flipped by the texture loader's global flag.
+        constexpr std::uint32_t kIblCacheVersion   = 3;
         constexpr int           kSrcDownsampleMaxW = 1024;
         constexpr int           kEnvPrefilterMaxW  = 512;
         // Face size of the specular cube at mip 0. 128 keeps the mirror-like
@@ -562,9 +564,13 @@ namespace FREYA_NAMESPACE
                                  std::vector<float>& out, int& width,
                                  int& height) const
     {
+        // TexturePool sets stb's process-wide flip flag; environments must
+        // stay top row first. Restore the texture convention afterwards.
+        stbi_set_flip_vertically_on_load_thread(0);
         int    components = 0;
         float* pixels =
             stbi_loadf(path.c_str(), &width, &height, &components, 4);
+        stbi_set_flip_vertically_on_load_thread(1);
         if (pixels == nullptr || width <= 0 || height <= 0)
         {
             return false;
@@ -623,68 +629,6 @@ namespace FREYA_NAMESPACE
         data   = std::move(dst);
         width  = dstW;
         height = dstH;
-    }
-
-    void IBLService::convolveIrradiance(const std::vector<float>& src, int srcW,
-                                        int srcH, std::vector<float>& dst,
-                                        int dstW, int dstH) const
-    {
-        dst.assign(static_cast<std::size_t>(dstW) * dstH * 4, 0.0f);
-
-        constexpr int kPhiSamples   = 48;
-        constexpr int kThetaSamples = 16;
-
-        for (int y = 0; y < dstH; ++y)
-        {
-            for (int x = 0; x < dstW; ++x)
-            {
-                const float u = (x + 0.5f) / dstW;
-                const float v = (y + 0.5f) / dstH;
-                const Vec3  N = DirectionFromEquirect(u, v);
-
-                Vec3 up =
-                    std::abs(N.z) < 0.999f ? Vec3(0, 0, 1) : Vec3(1, 0, 0);
-                const Vec3 tangent   = Normalize(Cross(up, N));
-                const Vec3 bitangent = Cross(N, tangent);
-
-                Vec3  irradiance(0.0f);
-                float weightSum = 0.0f;
-
-                for (int phiI = 0; phiI < kPhiSamples; ++phiI)
-                {
-                    const float phi = (phiI + 0.5f) / kPhiSamples * 2.0f * kPi;
-                    for (int thetaI = 0; thetaI < kThetaSamples; ++thetaI)
-                    {
-                        const float theta =
-                            (thetaI + 0.5f) / kThetaSamples * 0.5f * kPi;
-                        const float sinT = std::sin(theta);
-                        const float cosT = std::cos(theta);
-
-                        const Vec3 tangentSample(
-                            std::sin(phi) * cosT, std::cos(phi) * cosT, sinT);
-                        const Vec3 sampleDir = Normalize(
-                            tangent * tangentSample.x +
-                            bitangent * tangentSample.y + N * tangentSample.z);
-
-                        const Vec3 Li =
-                            SampleEquirect(src, srcW, srcH, sampleDir);
-                        // solid angle weight ~ cos(theta) * sin(theta)
-                        const float w = cosT * sinT;
-                        irradiance += Li * w;
-                        weightSum += w;
-                    }
-                }
-
-                irradiance = kPi * irradiance / std::max(weightSum, 1e-4f);
-
-                const std::size_t i =
-                    (static_cast<std::size_t>(y) * dstW + x) * 4;
-                dst[i]     = irradiance.x;
-                dst[i + 1] = irradiance.y;
-                dst[i + 2] = irradiance.z;
-                dst[i + 3] = 1.0f;
-            }
-        }
     }
 
     void IBLService::generateBrdfLut(std::vector<float>& out, int size) const
@@ -931,7 +875,11 @@ namespace FREYA_NAMESPACE
                                   mipCount);
             envH = envW;
             mLogger->LogTrace("\tConvolving irradiance {}x{}", kIrrW, kIrrH);
-            convolveIrradiance(src, width, height, irradiance, kIrrW, kIrrH);
+            irradiance = ConvolveIrradiance(
+                [&](const Vec3& dir) {
+                    return SampleEquirect(src, width, height, dir);
+                },
+                kIrrW, kIrrH);
 
             const auto writePath = CacheFilePath(EnvCacheFileName(envKey));
             if (SaveEnvBundle(writePath, prefiltered, envW, envH, mipCount,

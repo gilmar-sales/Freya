@@ -186,6 +186,8 @@ void main() {
     }
 
     float w = wboitWeight(max(inViewZ, 1e-3), alpha);
+    // The accumulation target is 16F: a sharp highlight times w overflows.
+    C        = min(C, vec3(kMaxHdrRadiance / w));
     outAccum = vec4(C * alpha * w, alpha * w);
     outReveal = alpha;
     vec2 velocity = VelocityFromClip(inCurrClip, inPrevClip);

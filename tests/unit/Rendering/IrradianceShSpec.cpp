@@ -80,6 +80,43 @@ TEST(IrradianceSh, HorizontalDirectionIsNotMirrored)
     EXPECT_NEAR(fra::EvaluateIrradianceSh(sh, { -1, 0, 0 }).x, 0.5f, 0.03f);
 }
 
+// The bake and the reader must agree on which direction a texel is.
+TEST(IrradianceSh, BakedSkyLightsUpwardNormalsFromAbove)
+{
+    const auto sky = [](const fra::Vec3& dir) {
+        return dir.y > 0.0f ? fra::Vec3(0, 0, 1) : fra::Vec3(1, 0, 0);
+    };
+    const auto sh =
+        fra::ProjectIrradianceSh(fra::ConvolveIrradiance(sky, kW, kH), kW, kH);
+
+    const auto up   = fra::EvaluateIrradianceSh(sh, { 0, 1, 0 });
+    const auto down = fra::EvaluateIrradianceSh(sh, { 0, -1, 0 });
+    EXPECT_GT(up.z, up.x);
+    EXPECT_GT(down.x, down.z);
+}
+
+TEST(IrradianceSh, BakedSidesAreNotMirrored)
+{
+    const auto env = [](const fra::Vec3& dir) {
+        return fra::Vec3(std::max(dir.x, 0.0f), 0.0f, std::max(dir.z, 0.0f));
+    };
+    const auto sh =
+        fra::ProjectIrradianceSh(fra::ConvolveIrradiance(env, kW, kH), kW, kH);
+
+    EXPECT_GT(fra::EvaluateIrradianceSh(sh, { 1, 0, 0 }).x,
+              fra::EvaluateIrradianceSh(sh, { -1, 0, 0 }).x + 1.0f);
+    EXPECT_GT(fra::EvaluateIrradianceSh(sh, { 0, 0, 1 }).z,
+              fra::EvaluateIrradianceSh(sh, { 0, 0, -1 }).z + 1.0f);
+}
+
+TEST(IrradianceSh, BakeStoresIrradianceNotRadiance)
+{
+    const auto map = fra::ConvolveIrradiance(
+        [](const fra::Vec3&) { return fra::Vec3(1.0f); }, kW, kH);
+
+    EXPECT_NEAR(map[0], std::numbers::pi_v<float>, 0.01f);
+}
+
 TEST(IrradianceSh, ClampsNegativeLobesToZero)
 {
     // A very sharp lobe makes the order-2 fit ring negative on the far side.

@@ -3,15 +3,16 @@
 
 #include "pbr_common.inc"
 
+// Trowbridge-Reitz. 1 - NdotH^2 comes from |N x H|^2 (Lagarde's identity),
+// which keeps its precision at the peak, so the denominator needs no floor:
+// D reaches 1 / (pi a^2), about 8e4 at kMinRoughness. (Filament 4.4.1.)
 float DistributionGGX(vec3 N, vec3 H, float roughness) {
-    float a = roughness * roughness;
-    float a2 = a * a;
-    float NdotH = max(dot(N, H), 0.0);
-    float NdotH2 = NdotH * NdotH;
-
-    float denom = (NdotH2 * (a2 - 1.0) + 1.0);
-    denom = PI * denom * denom;
-    return a2 / max(denom, 1e-4);
+    float a = max(roughness, kMinRoughness);
+    a *= a;
+    float aNdotH = max(dot(N, H), 0.0) * a;
+    vec3 NxH = cross(N, H);
+    float k = a / (dot(NxH, NxH) + aNdotH * aNdotH);
+    return k * k / PI;
 }
 
 float GeometrySchlickGGX(float NdotX, float roughness) {

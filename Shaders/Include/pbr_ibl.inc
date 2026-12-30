@@ -46,7 +46,8 @@ vec3 calculateIBL(vec3 N, vec3 V, vec3 albedo, float roughness, float metalness,
 #else
     vec3 irradiance = texture(irradianceMap, SampleSphericalMap(N)).rgb;
 #endif
-    vec3 diffuse = irradiance * albedo;
+    // Lambert: the map and the SH hold irradiance, radiance is albedo E / pi.
+    vec3 diffuse = irradiance * albedo / PI;
 
     float maxLod = float(textureQueryLevels(prefilterMap) - 1);
     vec3 prefilteredColor = textureLod(prefilterMap, R, roughness * maxLod).rgb;

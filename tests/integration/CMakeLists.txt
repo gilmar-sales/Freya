@@ -34,6 +34,7 @@ add_executable(FreyaGpuTests
         Rendering/SsrSpec.cpp
         Rendering/ViewportCaptureSpec.cpp
         Rendering/AmbientSpec.cpp
+        Rendering/PbrLightingSpec.cpp
         Rendering/GpuAnimCacheSpec.cpp
         Rendering/BorderlessWindowSpec.cpp
         Rendering/PlatformWindowSpec.cpp
