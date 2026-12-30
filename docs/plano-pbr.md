@@ -3,7 +3,8 @@
 **Objetivo**: corrigir os erros de energia do shading atual e depois evoluir o
 modelo até o nível de referência (Filament, Frostbite, Unreal).
 
-**Status**: B1, B2, B3, B8 e B9 corrigidos, com testes. O resto é proposta.
+**Status**: B1, B2, B3, B8 e B9 corrigidos e specular AA geométrico (fase 3,
+item 1) feito, com testes. O resto é proposta.
 Comparação visual em [Antes e depois](#antes-e-depois).
 
 ## 1. O que existe hoje
@@ -91,6 +92,24 @@ python3 Examples/PbrShowcase/capture.py compare out/before out/after out/compare
 
 ![Fatores sem textura, antes e depois de B8](images/pbr/antes-depois-b8.png)
 
+## Specular AA
+
+Cenário `specaa`, câmera andando 1 pixel em 8 passos
+(`capture.py shimmer`). Número de pixels que variam mais que o limiar:
+
+| Limiar (0 a 255) | Sem filtro | Kernel pela metade | Kernel completo (adotado) |
+|---|---|---|---|
+| > 32 | 6480 | 7941 | 8494 |
+| > 64 | 3717 | 3379 | 2897 |
+| > 128 | 925 | 208 | 76 |
+
+As variações fortes (o cintilar) quase somem. As fracas aumentam, porque o
+reflexo passa a ocupar mais pixels. O custo: metais lisos pequenos ou muito
+curvos, e as bordas das silhuetas, ficam mais rugosos e claros. Se incomodar,
+a seção 5.6 do artigo propõe um kernel menor, ou `kSpecularAaMax` pode baixar.
+
+![Sem filtro, meio kernel e kernel completo](images/pbr/specular-aa.png)
+
 ## 3. Plano
 
 Tamanho relativo: P, M ou G.
@@ -135,9 +154,9 @@ Tamanho relativo: P, M ou G.
 
 Fazer logo depois de B1: com o D correto, os highlights vão cintilar.
 
-1. **Specular AA geométrico** no `gbuffer.frag` (Tokuyoshi e Kaplanyan 2019;
-   versão estável no JCGT 2021). Grava roughness filtrada, sem custo no
-   lighting.
+1. ~~**Specular AA geométrico**~~, feito: equação 13 do JCGT 2021 em
+   `specular_aa.inc`, nos caminhos deferred, terrain e translúcido. Impostores
+   ficam de fora. Ver [medições](#specular-aa).
 2. **Variância do normal map nos mips** (estilo Toksvig/LEAN), na geração de
    mips ou no import.
 3. **Specular occlusion**: hoje o AO escalar multiplica o especular. Usar a
