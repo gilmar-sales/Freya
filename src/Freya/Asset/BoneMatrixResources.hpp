@@ -114,7 +114,13 @@ namespace FREYA_NAMESPACE
         void UploadBoneUploads(
             std::uint32_t boneOffset, std::span<const Mat4> bones);
         // clang-format on
+        /// HoldBoneUploads and FlushBoneUploads. The frame slot's previous
+        /// work must have retired.
         void EndBoneUploads(std::uint32_t frameIndex);
+        /// Closes the uploads in CPU memory, for a later FlushBoneUploads.
+        void HoldBoneUploads();
+        /// Writes the closed uploads to the slot's palette.
+        void FlushBoneUploads(std::uint32_t frameIndex);
 
         /**
          * @brief Sticky range written by GpuAnimPass instances (FiF carry).

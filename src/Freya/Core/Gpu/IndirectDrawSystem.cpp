@@ -836,13 +836,6 @@ namespace FREYA_NAMESPACE
         mCullViewCount              = 0;
     }
 
-    void IndirectDrawSystem::stampSceneVersion()
-    {
-        ++mSceneVersion;
-        if (mFrameIndex < mFrameSceneVersion.size())
-            mFrameSceneVersion[mFrameIndex] = mSceneVersion;
-    }
-
     void IndirectDrawSystem::CommitSceneFrame(const std::uint32_t frameIndex)
     {
         beginFrameUpload(frameIndex);
@@ -906,11 +899,8 @@ namespace FREYA_NAMESPACE
     {
         mStagingUploads.Reserve(count);
 
-        // Grow GPU FiF slots up-front so End never hits Buffer::~ waitIdle.
-        const auto total = mStatics.Capacity() + count;
-        for (std::uint32_t f = 0; f < mFrameCount; ++f)
-            ensureCapacityForFrame(f, total);
-        ensurePrevCapacity(total);
+        // Each frame slot grows its own buffers in CommitSceneFrame: the other
+        // slots' descriptor sets may be in use by frames in flight.
         mSceneInstances.reserve(count);
         mSceneTransforms.reserve(count);
     }
@@ -1053,27 +1043,18 @@ namespace FREYA_NAMESPACE
         }
     }
 
-    void IndirectDrawSystem::EndSceneInstances(const std::uint32_t frameIndex)
+    void IndirectDrawSystem::FinishSceneInstances()
     {
         mStagingOpen = false;
-        beginFrameUpload(frameIndex);
-
-        if (MeshPoolGpuAccess::Revision(*mMeshPool) != mMeshRevision)
-            SyncMeshInfo();
-
         finalizeStagingToHost();
-        syncStatic();
+        // Every frame slot copies the new upload in its CommitSceneFrame.
+        ++mSceneVersion;
+    }
 
-        if (mInstanceCount > 0)
-        {
-            ensureCapacity(mInstanceCount);
-            ensurePrevCapacity(mInstanceCount);
-            refreshCullDescriptorsIfNeeded();
-            mCullDescRefreshedThisFrame = false;
-        }
-
-        uploadFrameBuffers();
-        stampSceneVersion();
+    void IndirectDrawSystem::EndSceneInstances(const std::uint32_t frameIndex)
+    {
+        FinishSceneInstances();
+        CommitSceneFrame(frameIndex);
     }
 
     CullPushConstants IndirectDrawSystem::makeCullPushConstants(

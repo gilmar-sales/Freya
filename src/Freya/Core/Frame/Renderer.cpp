@@ -1657,14 +1657,16 @@ namespace FREYA_NAMESPACE
     {
         if (mIndirectDraw)
         {
-            mIndirectDraw->EndSceneInstances(
-                mSwapChain->GetCurrentFrameIndex());
+            mIndirectDraw->FinishSceneInstances();
+            CommitSceneFrame();
         }
     }
 
     void Renderer::Impl::CommitSceneFrame()
     {
-        if (mIndirectDraw)
+        // Outside BeginFrame..Present the current slot may still be in flight;
+        // BeginFrame commits after waiting for it.
+        if (mIndirectDraw && isRecordingFrame())
         {
             mIndirectDraw->CommitSceneFrame(mSwapChain->GetCurrentFrameIndex());
         }
@@ -1763,7 +1765,13 @@ namespace FREYA_NAMESPACE
         if (auto boneResources =
                 mServiceProvider->GetService<BoneMatrixResources>())
         {
-            boneResources->EndBoneUploads(mSwapChain->GetCurrentFrameIndex());
+            // Outside BeginFrame..Present, BeginFrame writes them.
+            if (isRecordingFrame())
+                boneResources->EndBoneUploads(
+                    mSwapChain->GetCurrentFrameIndex());
+            else
+                boneResources->HoldBoneUploads();
+            mBoneUploadsHeld = !isRecordingFrame();
         }
     }
 
@@ -2263,6 +2271,12 @@ namespace FREYA_NAMESPACE
         // still be in flight. Cheap when the slot already has the scene.
         if (mIndirectDraw)
             mIndirectDraw->CommitSceneFrame(mSwapChain->GetCurrentFrameIndex());
+        if (mBoneUploadsHeld)
+        {
+            mServiceProvider->GetService<BoneMatrixResources>()
+                ->FlushBoneUploads(mSwapChain->GetCurrentFrameIndex());
+            mBoneUploadsHeld = false;
+        }
         if (mComputeHost)
             mComputeHost->Collect(mSwapChain->GetCurrentFrameIndex());
         if (mShaderPasses)

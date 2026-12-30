@@ -344,6 +344,13 @@ namespace FREYA_NAMESPACE
         /// without an upscaler.
         [[nodiscard]] float upscalerMipBias() const;
 
+        /// Between BeginFrame and Present, when the current frame slot's
+        /// previous work has retired and its buffers can be written.
+        [[nodiscard]] bool isRecordingFrame() const
+        {
+            return mRecordingId != 0;
+        }
+
         /// Stores the camera EndScene uploads the lights for.
         void setLightView(const Vec3& position, const Vec3& target);
 
@@ -521,6 +528,8 @@ namespace FREYA_NAMESPACE
 
         /// Device recording token for the frame command buffer (0 = none).
         std::uint64_t mRecordingId = 0;
+        /// Bone uploads BeginFrame still has to write.
+        bool mBoneUploadsHeld = false;
 
         bool              mCullDumpRequested        = false;
         bool              mCullDumpAwaitingReadback = false;

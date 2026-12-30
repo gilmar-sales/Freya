@@ -202,9 +202,6 @@ namespace FREYA_NAMESPACE
         if (count == 0)
             return;
 
-        // CPU claims this span: FiF carry must not overwrite it.
-        removeOwnedInterval(boneOffset, boneOffset + count);
-
         const auto fi       = frameIndex % mFrameCount;
         const auto base     = static_cast<std::uint64_t>(BonesByteOffset(fi));
         const auto matBytes = static_cast<std::uint64_t>(sizeof(Mat4));
@@ -232,14 +229,21 @@ namespace FREYA_NAMESPACE
                                      const std::uint32_t         boneOffset)
     {
         SpinLockGuard lock(mLock);
+        // CPU claims this span: FiF carry must not overwrite it.
+        if (boneOffset < mCapacity)
+        {
+            const auto count =
+                std::min(static_cast<std::uint32_t>(bones.size()),
+                         mCapacity - boneOffset);
+            removeOwnedInterval(boneOffset, boneOffset + count);
+        }
         uploadUnlocked(frameIndex, bones, boneOffset);
     }
 
     void BoneMatrixResources::BeginBoneUploads()
     {
+        // The counts are not reset: held uploads are still to be written.
         mStagingOpen = true;
-        mStagingJobCount.store(0, std::memory_order_relaxed);
-        mStagingMatCount.store(0, std::memory_order_relaxed);
     }
 
     void BoneMatrixResources::ReserveBoneUploads(
@@ -288,8 +292,33 @@ namespace FREYA_NAMESPACE
 
     void BoneMatrixResources::EndBoneUploads(const std::uint32_t frameIndex)
     {
+        HoldBoneUploads();
+        FlushBoneUploads(frameIndex);
+    }
+
+    void BoneMatrixResources::HoldBoneUploads()
+    {
         mStagingOpen = false;
 
+        // CPU claims these spans now, so that a later MarkGpuOwnedBones wins.
+        SpinLockGuard lock(mLock);
+        const auto    n =
+            std::min(mStagingJobCount.load(std::memory_order_relaxed),
+                     static_cast<std::uint32_t>(mStagingJobs.size()));
+        for (std::uint32_t i = 0; i < n; ++i)
+        {
+            const auto& job = mStagingJobs[i];
+            if (job.boneCount == 0 || job.boneOffset >= mCapacity)
+                continue;
+            removeOwnedInterval(
+                job.boneOffset,
+                job.boneOffset +
+                    std::min(job.boneCount, mCapacity - job.boneOffset));
+        }
+    }
+
+    void BoneMatrixResources::FlushBoneUploads(const std::uint32_t frameIndex)
+    {
         SpinLockGuard lock(mLock);
         const auto jobCount = mStagingJobCount.load(std::memory_order_relaxed);
         const auto n =

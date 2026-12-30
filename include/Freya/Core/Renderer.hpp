@@ -305,6 +305,8 @@ namespace FREYA_NAMESPACE
          * coordinator-only.
          * Prefer Scene::Upload for retained lists;
          * use this trio from ECS parallel chunk packing.
+         * Called before BeginFrame, the upload reaches the GPU in BeginFrame;
+         * the same holds for Scene::Upload and the bone matrix uploads.
          */
         void BeginSceneInstances();
         void ReserveSceneInstances(std::uint32_t count);

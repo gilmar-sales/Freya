@@ -18,6 +18,10 @@ namespace
 
     struct CaptureState
     {
+        // Upload the scene before BeginFrame instead of after it.
+        bool uploadFirst = false;
+        // Frame that adds the quad and enough copies to outgrow the buffers.
+        unsigned             addAt = 0;
         std::string          error;
         bool                 acceptedWithoutTarget = true;
         unsigned             captures              = 0;
@@ -71,7 +75,9 @@ namespace
             quad.material  = red;
             quad.transform = fra::SceneTransform::FromMatrix(fra::Mat4(1.0f));
             quad.entityId  = 1;
-            mScene.Add(quad);
+            mQuad          = quad;
+            if (gState->addAt == 0)
+                mScene.Add(mQuad);
 
             auto advanced                 = fra::Advanced(*mRenderer);
             gState->acceptedWithoutTarget = advanced.RequestViewportCapture();
@@ -92,19 +98,27 @@ namespace
                 mWindow->Close();
                 return;
             }
-            if (mFrames >= kWarmUp && !advanced.RequestViewportCapture())
+            const auto warmUp = std::max(kWarmUp, gState->addAt + 4);
+            if (mFrames >= warmUp && !advanced.RequestViewportCapture())
                 gState->error = "Capture request refused";
 
             mRenderer->UpdateCamera(fra::Vec3(0.0f, 0.0f, 5.0f),
                                     fra::Vec3(0.0f), fra::Vec3(0.f, 1.f, 0.f));
+            if (gState->addAt != 0 && mFrames == gState->addAt)
+                for (int i = 0; i < 2000; ++i)
+                    mScene.Add(mQuad);
+            if (gState->uploadFirst)
+                mScene.Upload(*mRenderer);
             mRenderer->BeginFrame();
-            mScene.Upload(*mRenderer);
+            if (!gState->uploadFirst)
+                mScene.Upload(*mRenderer);
             mRenderer->EndFrame([] {});
         }
 
       private:
-        fra::Scene mScene;
-        unsigned   mFrames = 0;
+        fra::Scene           mScene;
+        fra::Scene::Instance mQuad {};
+        unsigned             mFrames = 0;
     };
 
     /// Texels clearly more red than blue in rows [first, last).
@@ -121,38 +135,43 @@ namespace
             }
         return count;
     }
+
+    void RunCapture(CaptureState& state)
+    {
+        gState = &state;
+        try
+        {
+            const auto app =
+                skr::ApplicationBuilder()
+                    .WithExtension<fra::FreyaExtension>(
+                        [](fra::FreyaExtension freya) {
+                            freya.WithOptions(
+                                [](fra::EngineOptionsBuilder& options) {
+                                    options.SetShaderRoot(FREYA_SHADER_ROOT);
+                                    options.SetTitle("Freya viewport capture")
+                                        .SetWidth(256)
+                                        .SetHeight(256)
+                                        .SetVSync(false)
+                                        .SetFullscreen(false)
+                                        .SetIblIntensity(0.0f)
+                                        .SetAmbient(fra::Vec3(0.0f), 0.0f);
+                                });
+                        })
+                    .Build<CaptureApp>();
+            app->Run();
+        }
+        catch (const std::exception& error)
+        {
+            state.error = error.what();
+        }
+        gState = nullptr;
+    }
 } // namespace
 
 TEST(ViewportCapture, ReturnsTheViewportUprightInRgba)
 {
     CaptureState state;
-    gState = &state;
-    try
-    {
-        const auto app =
-            skr::ApplicationBuilder()
-                .WithExtension<fra::FreyaExtension>(
-                    [](fra::FreyaExtension freya) {
-                        freya.WithOptions(
-                            [](fra::EngineOptionsBuilder& options) {
-                                options.SetShaderRoot(FREYA_SHADER_ROOT);
-                                options.SetTitle("Freya viewport capture")
-                                    .SetWidth(256)
-                                    .SetHeight(256)
-                                    .SetVSync(false)
-                                    .SetFullscreen(false)
-                                    .SetIblIntensity(0.0f)
-                                    .SetAmbient(fra::Vec3(0.0f), 0.0f);
-                            });
-                    })
-                .Build<CaptureApp>();
-        app->Run();
-    }
-    catch (const std::exception& error)
-    {
-        state.error = error.what();
-    }
-    gState = nullptr;
+    RunCapture(state);
 
     ASSERT_TRUE(state.error.empty()) << state.error;
     EXPECT_FALSE(state.acceptedWithoutTarget);
@@ -163,4 +182,21 @@ TEST(ViewportCapture, ReturnsTheViewportUprightInRgba)
     EXPECT_EQ(state.image.rgba[3], 255);
     EXPECT_GT(CountRed(state.image, 0, kHeight / 2), 500u);
     EXPECT_EQ(CountRed(state.image, kHeight / 2 + 10, kHeight), 0u);
+}
+
+// A scene that outgrows its buffers mid-run, uploaded in either order.
+TEST(ViewportCapture, DrawsInstancesAddedWhileFramesAreInFlight)
+{
+    for (const bool uploadFirst : { false, true })
+    {
+        CaptureState state;
+        state.uploadFirst = uploadFirst;
+        state.addAt       = 6;
+        RunCapture(state);
+
+        ASSERT_TRUE(state.error.empty()) << state.error;
+        ASSERT_EQ(state.captures, 2u);
+        EXPECT_GT(CountRed(state.image, 0, kHeight / 2), 500u)
+            << "uploadFirst " << uploadFirst;
+    }
 }

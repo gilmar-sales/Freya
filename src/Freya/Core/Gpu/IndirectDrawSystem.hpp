@@ -89,6 +89,11 @@ namespace FREYA_NAMESPACE
         void BeginSceneInstances();
         void ReserveSceneInstances(std::uint32_t count);
         void UploadSceneInstances(std::span<const SceneInstanceUpload> uploads);
+        /// Closes the upload in CPU memory. It reaches the GPU buffers at the
+        /// next CommitSceneFrame.
+        void FinishSceneInstances();
+        /// FinishSceneInstances and CommitSceneFrame. The frame slot's previous
+        /// work must have retired.
         void EndSceneInstances(std::uint32_t frameIndex);
 
         void CommitSceneFrame(std::uint32_t frameIndex);
@@ -316,7 +321,6 @@ namespace FREYA_NAMESPACE
                          DrawCulling        culling);
         void ensureExpandedThisFrame();
         void beginFrameUpload(std::uint32_t frameIndex);
-        void stampSceneVersion();
         void finalizeStagingToHost();
 
         [[nodiscard]] FrameResources&   currentFrame();
