@@ -26,8 +26,8 @@ const uint kGBufferVariantNone = 0u; // uncoated PBR, G = AO
 const uint kGBufferVariantCoat = 1u; // clearcoat, G = coat nibbles
 const uint kGBufferVariantCel  = 2u; // cel-shaded (cell lighting)
 
-// Emissive HDR gain, shared by every G-buffer / OIT producer.
-const float kEmissiveIntensity = 2.0;
+// Emissive scale of every G-buffer producer. 1: as authored, like glTF.
+const float kEmissiveIntensity = 1.0;
 
 vec2 GBufferOctWrap(vec2 v)
 {

@@ -439,7 +439,7 @@ namespace
                            .SetAlbedoFactor({ 0.0f, 0.0f, 0.0f, 1.0f })
                            .SetRoughnessFactor(0.8f)
                            .SetEmissiveFactor(fra::Vec3(0.1f, 0.5f, 0.9f) *
-                                              (0.25f * (col + 1)))
+                                              (0.5f * (col + 1)))
                            .Build());
             }
             mEye = { 0.0f, 0.0f, 6.0f };

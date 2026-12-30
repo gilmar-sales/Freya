@@ -69,9 +69,6 @@ layout (set = 4, binding = 3) uniform sampler2D brdfLUT;
 layout (set = 4, binding = 4) uniform sampler2D ltcMatrixMap;
 layout (set = 4, binding = 5) uniform sampler2D ltcAmplMap;
 
-// As in Include/gbuffer.inc: glass glows like an opaque surface.
-const float kEmissiveIntensity = 2.0;
-
 #include "Include/pbr_shade.inc"
 #include "Include/ltc.inc"
 #define FREYA_PROBE_SET 4
@@ -148,7 +145,7 @@ void main() {
                     inMaterialMipBias)
                 .rgb,
             mat.flags, kMaterialFlagSrgbEmissive) *
-        mat.emissiveFactor.rgb * kEmissiveIntensity;
+        mat.emissiveFactor.rgb;
 
     float roughness;
     float metalness;

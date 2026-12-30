@@ -229,11 +229,10 @@ namespace
             (t <= 0.0031308f ? t * 12.92f
                              : 1.055f * std::pow(t, 1.f / 2.4f) - 0.055f)));
     }
-    /// Output of a share of what a glow of 1 emits: twice the factor, the
-    /// gain of emissive surfaces.
+    /// Output of a share of what a glow of 1 emits.
     int Behind(const float share)
     {
-        return Display(2.0f * share);
+        return Display(share);
     }
 } // namespace
 

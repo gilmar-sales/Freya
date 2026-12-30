@@ -115,7 +115,7 @@ namespace FREYA_NAMESPACE
         SsaoBlurred = 9,
         SsaoRaw     = 10,
         Shadows     = 11,
-        /// Authored emissive radiance (before the kEmissiveIntensity gain).
+        /// Authored emissive radiance.
         Emissive = 12,
         /// Screen-space reflection term alone: the scene is replaced by the
         /// SSR output, so everything but reflections is black. Shows the

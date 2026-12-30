@@ -782,8 +782,8 @@ TEST(PbrMaterial, EmissiveFactorWithoutATextureGlows)
 
     ASSERT_TRUE(test.error.empty()) << test.error;
     ASSERT_FALSE(test.image.rgba.empty());
-    // The G-buffer applies an emissive gain of 2.
-    EXPECT_NEAR(CenterPixel(test.image)[0], Display(0.5f), 4);
+    // As authored: emissive has no gain.
+    EXPECT_NEAR(CenterPixel(test.image)[0], Display(0.25f), 4);
 }
 
 TEST(PbrMaterial, MetalnessFactorWithoutATextureMakesAMetal)
@@ -827,7 +827,7 @@ TEST(PbrMaterial, EmissiveTextureWithoutAFactorGlows)
 
     ASSERT_TRUE(test.error.empty()) << test.error;
     ASSERT_FALSE(test.image.rgba.empty());
-    EXPECT_NEAR(CenterPixel(test.image)[0], Display(2.0f), 4);
+    EXPECT_NEAR(CenterPixel(test.image)[0], Display(1.0f), 4);
 }
 
 // A smooth sphere under the sun has a highlight far smaller than a pixel:
