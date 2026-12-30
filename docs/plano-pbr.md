@@ -228,8 +228,7 @@ Fazer logo depois de B1: com o D correto, os highlights vão cintilar.
    variância vMF de Han et al.): os mips por blit não renormalizam, então o
    comprimento da amostra mede a divergência. Só vale para normal maps de três
    canais; BC5, triplanar, terrain e impostores ficam de fora.
-3. **Specular occlusion**: hoje o AO escalar multiplica o especular. Usar a
-   aproximação de Lagarde (Filament).
+3. ~~**Specular occlusion**~~, feito (Lagarde/Filament): IBL, coat e SSR.
 4. **GTAO** (Jimenez, SIGGRAPH 2016) no lugar do SSAO, com multi-bounce.
 
 ### Fase 4: qualidade do IBL (M/G)

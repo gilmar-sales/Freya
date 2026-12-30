@@ -225,6 +225,7 @@ void main()
             F0          = CoatedBaseF0(F0, clearcoat);
             vec2  brdf  = texture(brdfLUT, vec2(NdotV, roughness)).rg;
             vec3  specCoef = F0 * brdf.x + brdf.y;
+            float specAo   = SpecularOcclusion(NdotV, ao, roughness);
 
             vec3  Fc = fresnelSchlick(NdotV, kDielectricF0);
             float coatAtten =
@@ -238,7 +239,7 @@ void main()
             vec3  prefiltered =
                 textureLod(prefilterMap, R, roughness * maxLod).rgb;
             vec3 iblSpecular = prefiltered * specCoef * coatAtten *
-                               lights.iblIntensity * ao * lights.exposure;
+                               lights.iblIntensity * specAo * lights.exposure;
 
             float hitT;
             vec2  hitUv = MarchRay(P, R, eye, hitT);
@@ -252,7 +253,7 @@ void main()
                 conf = clamp(conf, 0.0, 1.0);
 
                 vec3 hitRadiance = textureLod(sceneColor, hitUv, 0.0).rgb;
-                vec3 hitSpec = hitRadiance * specCoef * coatAtten * ao;
+                vec3 hitSpec = hitRadiance * specCoef * coatAtten * specAo;
                 result = vec4(conf * (hitSpec - iblSpecular), conf);
             }
         }

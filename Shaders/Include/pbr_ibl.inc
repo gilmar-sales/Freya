@@ -33,7 +33,7 @@ vec3 EvalIrradianceSh(vec3 n) {
 #endif
 
 vec3 calculateIBL(vec3 N, vec3 V, vec3 albedo, float roughness, float metalness,
-                  vec3 F0, float coatAtten) {
+                  vec3 F0, float coatAtten, float ao) {
     float NdotV = max(dot(N, V), 0.0);
     vec3 R = reflect(-V, N);
 
@@ -56,15 +56,16 @@ vec3 calculateIBL(vec3 N, vec3 V, vec3 albedo, float roughness, float metalness,
     // Lambert takes what the specular lobe did not reflect. The map and the SH
     // hold irradiance, so the radiance is irradiance / pi.
     vec3 kD = albedo * (1.0 - metalness) * (1.0 - single - multiple);
-    vec3 diffuse = (irradiance / PI) * (kD + multiple);
-    vec3 specular = prefilteredColor * single;
+    vec3 diffuse = (irradiance / PI) * (kD + multiple) * ao;
+    vec3 specular = prefilteredColor * single *
+                    SpecularOcclusion(NdotV, ao, roughness);
 
     // What the coat reflects never reaches the base.
     return (diffuse + specular) * coatAtten * lights.iblIntensity;
 }
 
 vec3 calculateClearcoatIBL(vec3 N, vec3 V, float coatRoughness,
-                           float clearcoat) {
+                           float clearcoat, float ao) {
     if (clearcoat < 1e-3)
         return vec3(0.0);
     float NdotV = max(dot(N, V), 0.0);
@@ -75,7 +76,7 @@ vec3 calculateClearcoatIBL(vec3 N, vec3 V, float coatRoughness,
         textureLod(prefilterMap, R, coatRoughness * maxLod).rgb;
     vec2 brdf = texture(brdfLUT, vec2(NdotV, coatRoughness)).rg;
     return prefilteredColor * (F0c * brdf.x + brdf.y) * clearcoat *
-           lights.iblIntensity;
+           SpecularOcclusion(NdotV, ao, coatRoughness) * lights.iblIntensity;
 }
 
 #endif

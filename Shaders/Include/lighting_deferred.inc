@@ -375,9 +375,8 @@ void main()
 
     bool receiveShadow = (flags == kGBufferFlagReceiveShadow);
     vec3 totalLighting =
-        calculateIBL(N, V, albedo, roughness, metalness, F0, coatAtten) *
-        ao;
-    totalLighting += calculateClearcoatIBL(N, V, coatRoughness, clearcoat) * ao;
+        calculateIBL(N, V, albedo, roughness, metalness, F0, coatAtten, ao);
+    totalLighting += calculateClearcoatIBL(N, V, coatRoughness, clearcoat, ao);
     // Constant ambient fill (Renderer::SetAmbient): color * intensity * albedo.
     totalLighting += camera.ambientLight.rgb * camera.ambientLight.a *
                      albedo * ao * coatAtten;

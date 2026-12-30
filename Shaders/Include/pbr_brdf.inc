@@ -50,4 +50,13 @@ vec3 CoatedBaseF0(vec3 F0, float clearcoat) {
     return mix(F0, clamp(ratio * ratio, 0.0, 1.0), clearcoat);
 }
 
+// How much of a specular lobe the ambient occlusion hides: rough lobes see
+// what the diffuse does, smooth ones little of the occluders except at grazing
+// angles (Lagarde 2014, Filament 5.6.2).
+float SpecularOcclusion(float NdotV, float ao, float roughness) {
+    float alpha = roughness * roughness;
+    return clamp(pow(NdotV + ao, exp2(-16.0 * alpha - 1.0)) - 1.0 + ao, 0.0,
+                 1.0);
+}
+
 #endif

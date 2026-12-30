@@ -49,11 +49,13 @@ namespace
         bool sunBlocker = false;
         bool mirrored   = false; // instance scaled by -1 in x
         // Normal map with columns tilted +-37 degrees, one texel each.
-        bool        ridges       = false;
-        float       iblIntensity = 0.0f;
-        fra::Vec3   sky          = { 0.0f, 0.0f, 0.0f }; // upper hemisphere
-        fra::Vec3   ground       = { 0.0f, 0.0f, 0.0f };
-        const char* name         = "";
+        bool ridges = false;
+
+        std::optional<float> occlusion; // material AO factor
+        float                iblIntensity = 0.0f;
+        fra::Vec3            sky    = { 0.0f, 0.0f, 0.0f }; // upper hemisphere
+        fra::Vec3            ground = { 0.0f, 0.0f, 0.0f };
+        const char*          name   = "";
 
         // Material factors, left unset on the builder when empty.
         std::optional<float> metallic;
@@ -231,6 +233,8 @@ namespace
                     gCase->error = "Failed to create the BC5 normal map";
                 builder.SetNormal(map);
             }
+            if (gCase->occlusion)
+                builder.SetAoFactor(*gCase->occlusion);
             if (gCase->ridges)
                 builder.SetNormal(
                     CreateRidges(*root->GetService<fra::TexturePool>()));
@@ -1075,4 +1079,18 @@ TEST(PbrSpecularAa, NormalVarianceInTheMipsRoughensTheSurface)
         ReferenceLobe(roughness, 1.0f, 1.0f, 1.0f) * test.albedo * test.sun *
         EnergyCompensation(test.albedo, roughness, 1.0f);
     ExpectRadiance(test, expected);
+}
+
+// A smooth surface reflects one direction, so half the hemisphere being
+// occluded blocks it less than it blocks diffuse light (Lagarde 2014).
+TEST(PbrOcclusion, SmoothReflectionIsOccludedLessThanDiffuse)
+{
+    auto test         = MetalFurnaceCase("occlusion", 1.0f);
+    test.roughness    = 0.1f;
+    test.occlusion    = 0.5f;
+    const float alpha = test.roughness * test.roughness;
+    const float seen =
+        std::pow(1.0f + *test.occlusion, std::exp2(-16.0f * alpha - 1.0f)) -
+        1.0f + *test.occlusion;
+    ExpectRadiance(test, 0.5f * seen);
 }

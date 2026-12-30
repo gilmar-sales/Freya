@@ -159,9 +159,8 @@ void main() {
         }
 
         lit += calculateIBL(N, V, albedoLin, roughness, metalness, F0,
-                            coatAtten) *
-               ao;
-        lit += calculateClearcoatIBL(N, V, coatRoughness, clearcoat);
+                            coatAtten, ao);
+        lit += calculateClearcoatIBL(N, V, coatRoughness, clearcoat, 1.0);
     }
 
     vec3 C;
