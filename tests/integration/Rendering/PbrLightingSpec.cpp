@@ -998,3 +998,33 @@ TEST(PbrMaterial, MirroredInstanceKeepsItsNormal)
     ASSERT_TRUE(tilted.error.empty()) << tilted.error;
     EXPECT_LE(CenterPixel(tilted.image)[0], Display(0.05f));
 }
+
+// White furnace sweep: no white surface returns more than the environment,
+// and pure dielectrics and metals return all of it. In between, the mixed F0
+// of the metallic-roughness model loses some, more the rougher the surface
+// (0.76 down to 0.66 at metallic 0.5), as in Filament.
+TEST(PbrEnergy, WhiteFurnaceHoldsForEveryRoughnessAndMetalness)
+{
+    for (const float metallic : { 0.0f, 0.5f, 1.0f })
+    {
+        for (const float roughness : { 0.1f, 0.4f, 0.7f, 1.0f })
+        {
+            SCOPED_TRACE("metallic " + std::to_string(metallic) +
+                         ", roughness " + std::to_string(roughness));
+            Case test;
+            test.name         = "sweep";
+            test.metallic     = metallic;
+            test.roughness    = roughness;
+            test.iblIntensity = 1.0f;
+            test.sky = test.ground = fra::Vec3(0.5f);
+            Render(test);
+
+            ASSERT_TRUE(test.error.empty()) << test.error;
+            ASSERT_FALSE(test.image.rgba.empty());
+            const int pixel = CenterPixel(test.image)[0];
+            EXPECT_LE(pixel, Display(0.5f) + 4);
+            EXPECT_GE(pixel,
+                      metallic == 0.5f ? Display(0.31f) : Display(0.5f) - 6);
+        }
+    }
+}

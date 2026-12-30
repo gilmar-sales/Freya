@@ -170,14 +170,16 @@ a seção 5.6 do artigo propõe um kernel menor, ou `kSpecularAaMax` pode baixar
 
 Tamanho relativo: P, M ou G.
 
-### Fase 0: rede de segurança (M)
+### Fase 0: rede de segurança (M), concluída
 
-- **Furnace test** no `FreyaGpuTests`: ambiente constante, esfera branca, varrer
-  roughness e metalness. A saída não pode passar do ambiente.
-- Teste CPU que liga `convolveIrradiance` a `ProjectIrradianceSh` de ponta a
-  ponta (pega B2). Exige expor o bake num header interno.
-- Capturas de referência (`ViewportCaptureSpec` já existe) de uma grade
-  roughness x metalness.
+- ~~**Furnace test**~~: varredura de roughness x metalness em
+  `PbrEnergy.WhiteFurnaceHoldsForEveryRoughnessAndMetalness`. Metalness
+  intermediário perde energia pela mistura de F0 do modelo
+  metallic-roughness (em 0,5, de 0,76 no liso a 0,66 no roughness 1).
+- ~~Teste do bake de irradiância até o SH~~: `IrradianceShSpec.cpp`.
+- Capturas de referência: ficaram a cargo do `capture.py compare` do
+  PbrShowcase, sem imagens douradas no repositório, que seriam frágeis entre
+  GPUs.
 
 ### Fase 1: correções (P/M)
 
