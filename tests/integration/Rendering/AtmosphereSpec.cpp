@@ -773,9 +773,10 @@ TEST(Atmosphere, WindMovesOnlyPackedInstancesAboveTheBase)
     const auto run = RunShots(
         [](fra::EngineOptionsBuilder& options) {
             // Geometry only: ambient occlusion at the base would follow the
-            // swaying top.
+            // swaying top, and a bloom halo would count as silhouette.
             options.SetTitle("Freya foliage wind")
                 .SetSsaoQuality(fra::SsaoQuality::Off)
+                .SetEnableBloom(false)
                 .SetClearColor(fra::Vec4(0.0f, 0.0f, 0.0f, 1.0f))
                 .SetIblIntensity(0.0f)
                 .SetAmbient(fra::Vec3(1.0f), 1.0f);
@@ -822,10 +823,11 @@ TEST(Atmosphere, WindMovesOnlyPackedInstancesAboveTheBase)
                 lastRow = y;
         }
     ASSERT_GT(lastRow, 0u) << "the plant is not on screen";
-    // Silhouette pixels may flip at sub-pixel shifts: at h = 4 cm the sway is
-    // about 1 mm, so allow a couple of edge pixels and no more.
-    const auto bottom = Compare(base, moved, lastRow - 4, lastRow + 1);
-    std::cout << "[wind] base band (5 rows): differing " << bottom.differing
+    // The box has no vertices between base and top, so its edges shear
+    // linearly, about a fifth of a pixel per row: only the two bottom rows
+    // stay put, give or take an edge pixel each side.
+    const auto bottom = Compare(base, moved, lastRow - 1, lastRow + 1);
+    std::cout << "[wind] base band (2 rows): differing " << bottom.differing
               << "\n";
     EXPECT_LE(bottom.differing, 2u) << "the plant base moved";
 

@@ -488,13 +488,21 @@ namespace
         return { image.rgba[i], image.rgba[i + 1], image.rgba[i + 2] };
     }
 
-    /// Display value of linear radiance x: ACES fit, then gamma 2.2.
+    /// Encoded output of linear radiance x, in 8-bit levels before rounding:
+    /// ACES fit, then the sRGB curve.
+    float Encoded(const float x)
+    {
+        const float t = std::clamp(
+            (x * (2.51f * x + 0.03f)) / (x * (2.43f * x + 0.59f) + 0.14f), 0.f,
+            1.f);
+        return 255.f *
+               (t <= 0.0031308f ? t * 12.92f
+                                : 1.055f * std::pow(t, 1.f / 2.4f) - 0.055f);
+    }
+
     int Display(const float x)
     {
-        const float t =
-            (x * (2.51f * x + 0.03f)) / (x * (2.43f * x + 0.59f) + 0.14f);
-        return static_cast<int>(
-            std::lround(std::pow(std::clamp(t, 0.f, 1.f), 1.f / 2.2f) * 255.f));
+        return static_cast<int>(std::lround(Encoded(x)));
     }
 
     /// GGX distribution times height-correlated Smith visibility, that is
@@ -1352,4 +1360,50 @@ TEST(PbrMaterial, SrgbAlbedoIsFilteredInLinearLight)
     test.ambient     = 1.0f;
     test.srgbChecker = true;
     ExpectRadiance(test, 0.5f);
+}
+
+TEST(PbrOutput, DarkTonesFollowTheSrgbCurve)
+{
+    Case test;
+    test.name    = "srgb_curve";
+    test.ambient = 0.01f;
+    Render(test);
+    ASSERT_TRUE(test.error.empty()) << test.error;
+    EXPECT_NEAR(CenterPixel(test.image)[0], Display(test.ambient), 1);
+}
+
+// A value between two 8-bit codes shows as a fine mix of both instead of
+// rounding to one, which is what bands smooth gradients.
+TEST(PbrOutput, ValuesBetweenCodesAreDithered)
+{
+    constexpr float kTarget = 100.5f;
+    float           low = 0.0f, high = 1.0f;
+    for (int i = 0; i < 40; ++i)
+    {
+        const float mid                       = (low + high) / 2.0f;
+        (Encoded(mid) < kTarget ? low : high) = mid;
+    }
+
+    Case test;
+    test.name    = "dither";
+    test.ambient = low;
+    Render(test);
+    ASSERT_TRUE(test.error.empty()) << test.error;
+
+    float sum   = 0.0f;
+    int   lower = 0, upper = 0;
+    for (std::size_t y = 0; y < 16; ++y)
+        for (std::size_t x = 0; x < 16; ++x)
+        {
+            const auto i = ((test.image.height / 2 - 8 + y) * test.image.width +
+                            test.image.width / 2 - 8 + x) *
+                           4;
+            const int  value = test.image.rgba[i];
+            sum += static_cast<float>(value);
+            lower += value == 100;
+            upper += value == 101;
+        }
+    EXPECT_GT(lower, 64);
+    EXPECT_GT(upper, 64);
+    EXPECT_NEAR(sum / 256.0f, kTarget, 0.15f);
 }

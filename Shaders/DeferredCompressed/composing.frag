@@ -50,6 +50,12 @@ layout(push_constant) uniform PushConstants {
 layout(location = 0) in vec2 inTexCoord;
 layout(location = 0) out vec4 outColor;
 
+// The exact sRGB transfer function, what displays decode.
+vec3 encodeSrgb(vec3 c) {
+    return mix(1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, c * 12.92,
+               lessThanEqual(c, vec3(0.0031308)));
+}
+
 vec3 ACESFilm(vec3 x) {
     const float a = 2.51;
     const float b = 0.03;
@@ -57,6 +63,11 @@ vec3 ACESFilm(vec3 x) {
     const float d = 0.59;
     const float e = 0.14;
     return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+}
+
+// Display-referred color of linear scene radiance.
+vec3 displayColor(vec3 radiance) {
+    return encodeSrgb(ACESFilm(radiance * exposure.factor));
 }
 
 // Linear HDR radiance of the procedural sky along the view ray through uv.
@@ -121,14 +132,13 @@ vec3 skyFill(vec2 uv) {
         // cloud in-scatter and the fog are tonemapped on their own.
         vec3 cloudRgb = cloud.rgb;
         if (pc.tonemapHdr > 0.5)
-            cloudRgb = pow(ACESFilm(cloudRgb * exposure.factor), vec3(1.0 / 2.2));
+            cloudRgb = displayColor(cloudRgb);
         vec3 clear = pc.background.rgb * cloud.a + cloudRgb;
         if (fogged) {
             vec3 dir     = viewDirection(uv);
             vec3 fogged3 = skyFogColor(dir);
             if (pc.tonemapHdr > 0.5)
-                fogged3 = pow(ACESFilm(fogged3 * exposure.factor),
-                              vec3(1.0 / 2.2));
+                fogged3 = displayColor(fogged3);
             vec3 flatDir = vec3(dir.x, max(dir.y, 0.0), dir.z);
             clear        = mix(fogged3, clear,
                                skyFogTransmittance(flatDir, kSkyFogDistance));
@@ -146,7 +156,7 @@ vec3 skyFill(vec2 uv) {
         fill          = mix(skyFogColor(dir), fill, t);
     }
     if (pc.tonemapHdr > 0.5)
-        fill = pow(ACESFilm(fill * exposure.factor), vec3(1.0 / 2.2));
+        fill = displayColor(fill);
     return fill;
 }
 
@@ -165,7 +175,7 @@ vec3 compositeColor(vec2 uv) {
     color += textureLod(inBloom, uv, 0.0).rgb * pc.bloomStrength;
     if (pc.tonemapHdr > 0.5) {
         // Relative auto exposure: bloom shares it, so it stays in scale.
-        color = pow(ACESFilm(color * exposure.factor), vec3(1.0 / 2.2));
+        color = displayColor(color);
     }
     // Window path: put the clear color in the sky. Done per sample, so FXAA
     // and the UI blur see the same image that reaches the screen. Screen
@@ -220,7 +230,7 @@ vec4 finish(vec3 color, vec2 uv) {
     // Bloom is additive light with no geometry behind it: give the halo
     // its own coverage so it survives over a transparent background.
     vec3  glow = textureLod(inBloom, uv, 0.0).rgb * pc.bloomStrength;
-    glow       = pow(ACESFilm(glow * exposure.factor), vec3(1.0 / 2.2));
+    glow       = displayColor(glow);
     float halo = clamp(max(glow.r, max(glow.g, glow.b)), 0.0, 1.0);
     float cov  = max(geo, pc.tonemapHdr > 0.5 ? halo : 0.0);
     // Outside the geometry the color is pure glow: un-premultiply it.
@@ -233,7 +243,7 @@ vec4 finish(vec3 color, vec2 uv) {
     return vec4(outRgb, outA);
 }
 
-void main() {
+void shade() {
     if (pc.sceneBlur > 0.5) {
         outColor = finish(blurredColor(inTexCoord, pc.sceneBlur), inTexCoord);
         return;
@@ -268,4 +278,17 @@ void main() {
                                 compositeColor(inTexCoord + direction * 0.5));
     float bLuma = luma(b);
     outColor = finish(bLuma < minLuma || bLuma > maxLuma ? a : b, inTexCoord);
+}
+
+void main() {
+    shade();
+    if (pc.tonemapHdr > 0.5) {
+        // Up to half a code of noise before the 8-bit store, so smooth
+        // gradients do not band (interleaved gradient noise, Jimenez 2014).
+        // Values on a code are unchanged.
+        float noise = fract(52.9829189 *
+                            fract(dot(gl_FragCoord.xy,
+                                      vec2(0.06711056, 0.00583715))));
+        outColor.rgb += (noise - 0.5) * (0.998 / 255.0);
+    }
 }

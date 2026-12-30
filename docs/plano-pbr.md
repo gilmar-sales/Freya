@@ -258,7 +258,9 @@ Fazer logo depois de B1: com o D correto, os highlights vão cintilar.
    `TextureColorSpace::Srgb` no `TexturePool`, usado pelo importador e por
    `CreateFromTextureFiles`. O padrão continua `Linear` (UI, partículas,
    dados); o shader decodifica as que ficaram assim.
-2. Curva sRGB exata na saída e dithering antes da quantização em 8 bits.
+2. ~~Curva sRGB exata na saída e dithering~~, feito no composite (ruído de
+   gradiente intercalado, meio código). Os tons escuros ficam mais escuros que
+   com a potência 1/2,2.
 3. Tonemapper selecionável (ACES atual, AgX, Khronos PBR Neutral).
 4. Unidades físicas (lux, lumen, candela, EV100), como no Frostbite. É uma
    **mudança de API**: hoje `radius` funciona como intensidade. Vale um modo
