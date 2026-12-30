@@ -524,6 +524,7 @@ namespace FREYA_NAMESPACE
         mDevice->Get().destroyShaderModule(v);
         mDevice->Get().destroyShaderModule(cv);
         mDevice->Get().destroyShaderModule(f);
+        mDevice->Get().destroyShaderModule(fh);
 
         constexpr auto maxQuads = BillboardDraw::kDefaultMaxQuads;
         constexpr auto maxConnectedQuads =

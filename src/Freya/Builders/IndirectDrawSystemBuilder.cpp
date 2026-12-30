@@ -398,6 +398,10 @@ namespace FREYA_NAMESPACE
             skr::MakeArc<Image>(mDevice, fallbackImage, fallbackView,
                                 fallbackMem, vk::Format::eR32Sfloat, 1);
 
+        for (const auto& shader :
+             { cullShader, expandShader, hizCopyShader, hizReduceShader })
+            mDevice->Get().destroyShaderModule(shader->Get());
+
         return skr::MakeArc<IndirectDrawSystem>(
             mDevice, mCommandPool, mMeshPool, mMaterials, frameCount,
             cullPipeline, cullPipelineLayout, cullSetLayout, cullDescriptorPool,

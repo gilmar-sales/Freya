@@ -78,6 +78,8 @@ namespace FREYA_NAMESPACE
                         pipelineLayout))
                 .value;
 
+        device.destroyShaderModule(shader->Get());
+
         const auto poolSizes = std::array {
             vk::DescriptorPoolSize(
                 vk::DescriptorType::eSampledImage, frameCount),

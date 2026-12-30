@@ -84,7 +84,41 @@ namespace FREYA_NAMESPACE
             mMainScope->GetServiceProvider()->GetService<EventManager>();
     }
 
-    AbstractApplication::~AbstractApplication() = default;
+    AbstractApplication::~AbstractApplication()
+    {
+        // The service caches keep services that keep their provider: without
+        // evicting them neither the device nor anything on it is destroyed.
+        releaseDeviceServices();
+    }
+
+    void AbstractApplication::releaseDeviceServices()
+    {
+        if (mRenderer)
+        {
+            // Objects must be idle before they are released. A device the
+            // driver already lost cannot be waited on.
+            const auto device =
+                mMainScope->GetServiceProvider()->GetService<Device>();
+            try
+            {
+                device->WaitIdle();
+            }
+            catch (const vk::DeviceLostError&)
+            {
+                device->MarkLost();
+            }
+        }
+
+        // Renderers hold passes and swapchains built on the device.
+        mRenderer.reset();
+        for (auto& slot : mMultiWindow->slots)
+            slot.renderer.reset();
+        // Closed windows still waiting are not rebuilt; eviction below
+        // breaks their scope's reference cycle.
+        mMultiWindow->retired.clear();
+
+        RemoveDeviceServices(*mRootServiceProvider);
+    }
 
     skr::Arc<skr::ServiceProvider> AbstractApplication::GetMainServiceProvider()
         const
@@ -192,29 +226,7 @@ namespace FREYA_NAMESPACE
     void AbstractApplication::RecreateDevice()
     {
         auto mainServices = mMainScope->GetServiceProvider();
-        {
-            // The old device must be idle before its objects are released.
-            // A device the driver already lost cannot be waited on.
-            const auto device = mainServices->GetService<Device>();
-            try
-            {
-                device->WaitIdle();
-            }
-            catch (const vk::DeviceLostError&)
-            {
-                device->MarkLost();
-            }
-        }
-
-        // Renderers hold passes and swapchains built on the old device.
-        mRenderer.reset();
-        for (auto& slot : mMultiWindow->slots)
-            slot.renderer.reset();
-        // Closed windows still waiting are not rebuilt; eviction below
-        // breaks their scope's reference cycle.
-        mMultiWindow->retired.clear();
-
-        RemoveDeviceServices(*mRootServiceProvider);
+        releaseDeviceServices();
         mRootServiceProvider->GetService<DeviceEpoch>()->value += 1;
         RegisterDeviceServices(*mRootServiceProvider);
 

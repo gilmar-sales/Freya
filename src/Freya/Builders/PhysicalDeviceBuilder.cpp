@@ -51,7 +51,8 @@ namespace FREYA_NAMESPACE
                           VK_API_VERSION_MINOR(properties.driverVersion),
                           VK_API_VERSION_PATCH(properties.driverVersion));
 
-        auto fraPhysicalDevice = skr::MakeArc<PhysicalDevice>(physicalDevice);
+        auto fraPhysicalDevice =
+            skr::MakeArc<PhysicalDevice>(physicalDevice, mInstance);
 
         return fraPhysicalDevice;
     }

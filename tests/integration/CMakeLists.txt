@@ -16,6 +16,7 @@ if (NOT TARGET nlohmann_json::nlohmann_json)
 endif ()
 
 add_executable(FreyaGpuTests
+        Rendering/ApplicationTeardownSpec.cpp
         Rendering/GpuCullSpec.cpp
         Rendering/ImpostorBakeSpec.cpp
         Rendering/ImpostorDrawSpec.cpp

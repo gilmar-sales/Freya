@@ -102,6 +102,8 @@ namespace FREYA_NAMESPACE
          * - every handle from before the call is stale (no longer valid);
          * - renderers are new: re-fetch GetRenderer() and any cached
          *   references, and recreate assets in OnDeviceRecreated.
+         * Drop every Arc<Renderer> before calling: a renderer still held
+         * keeps its swapchain on the window, and the new one fails to build.
          * Loss during StartUp is not recovered.
          */
         void RecreateDevice();
@@ -161,6 +163,8 @@ namespace FREYA_NAMESPACE
 
         void rebuildAllRenderers();
         void releaseRetiredWindows();
+        /// Drops the renderers and evicts the services built on the device.
+        void releaseDeviceServices();
 
         skr::Arc<ShaderLibrary> mShaderLibrary;
 

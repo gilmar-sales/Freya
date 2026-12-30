@@ -780,6 +780,9 @@ namespace FREYA_NAMESPACE
                         .setSubpass(0))
                 .value;
 
+        for (const auto& shader : { accumVert, accumFrag, resVert, resFrag })
+            mDevice->Get().destroyShaderModule(shader->Get());
+
         std::vector<vk::Framebuffer> accumulateFramebuffers(frameCount);
         std::vector<vk::Framebuffer> resolveFramebuffers(frameCount);
         for (std::uint32_t i = 0; i < frameCount; ++i)

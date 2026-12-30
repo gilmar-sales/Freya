@@ -92,6 +92,8 @@ namespace FREYA_NAMESPACE
                         pipelineLayout))
                 .value;
 
+        device.destroyShaderModule(shader->Get());
+
         // Four sampled images and one storage image per frame.
         const auto poolSizes = std::array {
             vk::DescriptorPoolSize(

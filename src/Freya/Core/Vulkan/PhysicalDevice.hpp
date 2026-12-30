@@ -4,6 +4,8 @@
 
 namespace FREYA_NAMESPACE
 {
+    class Instance;
+
     /**
      * @brief Swap chain support details queried from physical device.
      */
@@ -24,12 +26,15 @@ namespace FREYA_NAMESPACE
      * filtering.
      *
      * @param physicalDevice Raw Vulkan physical device handle
+     * @param instance       Kept alive for as long as this object: the Device
+     *                       holds it, so no Device outlives its instance
      */
     class PhysicalDevice
     {
       public:
-        explicit PhysicalDevice(const vk::PhysicalDevice physicalDevice) :
-            mPhysicalDevice(physicalDevice)
+        PhysicalDevice(const vk::PhysicalDevice  physicalDevice,
+                       const skr::Arc<Instance>& instance) :
+            mInstance(instance), mPhysicalDevice(physicalDevice)
         {
         }
 
@@ -90,6 +95,7 @@ namespace FREYA_NAMESPACE
             std::vector<const char*> requestedExtensions) const;
 
       private:
+        skr::Arc<Instance> mInstance;
         vk::PhysicalDevice mPhysicalDevice;
     };
 
