@@ -46,8 +46,10 @@ namespace
         float     sun       = 0.0f; // shines from sunFrom, or the camera
         std::optional<fra::Vec3> sunFrom;
         // A small square between the sun and the surface, shadows on.
-        bool        sunBlocker   = false;
-        bool        mirrored     = false; // instance scaled by -1 in x
+        bool sunBlocker = false;
+        bool mirrored   = false; // instance scaled by -1 in x
+        // Normal map with columns tilted +-37 degrees, one texel each.
+        bool        ridges       = false;
         float       iblIntensity = 0.0f;
         fra::Vec3   sky          = { 0.0f, 0.0f, 0.0f }; // upper hemisphere
         fra::Vec3   ground       = { 0.0f, 0.0f, 0.0f };
@@ -147,6 +149,22 @@ namespace
         return id;
     }
 
+    fra::TextureHandle CreateRidges(fra::TexturePool& textures)
+    {
+        constexpr std::uint32_t   kSize = 1024;
+        std::vector<std::uint8_t> texels(kSize * kSize * 4, 255);
+        for (std::uint32_t y = 0; y < kSize; ++y)
+            for (std::uint32_t x = 0; x < kSize; ++x)
+            {
+                std::uint8_t* texel = &texels[(y * kSize + x) * 4];
+                texel[0]            = x % 2 == 0 ? 204 : 51; // x = +-0.6
+                texel[1]            = 128;
+                texel[2]            = 230; // z = 0.8
+            }
+        return textures.CreateTextureFromMemory(
+            texels.data(), kSize, kSize, 4, 0);
+    }
+
     /// A square of side 2 at the origin, facing Case::normal.
     class SurfaceApp final : public fra::AbstractApplication
     {
@@ -175,6 +193,8 @@ namespace
                 vertices[i].normal      = n;
                 vertices[i].tangent     = t;
                 vertices[i].tangentSign = gCase->tangentSign;
+                vertices[i].texCoord    = { i == 1 || i == 2 ? 1.0f : 0.0f,
+                                            i >= 2 ? 1.0f : 0.0f };
             }
             fra::Scene::Instance quad {};
             // Counter-clockwise seen from the normal's side: front facing.
@@ -211,6 +231,9 @@ namespace
                     gCase->error = "Failed to create the BC5 normal map";
                 builder.SetNormal(map);
             }
+            if (gCase->ridges)
+                builder.SetNormal(
+                    CreateRidges(*root->GetService<fra::TexturePool>()));
             quad.material = builder.Build();
             fra::Mat4 model(1.0f);
             if (gCase->mirrored)
@@ -1027,4 +1050,29 @@ TEST(PbrEnergy, WhiteFurnaceHoldsForEveryRoughnessAndMetalness)
                       metallic == 0.5f ? Display(0.31f) : Display(0.5f) - 6);
         }
     }
+}
+
+// Far away, the mips average the ridges into a flat normal of length 0.8. The
+// lost length widens the lobe (Toksvig 2005) instead of leaving a mirror.
+TEST(PbrSpecularAa, NormalVarianceInTheMipsRoughensTheSurface)
+{
+    Case test;
+    test.name      = "ridges";
+    test.albedo    = 0.9f;
+    test.metallic  = 1.0f;
+    test.roughness = 0.2f;
+    test.sun       = 1.5f;
+    test.ridges    = true;
+
+    // alpha^2 gains 2 / kappa of a von Mises-Fisher lobe (Han et al. 2007),
+    // less the floor left for 8-bit and compression error.
+    const float length = 0.8f;
+    const float kappa =
+        length * (3.0f - length * length) / (1.0f - length * length);
+    const float roughness = std::sqrt(
+        std::sqrt(std::pow(test.roughness, 4.0f) + 2.0f / kappa - 0.012f));
+    const float expected =
+        ReferenceLobe(roughness, 1.0f, 1.0f, 1.0f) * test.albedo * test.sun *
+        EnergyCompensation(test.albedo, roughness, 1.0f);
+    ExpectRadiance(test, expected);
 }

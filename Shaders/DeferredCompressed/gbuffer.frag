@@ -41,12 +41,21 @@ void main() {
         discard;
 
     vec3 worldNormal;
+    float mapVariance = 0.0;
     if (mat.normalIndex == kBindlessWhiteTexture) {
         worldNormal = normalize(inTBN[2]);
     } else {
         vec3 sampled = SampleBindless(mat.normalIndex, inTexCoord).rgb;
-        worldNormal =
-            normalize(inTBN * UnpackTangentNormal(sampled, mat.flags));
+        vec3 tangentNormal = UnpackTangentNormal(sampled, mat.flags);
+        worldNormal = normalize(inTBN * tangentNormal);
+        // Only a minified sample has lost normals to the mips; BC5 rebuilds
+        // z and keeps no length to tell.
+        if ((mat.flags & kMaterialFlagTwoChannelNormal) == 0u) {
+            float lod = textureQueryLod(
+                uTextures[nonuniformEXT(mat.normalIndex)], inTexCoord).y;
+            mapVariance = NormalMapVariance(tangentNormal) *
+                          clamp(lod, 0.0, 1.0);
+        }
     }
     if (!gl_FrontFacing)
         worldNormal = -worldNormal;
@@ -68,7 +77,7 @@ void main() {
     float metalness;
     float ao;
     SamplePbrMaps(mat, inTexCoord, roughness, metalness, ao);
-    roughness = FilterRoughness(roughness, worldNormal);
+    roughness = FilterRoughness(roughness, worldNormal, mapVariance);
     float clearcoat = clamp(mat.clearcoat, 0.0, 1.0);
     if (clearcoat > 1e-3) {
         outNormal = GBufferPackNormal(worldNormal, roughness,
@@ -76,7 +85,7 @@ void main() {
         outPbr = GBufferPackPbrCoat(
             metalness, clearcoat,
             FilterRoughness(max(mat.clearcoatRoughness, kMinRoughness),
-                            worldNormal));
+                            worldNormal, mapVariance));
     } else {
         outNormal = GBufferPackNormal(worldNormal, roughness,
                                       kGBufferVariantNone, flags);

@@ -35,6 +35,7 @@ culling por tile e SH para o difuso.
 | B10 | Area light vira luz pontual no clearcoat e no OIT | `resolveLight` (`pbr_light.inc`), `pbr_shade.inc`, `oit_accum.frag` | Brilho e forma não acompanham o LTC das superfícies opacas | Alta (leitura de código) |
 | B11 (corrigido) | Instância espelhada: `SceneTransform::FromMatrix` descartava o espelhamento e o shader invertia a normal | `SceneTransform.cpp`, `gbuffer.vert` | Transformação errada; lado visível sombreado como verso | Alta (teste) |
 | B12 (corrigido) | Highlight do clearcoat ignora sombra | `calculateClearcoatLight` | Brilho do coat aparece dentro da sombra | Alta (leitura de código) |
+| B13 | Destruir a aplicação não libera toda a memória de GPU | ciclo de vida do renderizador (causa não investigada) | Cerca de 323 MB por aplicação criada no mesmo processo; `FreyaGpuTests` com muitos casos num processo só esgota a memória (o `ctest` não é afetado) | Alta (medido); fora do escopo do PBR |
 
 **B1.** Em `NdotH = 1`, o D correto é `1/(π·α²)`. O clamp ativa para roughness
 abaixo de ~0,27:
@@ -223,8 +224,10 @@ Fazer logo depois de B1: com o D correto, os highlights vão cintilar.
 1. ~~**Specular AA geométrico**~~, feito: equação 13 do JCGT 2021 em
    `specular_aa.inc`, nos caminhos deferred, terrain e translúcido. Impostores
    ficam de fora. Ver [medições](#specular-aa).
-2. **Variância do normal map nos mips** (estilo Toksvig/LEAN), na geração de
-   mips ou no import.
+2. ~~**Variância do normal map nos mips**~~, feito no shader (Toksvig com a
+   variância vMF de Han et al.): os mips por blit não renormalizam, então o
+   comprimento da amostra mede a divergência. Só vale para normal maps de três
+   canais; BC5, triplanar, terrain e impostores ficam de fora.
 3. **Specular occlusion**: hoje o AO escalar multiplica o especular. Usar a
    aproximação de Lagarde (Filament).
 4. **GTAO** (Jimenez, SIGGRAPH 2016) no lugar do SSAO, com multi-bounce.
