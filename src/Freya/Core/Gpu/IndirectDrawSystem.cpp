@@ -323,9 +323,9 @@ namespace FREYA_NAMESPACE
         const auto capacity =
             std::max(instanceCount,
                      std::max(mPrevCapacity * 2, kInitialInstanceCapacity));
-        // Prefer growing only when idle path already ran; avoid an extra
-        // waitIdle here — Buffer::~Buffer syncs if an in-flight slot held the
-        // old allocation. Call ReserveSceneInstances with the high-water mark.
+        // The old buffer is destroyed once no frame in flight can read it.
+        // Each slot's expansion set is rewritten by ExpandInstances before
+        // use: writing another slot's here would hit one still in flight.
         mPrevSourceTransforms =
             BufferBuilder(mDevice)
                 .SetUsage(BufferUsage::Storage)
@@ -334,8 +334,6 @@ namespace FREYA_NAMESPACE
                 .Build();
         mPrevCapacity      = capacity;
         mPrevInstanceCount = 0;
-        for (std::uint32_t f = 0; f < mFrameCount; ++f)
-            updateExpandDescriptors(f);
     }
 
     void IndirectDrawSystem::updateCullDescriptors(

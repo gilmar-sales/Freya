@@ -2198,6 +2198,11 @@ namespace FREYA_NAMESPACE
 
         mSwapChain->BeginNextFrame();
         mCommandPool->SetCommandBufferIndex(mSwapChain->GetCurrentFrameIndex());
+        // The indirect draw's per-frame buffers and descriptor sets follow
+        // this slot, also in a frame that uploads no scene: a stale slot may
+        // still be in flight. Cheap when the slot already has the scene.
+        if (mIndirectDraw)
+            mIndirectDraw->CommitSceneFrame(mSwapChain->GetCurrentFrameIndex());
         if (mComputeHost)
             mComputeHost->Collect(mSwapChain->GetCurrentFrameIndex());
         if (mShaderPasses)
