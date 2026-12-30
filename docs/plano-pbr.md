@@ -156,9 +156,10 @@ Tamanho relativo: P, M ou G.
    passou a ser limitada a 64000 para o novo pico não virar infinito.
 2. ~~B4 e B5~~, feitos. Tabelas de Heitz em `src/Freya/Vendor/ltc`; testes
    `PbrAreaLight` em `PbrLightingSpec.cpp`.
-3. B6: flag de material para normal de dois canais, `z = sqrt(1 - x² - y²)`.
+3. ~~B6~~, feito. O `MaterialPool` marca o material quando o mapa de normais é
+   BC5 e o shader reconstrói `z = sqrt(1 - x² - y²)`.
 4. B7: `tangent.w` no `Vertex`; avaliar MikkTSpace, o padrão do glTF.
-5. Trocar a heurística "normal branca > 0,99" por comparação de índice.
+5. ~~Trocar a heurística "normal branca > 0,99" por comparação de índice~~, feito.
 6. B10: area lights por LTC no clearcoat e no OIT.
 
 ### Fase 2: energia e BRDF (M)

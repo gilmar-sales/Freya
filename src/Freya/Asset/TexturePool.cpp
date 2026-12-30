@@ -840,6 +840,16 @@ namespace FREYA_NAMESPACE
         return mImpl->textures.Contains(id);
     }
 
+    std::optional<TextureFormat> TexturePool::GetFormat(
+        const TextureHandle id) const
+    {
+        std::lock_guard guard(mImpl->lock);
+        const auto*     texture = mImpl->textures.Find(id);
+        if (texture == nullptr || texture->external)
+            return std::nullopt;
+        return texture->format;
+    }
+
     std::optional<TextureView> TexturePool::GetView(
         const TextureHandle id) const
     {

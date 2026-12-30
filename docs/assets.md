@@ -285,6 +285,10 @@ in any order, and each must be exactly `MipByteSize(format, w, h)` bytes.
 | `R8Unorm` | 1 byte per texel |
 | `Bc5Unorm`, `Bc7Unorm` | 16 bytes per 4x4 block; `textureCompressionBC` must be supported (`SupportsFormat`) |
 
+A `Bc5Unorm` texture used as a material's normal map stores only x and y; the
+shader rebuilds z. Create the material after the texture, so the pool can see
+its format.
+
 ```cpp
 auto tex = texturePool->CreateTexture(fra::TextureFormat::Bc7Unorm, 1024,
                                       1024, fra::FullMipChainLength(1024, 1024));

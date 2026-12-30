@@ -8,6 +8,8 @@ const uint kMaterialFlagPackedMR      = 1u;
 const uint kMaterialFlagUnlit         = 2u;
 const uint kMaterialFlagDoubleSided   = 4u;
 const uint kMaterialFlagReceiveShadow = 8u;
+// Set by MaterialPool when the normal map is BC5 (x and y only).
+const uint kMaterialFlagTwoChannelNormal = 0x80000000u;
 
 // Must match C++ MaterialGPU (std430, 224 bytes).
 struct MaterialGPU

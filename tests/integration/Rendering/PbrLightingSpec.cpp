@@ -53,7 +53,9 @@ namespace
         std::optional<float> metallic;
         std::optional<float> emissive;
         std::optional<Rect>  area;
-        bool                 emissiveTexture = false; // 1x1 white
+        // Tangent-space normal stored as (x, y) in a BC5 normal map.
+        std::optional<std::array<std::uint8_t, 2>> bc5Normal;
+        bool emissiveTexture = false; // 1x1 white
 
         // A sphere of radius 0.5 instead of the square.
         bool sphere = false;
@@ -126,6 +128,18 @@ namespace
         return path;
     }
 
+    /// 4x4 BC5 texture of one value: two BC4 blocks, all indices 0.
+    std::optional<fra::TextureHandle> CreateBc5(
+        fra::TexturePool& textures, const std::array<std::uint8_t, 2> rg)
+    {
+        const std::uint8_t block[16] = { rg[0], rg[0], 0, 0, 0, 0, 0, 0,
+                                         rg[1], rg[1], 0, 0, 0, 0, 0, 0 };
+        auto id = textures.CreateTexture(fra::TextureFormat::Bc5Unorm, 4, 4, 1);
+        if (id && !textures.UploadMip(*id, 0, block, sizeof(block)))
+            id.reset();
+        return id;
+    }
+
     /// A square of side 2 at the origin, facing Case::normal.
     class SurfaceApp final : public fra::AbstractApplication
     {
@@ -175,6 +189,14 @@ namespace
                 builder.SetEmissive(
                     root->GetService<fra::TexturePool>()
                         ->CreateTextureFromMemory(white, 1, 1, 4, 1));
+            }
+            if (gCase->bc5Normal)
+            {
+                const auto map = CreateBc5(
+                    *root->GetService<fra::TexturePool>(), *gCase->bc5Normal);
+                if (!map)
+                    gCase->error = "Failed to create the BC5 normal map";
+                builder.SetNormal(map);
             }
             quad.material  = builder.Build();
             quad.transform = fra::SceneTransform::FromMatrix(fra::Mat4(1.0f));
@@ -578,4 +600,42 @@ TEST(PbrSpecularAa, SubPixelHighlightStaysAsTheCameraMoves)
     }
     EXPECT_GE(lowest, Display(0.05f)) << peaks;
     EXPECT_LE(highest - lowest, 80) << peaks;
+}
+
+// BC5 keeps only x and y; the shader has to rebuild z.
+TEST(PbrMaterial, Bc5NormalMapRebuildsZ)
+{
+    Case test;
+    test.name      = "bc5_flat";
+    test.albedo    = 0.5f;
+    test.sun       = 2.0f;
+    test.bc5Normal = { { 128, 128 } };
+    Render(test);
+
+    ASSERT_TRUE(test.error.empty()) << test.error;
+    ASSERT_FALSE(test.image.rgba.empty());
+    // A flat map leaves the normal facing the sun.
+    Case plain = test;
+    plain.name = "bc5_none";
+    plain.bc5Normal.reset();
+    plain.frames.clear();
+    Render(plain);
+    ASSERT_TRUE(plain.error.empty()) << plain.error;
+    EXPECT_NEAR(CenterPixel(test.image)[0], CenterPixel(plain.image)[0], 3);
+}
+
+TEST(PbrMaterial, Bc5NormalMapTiltsTheSurface)
+{
+    Case test;
+    test.name      = "bc5_tilted";
+    test.albedo    = 0.5f;
+    test.sun       = 2.0f;
+    test.bc5Normal = { { 242, 128 } }; // x = 0.9, so z = 0.44
+    Render(test);
+
+    ASSERT_TRUE(test.error.empty()) << test.error;
+    ASSERT_FALSE(test.image.rgba.empty());
+    // Diffuse falls with N.L: about 0.44 of albedo / pi times the sun.
+    EXPECT_NEAR(CenterPixel(test.image)[0],
+                Display(0.5f / std::numbers::pi_v<float> * 2.0f * 0.44f), 10);
 }

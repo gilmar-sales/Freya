@@ -14,6 +14,14 @@
 
 namespace FREYA_NAMESPACE
 {
+    namespace
+    {
+        // Shader-only bit of MaterialGPU::flags, above the MaterialFlags ones.
+        // Matches kMaterialFlagTwoChannelNormal in material_gpu.inc.
+        constexpr auto kTwoChannelNormalFlag =
+            static_cast<MaterialFlags>(1u << 31);
+    } // namespace
+
     struct MaterialPool::Impl
     {
         // CPU-side record of one live material.
@@ -258,6 +266,11 @@ namespace FREYA_NAMESPACE
         gpu.ior                = info.ior > 1e-3f ? info.ior : 1.5f;
 
         gpu.flags = info.flags;
+        if (info.normal &&
+            texturePool->GetFormat(*info.normal) == TextureFormat::Bc5Unorm)
+            gpu.flags = static_cast<MaterialFlags>(
+                static_cast<std::uint32_t>(gpu.flags) |
+                static_cast<std::uint32_t>(kTwoChannelNormalFlag));
         for (std::uint32_t i = 0; i < kMaterialCustomParams; ++i)
             gpu.custom[i] = info.custom[i];
 

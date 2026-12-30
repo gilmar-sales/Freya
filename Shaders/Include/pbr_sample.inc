@@ -19,6 +19,15 @@ vec4 SampleBindless(uint index, vec2 uv)
     return texture(uTextures[nonuniformEXT(index)], uv, inMaterialMipBias);
 }
 
+// Tangent-space normal from a normal map sample.
+vec3 UnpackTangentNormal(vec3 sampled, uint materialFlags)
+{
+    vec3 n = sampled * 2.0 - 1.0;
+    if ((materialFlags & kMaterialFlagTwoChannelNormal) != 0u)
+        n.z = sqrt(max(1.0 - dot(n.xy, n.xy), 0.0));
+    return n;
+}
+
 void SamplePbrMaps(MaterialGPU mat, vec2 uv, out float roughness,
                    out float metalness, out float ao)
 {

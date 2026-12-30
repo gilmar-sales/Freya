@@ -40,13 +40,13 @@ void main() {
         alpha < mat.alphaCutoff)
         discard;
 
-    vec3 sampled = SampleBindless(mat.normalIndex, inTexCoord).rgb;
     vec3 worldNormal;
-    if (all(greaterThan(sampled, vec3(0.99)))) {
+    if (mat.normalIndex == kBindlessWhiteTexture) {
         worldNormal = normalize(inTBN[2]);
     } else {
-        vec3 tangentNormal = sampled * 2.0 - 1.0;
-        worldNormal = normalize(inTBN * tangentNormal);
+        vec3 sampled = SampleBindless(mat.normalIndex, inTexCoord).rgb;
+        worldNormal =
+            normalize(inTBN * UnpackTangentNormal(sampled, mat.flags));
     }
     if (!gl_FrontFacing)
         worldNormal = -worldNormal;

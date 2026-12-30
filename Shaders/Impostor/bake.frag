@@ -46,11 +46,12 @@ void main() {
         alpha < mat.alphaCutoff)
         discard;
 
-    vec3 sampled = SampleBindless(mat.normalIndex, inTexCoord).rgb;
     vec3 normal = inTBN[2];
-    if (!all(greaterThan(sampled, vec3(0.99))) &&
-        dot(inTBN[0], inTBN[0]) > 0.0)
-        normal = inTBN * (sampled * 2.0 - 1.0);
+    if (mat.normalIndex != kBindlessWhiteTexture &&
+        dot(inTBN[0], inTBN[0]) > 0.0) {
+        vec3 sampled = SampleBindless(mat.normalIndex, inTexCoord).rgb;
+        normal = inTBN * UnpackTangentNormal(sampled, mat.flags);
+    }
     normal = normalize(normal);
     if (!gl_FrontFacing)
         normal = -normal;

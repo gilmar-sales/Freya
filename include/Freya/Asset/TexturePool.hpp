@@ -127,6 +127,11 @@ namespace FREYA_NAMESPACE
 
         [[nodiscard]] bool Contains(TextureHandle id) const;
 
+        /// Texel format of a live, owned texture. nullopt when @p id is null,
+        /// stale or an external registration.
+        [[nodiscard]] std::optional<TextureFormat> GetFormat(
+            TextureHandle id) const;
+
         /**
          * @brief View and sampler of a live texture, for binding outside the
          * pool (e.g. ImGui_ImplVulkan_AddTexture).

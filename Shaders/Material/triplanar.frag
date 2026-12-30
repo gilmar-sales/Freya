@@ -74,10 +74,11 @@ void main() {
         srgbToLinear(albedoSample.rgb) * inColor * mat.albedoFactor.rgb;
 
     // Blend geometric normal with optional normal map (also triplanar).
-    vec3 nSample = TriplanarSample(mat.normalIndex, inPosition, weights).rgb;
-    if (!all(greaterThan(nSample, vec3(0.99)))) {
+    if (mat.normalIndex != kBindlessWhiteTexture) {
         // Cheap: lean geometric N toward map without full TBN rebuild.
-        vec3 mapped = normalize(nSample * 2.0 - 1.0);
+        vec3 nSample =
+            TriplanarSample(mat.normalIndex, inPosition, weights).rgb;
+        vec3 mapped = normalize(UnpackTangentNormal(nSample, mat.flags));
         worldNormal = normalize(mix(worldNormal, worldNormal + mapped * 0.35, 0.5));
     }
 
