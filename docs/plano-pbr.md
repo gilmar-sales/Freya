@@ -36,6 +36,7 @@ culling por tile e SH para o difuso.
 | B11 (corrigido) | Instância espelhada: `SceneTransform::FromMatrix` descartava o espelhamento e o shader invertia a normal | `SceneTransform.cpp`, `gbuffer.vert` | Transformação errada; lado visível sombreado como verso | Alta (teste) |
 | B12 (corrigido) | Highlight do clearcoat ignora sombra | `calculateClearcoatLight` | Brilho do coat aparece dentro da sombra | Alta (leitura de código) |
 | B13 | Destruir a aplicação não libera toda a memória de GPU | ciclo de vida do renderizador (causa não investigada) | Cerca de 323 MB por aplicação criada no mesmo processo; `FreyaGpuTests` com muitos casos num processo só esgota a memória (o `ctest` não é afetado) | Alta (medido); fora do escopo do PBR |
+| B14 | O `UpdateCamera` de 3 argumentos usa o aspecto da janela, não o do viewport | `ClearProjections` e `UpdateCamera` (`Renderer.cpp`) | Depois de `SetViewportTarget` com outra proporção, a imagem sai esticada | Alta (medido nos testes); fora do escopo do PBR |
 
 **B1.** Em `NdotH = 1`, o D correto é `1/(π·α²)`. O clamp ativa para roughness
 abaixo de ~0,27:
@@ -229,7 +230,10 @@ Fazer logo depois de B1: com o D correto, os highlights vão cintilar.
    comprimento da amostra mede a divergência. Só vale para normal maps de três
    canais; BC5, triplanar, terrain e impostores ficam de fora.
 3. ~~**Specular occlusion**~~, feito (Lagarde/Filament): IBL, coat e SSR.
-4. **GTAO** (Jimenez, SIGGRAPH 2016) no lugar do SSAO, com multi-bounce.
+4. ~~**GTAO**~~, feito (Jimenez, SIGGRAPH 2016): `ssao.comp` integra o
+   horizonte de 3 fatias por pixel, e o difuso (IBL e ambiente) recupera o
+   multi-bounce pelo albedo. A API de SSAO não mudou; os padrões de
+   `ssaoPower` e `ssaoIntensity` passaram a 1.
 
 ### Fase 4: qualidade do IBL (M/G)
 

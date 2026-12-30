@@ -458,13 +458,13 @@ namespace FREYA_NAMESPACE
 
         /// 1 = full, 2 = half, 4 = quarter of render extent.
         std::uint32_t ssaoResolutionDivisor = 2;
-        /// Hemisphere radius in view-space meters (LearnOpenGL SSAO).
+        /// Occlusion search radius in view-space meters.
         /// Human-scale creases ≈ 0.3–1.0.
         float ssaoRadius = 0.5f;
-        /// View-Z acne bias (LearnOpenGL default 0.025).
+        /// Occluders this close to the tangent plane are ignored (acne).
         float             ssaoBias          = 0.025f;
-        float             ssaoPower         = 1.5f;
-        float             ssaoIntensity     = 0.5f;
+        float             ssaoPower         = 1.0f;
+        float             ssaoIntensity     = 1.0f;
         DeferredDebugView deferredDebugView = DeferredDebugView::None;
 
         BloomQuality  bloomQuality           = BloomQuality::Medium;

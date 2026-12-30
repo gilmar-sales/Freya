@@ -15,19 +15,16 @@ namespace FREYA_NAMESPACE
         const vk::DescriptorPool                 descriptorPool,
         const std::array<Binding, kMaxBindings>& bindings,
         const skr::Arc<Buffer>& cameraBuffer, const vk::Sampler nearestSampler,
-        const vk::Sampler noiseSampler, const vk::Sampler linearSampler,
-        const skr::Arc<Image>&                ssaoRawImage,
+        const vk::Sampler linearSampler, const skr::Arc<Image>& ssaoRawImage,
         const std::array<skr::Arc<Image>, 2>& blurImages,
-        const skr::Arc<Image>& noiseImage, const vk::Extent2D fullExtent,
-        const vk::Extent2D ssaoExtent) :
+        const vk::Extent2D fullExtent, const vk::Extent2D ssaoExtent) :
         mDevice(device), mWindowOptions(freyaOptions),
         mSsaoPipelineLayout(ssaoPipelineLayout), mSsaoPipeline(ssaoPipeline),
         mBlurPipelineLayout(blurPipelineLayout), mBlurPipeline(blurPipeline),
         mSsaoSetLayout(ssaoSetLayout), mBlurSetLayout(blurSetLayout),
         mDescriptorPool(descriptorPool), mCameraBuffer(cameraBuffer),
-        mNearestSampler(nearestSampler), mNoiseSampler(noiseSampler),
-        mLinearSampler(linearSampler), mSsaoRawImage(ssaoRawImage),
-        mBlurImages(blurImages), mNoiseImage(noiseImage),
+        mNearestSampler(nearestSampler), mLinearSampler(linearSampler),
+        mSsaoRawImage(ssaoRawImage), mBlurImages(blurImages),
         mFullExtent(fullExtent), mSsaoExtent(ssaoExtent), mBindings(bindings)
     {
     }
@@ -45,13 +42,11 @@ namespace FREYA_NAMESPACE
         vkDevice.destroyDescriptorSetLayout(mSsaoSetLayout);
         vkDevice.destroyDescriptorSetLayout(mBlurSetLayout);
         vkDevice.destroySampler(mNearestSampler);
-        vkDevice.destroySampler(mNoiseSampler);
         vkDevice.destroySampler(mLinearSampler);
 
         mSsaoRawImage.reset();
         mBlurImages[0].reset();
         mBlurImages[1].reset();
-        mNoiseImage.reset();
         mCameraBuffer.reset();
     }
 
@@ -108,7 +103,7 @@ namespace FREYA_NAMESPACE
         auto&      binding = mBindings[index];
 
         const auto imageInfos = std::array {
-            // 0 depth, 1 normal, 2 noise, 3 ssao raw storage
+            // 0 depth, 1 normal, 2 ssao raw storage
             vk::DescriptorImageInfo {}
                 .setSampler(mNearestSampler)
                 .setImageView(depthView)
@@ -118,13 +113,9 @@ namespace FREYA_NAMESPACE
                 .setImageView(normalView)
                 .setImageLayout(vk::ImageLayout::eShaderReadOnlyOptimal),
             vk::DescriptorImageInfo {}
-                .setSampler(mNoiseSampler)
-                .setImageView(mNoiseImage->GetImageView())
-                .setImageLayout(vk::ImageLayout::eShaderReadOnlyOptimal),
-            vk::DescriptorImageInfo {}
                 .setImageView(mSsaoRawImage->GetImageView())
                 .setImageLayout(vk::ImageLayout::eGeneral),
-            // 4–7 blur H: src, normal, depth, dst
+            // 3–6 blur H: src, normal, depth, dst
             vk::DescriptorImageInfo {}
                 .setSampler(mLinearSampler)
                 .setImageView(mSsaoRawImage->GetImageView())
@@ -140,7 +131,7 @@ namespace FREYA_NAMESPACE
             vk::DescriptorImageInfo {}
                 .setImageView(mBlurImages[0]->GetImageView())
                 .setImageLayout(vk::ImageLayout::eGeneral),
-            // 8–11 blur V: src, normal, depth, dst
+            // 7–10 blur V: src, normal, depth, dst
             vk::DescriptorImageInfo {}
                 .setSampler(mLinearSampler)
                 .setImageView(mBlurImages[0]->GetImageView())
@@ -179,16 +170,11 @@ namespace FREYA_NAMESPACE
             vk::WriteDescriptorSet {}
                 .setDstSet(binding.ssaoSet)
                 .setDstBinding(2)
-                .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
+                .setDescriptorType(vk::DescriptorType::eStorageImage)
                 .setImageInfo(imageInfos[2]),
             vk::WriteDescriptorSet {}
                 .setDstSet(binding.ssaoSet)
                 .setDstBinding(3)
-                .setDescriptorType(vk::DescriptorType::eStorageImage)
-                .setImageInfo(imageInfos[3]),
-            vk::WriteDescriptorSet {}
-                .setDstSet(binding.ssaoSet)
-                .setDstBinding(4)
                 .setDescriptorType(vk::DescriptorType::eUniformBuffer)
                 .setBufferInfo(bufferInfos[0]),
             // blur H
@@ -196,43 +182,43 @@ namespace FREYA_NAMESPACE
                 .setDstSet(binding.blurSetH)
                 .setDstBinding(0)
                 .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
-                .setImageInfo(imageInfos[4]),
+                .setImageInfo(imageInfos[3]),
             vk::WriteDescriptorSet {}
                 .setDstSet(binding.blurSetH)
                 .setDstBinding(1)
                 .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
-                .setImageInfo(imageInfos[5]),
+                .setImageInfo(imageInfos[4]),
             vk::WriteDescriptorSet {}
                 .setDstSet(binding.blurSetH)
                 .setDstBinding(2)
                 .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
-                .setImageInfo(imageInfos[6]),
+                .setImageInfo(imageInfos[5]),
             vk::WriteDescriptorSet {}
                 .setDstSet(binding.blurSetH)
                 .setDstBinding(3)
                 .setDescriptorType(vk::DescriptorType::eStorageImage)
-                .setImageInfo(imageInfos[7]),
+                .setImageInfo(imageInfos[6]),
             // blur V
             vk::WriteDescriptorSet {}
                 .setDstSet(binding.blurSetV)
                 .setDstBinding(0)
                 .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
-                .setImageInfo(imageInfos[8]),
+                .setImageInfo(imageInfos[7]),
             vk::WriteDescriptorSet {}
                 .setDstSet(binding.blurSetV)
                 .setDstBinding(1)
                 .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
-                .setImageInfo(imageInfos[9]),
+                .setImageInfo(imageInfos[8]),
             vk::WriteDescriptorSet {}
                 .setDstSet(binding.blurSetV)
                 .setDstBinding(2)
                 .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
-                .setImageInfo(imageInfos[10]),
+                .setImageInfo(imageInfos[9]),
             vk::WriteDescriptorSet {}
                 .setDstSet(binding.blurSetV)
                 .setDstBinding(3)
                 .setDescriptorType(vk::DescriptorType::eStorageImage)
-                .setImageInfo(imageInfos[11]),
+                .setImageInfo(imageInfos[10]),
         };
 
         mDevice->Get().updateDescriptorSets(writes, nullptr);

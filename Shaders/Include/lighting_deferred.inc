@@ -379,7 +379,7 @@ void main()
     totalLighting += calculateClearcoatIBL(N, V, coatRoughness, clearcoat, ao);
     // Constant ambient fill (Renderer::SetAmbient): color * intensity * albedo.
     totalLighting += camera.ambientLight.rgb * camera.ambientLight.a *
-                     albedo * ao * coatAtten;
+                     albedo * MultiBounceAo(ao, albedo) * coatAtten;
 
     vec3 energy     = EnergyCompensation(
         F0, texture(brdfLUT, vec2(NdotV, roughness)).rg);

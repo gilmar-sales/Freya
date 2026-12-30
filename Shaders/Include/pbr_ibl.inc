@@ -32,6 +32,15 @@ vec3 EvalIrradianceSh(vec3 n) {
 }
 #endif
 
+// Occlusion with the light that keeps bouncing inside the crease, fitted to
+// path traced results (Jimenez 2016). Meant for diffuse light only.
+vec3 MultiBounceAo(float ao, vec3 albedo) {
+    vec3 a = 2.0404 * albedo - 0.3324;
+    vec3 b = -4.7951 * albedo + 0.6417;
+    vec3 c = 2.7552 * albedo + 0.6903;
+    return max(vec3(ao), ((a * ao + b) * ao + c) * ao);
+}
+
 vec3 calculateIBL(vec3 N, vec3 V, vec3 albedo, float roughness, float metalness,
                   vec3 F0, float coatAtten, float ao) {
     float NdotV = max(dot(N, V), 0.0);
@@ -56,7 +65,8 @@ vec3 calculateIBL(vec3 N, vec3 V, vec3 albedo, float roughness, float metalness,
     // Lambert takes what the specular lobe did not reflect. The map and the SH
     // hold irradiance, so the radiance is irradiance / pi.
     vec3 kD = albedo * (1.0 - metalness) * (1.0 - single - multiple);
-    vec3 diffuse = (irradiance / PI) * (kD + multiple) * ao;
+    vec3 diffuse = (irradiance / PI) * (kD + multiple) *
+                   MultiBounceAo(ao, albedo);
     vec3 specular = prefilteredColor * single *
                     SpecularOcclusion(NdotV, ao, roughness);
 

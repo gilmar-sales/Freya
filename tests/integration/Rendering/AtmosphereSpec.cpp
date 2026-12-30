@@ -772,7 +772,10 @@ TEST(Atmosphere, WindMovesOnlyPackedInstancesAboveTheBase)
 
     const auto run = RunShots(
         [](fra::EngineOptionsBuilder& options) {
+            // Geometry only: ambient occlusion at the base would follow the
+            // swaying top.
             options.SetTitle("Freya foliage wind")
+                .SetSsaoQuality(fra::SsaoQuality::Off)
                 .SetClearColor(fra::Vec4(0.0f, 0.0f, 0.0f, 1.0f))
                 .SetIblIntensity(0.0f)
                 .SetAmbient(fra::Vec3(1.0f), 1.0f);

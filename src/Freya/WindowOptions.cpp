@@ -97,29 +97,29 @@ namespace FREYA_NAMESPACE
                 options.ssaoResolutionDivisor = 2;
                 options.ssaoRadius            = 0.4f;
                 options.ssaoBias              = 0.03f;
-                options.ssaoPower             = 1.4f;
-                options.ssaoIntensity         = 0.5f;
+                options.ssaoPower             = 1.0f;
+                options.ssaoIntensity         = 1.0f;
                 break;
             case SsaoQuality::Medium:
                 options.ssaoResolutionDivisor = 2;
                 options.ssaoRadius            = 0.5f;
                 options.ssaoBias              = 0.025f;
-                options.ssaoPower             = 1.5f;
-                options.ssaoIntensity         = 0.5f;
+                options.ssaoPower             = 1.0f;
+                options.ssaoIntensity         = 1.0f;
                 break;
             case SsaoQuality::High:
                 options.ssaoResolutionDivisor = 2;
                 options.ssaoRadius            = 0.65f;
                 options.ssaoBias              = 0.025f;
-                options.ssaoPower             = 1.6f;
-                options.ssaoIntensity         = 0.5f;
+                options.ssaoPower             = 1.0f;
+                options.ssaoIntensity         = 1.0f;
                 break;
             case SsaoQuality::Ultra:
                 options.ssaoResolutionDivisor = 1;
                 options.ssaoRadius            = 0.8f;
                 options.ssaoBias              = 0.02f;
-                options.ssaoPower             = 1.7f;
-                options.ssaoIntensity         = 0.5f;
+                options.ssaoPower             = 1.0f;
+                options.ssaoIntensity         = 1.0f;
                 break;
             case SsaoQuality::Off:
                 break;

@@ -171,8 +171,8 @@ freya.WithOptions([](fra::WindowOptionsBuilder& freyaOptions) {
 | `ssaoResolutionDivisor` | `std::uint32_t` | `2` | SSAO res = full / N (1,2,4) |
 | `ssaoRadius` | `float` | `0.5f` | Hemisphere radius (view-space meters) |
 | `ssaoBias` | `float` | `0.025f` | View-Z acne bias |
-| `ssaoPower` | `float` | `1.5f` | Occlusion curve power |
-| `ssaoIntensity` | `float` | `0.5f` | Occlusion strength |
+| `ssaoPower` | `float` | `1.0f` | Occlusion curve power |
+| `ssaoIntensity` | `float` | `1.0f` | Occlusion strength |
 | `deferredDebugView` | `DeferredDebugView` | `None` | G-buffer / SSAO / shadow visualization |
 | `bloomQuality` | `BloomQuality` | `Medium` | Pyramid preset used when bloom is enabled |
 | `bloomResolutionDivisor` | `std::uint32_t` | `2` | First bloom level = output resolution / N |

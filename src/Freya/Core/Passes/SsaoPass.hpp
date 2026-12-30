@@ -19,7 +19,7 @@ namespace FREYA_NAMESPACE
     };
 
     /**
-     * Half-resolution SSAO + bilateral blur (LearnOpenGL hemisphere).
+     * Half-resolution SSAO + bilateral blur (GTAO).
      * Output is R8 AO sampled by lighting (binding 15) with linear upsample.
      */
     class SsaoPass
@@ -49,11 +49,9 @@ namespace FREYA_NAMESPACE
             vk::DescriptorPool                       descriptorPool,
             const std::array<Binding, kMaxBindings>& bindings,
             const skr::Arc<Buffer>& cameraBuffer, vk::Sampler nearestSampler,
-            vk::Sampler noiseSampler, vk::Sampler linearSampler,
-            const skr::Arc<Image>&                ssaoRawImage,
+            vk::Sampler linearSampler, const skr::Arc<Image>& ssaoRawImage,
             const std::array<skr::Arc<Image>, 2>& blurImages,
-            const skr::Arc<Image>& noiseImage, vk::Extent2D fullExtent,
-            vk::Extent2D ssaoExtent);
+            vk::Extent2D fullExtent, vk::Extent2D ssaoExtent);
 
         ~SsaoPass();
 
@@ -97,11 +95,9 @@ namespace FREYA_NAMESPACE
 
         skr::Arc<Buffer>               mCameraBuffer;
         vk::Sampler                    mNearestSampler;
-        vk::Sampler                    mNoiseSampler;
         vk::Sampler                    mLinearSampler;
         skr::Arc<Image>                mSsaoRawImage;
         std::array<skr::Arc<Image>, 2> mBlurImages;
-        skr::Arc<Image>                mNoiseImage;
         vk::Extent2D                   mFullExtent;
         vk::Extent2D                   mSsaoExtent;
 

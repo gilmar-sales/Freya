@@ -10,7 +10,6 @@
 #include "Freya/Math/Math.hpp"
 #include <algorithm>
 #include <array>
-#include <random>
 
 namespace FREYA_NAMESPACE
 {
@@ -61,34 +60,6 @@ namespace FREYA_NAMESPACE
         auto       blurImage1   = createSsaoImage();
         std::array blurImages   = { blurImage0, blurImage1 };
 
-        constexpr std::uint32_t                               kNoiseSize = 4;
-        std::array<std::uint8_t, kNoiseSize * kNoiseSize * 4> noiseData {};
-        std::mt19937                                          rng(42);
-        std::uniform_real_distribution<float>                 dist(-1.0f, 1.0f);
-        for (std::uint32_t i = 0; i < kNoiseSize * kNoiseSize; ++i)
-        {
-            Vec3 v(dist(rng), dist(rng), 0.0f);
-            if (Length(v) < 1e-4f)
-                v = Vec3(1.0f, 0.0f, 0.0f);
-            v = Normalize(v);
-            noiseData[i * 4 + 0] =
-                static_cast<std::uint8_t>((v.x * 0.5f + 0.5f) * 255.0f);
-            noiseData[i * 4 + 1] =
-                static_cast<std::uint8_t>((v.y * 0.5f + 0.5f) * 255.0f);
-            noiseData[i * 4 + 2] = 128;
-            noiseData[i * 4 + 3] = 255;
-        }
-
-        auto noiseImage =
-            imageBuilder->SetUsage(ImageUsage::Texture)
-                .SetFormat(vk::Format::eR8G8B8A8Unorm)
-                .SetWidth(kNoiseSize)
-                .SetHeight(kNoiseSize)
-                .SetChannels(4)
-                .SetMipLevels(1)
-                .SetData(noiseData.data())
-                .Build();
-
         auto nearestSampler = mDevice->Get().createSampler(
             vk::SamplerCreateInfo()
                 .setMagFilter(vk::Filter::eNearest)
@@ -97,15 +68,6 @@ namespace FREYA_NAMESPACE
                 .setAddressModeU(vk::SamplerAddressMode::eClampToEdge)
                 .setAddressModeV(vk::SamplerAddressMode::eClampToEdge)
                 .setAddressModeW(vk::SamplerAddressMode::eClampToEdge));
-
-        auto noiseSampler = mDevice->Get().createSampler(
-            vk::SamplerCreateInfo()
-                .setMagFilter(vk::Filter::eNearest)
-                .setMinFilter(vk::Filter::eNearest)
-                .setMipmapMode(vk::SamplerMipmapMode::eNearest)
-                .setAddressModeU(vk::SamplerAddressMode::eRepeat)
-                .setAddressModeV(vk::SamplerAddressMode::eRepeat)
-                .setAddressModeW(vk::SamplerAddressMode::eRepeat));
 
         auto linearSampler = mDevice->Get().createSampler(
             vk::SamplerCreateInfo()
@@ -135,16 +97,11 @@ namespace FREYA_NAMESPACE
                 .setStageFlags(vk::ShaderStageFlagBits::eCompute),
             vk::DescriptorSetLayoutBinding()
                 .setBinding(2)
-                .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
-                .setDescriptorCount(1)
-                .setStageFlags(vk::ShaderStageFlagBits::eCompute),
-            vk::DescriptorSetLayoutBinding()
-                .setBinding(3)
                 .setDescriptorType(vk::DescriptorType::eStorageImage)
                 .setDescriptorCount(1)
                 .setStageFlags(vk::ShaderStageFlagBits::eCompute),
             vk::DescriptorSetLayoutBinding()
-                .setBinding(4)
+                .setBinding(3)
                 .setDescriptorType(vk::DescriptorType::eUniformBuffer)
                 .setDescriptorCount(1)
                 .setStageFlags(vk::ShaderStageFlagBits::eCompute),
@@ -212,12 +169,12 @@ namespace FREYA_NAMESPACE
 
         constexpr auto kBindings = SsaoPass::kMaxBindings;
 
-        // Per binding: SSAO set (3 samplers, storage, camera) plus the two blur
+        // Per binding: SSAO set (2 samplers, storage, camera) plus the two blur
         // sets (3 samplers, storage).
         auto poolSizes = std::array {
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eCombinedImageSampler)
-                .setDescriptorCount(9 * kBindings),
+                .setDescriptorCount(8 * kBindings),
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eStorageImage)
                 .setDescriptorCount(3 * kBindings),
@@ -253,8 +210,7 @@ namespace FREYA_NAMESPACE
             mDevice, mWindowOptions, ssaoPipelineLayout, ssaoPipeline,
             blurPipelineLayout, blurPipeline, ssaoSetLayout, blurSetLayout,
             descriptorPool, bindings, cameraBuffer, nearestSampler,
-            noiseSampler, linearSampler, ssaoRawImage, blurImages, noiseImage,
-            extent, ssaoExtent);
+            linearSampler, ssaoRawImage, blurImages, extent, ssaoExtent);
     }
 
 } // namespace FREYA_NAMESPACE

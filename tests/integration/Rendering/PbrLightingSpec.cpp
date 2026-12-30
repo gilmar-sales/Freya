@@ -44,6 +44,7 @@ namespace
         fra::Vec3 tangent   = { 1.0f, 0.0f, 0.0f };
         fra::Vec3 eye       = { 0.0f, 0.0f, 3.0f };
         float     sun       = 0.0f; // shines from sunFrom, or the camera
+        float     ambient   = 0.0f; // white constant ambient
         std::optional<fra::Vec3> sunFrom;
         // A small square between the sun and the surface, shadows on.
         bool sunBlocker = false;
@@ -52,10 +53,14 @@ namespace
         bool ridges = false;
 
         std::optional<float> occlusion; // material AO factor
-        float                iblIntensity = 0.0f;
-        fra::Vec3            sky    = { 0.0f, 0.0f, 0.0f }; // upper hemisphere
-        fra::Vec3            ground = { 0.0f, 0.0f, 0.0f };
-        const char*          name   = "";
+        // Show the ambient occlusion buffer instead of the lit frame.
+        bool viewAo = false;
+        // A wall 0.15 to the right of the origin, standing on the square.
+        bool        wall         = false;
+        float       iblIntensity = 0.0f;
+        fra::Vec3   sky          = { 0.0f, 0.0f, 0.0f }; // upper hemisphere
+        fra::Vec3   ground       = { 0.0f, 0.0f, 0.0f };
+        const char* name         = "";
 
         // Material factors, left unset on the builder when empty.
         std::optional<float> metallic;
@@ -252,6 +257,9 @@ namespace
                 AddBlocker(*meshes, materials,
                            fra::Normalize(*gCase->sunFrom) * 2.0f);
 
+            if (gCase->wall)
+                AddWall(*meshes, materials, 0.15f);
+
             if (gCase->sun > 0.0f)
             {
                 auto sun = fra::MakeDirectionalLight(
@@ -315,6 +323,35 @@ namespace
         }
 
       private:
+        /// The rectangle y in [-1, 1], z in [0, 1] at @p x, facing -x.
+        void AddWall(fra::MeshPool&                     meshes,
+                     const skr::Arc<fra::MaterialPool>& materials,
+                     const float                        x)
+        {
+            const fra::Vec3 corners[4] = {
+                { x, -1.f, 0.f },
+                { x, 1.f, 0.f },
+                { x, 1.f, 1.f },
+                { x, -1.f, 1.f },
+            };
+            std::vector<fra::Vertex> vertices(4);
+            for (int i = 0; i < 4; ++i)
+            {
+                vertices[i].position = corners[i];
+                vertices[i].color    = fra::Vec3(1.0f);
+                vertices[i].normal   = { -1.0f, 0.0f, 0.0f };
+                vertices[i].tangent  = { 0.0f, 1.0f, 0.0f };
+            }
+            fra::Scene::Instance wall {};
+            // Both windings: either side occludes.
+            wall.mesh = meshes.CreateMesh(
+                vertices, { 0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2 });
+            wall.material  = fra::MaterialBuilder(materials).Build();
+            wall.transform = fra::SceneTransform::FromMatrix(fra::Mat4(1.0f));
+            wall.entityId  = 3;
+            mScene.Add(wall);
+        }
+
         /// A square of side 0.8 at @p center, facing the origin.
         void AddBlocker(fra::MeshPool&                     meshes,
                         const skr::Arc<fra::MaterialPool>& materials,
@@ -355,29 +392,35 @@ namespace
         {
             const auto app =
                 skr::ApplicationBuilder()
-                    .WithExtension<fra::FreyaExtension>(
-                        [&](fra::FreyaExtension freya) {
-                            freya.WithOptions(
-                                [&](fra::EngineOptionsBuilder& options) {
-                                    options.SetShaderRoot(FREYA_SHADER_ROOT);
-                                    options.SetTitle("Freya PBR lighting")
-                                        .SetWidth(256)
-                                        .SetHeight(256)
-                                        .SetVSync(false)
-                                        .SetFullscreen(false)
-                                        .SetExposure(1.0f)
-                                        .SetEnvironmentMapPath(path)
-                                        .SetIblIntensity(test.iblIntensity)
-                                        .SetAmbient(fra::Vec3(0.0f), 0.0f)
-                                        .SetShadowQuality(
-                                            test.sunBlocker
-                                                ? fra::ShadowQuality::Medium
-                                                : fra::ShadowQuality::Off)
-                                        .SetSsaoQuality(fra::SsaoQuality::Off)
-                                        .SetEnableBloom(false)
-                                        .SetEnableFxaa(false);
-                                });
-                        })
+                    .WithExtension<fra::FreyaExtension>([&](fra::FreyaExtension
+                                                                freya) {
+                        freya.WithOptions([&](fra::EngineOptionsBuilder&
+                                                  options) {
+                            options.SetShaderRoot(FREYA_SHADER_ROOT);
+                            options.SetTitle("Freya PBR lighting")
+                                .SetWidth(256)
+                                .SetHeight(256)
+                                .SetVSync(false)
+                                .SetFullscreen(false)
+                                .SetExposure(1.0f)
+                                .SetEnvironmentMapPath(path)
+                                .SetIblIntensity(test.iblIntensity)
+                                .SetAmbient(fra::Vec3(1.0f), test.ambient)
+                                .SetShadowQuality(
+                                    test.sunBlocker ? fra::ShadowQuality::Medium
+                                                    : fra::ShadowQuality::Off)
+                                .SetSsaoQuality(test.viewAo
+                                                    ? fra::SsaoQuality::High
+                                                    : fra::SsaoQuality::Off)
+                                .SetSsaoRadius(1.5f)
+                                .SetDeferredDebugView(
+                                    test.viewAo
+                                        ? fra::DeferredDebugView::SsaoBlurred
+                                        : fra::DeferredDebugView::None)
+                                .SetEnableBloom(false)
+                                .SetEnableFxaa(false);
+                        });
+                    })
                     .Build<SurfaceApp>();
             app->Run();
         }
@@ -1093,4 +1136,51 @@ TEST(PbrOcclusion, SmoothReflectionIsOccludedLessThanDiffuse)
         std::pow(1.0f + *test.occlusion, std::exp2(-16.0f * alpha - 1.0f)) -
         1.0f + *test.occlusion;
     ExpectRadiance(test, 0.5f * seen);
+}
+
+// Ambient occlusion is the cosine-weighted share of the hemisphere that is
+// open (Jimenez 2016): all of it on a lone plane, about half beside a wall.
+TEST(PbrOcclusion, LonePlaneIsUnoccluded)
+{
+    Case test;
+    test.name   = "gtao_plane";
+    test.eye    = { -1.5f, 0.0f, 2.5f };
+    test.viewAo = true;
+    Render(test);
+    ASSERT_TRUE(test.error.empty()) << test.error;
+    EXPECT_GE(CenterPixel(test.image)[0], 250);
+}
+
+TEST(PbrOcclusion, FloorBesideAWallIsAboutHalfOpen)
+{
+    Case test;
+    test.name   = "gtao_wall";
+    test.eye    = { -1.5f, 0.0f, 2.5f };
+    test.viewAo = true;
+    test.wall   = true;
+    Render(test);
+    ASSERT_TRUE(test.error.empty()) << test.error;
+    // Wall 0.15 away, search radius 1.5 fading out past 0.75: the directions
+    // meeting it within reach hold about 0.4 of the cosine-weighted
+    // hemisphere.
+    EXPECT_GE(CenterPixel(test.image)[0], 125);
+    EXPECT_LE(CenterPixel(test.image)[0], 170);
+}
+
+// Light bouncing inside the creases brightens occlusion, more so the brighter
+// the surface (Jimenez 2016).
+TEST(PbrOcclusion, BrightSurfacesRecoverLightBouncingInCreases)
+{
+    Case test;
+    test.name      = "ao_bounce";
+    test.albedo    = 0.8f;
+    test.occlusion = 0.5f;
+    test.ambient   = 1.0f;
+
+    const float rho = test.albedo;
+    const float x   = *test.occlusion;
+    const float a   = 2.0404f * rho - 0.3324f;
+    const float b   = -4.7951f * rho + 0.6417f;
+    const float c   = 2.7552f * rho + 0.6903f;
+    ExpectRadiance(test, rho * std::max(x, ((a * x + b) * x + c) * x));
 }
