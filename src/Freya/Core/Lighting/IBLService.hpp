@@ -82,8 +82,6 @@ namespace FREYA_NAMESPACE
                                    int srcH, std::vector<float>& packed,
                                    int& faceSize, int& mipCount) const;
         void generateBrdfLut(std::vector<float>& out, int size) const;
-        void generateLtcLuts(std::vector<float>& ltc1, std::vector<float>& ltc2,
-                             int size) const;
         skr::Arc<Image> uploadFloatRgb(const std::vector<float>& rgba,
                                        int width, int height,
                                        bool generateMips) const;

@@ -99,7 +99,9 @@ vec3 calculateAreaLight(vec3 center, vec3 lightColor, vec3 normal,
     specular *= spec * coatSpecAtten;
     vec3 diffuse = albedo * (1.0 - metalness) * diff;
 
-    return lightColor * intensity * (diffuse + specular) / (2.0 * PI);
+    // The form factors are already divided by pi: LTC_Evaluate returns 1
+    // for a light covering the whole hemisphere.
+    return lightColor * intensity * (diffuse + specular);
 }
 
 #endif

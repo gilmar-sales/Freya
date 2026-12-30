@@ -22,6 +22,20 @@ namespace
     constexpr std::uint32_t kWidth  = 320;
     constexpr std::uint32_t kHeight = 200;
 
+    /// Rectangle facing the origin.
+    struct Rect
+    {
+        fra::Vec3 center;
+        float     halfWidth;
+        float     halfHeight;
+        float     radiance;
+    };
+
+    fra::Vec3 RectNormal(const Rect& rect)
+    {
+        return fra::Normalize(rect.center) * -1.0f;
+    }
+
     struct Case
     {
         float       roughness    = 1.0f;
@@ -38,6 +52,7 @@ namespace
         // Material factors, left unset on the builder when empty.
         std::optional<float> metallic;
         std::optional<float> emissive;
+        std::optional<Rect>  area;
         bool                 emissiveTexture = false; // 1x1 white
 
         // A sphere of radius 0.5 instead of the square.
@@ -177,6 +192,17 @@ namespace
                     ->AddLight(sun);
             }
 
+            if (gCase->area)
+            {
+                const Rect& rect = *gCase->area;
+                GetMainServiceProvider()
+                    ->GetService<fra::LightService>()
+                    ->AddLight(fra::MakeAreaLight(
+                        rect.center, RectNormal(rect),
+                        fra::Vec3(0.0f, 1.0f, 0.0f), rect.halfWidth,
+                        rect.halfHeight, fra::Vec3(1.0f), rect.radiance));
+            }
+
             if (!fra::Advanced(*mRenderer).SetViewportTarget(kWidth, kHeight))
                 gCase->error = "Failed to set the viewport target";
         }
@@ -275,7 +301,113 @@ namespace
         return static_cast<int>(
             std::lround(std::pow(std::clamp(t, 0.f, 1.f), 1.f / 2.2f) * 255.f));
     }
+
+    /// Radiance a metal at the origin (normal +Z) reflects from the rectangle
+    /// toward the eye: GGX with height-correlated Smith, the BRDF the LTC
+    /// tables were fitted to, integrated numerically over its area.
+    float ReferenceMetal(const Case& test)
+    {
+        constexpr int   kSteps = 512;
+        constexpr float kPi    = std::numbers::pi_v<float>;
+
+        const Rect&     rect = *test.area;
+        const fra::Vec3 n    = { 0.0f, 0.0f, 1.0f };
+        const fra::Vec3 v    = fra::Normalize(test.eye);
+        const fra::Vec3 ln   = RectNormal(rect);
+        const fra::Vec3 up   = { 0.0f, 1.0f, 0.0f };
+        const fra::Vec3 side = fra::Normalize(fra::Cross(ln, up));
+        const float     a    = test.roughness * test.roughness;
+        const float     a2   = a * a;
+        const float     nv   = fra::Dot(n, v);
+
+        const auto lambda = [a2](const float c) {
+            return 0.5f *
+                   (std::sqrt(1.0f + a2 * (1.0f - c * c) / (c * c)) - 1.0f);
+        };
+
+        const float cell =
+            4.0f * rect.halfWidth * rect.halfHeight / (kSteps * kSteps);
+        double sum = 0.0;
+        for (int y = 0; y < kSteps; ++y)
+        {
+            for (int x = 0; x < kSteps; ++x)
+            {
+                const float     s = (x + 0.5f) / kSteps * 2.0f - 1.0f;
+                const float     t = (y + 0.5f) / kSteps * 2.0f - 1.0f;
+                const fra::Vec3 point =
+                    rect.center + side * (s * rect.halfWidth) +
+                    up * (t * rect.halfHeight);
+                const float     r2 = fra::Dot(point, point);
+                const fra::Vec3 l  = point * (1.0f / std::sqrt(r2));
+                const float     nl = fra::Dot(n, l);
+                if (nl <= 0.0f)
+                    continue;
+                const fra::Vec3 h     = fra::Normalize(l + v);
+                const float     nh    = fra::Dot(n, h);
+                const float     d     = nh * nh * (a2 - 1.0f) + 1.0f;
+                const float     ndf   = a2 / (kPi * d * d);
+                const float     g     = 1.0f / (1.0f + lambda(nv) + lambda(nl));
+                const float     fc    = std::pow(1.0f - fra::Dot(v, h), 5.0f);
+                const float     f     = test.albedo + (1.0f - test.albedo) * fc;
+                const float     solid = fra::Dot(ln, l * -1.0f) * cell / r2;
+                sum += ndf * g * f / (4.0f * nv * nl) * nl * solid;
+            }
+        }
+        return static_cast<float>(sum) * rect.radiance;
+    }
+
+    Case MirrorAreaCase(const char* name, const float roughness)
+    {
+        Case test;
+        test.name      = name;
+        test.roughness = roughness;
+        test.albedo    = 0.8f;
+        test.metallic  = 1.0f;
+        test.eye       = { -2.0f, 0.0f, 2.0f }; // 45 degrees
+        test.area      = Rect { { 2.0f, 0.0f, 2.0f }, 0.5f, 0.5f, 1.0f };
+        return test;
+    }
+
+    void ExpectReference(Case& test)
+    {
+        Render(test);
+
+        ASSERT_TRUE(test.error.empty()) << test.error;
+        ASSERT_FALSE(test.image.rgba.empty());
+        const float expected = ReferenceMetal(test);
+        EXPECT_NEAR(CenterPixel(test.image)[0], Display(expected), 10)
+            << "reference radiance " << expected;
+    }
 } // namespace
+
+// A surface that sees nothing but the light reflects albedo times its
+// radiance, like the white furnace.
+TEST(PbrAreaLight, LightFillingTheHemisphereActsLikeAnEnvironment)
+{
+    Case test;
+    test.name   = "area_furnace";
+    test.albedo = 0.5f;
+    test.area   = Rect { { 0.0f, 0.0f, 5.0f }, 200.0f, 200.0f, 0.5f };
+    Render(test);
+
+    ASSERT_TRUE(test.error.empty()) << test.error;
+    ASSERT_FALSE(test.image.rgba.empty());
+    const auto pixel = CenterPixel(test.image);
+    EXPECT_GE(pixel[0], Display(0.23f));
+    EXPECT_LE(pixel[0], Display(0.28f));
+}
+
+TEST(PbrAreaLight, GlossyReflectionMatchesTheIntegratedBrdf)
+{
+    auto test = MirrorAreaCase("area_glossy", 0.25f);
+    ExpectReference(test);
+}
+
+TEST(PbrAreaLight, RoughReflectionMatchesTheIntegratedBrdf)
+{
+    auto test = MirrorAreaCase("area_rough", 0.6f);
+    ExpectReference(test);
+}
 
 // White furnace: a white diffuse surface in a constant environment reflects
 // that radiance, never more.

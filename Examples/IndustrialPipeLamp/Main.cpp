@@ -254,7 +254,7 @@ class MainApp final : public fra::AbstractApplication
         mLightService->AddLight(fra::MakeAreaLight(
             fra::Vec3(0.0f, 10.0f, 0.0f), fra::Vec3(0.0f, -1.0f, 0.0f),
             fra::Vec3(1.0f, 0.0f, 0.0f), 4.0f, 2.5f,
-            fra::Vec3(1.0f, 0.92f, 0.85f), 1.5f));
+            fra::Vec3(1.0f, 0.92f, 0.85f), 0.24f));
 
         // One warm spot per lamp bulb (follow mModelMatrix each frame).
         mBulbSpotHandles.clear();

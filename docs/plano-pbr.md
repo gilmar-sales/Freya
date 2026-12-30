@@ -32,6 +32,7 @@ culling por tile e SH para o difuso.
 
 | B8 | Material sem textura usa a textura preta em metalness e emissivo | `MaterialPool.cpp` (`resolveIndex`) | `metallicFactor` e `emissiveFactor` ignorados | Alta (renderizado) |
 | B9 | Flag global de flip do `stb_image` | `TexturePool.cpp` | HDR carregado depois de um `TexturePool` entra de cabeça para baixo | Alta (teste) |
+| B10 | Area light vira luz pontual no clearcoat e no OIT | `resolveLight` (`pbr_light.inc`), `pbr_shade.inc`, `oit_accum.frag` | Brilho e forma não acompanham o LTC das superfícies opacas | Alta (leitura de código) |
 
 **B1.** Em `NdotH = 1`, o D correto é `1/(π·α²)`. O clamp ativa para roughness
 abaixo de ~0,27:
@@ -64,6 +65,12 @@ resulta em π). A radiância Lambertiana é `albedo · E / π`.
 `SetIblIntensity` entre 0,04 e 0,2, possivelmente para compensar B3. Retune
 depois das correções. B2 exige subir `kIblCacheVersion`.
 
+**B10.** Fora do LTC, o painel vira um ponto no centro, atenuado por
+`radius / (d² + 1)` com o `radius` padrão (10) de `Light`, sem relação com o
+tamanho ou a radiância do painel. Depois de B4 a diferença para as superfícies
+opacas ficou maior. Correção: avaliar o LTC também no coat (lóbulo com o
+roughness do coat) e no `oit_accum.frag`, que precisa das duas LUTs.
+
 **B8** contrariava o glTF, em que o fator sozinho vale. Corrigido: a textura
 padrão é branca, e um fator não informado vale 1 com textura e 0 sem ela.
 
@@ -88,9 +95,28 @@ python3 Examples/PbrShowcase/capture.py compare out/before out/after out/compare
 - **highlights**: os picos em roughness baixa aparecem.
 - **factors**, **emissive**: nas folhas acima ainda mostram B8; o resultado
   corrigido está abaixo.
-- **arealight**: ainda mostra B4.
+- **arealight**: nas folhas acima ainda mostra B4 e B5; o resultado corrigido
+  está na seção Area lights.
 
 ![Fatores sem textura, antes e depois de B8](images/pbr/antes-depois-b8.png)
+
+## Area lights
+
+B4 e B5 corrigidos: a divisão extra por `2π` saiu de `ltc.inc` e as LUTs
+inventadas deram lugar às tabelas de Heitz et al.
+(`src/Freya/Vendor/ltc`, [licença](third-party-notices.md)).
+
+![Area light, antes e depois](images/pbr/antes-depois-arealight.png)
+
+No piso liso o retângulo da luz passa a ser refletido com bordas nítidas, e o
+borrão cresce com o roughness. Os testes `PbrAreaLight` comparam um metal com
+a integral numérica do GGX (Smith height-correlated) sobre o retângulo, e uma
+luz que cobre o hemisfério com o furnace. Antes: 8 contra 214 esperado
+(roughness 0,25) e 7 contra 80 (0,6).
+
+A intensidade de uma area light agora é a radiância do painel. Quem compensava
+o erro precisa dividir por cerca de `2π`; o IndustrialPipeLamp foi de 1,5 para
+0,24.
 
 ## Specular AA
 
@@ -128,11 +154,12 @@ Tamanho relativo: P, M ou G.
 1. ~~B1, B2, B3 e B9~~, feitos. Testes em `PbrLightingSpec.cpp` e
    `IrradianceShSpec.cpp`; `kIblCacheVersion` subiu para 3. Junto, a saída HDR
    passou a ser limitada a 64000 para o novo pico não virar infinito.
-2. B4 junto com B5: trocar as LUTs pelas tabelas `ltc_1`/`ltc_2` do repositório
-   de referência de Heitz (conferir a licença ao vendorizar).
+2. ~~B4 e B5~~, feitos. Tabelas de Heitz em `src/Freya/Vendor/ltc`; testes
+   `PbrAreaLight` em `PbrLightingSpec.cpp`.
 3. B6: flag de material para normal de dois canais, `z = sqrt(1 - x² - y²)`.
 4. B7: `tangent.w` no `Vertex`; avaliar MikkTSpace, o padrão do glTF.
 5. Trocar a heurística "normal branca > 0,99" por comparação de índice.
+6. B10: area lights por LTC no clearcoat e no OIT.
 
 ### Fase 2: energia e BRDF (M)
 

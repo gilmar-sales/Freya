@@ -5,6 +5,7 @@
 #include "Freya/Builders/ImageBuilder.hpp"
 #include "Freya/Internal/CubeFaceMath.hpp"
 #include "Freya/Internal/IrradianceSh.hpp"
+#include "Freya/Vendor/ltc/LtcTables.hpp"
 #include "Freya/Vendor/stb_image.h"
 
 #include <algorithm>
@@ -468,56 +469,6 @@ namespace FREYA_NAMESPACE
         mLtcSampler         = makeSampler();
     }
 
-    void IBLService::generateLtcLuts(std::vector<float>& ltc1,
-                                     std::vector<float>& ltc2, int size) const
-    {
-        // Parametric GGX→LTC approximation (inverse matrix packing matches
-        // LearnOpenGL / Heitz layout). Sufficient for soft rect area lights;
-        // can be swapped for tabulated Heitz fits later.
-        ltc1.assign(static_cast<std::size_t>(size) * size * 4, 0.0f);
-        ltc2.assign(static_cast<std::size_t>(size) * size * 4, 0.0f);
-
-        for (int y = 0; y < size; ++y)
-        {
-            const float roughness =
-                std::max((y + 0.5f) / static_cast<float>(size), 1e-3f);
-            const float alpha  = std::max(roughness * roughness, 1e-4f);
-            const float invA   = 1.0f / alpha;
-            const float invASq = invA * invA;
-
-            for (int x = 0; x < size; ++x)
-            {
-                // Sample as in the shader: uv = (roughness, sqrt(1-NdotV))
-                const float ut    = (x + 0.5f) / static_cast<float>(size);
-                const float NdotV = std::clamp(1.0f - ut * ut, 0.0f, 1.0f);
-                const float theta = std::acos(NdotV);
-                const float sinT  = std::sin(theta);
-
-                // Stretch lobe with roughness; slight view-dependent skew.
-                const float m00 = std::clamp(
-                    invA + (1.0f - NdotV) * invA * 0.35f, 1.0f, 100.0f);
-                const float m20 = sinT * (1.0f - alpha) * 0.15f;
-                const float m02 = -m20 * 0.5f;
-                const float m22 =
-                    std::clamp(1.0f + (1.0f - alpha) * NdotV, 0.2f, 4.0f);
-
-                const std::size_t i =
-                    (static_cast<std::size_t>(y) * size + x) * 4;
-                ltc1[i + 0] = m00;
-                ltc1[i + 1] = m20;
-                ltc1[i + 2] = m02;
-                ltc1[i + 3] = m22;
-
-                // Amplitude / fresnel helpers + horizon form-factor scale.
-                const float fresnelBias = std::pow(1.0f - NdotV, 5.0f);
-                ltc2[i + 0]             = 1.0f - fresnelBias * 0.5f;
-                ltc2[i + 1]             = std::max(NdotV, 0.05f);
-                ltc2[i + 2]             = invASq * 0.01f;
-                ltc2[i + 3]             = 1.0f;
-            }
-        }
-    }
-
     void IBLService::generateProceduralSky(std::vector<float>& out, int width,
                                            int height) const
     {
@@ -934,14 +885,15 @@ namespace FREYA_NAMESPACE
         mLogger->LogTrace("\tUploading BRDF LUT");
         mBrdfLut = uploadFloatRgb(lut, kLutSize, kLutSize, false);
 
-        constexpr int      kLtcSize = 64;
-        std::vector<float> ltc1;
-        std::vector<float> ltc2;
-        mLogger->LogTrace("\tGenerating LTC LUTs {}x{}", kLtcSize, kLtcSize);
-        generateLtcLuts(ltc1, ltc2, kLtcSize);
-        mLogger->LogTrace("\tUploading LTC LUTs");
-        mLtcMatrix = uploadFloatRgb(ltc1, kLtcSize, kLtcSize, false);
-        mLtcAmpl   = uploadFloatRgb(ltc2, kLtcSize, kLtcSize, false);
+        mLogger->LogTrace("\tUploading LTC tables");
+        const auto uploadLtc = [this](const float* table) {
+            const std::vector<float> texels(
+                table, table + ltc_tables::kSize * ltc_tables::kSize * 4);
+            return uploadFloatRgb(texels, ltc_tables::kSize, ltc_tables::kSize,
+                                  false);
+        };
+        mLtcMatrix = uploadLtc(ltc_tables::kMatrix);
+        mLtcAmpl   = uploadLtc(ltc_tables::kAmplitude);
     }
 
 } // namespace FREYA_NAMESPACE

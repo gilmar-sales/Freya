@@ -27,6 +27,7 @@ nav = [
   { "Platform" = "platform.md" },
   { "Containers" = "containers.md" },
   { "Examples" = "examples.md" },
+  { "Third-party notices" = "third-party-notices.md" },
 ]
 
 [project.theme]
