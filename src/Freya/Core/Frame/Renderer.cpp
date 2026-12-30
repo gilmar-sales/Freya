@@ -1532,6 +1532,16 @@ namespace FREYA_NAMESPACE
         setUnjitteredProjection(projectionUniformBuffer);
     }
 
+    void Renderer::Impl::setLightView(const Vec3& position, const Vec3& target)
+    {
+        const auto toTarget = target - position;
+        mLightView          = LightView {
+            position,
+            Length(toTarget) > 1e-6f ? Normalize(toTarget)
+                                     : Vec3(0.0f, 0.0f, 1.0f),
+        };
+    }
+
     void Renderer::Impl::UpdateCamera(const Vec3& position, const Vec3& target,
                                       const Vec3& up)
     {
@@ -1539,15 +1549,7 @@ namespace FREYA_NAMESPACE
         projectionUniformBuffer.view = LookAt(position, target, up);
         UpdateProjection(projectionUniformBuffer);
 
-        if (mLightService)
-        {
-            const auto toTarget = target - position;
-            const auto forward =
-                Length(toTarget) > 1e-6f ? Normalize(toTarget)
-                                         : Vec3(0.0f, 0.0f, 1.0f);
-            mLightService->Update(mSwapChain->GetCurrentFrameIndex(), position,
-                                  forward);
-        }
+        setLightView(position, target);
     }
 
     void Renderer::Impl::UpdateCamera(
@@ -1562,15 +1564,7 @@ namespace FREYA_NAMESPACE
 
         mCameraNear = nearPlane;
 
-        if (mLightService)
-        {
-            const auto toTarget = target - position;
-            const auto forward =
-                Length(toTarget) > 1e-6f ? Normalize(toTarget)
-                                         : Vec3(0.0f, 0.0f, 1.0f);
-            mLightService->Update(mSwapChain->GetCurrentFrameIndex(), position,
-                                  forward);
-        }
+        setLightView(position, target);
     }
 
     Vec4 Renderer::Impl::ambientUniform(const Vec3& color,
@@ -2372,6 +2366,12 @@ namespace FREYA_NAMESPACE
         mPreparedProjection = prepareDeferredProjection(mCurrentProjection);
         mDeferredPass->UpdateProjection(
             mPreparedProjection, mSwapChain->GetCurrentFrameIndex());
+
+        // The lights follow the same rule: UpdateCamera may run before
+        // BeginFrame, when this slot's buffers are still being read.
+        if (mLightService && mLightView)
+            mLightService->Update(mSwapChain->GetCurrentFrameIndex(),
+                                  mLightView->position, mLightView->forward);
 
         auto ctx                 = makeFrameContext();
         ctx.frameTimeDeltaMs     = mFrameTimeDeltaMs;

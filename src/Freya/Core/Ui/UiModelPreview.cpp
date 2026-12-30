@@ -504,11 +504,6 @@ namespace FREYA_NAMESPACE
             projection.invViewProjection =
                 Inverse(projection.projection * projection.view);
             cameraNear = orbit.nearPlane;
-
-            const Vec3 camPos = Vec3(Inverse(projection.view)[3]);
-            const auto forward =
-                -Normalize(Vec3(Transpose(projection.view)[2]));
-            lights->Update(0, camPos, forward);
         }
 
         void uploadScene(const std::uint32_t frameIndex)

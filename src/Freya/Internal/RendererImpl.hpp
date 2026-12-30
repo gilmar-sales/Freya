@@ -344,6 +344,9 @@ namespace FREYA_NAMESPACE
         /// without an upscaler.
         [[nodiscard]] float upscalerMipBias() const;
 
+        /// Stores the camera EndScene uploads the lights for.
+        void setLightView(const Vec3& position, const Vec3& target);
+
         /// Stores the unjittered camera and makes mCurrentProjection a
         /// jittered copy of it.
         void setUnjitteredProjection(const ProjectionUniformBuffer& camera);
@@ -439,7 +442,15 @@ namespace FREYA_NAMESPACE
         /// camera (previous matrix, render size, wind). Filled in EndScene and
         /// read by the frame stages.
         ProjectionUniformBuffer mPreparedProjection;
-        Mat4                    mPrevViewProjection { 1.0f };
+        /// Camera the lights are uploaded for in EndScene, once UpdateCamera
+        /// has been called.
+        struct LightView
+        {
+            Vec3 position;
+            Vec3 forward;
+        };
+        std::optional<LightView> mLightView;
+        Mat4                     mPrevViewProjection { 1.0f };
         /// Previous frame's view-projection without jitter (XeSS motion).
         Mat4 mPrevUnjitteredViewProjection { 1.0f };
         /// Sub-pixel jitter of the frame being recorded, in render pixels.
