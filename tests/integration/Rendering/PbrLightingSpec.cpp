@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <exception>
 #include <fstream>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -32,6 +33,11 @@ namespace
         fra::Vec3   sky          = { 0.0f, 0.0f, 0.0f }; // upper hemisphere
         fra::Vec3   ground       = { 0.0f, 0.0f, 0.0f };
         const char* name         = "";
+
+        // Material factors, left unset on the builder when empty.
+        std::optional<float> metallic;
+        std::optional<float> emissive;
+        bool                 emissiveTexture = false; // 1x1 white
 
         std::string          error;
         fra::ViewportCapture image;
@@ -94,13 +100,24 @@ namespace
             }
             fra::Scene::Instance quad {};
             // Counter-clockwise seen from the normal's side: front facing.
-            quad.mesh = meshes->CreateMesh(vertices, { 0, 1, 2, 0, 2, 3 });
-            quad.material =
-                fra::MaterialBuilder(materials)
-                    .SetAlbedoFactor(
-                        { gCase->albedo, gCase->albedo, gCase->albedo, 1.f })
-                    .SetRoughnessFactor(gCase->roughness)
-                    .Build();
+            quad.mesh    = meshes->CreateMesh(vertices, { 0, 1, 2, 0, 2, 3 });
+            auto builder = fra::MaterialBuilder(materials);
+            builder
+                .SetAlbedoFactor(
+                    { gCase->albedo, gCase->albedo, gCase->albedo, 1.f })
+                .SetRoughnessFactor(gCase->roughness);
+            if (gCase->metallic)
+                builder.SetMetalnessFactor(*gCase->metallic);
+            if (gCase->emissive)
+                builder.SetEmissiveFactor(fra::Vec3(*gCase->emissive));
+            if (gCase->emissiveTexture)
+            {
+                const std::uint8_t white[4] = { 255, 255, 255, 255 };
+                builder.SetEmissive(
+                    root->GetService<fra::TexturePool>()
+                        ->CreateTextureFromMemory(white, 1, 1, 4, 1));
+            }
+            quad.material  = builder.Build();
             quad.transform = fra::SceneTransform::FromMatrix(fra::Mat4(1.0f));
             quad.entityId  = 1;
             mScene.Add(quad);
@@ -279,4 +296,63 @@ TEST(PbrLighting, SmoothSurfaceKeepsItsSpecularPeak)
         peak = std::max<int>(peak, test.image.rgba[i]);
     EXPECT_GE(peak, Display(0.25f));
     EXPECT_LE(peak, Display(0.40f));
+}
+
+// Factors must work without a texture (glTF: the factor alone is the value).
+TEST(PbrMaterial, EmissiveFactorWithoutATextureGlows)
+{
+    Case test;
+    test.name     = "emissive_factor";
+    test.albedo   = 0.0f;
+    test.emissive = 0.25f;
+    Render(test);
+
+    ASSERT_TRUE(test.error.empty()) << test.error;
+    ASSERT_FALSE(test.image.rgba.empty());
+    // The G-buffer applies an emissive gain of 2.
+    EXPECT_NEAR(CenterPixel(test.image)[0], Display(0.5f), 4);
+}
+
+TEST(PbrMaterial, MetalnessFactorWithoutATextureMakesAMetal)
+{
+    Case test;
+    test.name      = "metal_factor";
+    test.albedo    = 0.5f;
+    test.roughness = 0.1f;
+    test.metallic  = 1.0f;
+    test.sun       = 0.001f;
+    Render(test);
+
+    ASSERT_TRUE(test.error.empty()) << test.error;
+    ASSERT_FALSE(test.image.rgba.empty());
+    // A metal reflects F0 = albedo (0.4 here), a dielectric 0.04 (0.03).
+    EXPECT_GE(CenterPixel(test.image)[0], Display(0.3f));
+}
+
+// The builder's defaults stay inert: no metal, no glow.
+TEST(PbrMaterial, UnsetFactorsWithoutTexturesDoNothing)
+{
+    Case test;
+    test.name      = "unset_factors";
+    test.albedo    = 0.5f;
+    test.roughness = 0.1f;
+    test.sun       = 0.001f;
+    Render(test);
+
+    ASSERT_TRUE(test.error.empty()) << test.error;
+    ASSERT_FALSE(test.image.rgba.empty());
+    EXPECT_LE(CenterPixel(test.image)[0], Display(0.08f));
+}
+
+TEST(PbrMaterial, EmissiveTextureWithoutAFactorGlows)
+{
+    Case test;
+    test.name            = "emissive_texture";
+    test.albedo          = 0.0f;
+    test.emissiveTexture = true;
+    Render(test);
+
+    ASSERT_TRUE(test.error.empty()) << test.error;
+    ASSERT_FALSE(test.image.rgba.empty());
+    EXPECT_NEAR(CenterPixel(test.image)[0], Display(2.0f), 4);
 }

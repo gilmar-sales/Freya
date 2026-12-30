@@ -224,18 +224,31 @@ namespace FREYA_NAMESPACE
         gpu.normalIndex = resolveIndex(info.normal, kBindlessWhiteTexture);
         gpu.roughnessIndex =
             resolveIndex(info.roughness, kBindlessWhiteTexture);
-        gpu.emissiveIndex = resolveIndex(info.emissive, kBindlessBlackTexture);
+        // A missing map samples white, so the factor alone is the value.
+        gpu.emissiveIndex = resolveIndex(info.emissive, kBindlessWhiteTexture);
         gpu.metalnessIndex =
-            resolveIndex(info.metalness, kBindlessBlackTexture);
+            resolveIndex(info.metalness, kBindlessWhiteTexture);
         gpu.occlusionIndex =
             resolveIndex(info.occlusion, kBindlessWhiteTexture);
         if (HasFlag(info.flags, MaterialFlags::PackedOcclusion) &&
             !info.occlusion && info.roughness)
             gpu.occlusionIndex = gpu.roughnessIndex;
 
-        gpu.albedoFactor       = info.albedoFactor;
-        gpu.emissiveFactor     = Vec4(info.emissiveFactor, info.aoFactor);
-        gpu.roughMetal         = { info.roughnessFactor, info.metalnessFactor };
+        // Unset factors keep a map fully on and its absence fully off.
+        const bool hasEmissiveMap = gpu.emissiveIndex != kBindlessWhiteTexture;
+        const bool hasMetalnessMap =
+            HasFlag(info.flags, MaterialFlags::PackedMR)
+                ? gpu.roughnessIndex != kBindlessWhiteTexture
+                : gpu.metalnessIndex != kBindlessWhiteTexture;
+
+        gpu.albedoFactor   = info.albedoFactor;
+        gpu.emissiveFactor = Vec4(
+            info.emissiveFactor.value_or(Vec3(hasEmissiveMap ? 1.0f : 0.0f)),
+            info.aoFactor);
+        gpu.roughMetal = {
+            info.roughnessFactor,
+            info.metalnessFactor.value_or(hasMetalnessMap ? 1.0f : 0.0f)
+        };
         gpu.materialId         = static_cast<float>(index);
         gpu.alphaCutoff        = info.alphaCutoff;
         gpu.alphaMode          = static_cast<std::uint32_t>(info.alphaMode);

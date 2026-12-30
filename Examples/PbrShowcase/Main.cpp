@@ -200,14 +200,11 @@ namespace
         {
             mMeshes    = root->GetService<fra::MeshPool>();
             mMaterials = root->GetService<fra::MaterialPool>();
-            mTextures  = root->GetService<fra::TexturePool>();
             mLights = GetMainServiceProvider()->GetService<fra::LightService>();
         }
 
         void StartUp() override
         {
-            const std::uint8_t white[4] = { 255, 255, 255, 255 };
-            mWhite = mTextures->CreateTextureFromMemory(white, 1, 1, 4, 1);
             buildSphere();
 
             switch (gScene->content)
@@ -311,8 +308,6 @@ namespace
             mScene.Add(instance);
         }
 
-        // Metalness goes through a white texture: a material without one
-        // samples black, which would drop the factor.
         fra::MaterialHandle material(const fra::Vec3& albedo,
                                      const float      roughness,
                                      const float      metalness)
@@ -320,7 +315,6 @@ namespace
             return fra::MaterialBuilder(mMaterials)
                 .SetAlbedoFactor({ albedo.x, albedo.y, albedo.z, 1.0f })
                 .SetRoughnessFactor(roughness)
-                .SetMetalness(mWhite)
                 .SetMetalnessFactor(metalness)
                 .Build();
         }
@@ -501,10 +495,8 @@ namespace
 
         skr::Arc<fra::MeshPool>     mMeshes;
         skr::Arc<fra::MaterialPool> mMaterials;
-        skr::Arc<fra::TexturePool>  mTextures;
         skr::Arc<fra::LightService> mLights;
 
-        fra::TextureHandle    mWhite {};
         fra::MeshHandle       mSphere {};
         fra::Scene            mScene;
         fra::Vec3             mEye { 0.0f, 0.0f, 6.0f };

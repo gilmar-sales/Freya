@@ -848,8 +848,8 @@ namespace FREYA_NAMESPACE
             std::optional<TextureHandle> roughness;
             std::optional<TextureHandle> metalness;
             MaterialFlags                flags = MaterialFlags::ReceiveShadow;
-            AlphaMode                    alphaMode          = AlphaMode::Opaque;
-            float                        metalnessFactor    = 0.f;
+            AlphaMode                    alphaMode = AlphaMode::Opaque;
+            std::optional<float>         metalnessFactor;
             float                        aoFactor           = 1.f;
             float                        alphaCutoff        = 0.f;
             float                        clearcoat          = 0.f;
@@ -858,7 +858,7 @@ namespace FREYA_NAMESPACE
             float                        ior                = 1.5f;
             Vec4                         albedoFactor { 1.f, 1.f, 1.f, 1.f };
             float                        roughnessFactor = 1.f;
-            Vec3                         emissiveFactor { 1.f, 1.f, 1.f };
+            std::optional<Vec3>          emissiveFactor;
 
             const auto normal = loadFirstTexture(
                 mat, scene, directory,
@@ -961,7 +961,8 @@ namespace FREYA_NAMESPACE
             float emissiveIntensity = 1.f;
             if (mat->Get(AI_MATKEY_EMISSIVE_INTENSITY, emissiveIntensity) ==
                 AI_SUCCESS)
-                emissiveFactor *= emissiveIntensity;
+                emissiveFactor =
+                    emissiveFactor.value_or(Vec3(1.0f)) * emissiveIntensity;
 
             float aoStrength = 1.f;
             if (mat->Get(AI_MATKEY_GLTF_TEXTURE_STRENGTH(
@@ -1023,8 +1024,8 @@ namespace FREYA_NAMESPACE
             if (mat->Get(AI_MATKEY_REFRACTI, iorValue) == AI_SUCCESS)
                 ior = iorValue;
 
-            return MaterialBuilder(materialPool)
-                .SetAlbedo(albedo)
+            auto builder = MaterialBuilder(materialPool);
+            builder.SetAlbedo(albedo)
                 .SetNormal(normal)
                 .SetRoughness(roughness)
                 .SetEmissive(emissive)
@@ -1032,8 +1033,6 @@ namespace FREYA_NAMESPACE
                 .SetOcclusion(occlusion)
                 .SetAlbedoFactor(albedoFactor)
                 .SetRoughnessFactor(roughnessFactor)
-                .SetMetalnessFactor(metalnessFactor)
-                .SetEmissiveFactor(emissiveFactor)
                 .SetAoFactor(aoFactor)
                 .SetAlphaCutoff(alphaCutoff)
                 .SetAlphaMode(alphaMode)
@@ -1041,8 +1040,12 @@ namespace FREYA_NAMESPACE
                 .SetClearcoatRoughness(clearcoatRoughness)
                 .SetTransmission(transmission)
                 .SetIor(ior)
-                .SetFlags(flags)
-                .Build();
+                .SetFlags(flags);
+            if (metalnessFactor)
+                builder.SetMetalnessFactor(*metalnessFactor);
+            if (emissiveFactor)
+                builder.SetEmissiveFactor(*emissiveFactor);
+            return builder.Build();
         }
 
         std::vector<MaterialHandle> importAllMaterials(

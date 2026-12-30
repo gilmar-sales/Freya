@@ -120,6 +120,9 @@ namespace FREYA_NAMESPACE
             return *this;
         }
 
+        /// Metalness and emissive factors count with or without a texture.
+        /// Left unset they are 1 when the material has the matching map and
+        /// 0 otherwise.
         MaterialBuilder& SetMetalnessFactor(float factor)
         {
             mData.metalnessFactor = factor;
@@ -254,19 +257,21 @@ namespace FREYA_NAMESPACE
             std::optional<TextureHandle> metalness;
             std::optional<TextureHandle> occlusion;
 
-            Vec4          albedoFactor { 1.f, 1.f, 1.f, 1.f };
-            float         roughnessFactor = 1.f;
-            float         metalnessFactor = 1.f;
-            Vec3          emissiveFactor { 1.f, 1.f, 1.f };
-            float         aoFactor           = 1.f;
-            float         alphaCutoff        = 0.f;
-            AlphaMode     alphaMode          = AlphaMode::Opaque;
-            float         clearcoat          = 0.f;
-            float         clearcoatRoughness = 0.03f;
-            float         transmission       = 0.f;
-            float         ior                = 1.5f;
-            MaterialFlags flags              = MaterialFlags::ReceiveShadow;
-            std::uint32_t techniqueId        = 0;
+            Vec4  albedoFactor { 1.f, 1.f, 1.f, 1.f };
+            float roughnessFactor = 1.f;
+            /// Unset: 1 with a metalness (or packed) map, else 0.
+            std::optional<float> metalnessFactor;
+            /// Unset: white with an emissive map, else black.
+            std::optional<Vec3> emissiveFactor;
+            float               aoFactor           = 1.f;
+            float               alphaCutoff        = 0.f;
+            AlphaMode           alphaMode          = AlphaMode::Opaque;
+            float               clearcoat          = 0.f;
+            float               clearcoatRoughness = 0.03f;
+            float               transmission       = 0.f;
+            float               ior                = 1.5f;
+            MaterialFlags       flags       = MaterialFlags::ReceiveShadow;
+            std::uint32_t       techniqueId = 0;
 
             std::array<Vec4, kMaterialCustomParams> custom {};
         };

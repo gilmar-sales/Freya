@@ -232,6 +232,10 @@ The setters cover the material fields: texture slots (`SetAlbedo`, `SetNormal`,
 `SetIor`), `SetFlags` (PackedMR, Unlit, DoubleSided, ReceiveShadow),
 `SetTechniqueId` and `SetDebugName`.
 
+`SetMetalnessFactor` and `SetEmissiveFactor` work with or without a texture.
+Left unset, they are 1 when the material has the matching map and 0 otherwise,
+so a plain material is neither metallic nor emissive.
+
 `AlphaMode::Opaque` / `Mask` stay in the deferred MDI camera cull. `Mask`
 uses `alphaCutoff` cutout in the G-buffer **and** in the shadow pass
 (bindless albedo alpha), so foliage holes do not cast solid shadows.

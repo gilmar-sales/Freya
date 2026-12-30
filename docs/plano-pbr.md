@@ -3,7 +3,7 @@
 **Objetivo**: corrigir os erros de energia do shading atual e depois evoluir o
 modelo até o nível de referência (Filament, Frostbite, Unreal).
 
-**Status**: B1, B2, B3 e B9 corrigidos, com testes. O resto é proposta.
+**Status**: B1, B2, B3, B8 e B9 corrigidos, com testes. O resto é proposta.
 Comparação visual em [Antes e depois](#antes-e-depois).
 
 ## 1. O que existe hoje
@@ -63,9 +63,8 @@ resulta em π). A radiância Lambertiana é `albedo · E / π`.
 `SetIblIntensity` entre 0,04 e 0,2, possivelmente para compensar B3. Retune
 depois das correções. B2 exige subir `kIblCacheVersion`.
 
-**B8** contraria o glTF, em que o fator sozinho vale. Deve entrar na próxima
-leva: branco como textura padrão de metalness e emissivo, mantendo o fator
-padrão em zero.
+**B8** contrariava o glTF, em que o fator sozinho vale. Corrigido: a textura
+padrão é branca, e um fator não informado vale 1 com textura e 0 sem ela.
 
 ## Antes e depois
 
@@ -86,7 +85,11 @@ python3 Examples/PbrShowcase/capture.py compare out/before out/after out/compare
   metais rugosos continuam escurecendo (multiple scattering, fase 2).
 - **orientation**: o difuso passa a ter o céu em cima.
 - **highlights**: os picos em roughness baixa aparecem.
-- **factors**, **emissive**, **arealight**: ainda mostram B8 e B4.
+- **factors**, **emissive**: nas folhas acima ainda mostram B8; o resultado
+  corrigido está abaixo.
+- **arealight**: ainda mostra B4.
+
+![Fatores sem textura, antes e depois de B8](images/pbr/antes-depois-b8.png)
 
 ## 3. Plano
 
