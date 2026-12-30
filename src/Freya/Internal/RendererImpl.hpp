@@ -205,6 +205,11 @@ namespace FREYA_NAMESPACE
         Mat4 MakeProjection(float fovRadians, float aspect, float near,
                             float far) const;
 
+        /// Width over height of the image shown: what every camera
+        /// projection is built with.
+        float outputAspect() const;
+        void  fitProjectionsToOutput();
+
         void ClearProjections();
         Mat4 CalculateProjectionMatrix(float near, float far) const;
 

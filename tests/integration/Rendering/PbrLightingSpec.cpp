@@ -86,6 +86,9 @@ namespace
         bool sphere = false;
         // Captures to take, the camera moving 1/count of a pixel each time.
         unsigned offsets = 1;
+        // The camera is set once, while the output still has the window's
+        // proportions, instead of every frame.
+        bool cameraOnce = false;
 
         std::string                       error;
         fra::ViewportCapture              image; // last capture
@@ -327,6 +330,10 @@ namespace
                 !mRenderer->SetReflectionProbe(0, *gCase->probe))
                 gCase->error = "Failed to set the reflection probe";
 
+            if (gCase->cameraOnce)
+                mRenderer->UpdateCamera(
+                    gCase->eye, fra::Vec3(0.0f), fra::Vec3(0.f, 1.f, 0.f));
+
             if (!fra::Advanced(*mRenderer).SetViewportTarget(kWidth, kHeight))
                 gCase->error = "Failed to set the viewport target";
         }
@@ -359,8 +366,9 @@ namespace
                 static_cast<float>(gCase->offsets);
             const fra::Vec3 offset(shift, shift, 0.0f);
 
-            mRenderer->UpdateCamera(
-                gCase->eye + offset, offset, fra::Vec3(0.f, 1.f, 0.f));
+            if (!gCase->cameraOnce)
+                mRenderer->UpdateCamera(
+                    gCase->eye + offset, offset, fra::Vec3(0.f, 1.f, 0.f));
             mRenderer->BeginFrame();
             mScene.Upload(*mRenderer);
             mRenderer->EndFrame([] {});
@@ -1448,4 +1456,46 @@ TEST(PbrOutput, AgxRollsOffTheHighlights)
     const float y  = 15.5f * x4 * x2 - 40.14f * x4 * x + 31.96f * x4 -
                      6.868f * x2 * x + 0.4298f * x2 + 0.1191f * x - 0.00232f;
     ExpectWhiteMapsTo(fra::Tonemapper::AgX, "tonemap_agx", std::pow(y, 2.2f));
+}
+
+// The 2x2 square seen head on must cover as many pixels across as down on the
+// 320x200 viewport, though the window is square.
+namespace
+{
+    void ExpectSquarePixels(const bool cameraOnce)
+    {
+        Case test;
+        test.eye        = { 0.0f, 0.0f, 8.0f };
+        test.emissive   = 4.0f;
+        test.cameraOnce = cameraOnce;
+        test.name       = cameraOnce ? "aspect_once" : "aspect_every_frame";
+        Render(test);
+        ASSERT_TRUE(test.error.empty()) << test.error;
+        ASSERT_FALSE(test.image.rgba.empty());
+
+        int width = 0, height = 0;
+        for (std::uint32_t x = 0; x < test.image.width; ++x)
+            width +=
+                test.image
+                    .rgba[(test.image.height / 2 * test.image.width + x) * 4] >
+                Display(0.5f);
+        for (std::uint32_t y = 0; y < test.image.height; ++y)
+            height +=
+                test.image
+                    .rgba[(y * test.image.width + test.image.width / 2) * 4] >
+                Display(0.5f);
+        // 45 degrees of vertical field at 8 m: 100 pixels span 3.31 m.
+        EXPECT_NEAR(height, 60, 2);
+        EXPECT_NEAR(width, height, 2);
+    }
+} // namespace
+
+TEST(PbrCamera, ViewportProportionDoesNotStretchTheImage)
+{
+    ExpectSquarePixels(false);
+}
+
+TEST(PbrCamera, ResizingTheViewportRefitsTheProjection)
+{
+    ExpectSquarePixels(true);
 }

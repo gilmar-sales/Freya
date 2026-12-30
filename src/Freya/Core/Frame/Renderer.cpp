@@ -308,6 +308,25 @@ namespace FREYA_NAMESPACE
         return mSwapChain->GetExtent();
     }
 
+    float Renderer::Impl::outputAspect() const
+    {
+        const auto extent = getOutputExtent();
+        if (extent.width == 0 || extent.height == 0)
+            return 16.0f / 9.0f;
+        return static_cast<float>(extent.width) /
+               static_cast<float>(extent.height);
+    }
+
+    void Renderer::Impl::fitProjectionsToOutput()
+    {
+        // The vertical field of view stays; only x follows the proportion.
+        // projection[1][1] is negated (see MakeProjection).
+        const float x =
+            std::abs(mUnjitteredProjection.projection[1][1]) / outputAspect();
+        mUnjitteredProjection.projection[0][0] = x;
+        mCurrentProjection.projection[0][0]    = x;
+    }
+
     vk::Extent2D Renderer::Impl::getRenderExtent() const
     {
         return mRenderExtent;
@@ -336,6 +355,9 @@ namespace FREYA_NAMESPACE
     void Renderer::Impl::rebuildSceneResources()
     {
         mRenderExtent = computeRenderExtent();
+        // The output may have a new proportion and the app may not touch the
+        // camera again.
+        fitProjectionsToOutput();
         auto extent   = getRenderExtent();
         extent.width  = std::max<std::uint32_t>(extent.width, 1);
         extent.height = std::max<std::uint32_t>(extent.height, 1);
@@ -1325,8 +1347,6 @@ namespace FREYA_NAMESPACE
 
     void Renderer::Impl::ClearProjections()
     {
-        const auto extent = mSurface->QueryExtent();
-
         constexpr auto cameraPosition = Vec3(0.0f, 0.0f, -10.1f);
         constexpr auto cameraMatrix   = Mat4(1.0f);
         const auto     cameraForward =
@@ -1341,12 +1361,10 @@ namespace FREYA_NAMESPACE
         const auto far  = mWindowOptions->drawDistance;
 
         auto projectionUniformBuffer = ProjectionUniformBuffer {
-            .view       = LookAt(cameraPosition, cameraPosition + cameraForward,
-                                 cameraUp),
-            .projection = MakeProjection(Radians(45.0f),
-                                         static_cast<float>(extent.width) /
-                                             static_cast<float>(extent.height),
-                                         near, far),
+            .view = LookAt(cameraPosition, cameraPosition + cameraForward,
+                           cameraUp),
+            .projection =
+                MakeProjection(Radians(45.0f), outputAspect(), near, far),
             .ambientLight = Vec4(mWindowOptions->ambientColor,
                                  mWindowOptions->ambientIntensity)
         };
@@ -1363,11 +1381,7 @@ namespace FREYA_NAMESPACE
     Mat4 Renderer::Impl::CalculateProjectionMatrix(const float near,
                                                    const float far) const
     {
-        const auto extent = mSurface->QueryExtent();
-        return MakeProjection(Radians(75.0f),
-                              static_cast<float>(extent.width) /
-                                  static_cast<float>(extent.height),
-                              near, far);
+        return MakeProjection(Radians(75.0f), outputAspect(), near, far);
     }
 
     ProjectionUniformBuffer Renderer::Impl::prepareDeferredProjection(
@@ -1500,16 +1514,10 @@ namespace FREYA_NAMESPACE
         const Vec3& position, const Vec3& target, const Vec3& up,
         const float fovRadians, const float nearPlane, const float farPlane)
     {
-        const auto  extent = getRenderExtent();
-        const float aspect =
-            extent.height > 0 ? static_cast<float>(extent.width) /
-                                    static_cast<float>(extent.height)
-                              : 16.0f / 9.0f;
-
         auto projectionUniformBuffer = mUnjitteredProjection;
         projectionUniformBuffer.view = LookAt(position, target, up);
         projectionUniformBuffer.projection =
-            MakeProjection(fovRadians, aspect, nearPlane, farPlane);
+            MakeProjection(fovRadians, outputAspect(), nearPlane, farPlane);
         UpdateProjection(projectionUniformBuffer);
 
         mCameraNear = nearPlane;

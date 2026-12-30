@@ -5,7 +5,7 @@ modelo até o nível de referência (Filament, Frostbite, Unreal).
 
 **Status**: fases 0 a 5 feitas, com testes, exceto as unidades físicas
 (fase 5, item 4), a normal geométrica do clearcoat (fase 2) e a captura de cena
-para probes (fase 4). A fase 6 é sob demanda. Seguem abertos B13 e B14.
+para probes (fase 4). A fase 6 é sob demanda. Segue aberto o B13.
 Comparação visual em [Antes e depois](#antes-e-depois).
 
 ## 1. O que existe hoje
@@ -37,7 +37,7 @@ culling por tile e SH para o difuso.
 | B11 (corrigido) | Instância espelhada: `SceneTransform::FromMatrix` descartava o espelhamento e o shader invertia a normal | `SceneTransform.cpp`, `gbuffer.vert` | Transformação errada; lado visível sombreado como verso | Alta (teste) |
 | B12 (corrigido) | Highlight do clearcoat ignora sombra | `calculateClearcoatLight` | Brilho do coat aparece dentro da sombra | Alta (leitura de código) |
 | B13 | Destruir a aplicação não libera toda a memória de GPU | ciclo de vida do renderizador (causa não investigada) | Cerca de 323 MB por aplicação criada no mesmo processo; `FreyaGpuTests` com muitos casos num processo só esgota a memória (o `ctest` não é afetado) | Alta (medido); fora do escopo do PBR |
-| B14 | O `UpdateCamera` de 3 argumentos usa o aspecto da janela, não o do viewport | `ClearProjections` e `UpdateCamera` (`Renderer.cpp`) | Depois de `SetViewportTarget` com outra proporção, a imagem sai esticada | Alta (medido nos testes); fora do escopo do PBR |
+| B14 (corrigido) | O `UpdateCamera` de 3 argumentos usava o aspecto da janela, não o do viewport | `ClearProjections` e `UpdateCamera` (`Renderer.cpp`) | Depois de `SetViewportTarget` com outra proporção, a imagem saía esticada (um quadrado de 60×60 px aparecia com 96×60) | Alta (medido nos testes); fora do escopo do PBR |
 
 **B1.** Em `NdotH = 1`, o D correto é `1/(π·α²)`. O clamp ativa para roughness
 abaixo de ~0,27:
