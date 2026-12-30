@@ -423,7 +423,7 @@ lights. An area light's `intensity` is the radiance of its panel. Built at start
 wider than 1024px are downsampled for irradiance; the specular prefilter reads
 a source capped at 512px wide). The specular cube is sampled with the
 reflection direction (`texture(samplerCube, R)`); the equirect mapping is only
-kept for the irradiance map. CPU bakes are cached per HDR (cache version 3).
+kept for the irradiance map. CPU bakes are cached per HDR (cache version 4).
 Default path is
 `./Resources/Environments/studio_small_09_4k.hdr` (copied from the repo-root
 `Resources/` into example binary dirs). Set the path to empty to force the

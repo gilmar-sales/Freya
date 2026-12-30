@@ -173,7 +173,7 @@ uint PixelLightIndex(uint n)
 vec3 ShadeLight(uint i, vec3 fragPos, vec3 N, vec3 V, vec3 albedo,
                 float roughness, float metalness, vec3 F0, bool receiveShadow,
                 float coatSpecAtten, bool hasCoat, float coatRoughness,
-                float clearcoat)
+                float clearcoat, vec3 energy)
 {
     GpuLight light     = lightData.items[i];
     float    lightType = light.positionType.w;
@@ -188,7 +188,8 @@ vec3 ShadeLight(uint i, vec3 fragPos, vec3 N, vec3 V, vec3 albedo,
         light.colorRadius.w, light.tangentRange.w,
         light.directionInner.xyz, light.directionInner.w,
         light.outerIntensity.x, light.outerIntensity.y, fragPos, N, V,
-        albedo, roughness, metalness, F0, receiveShadow, coatSpecAtten);
+        albedo, roughness, metalness, F0, receiveShadow, coatSpecAtten,
+        energy);
     if (hasCoat)
     {
         result += calculateClearcoatLight(
@@ -390,13 +391,15 @@ void main()
                      albedo * ao;
 
     bool hasCoat    = clearcoat > 1e-3;
+    vec3 energy     = EnergyCompensation(
+        F0, texture(brdfLUT, vec2(NdotV, roughness)).rg);
     uint lightTotal = LoadLightTile();
     for (uint n = 0u; n < lightTotal; ++n)
     {
         totalLighting += ShadeLight(PixelLightIndex(n), fragPos, N, V,
                                     albedo, roughness, metalness, F0,
                                     receiveShadow, coatSpecAtten, hasCoat,
-                                    coatRoughness, clearcoat);
+                                    coatRoughness, clearcoat, energy);
     }
 
     // Radiance is fogged before exposure so the fog color is in scene units.

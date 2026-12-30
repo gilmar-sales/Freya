@@ -102,17 +102,15 @@ namespace FREYA_NAMESPACE
             return Normalize(tangent * H.x + bitangent * H.y + N * H.z);
         }
 
-        float GeometrySchlickGGX(float NdotV, float roughness)
+        // Height-correlated Smith visibility, as VisibilitySmithGGX in
+        // pbr_brdf.inc.
+        float VisibilitySmithGGX(float NdotV, float NdotL, float roughness)
         {
-            const float a = roughness;
-            const float k = (a * a) / 2.0f;
-            return NdotV / (NdotV * (1.0f - k) + k);
-        }
-
-        float GeometrySmith(float NdotV, float NdotL, float roughness)
-        {
-            return GeometrySchlickGGX(NdotV, roughness) *
-                   GeometrySchlickGGX(NdotL, roughness);
+            const float a  = roughness * roughness;
+            const float a2 = a * a;
+            const float v = NdotL * std::sqrt(NdotV * NdotV * (1.0f - a2) + a2);
+            const float l = NdotV * std::sqrt(NdotL * NdotL * (1.0f - a2) + a2);
+            return 0.5f / std::max(v + l, 1e-5f);
         }
 
         // Disk cache for CPU IBL bakes. Bump kIblCacheVersion when sample
@@ -120,7 +118,7 @@ namespace FREYA_NAMESPACE
         // v2: specular prefilter is a cube map (six faces per mip).
         // v3: irradiance texels follow IrradianceTexelDirection; HDR files
         //     are no longer flipped by the texture loader's global flag.
-        constexpr std::uint32_t kIblCacheVersion   = 3;
+        constexpr std::uint32_t kIblCacheVersion   = 4;
         constexpr int           kSrcDownsampleMaxW = 1024;
         constexpr int           kEnvPrefilterMaxW  = 512;
         // Face size of the specular cube at mip 0. 128 keeps the mirror-like
@@ -612,9 +610,9 @@ namespace FREYA_NAMESPACE
 
                     if (NdotL > 0.0f)
                     {
-                        const float G = GeometrySmith(NdotV, NdotL, roughness);
                         const float G_Vis =
-                            (G * VdotH) / std::max(NdotH * NdotV, 1e-4f);
+                            VisibilitySmithGGX(NdotV, NdotL, roughness) * 4.0f *
+                            NdotL * VdotH / std::max(NdotH, 1e-4f);
                         const float Fc = std::pow(1.0f - VdotH, 5.0f);
                         A += (1.0f - Fc) * G_Vis;
                         B += Fc * G_Vis;

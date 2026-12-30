@@ -37,24 +37,29 @@ vec3 calculateIBL(vec3 N, vec3 V, vec3 albedo, float roughness, float metalness,
     float NdotV = max(dot(N, V), 0.0);
     vec3 R = reflect(-V, N);
 
-    vec3 F = fresnelSchlickRoughness(NdotV, F0, roughness);
-    vec3 kS = F;
-    vec3 kD = (1.0 - kS) * (1.0 - metalness);
-
 #ifdef FREYA_IBL_SH
     vec3 irradiance = EvalIrradianceSh(N);
 #else
     vec3 irradiance = texture(irradianceMap, SampleSphericalMap(N)).rgb;
 #endif
-    // Lambert: the map and the SH hold irradiance, radiance is albedo E / pi.
-    vec3 diffuse = irradiance * albedo / PI;
-
     float maxLod = float(textureQueryLevels(prefilterMap) - 1);
     vec3 prefilteredColor = textureLod(prefilterMap, R, roughness * maxLod).rgb;
-    vec2 brdf = texture(brdfLUT, vec2(NdotV, roughness)).rg;
-    vec3 specular = prefilteredColor * (F * brdf.x + brdf.y) * coatSpecAtten;
+    vec2 dfg = texture(brdfLUT, vec2(NdotV, roughness)).rg;
 
-    return (kD * diffuse + specular) * lights.iblIntensity;
+    // Single scattering, then the further bounces between microfacets, which
+    // act like a diffuse lobe (Fdez-Aguera, JCGT 2019).
+    vec3 single = F0 * dfg.x + dfg.y;
+    float lost = 1.0 - (dfg.x + dfg.y);
+    vec3 Favg = F0 + (1.0 - F0) / 21.0;
+    vec3 multiple = lost * single * Favg / (1.0 - Favg * lost);
+
+    // Lambert takes what the specular lobe did not reflect. The map and the SH
+    // hold irradiance, so the radiance is irradiance / pi.
+    vec3 kD = albedo * (1.0 - metalness) * (1.0 - single - multiple);
+    vec3 diffuse = (irradiance / PI) * (kD + multiple * coatSpecAtten);
+    vec3 specular = prefilteredColor * single * coatSpecAtten;
+
+    return (diffuse + specular) * lights.iblIntensity;
 }
 
 vec3 calculateClearcoatIBL(vec3 N, vec3 V, float coatRoughness,
@@ -64,12 +69,11 @@ vec3 calculateClearcoatIBL(vec3 N, vec3 V, float coatRoughness,
     float NdotV = max(dot(N, V), 0.0);
     vec3 R = reflect(-V, N);
     vec3 F0c = kDielectricF0;
-    vec3 F = fresnelSchlickRoughness(NdotV, F0c, coatRoughness);
     float maxLod = float(textureQueryLevels(prefilterMap) - 1);
     vec3 prefilteredColor =
         textureLod(prefilterMap, R, coatRoughness * maxLod).rgb;
     vec2 brdf = texture(brdfLUT, vec2(NdotV, coatRoughness)).rg;
-    return prefilteredColor * (F * brdf.x + brdf.y) * clearcoat *
+    return prefilteredColor * (F0c * brdf.x + brdf.y) * clearcoat *
            lights.iblIntensity;
 }
 

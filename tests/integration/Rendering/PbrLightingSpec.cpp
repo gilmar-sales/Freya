@@ -335,13 +335,67 @@ namespace
             std::lround(std::pow(std::clamp(t, 0.f, 1.f), 1.f / 2.2f) * 255.f));
     }
 
+    /// GGX distribution times height-correlated Smith visibility, that is
+    /// the specular BRDF without Fresnel.
+    float ReferenceLobe(const float roughness, const float nv, const float nl,
+                        const float nh)
+    {
+        const float a      = roughness * roughness;
+        const float a2     = a * a;
+        const float d      = nh * nh * (a2 - 1.0f) + 1.0f;
+        const float ndf    = a2 / (std::numbers::pi_v<float> * d * d);
+        const float lambda = nl * std::sqrt(nv * nv * (1.0f - a2) + a2) +
+                             nv * std::sqrt(nl * nl * (1.0f - a2) + a2);
+        return ndf * 0.5f / lambda;
+    }
+
+    /// Share of a uniform environment that one bounce off the lobe reflects,
+    /// as F0 * [0] + [1]. Quadrature over the hemisphere of light directions.
+    std::array<float, 2> DirectionalAlbedo(const float roughness,
+                                           const float nv)
+    {
+        constexpr int   kSteps = 1024;
+        constexpr float kPi    = std::numbers::pi_v<float>;
+
+        const fra::Vec3 v(std::sqrt(1.0f - nv * nv), 0.0f, nv);
+        double          a = 0.0;
+        double          b = 0.0;
+        for (int i = 0; i < kSteps; ++i)
+        {
+            const float theta = (i + 0.5f) / kSteps * kPi / 2.0f;
+            for (int j = 0; j < kSteps; ++j)
+            {
+                const float     phi = (j + 0.5f) / kSteps * 2.0f * kPi;
+                const fra::Vec3 l(std::sin(theta) * std::cos(phi),
+                                  std::sin(theta) * std::sin(phi),
+                                  std::cos(theta));
+                const fra::Vec3 h  = fra::Normalize(l + v);
+                const float     fc = std::pow(1.0f - fra::Dot(v, h), 5.0f);
+                const float weight = ReferenceLobe(roughness, nv, l.z, h.z) *
+                                     l.z * std::sin(theta);
+                a += weight * (1.0f - fc);
+                b += weight * fc;
+            }
+        }
+        const float solid = (kPi / 2.0f / kSteps) * (2.0f * kPi / kSteps);
+        return { static_cast<float>(a) * solid, static_cast<float>(b) * solid };
+    }
+
+    /// Gain that returns the energy lost between the microfacets
+    /// (Filament 4.7.2).
+    float EnergyCompensation(const float f0, const float roughness,
+                             const float nv)
+    {
+        const auto ab = DirectionalAlbedo(roughness, nv);
+        return 1.0f + f0 * (1.0f / (ab[0] + ab[1]) - 1.0f);
+    }
+
     /// Radiance a metal at the origin (normal +Z) reflects from the rectangle
     /// toward the eye: GGX with height-correlated Smith, the BRDF the LTC
     /// tables were fitted to, integrated numerically over its area.
     float ReferenceMetal(const Case& test)
     {
-        constexpr int   kSteps = 512;
-        constexpr float kPi    = std::numbers::pi_v<float>;
+        constexpr int kSteps = 512;
 
         const Rect&     rect = *test.area;
         const fra::Vec3 n    = { 0.0f, 0.0f, 1.0f };
@@ -349,14 +403,7 @@ namespace
         const fra::Vec3 ln   = RectNormal(rect);
         const fra::Vec3 up   = { 0.0f, 1.0f, 0.0f };
         const fra::Vec3 side = fra::Normalize(fra::Cross(ln, up));
-        const float     a    = test.roughness * test.roughness;
-        const float     a2   = a * a;
         const float     nv   = fra::Dot(n, v);
-
-        const auto lambda = [a2](const float c) {
-            return 0.5f *
-                   (std::sqrt(1.0f + a2 * (1.0f - c * c) / (c * c)) - 1.0f);
-        };
 
         const float cell =
             4.0f * rect.halfWidth * rect.halfHeight / (kSteps * kSteps);
@@ -376,17 +423,15 @@ namespace
                 if (nl <= 0.0f)
                     continue;
                 const fra::Vec3 h     = fra::Normalize(l + v);
-                const float     nh    = fra::Dot(n, h);
-                const float     d     = nh * nh * (a2 - 1.0f) + 1.0f;
-                const float     ndf   = a2 / (kPi * d * d);
-                const float     g     = 1.0f / (1.0f + lambda(nv) + lambda(nl));
                 const float     fc    = std::pow(1.0f - fra::Dot(v, h), 5.0f);
                 const float     f     = test.albedo + (1.0f - test.albedo) * fc;
                 const float     solid = fra::Dot(ln, l * -1.0f) * cell / r2;
-                sum += ndf * g * f / (4.0f * nv * nl) * nl * solid;
+                sum += ReferenceLobe(test.roughness, nv, nl, fra::Dot(n, h)) *
+                       f * nl * solid;
             }
         }
-        return static_cast<float>(sum) * rect.radiance;
+        return static_cast<float>(sum) * rect.radiance *
+               EnergyCompensation(test.albedo, test.roughness, nv);
     }
 
     Case MirrorAreaCase(const char* name, const float roughness)
@@ -734,4 +779,59 @@ TEST(PbrAreaLight, TranslucentClearcoatReflectsTheRectangle)
     auto test  = CoatAreaCase("area_blend_coat");
     test.blend = true;
     ExpectRadiance(test, ReferenceCoat(test) * TranslucentBoost(0.04f));
+}
+
+namespace
+{
+    Case MetalFurnaceCase(const char* name, const float f0)
+    {
+        Case test;
+        test.name         = name;
+        test.albedo       = f0;
+        test.metallic     = 1.0f;
+        test.iblIntensity = 1.0f;
+        test.sky = test.ground = fra::Vec3(0.5f);
+        return test;
+    }
+} // namespace
+
+// A white metal loses nothing: it reflects the whole furnace.
+TEST(PbrEnergy, RoughWhiteMetalReflectsTheWholeEnvironment)
+{
+    auto test = MetalFurnaceCase("white_metal", 1.0f);
+    ExpectRadiance(test, 0.5f);
+}
+
+// Colored metals: single scattering F0 a + b, plus the further bounces
+// (Fdez-Aguera 2019).
+TEST(PbrEnergy, RoughColoredMetalAddsTheFurtherBounces)
+{
+    auto test          = MetalFurnaceCase("colored_metal", 0.5f);
+    test.roughness     = 0.8f;
+    const auto  ab     = DirectionalAlbedo(test.roughness, 1.0f);
+    const float ess    = ab[0] + ab[1];
+    const float single = test.albedo * ab[0] + ab[1];
+    const float fAvg   = test.albedo + (1.0f - test.albedo) / 21.0f;
+    const float ems    = 1.0f - ess;
+    const float multi  = ems * single * fAvg / (1.0f - fAvg * ems);
+    ExpectRadiance(test, 0.5f * (single + multi));
+}
+
+// Sun behind the camera, 60 degrees off the normal, where the separable and
+// the height-correlated masking terms differ.
+TEST(PbrEnergy, SunOnARoughMetalMatchesTheBrdf)
+{
+    Case test;
+    test.name      = "sun_metal";
+    test.albedo    = 0.9f;
+    test.metallic  = 1.0f;
+    test.roughness = 0.8f;
+    test.eye       = { 0.0f, std::sqrt(3.0f), 1.0f };
+    test.sun       = 3.0f;
+    const float nv = 0.5f;
+    // L = V, so H = V and the Fresnel term is F0.
+    const float expected =
+        ReferenceLobe(test.roughness, nv, nv, nv) * test.albedo * nv *
+        test.sun * EnergyCompensation(test.albedo, test.roughness, nv);
+    ExpectRadiance(test, expected);
 }

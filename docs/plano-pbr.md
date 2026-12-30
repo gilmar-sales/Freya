@@ -130,6 +130,15 @@ aparecia invertido.
 inicialização posicional precisa incluir o campo; a designada e a atribuição
 não mudam.
 
+## Energia
+
+![Furnace, metal/roughness, garrafa e clearcoat](images/pbr/antes-depois-energia.png)
+
+No `furnace` as esferas somem no fundo: metais rugosos devolvem toda a luz. Os
+testes `PbrEnergy` cobrem um metal branco e um colorido no furnace e o sol
+sobre um metal rugoso. Antes: 129 contra 205 esperado, 118 contra 140 e 113
+contra 163. Superfícies rugosas ficam mais claras, sobretudo metais.
+
 ## Specular AA
 
 Cenário `specaa`, câmera andando 1 pixel em 8 passos
@@ -180,19 +189,16 @@ Tamanho relativo: P, M ou G.
 
 ### Fase 2: energia e BRDF (M)
 
-1. **Smith height-correlated** no lugar do G separável (Filament 4.4.2,
-   Hammon GDC 2017). O remap `k = (r+1)²/8` deixa de ser necessário.
-2. **Multiple scattering** no IBL (Fdez-Agüera, JCGT 2019, Listing 2). Usa a
-   LUT atual: `Ess = x + y`. Também substitui o `kD = 1 - F` dos dielétricos.
-3. **Compensação nas luzes diretas**: `1 + F0·(1/r - 1)`, com `r` da LUT
-   (Filament 4.7.2).
-4. **Fresnel do split-sum**: hoje é `F_roughness · x + y`. Karis e Filament usam
-   `F0 · x + y`; Fdez-Agüera usa a variante com roughness no código. Decidir
-   pelo furnace test junto com o item 2.
+1. ~~**Smith height-correlated**~~, feito, nas luzes diretas e na LUT
+   (`kIblCacheVersion` 4).
+2. ~~**Multiple scattering** no IBL~~, feito (Fdez-Agüera, JCGT 2019).
+3. ~~**Compensação nas luzes diretas**~~, feito: `1 + F0·(1/r - 1)`, também nas
+   area lights (com o `r` das tabelas LTC).
+4. ~~**Fresnel do split-sum**~~: ficou `F0 · x + y`, o albedo exato de um
+   espalhamento para a BRDF da LUT.
 5. **Clearcoat**: visibilidade de Kelemen, atenuar também o difuso e o IBL base
    por `1 - Fc`, corrigir o F0 da base e usar a normal geométrica no coat.
-6. `ssr.comp` precisa repetir exatamente o especular IBL novo, pois ele o
-   subtrai.
+6. ~~`ssr.comp` repete o especular IBL novo~~, feito.
 
 ### Fase 3: aliasing e oclusão (M)
 

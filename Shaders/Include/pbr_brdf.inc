@@ -15,26 +15,26 @@ float DistributionGGX(vec3 N, vec3 H, float roughness) {
     return k * k / PI;
 }
 
-float GeometrySchlickGGX(float NdotX, float roughness) {
-    float r = roughness + 1.0;
-    float k = (r * r) / 8.0;
-    return NdotX / max(NdotX * (1.0 - k) + k, 1e-4);
+// Height-correlated Smith masking and shadowing, divided by the 4 NdotV NdotL
+// of the BRDF (Heitz 2014, Filament 4.4.2): specular = D * V * F.
+float VisibilitySmithGGX(float NdotV, float NdotL, float roughness) {
+    float a = max(roughness, kMinRoughness);
+    a *= a;
+    float a2 = a * a;
+    float v = NdotL * sqrt(NdotV * NdotV * (1.0 - a2) + a2);
+    float l = NdotV * sqrt(NdotL * NdotL * (1.0 - a2) + a2);
+    return 0.5 / max(v + l, 1e-5);
 }
 
-float GeometrySmith(vec3 N, vec3 V, vec3 L, float roughness) {
-    float NdotV = max(dot(N, V), 0.0);
-    float NdotL = max(dot(N, L), 0.0);
-    return GeometrySchlickGGX(NdotV, roughness) *
-           GeometrySchlickGGX(NdotL, roughness);
+// brdfLUT holds the split sum: one bounce reflects F0 * dfg.x + dfg.y of a
+// uniform environment. This gain returns what rough surfaces lose by ignoring
+// the further bounces, for analytical lights (Filament 4.7.2).
+vec3 EnergyCompensation(vec3 F0, vec2 dfg) {
+    return 1.0 + F0 * (1.0 / max(dfg.x + dfg.y, 1e-3) - 1.0);
 }
 
 vec3 fresnelSchlick(float cosTheta, vec3 F0) {
     return F0 + (1.0 - F0) * pow(clamp(1.0 - cosTheta, 0.0, 1.0), 5.0);
-}
-
-vec3 fresnelSchlickRoughness(float cosTheta, vec3 F0, float roughness) {
-    return F0 + (max(vec3(1.0 - roughness), F0) - F0) *
-                    pow(clamp(1.0 - cosTheta, 0.0, 1.0), 5.0);
 }
 
 #endif
