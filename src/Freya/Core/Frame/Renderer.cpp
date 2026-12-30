@@ -1081,6 +1081,8 @@ namespace FREYA_NAMESPACE
             sky.fogSun    = Vec4(mWindowOptions->skySunDirection, 0.0f);
             sky.cameraPosition = Inverse(mCurrentProjection.view)[3];
         }
+        sky.cameraPosition.w =
+            mLightService ? mLightService->GetExposure() : 1.0f;
         mCompositePass->UpdateSky(frameIndex, sky);
 
         if (mOutputTarget)

@@ -195,7 +195,7 @@ namespace FREYA_NAMESPACE
         void BeginLighting(const skr::Arc<CommandPool>& commandPool,
                            const skr::Arc<Image>&       ssaoImage,
                            const skr::Arc<Image>&       shadowMaskImage,
-                           std::uint32_t                frameIndex) const;
+                           std::uint32_t frameIndex, float exposure) const;
 
         void EndLighting(const skr::Arc<CommandPool>& commandPool) const;
 

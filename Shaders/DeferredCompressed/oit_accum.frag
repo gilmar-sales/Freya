@@ -254,17 +254,21 @@ void main() {
 
         // The background is already fogged by the opaque pass; only this
         // surface's own radiance takes fog.
-        C = ApplyFog(lit, inWorldPos, lights.viewPosition.xyz) + through +
-            emissiveLin;
+        // What is transmitted was exposed with the opaque pass already.
+        C = (ApplyFog(lit, inWorldPos, lights.viewPosition.xyz) +
+             emissiveLin) *
+                lights.exposure +
+            through;
         // The background is part of C: compositing any of it again would show
         // it sharp over the refraction. Only the opacity uncovers it.
         alpha = baseAlpha;
         outBackground =
             BackgroundShare(throughput * alpha + vec3(1.0 - alpha));
     } else {
-        C = ApplyFog(lit * (1.0 - Fr) + lit * Fr * 2.5,
-                     inWorldPos, lights.viewPosition.xyz) +
-            emissiveLin;
+        C = (ApplyFog(lit * (1.0 - Fr) + lit * Fr * 2.5,
+                      inWorldPos, lights.viewPosition.xyz) +
+             emissiveLin) *
+            lights.exposure;
         alpha = clamp(max(baseAlpha, fresnelCoverage * 0.85), 0.0, 1.0);
         outBackground = BackgroundShare(vec3(1.0 - alpha));
     }

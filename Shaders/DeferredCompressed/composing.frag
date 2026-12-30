@@ -31,7 +31,7 @@ layout(std140, binding = 4) uniform SkyBlock {
     vec4 sunDirection;      // xyz unit (+Y up, zero = no sun), w = sun intensity
     vec4 params;            // x = procedural sky on, y = reverse-Z depth,
                             // z/w = sky fade start/end (off while w <= z)
-    vec4 cameraPosition;    // xyz world
+    vec4 cameraPosition;    // xyz world, w scene exposure
     vec4 fogParams;         // x density (0 = no sky fog), y falloff, z base,
                             // w distance start
     vec4 fogColor;          // rgb in-scatter, w sun in-scatter
@@ -194,16 +194,19 @@ vec3 skyFill(vec2 uv) {
     vec4 cloud      = textureLod(inClouds, uv, 0.0);
     bool procedural = skyUbo.params.x > 0.5;
     bool fogged     = skyUbo.fogParams.x > 0.0;
+    // Sky, clouds and fog are scene radiance, exposed like the geometry. The
+    // clear color is not: it is display referred.
+    float exposure = skyUbo.cameraPosition.w;
     if (!procedural) {
         // Clear sky: the background is already display referred, so the
         // cloud in-scatter and the fog are tonemapped on their own.
-        vec3 cloudRgb = cloud.rgb;
+        vec3 cloudRgb = cloud.rgb * exposure;
         if (pc.tonemapHdr > 0.5)
             cloudRgb = displayColor(cloudRgb);
         vec3 clear = pc.background.rgb * cloud.a + cloudRgb;
         if (fogged) {
             vec3 dir     = viewDirection(uv);
-            vec3 fogged3 = skyFogColor(dir);
+            vec3 fogged3 = skyFogColor(dir) * exposure;
             if (pc.tonemapHdr > 0.5)
                 fogged3 = displayColor(fogged3);
             vec3 flatDir = vec3(dir.x, max(dir.y, 0.0), dir.z);
@@ -222,6 +225,7 @@ vec3 skyFill(vec2 uv) {
         float t       = skyFogTransmittance(flatDir, kSkyFogDistance);
         fill          = mix(skyFogColor(dir), fill, t);
     }
+    fill *= exposure;
     if (pc.tonemapHdr > 0.5)
         fill = displayColor(fill);
     return fill;

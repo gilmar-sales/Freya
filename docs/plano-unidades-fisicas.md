@@ -30,21 +30,24 @@ Alcance automático das luzes: distância em que o pico cai abaixo de 0,01
 (`LightService.cpp`, `EffectiveLightRange`). Com candelas reais esse corte perde
 o sentido.
 
-### B16: a exposição não é aplicada a tudo
+### B16: a exposição não era aplicada a tudo (corrigido)
 
-Lido no código, **ainda sem teste**:
+A iluminação opaca gravava `radiance * exposure`, mas o emissivo, a reflexão e a
+emissão do vidro e o céu iam para a cor da cena sem exposição. Com o padrão 0,7
+ficavam 1,43x mais claros que o opaco.
 
-- A iluminação opaca grava `radiance * exposure`
-  (`Include/lighting_deferred.inc`).
-- O emissivo vai para a cor da cena no G-buffer, sem exposição
-  (`gbuffer.frag`), assim como o material unlit.
-- O passe translúcido declara `exposure` e não o usa (`oit_accum.frag`). O que o
-  vidro transmite já está exposto; o que ele reflete e emite, não.
-- O céu procedural e o clear color também não passam por ela.
+A correção:
 
-Com o padrão 0,7, vidro e emissivo ficam 1,43x mais claros em relação ao opaco.
-Com exposição física (cerca de `1/39000` sob sol) o erro deixa de ser sutil: a
-cena fica preta e o emissivo, o vidro e o céu estouram. **É pré-requisito.**
+- O desenho de iluminação multiplica por uma constante de blend o que o
+  G-buffer já deixou na cor da cena (o emissivo).
+- `oit_accum.frag` expõe o que o vidro reflete e emite; o transmitido já chega
+  exposto.
+- `composing.frag` expõe o céu procedural, as nuvens e a névoa do céu. O clear
+  color continua referido à tela.
+- Unlit, partículas, billboards e UI não mudam (D3).
+
+Cobertura: `PbrExposure.EmissiveLitAndSkyShareOneExposure` e
+`Transmission.TheExposureAppliesOnce`.
 
 ## 2. Decisões antes de começar
 
@@ -66,10 +69,12 @@ Tamanhos: P (pequeno), M (médio), G (grande).
 ### 5.4.0: rede de segurança (P)
 
 - Imagens de referência dos exemplos no modo atual.
-- Teste que falha hoje: um emissivo e um opaco iluminado com a mesma radiância,
-  exposição 0,5, devem dar o mesmo pixel. Idem para o vidro.
+- Feito com a correção do B16: o teste de que um emissivo e um opaco iluminado
+  com a mesma radiância, a exposição 0,5, dão o mesmo pixel.
 
-### 5.4.1: um só espaço de exposição, B16 (M)
+### 5.4.1: um só espaço de exposição (M)
+
+O B16 já está corrigido; falta o que a escala física exige.
 
 - Todo produtor de radiância grava valor **pré-exposto**: emissivo, unlit,
   translúcido (sem expor de novo o que foi transmitido), céu, nuvens, névoa,

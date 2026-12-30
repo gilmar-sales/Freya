@@ -734,10 +734,22 @@ namespace FREYA_NAMESPACE
                 .setRenderPass(renderPass)
                 .setSubpass(DefGBufferPass);
 
+        // The G-buffer left emissive surfaces in the target as authored: the
+        // blend exposes them while it adds the lit color, already exposed.
+        // Pixels the lighting discards (unlit) stay as they are.
+        auto lightingBlend = additiveBlendAttachment;
+        lightingBlend.setDstColorBlendFactor(vk::BlendFactor::eConstantColor);
         auto lightingBlendState =
             vk::PipelineColorBlendStateCreateInfo()
                 .setLogicOpEnable(false)
-                .setAttachments(additiveBlendAttachment);
+                .setAttachments(lightingBlend);
+        const auto lightingDynamicStates =
+            std::array { vk::DynamicState::eViewport,
+                         vk::DynamicState::eScissor,
+                         vk::DynamicState::eBlendConstants };
+        const auto lightingDynamicState =
+            vk::PipelineDynamicStateCreateInfo().setDynamicStates(
+                lightingDynamicStates);
 
         auto lightingInfo =
             vk::GraphicsPipelineCreateInfo()
@@ -749,7 +761,7 @@ namespace FREYA_NAMESPACE
                 .setPDepthStencilState(&noDepthStencil)
                 .setPMultisampleState(&multisampling)
                 .setPColorBlendState(&lightingBlendState)
-                .setPDynamicState(&dynamicState)
+                .setPDynamicState(&lightingDynamicState)
                 .setLayout(fullscreenPipelineLayout)
                 .setRenderPass(lightingRenderPass)
                 .setSubpass(0);

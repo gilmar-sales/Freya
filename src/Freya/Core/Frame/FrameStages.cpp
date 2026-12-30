@@ -399,7 +399,7 @@ namespace FREYA_NAMESPACE
 
         (*ctx.deferred)
             ->BeginLighting(ctx.commandPool, ssaoImage, shadowMaskImage,
-                            ctx.frameIndex);
+                            ctx.frameIndex, (*ctx.lights)->GetExposure());
         SetFullViewport(ctx.commandPool, ctx.VkExtent());
         (*ctx.deferred)
             ->DrawLighting(ctx.commandPool, ctx.frameIndex, lightingDebug);

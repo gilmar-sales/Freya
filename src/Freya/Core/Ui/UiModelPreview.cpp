@@ -661,7 +661,8 @@ namespace FREYA_NAMESPACE
             deferred->SetVolumetricImage(
                 frameIndex, fogFallback->GetOutputView(frameIndex),
                 fogFallback->GetSampler());
-            deferred->BeginLighting(cmdPool, ssaoImage, maskImage, frameIndex);
+            deferred->BeginLighting(cmdPool, ssaoImage, maskImage, frameIndex,
+                                    lights->GetExposure());
             SetFullViewport(cmdPool, vkExtent);
             deferred->DrawLighting(cmdPool, frameIndex, 0);
             deferred->EndLighting(cmdPool);

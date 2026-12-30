@@ -60,6 +60,9 @@ namespace
         std::optional<fra::ReflectionProbe> probe;
         // Gray level of the procedural sky's zenith; the rest of it is black.
         std::optional<float> skyZenith;
+        // The whole sky takes the zenith's gray.
+        bool  uniformSky = false;
+        float exposure   = 1.0f;
         // Radiance of one environment texel, about 20 degrees above +Z.
         std::optional<float> sunTexel;
         // Show the ambient occlusion buffer instead of the lit frame.
@@ -461,6 +464,10 @@ namespace
 
     void Render(Case& test)
     {
+        // A copied or reused Case must not pass on an earlier capture.
+        test.frames.clear();
+        test.image = {};
+        test.error.clear();
         gCase                  = &test;
         const std::string path = WriteEnvironment(test);
         try
@@ -474,9 +481,14 @@ namespace
                             options.SetShaderRoot(FREYA_SHADER_ROOT);
                             if (test.skyZenith)
                                 options.SetSkyMode(fra::SkyMode::Procedural)
-                                    .SetSkyColors(fra::Vec3(*test.skyZenith),
-                                                  fra::Vec3(0.0f),
-                                                  fra::Vec3(0.0f))
+                                    .SetSkyColors(
+                                        fra::Vec3(*test.skyZenith),
+                                        fra::Vec3(test.uniformSky
+                                                      ? *test.skyZenith
+                                                      : 0.0f),
+                                        fra::Vec3(test.uniformSky
+                                                      ? *test.skyZenith
+                                                      : 0.0f))
                                     .SetSkyIntensity(1.0f);
                             if (test.tonemapper)
                                 options.SetTonemapper(*test.tonemapper);
@@ -485,7 +497,7 @@ namespace
                                 .SetHeight(256)
                                 .SetVSync(false)
                                 .SetFullscreen(false)
-                                .SetExposure(1.0f)
+                                .SetExposure(test.exposure)
                                 .SetEnvironmentMapPath(path)
                                 .SetIblIntensity(test.iblIntensity)
                                 .SetAmbient(fra::Vec3(1.0f), test.ambient)
@@ -784,6 +796,47 @@ TEST(PbrMaterial, EmissiveFactorWithoutATextureGlows)
     ASSERT_FALSE(test.image.rgba.empty());
     // As authored: emissive has no gain.
     EXPECT_NEAR(CenterPixel(test.image)[0], Display(0.25f), 4);
+}
+
+// The exposure scales every radiance of the scene alike, whichever pass
+// wrote it.
+TEST(PbrExposure, EmissiveLitAndSkyShareOneExposure)
+{
+    Case lit;
+    lit.name     = "exposure_lit";
+    lit.ambient  = 0.5f;
+    lit.exposure = 0.5f;
+
+    Case glow     = lit;
+    glow.name     = "exposure_emissive";
+    glow.albedo   = 0.0f;
+    glow.ambient  = 0.0f;
+    glow.emissive = 0.5f;
+
+    Case blend  = glow;
+    blend.name  = "exposure_blend";
+    blend.blend = true;
+
+    Case sky       = lit;
+    sky.name       = "exposure_sky";
+    sky.skyZenith  = 0.5f;
+    sky.uniformSky = true;
+
+    Render(lit);
+    Render(glow);
+    Render(blend);
+    Render(sky);
+
+    for (const auto* test : { &lit, &glow, &blend, &sky })
+    {
+        ASSERT_TRUE(test->error.empty()) << test->error;
+        ASSERT_FALSE(test->image.rgba.empty());
+    }
+    const int expected = Display(0.25f);
+    EXPECT_NEAR(CenterPixel(lit.image)[0], expected, 4);
+    EXPECT_NEAR(CenterPixel(glow.image)[0], expected, 4);
+    EXPECT_NEAR(CenterPixel(blend.image)[0], expected, 4);
+    EXPECT_NEAR(sky.image.rgba[(4 * sky.image.width + 4) * 4], expected, 4);
 }
 
 TEST(PbrMaterial, MetalnessFactorWithoutATextureMakesAMetal)

@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The exposure now scales emissive, what glass reflects and emits, and the
+  procedural sky, as it already did lit surfaces. At the default 0.7 they look
+  darker than before: divide an emissive factor by the exposure to keep the old
+  look. Unlit materials, billboards, particles, UI and the clear color are
+  unaffected.
+
+### Fixed
+
+- Descriptor sets of frames in flight are no longer rewritten when the GPU
+  scene buffers grow.
+
 ## 0.99.0-rc.1
 
 ### Added

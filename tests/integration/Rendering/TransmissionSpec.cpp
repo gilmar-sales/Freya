@@ -33,7 +33,8 @@ namespace
         float     emissive     = 0.0f; // of the pane
         float     opacity      = 1.0f;
         // A small, tightly curved sphere instead of the pane.
-        bool sphere = false;
+        bool  sphere   = false;
+        float exposure = 1.0f;
         // Display-referred color behind everything.
         fra::Vec3 clear = { 0.0f, 0.0f, 0.0f };
         // A grey depth-tested billboard where the pane is, in this layer.
@@ -211,6 +212,8 @@ namespace
 
     void Render(Shot& shot)
     {
+        shot.image = {};
+        shot.error.clear();
         gShot = &shot;
         try
         {
@@ -229,7 +232,7 @@ namespace
                                         .SetClearColor(fra::Vec4(
                                             gShot->clear.x, gShot->clear.y,
                                             gShot->clear.z, 1.0f))
-                                        .SetExposure(1.0f)
+                                        .SetExposure(gShot->exposure)
                                         .SetIblIntensity(0.0f)
                                         .SetAmbient(fra::Vec3(1.0f), 0.0f)
                                         .SetSsaoQuality(fra::SsaoQuality::Off)
@@ -490,4 +493,19 @@ TEST(Transmission, WindBendsTranslucentSurfaces)
     Render(shot);
     EXPECT_LE(At(shot, -60), 5);
     EXPECT_GE(At(shot, 20), Behind(0.4f));
+}
+
+// What is seen through was exposed with the opaque pass: not a second time.
+TEST(Transmission, TheExposureAppliesOnce)
+{
+    Shot shot;
+    shot.edge     = -4.0f; // all glow
+    shot.exposure = 0.5f;
+    Render(shot);
+    EXPECT_NEAR(At(shot), Behind(0.96f * 0.5f), 4);
+
+    shot.glow     = 0.0f;
+    shot.emissive = 0.5f; // of the glass itself
+    Render(shot);
+    EXPECT_NEAR(At(shot), Behind(0.25f), 6);
 }

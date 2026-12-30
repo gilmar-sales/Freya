@@ -415,8 +415,8 @@ namespace FREYA_NAMESPACE
     void DeferredCompressedPass::BeginLighting(
         const skr::Arc<CommandPool>& commandPool,
         const skr::Arc<Image>&       ssaoImage,
-        const skr::Arc<Image>&       shadowMaskImage,
-        const std::uint32_t          frameIndex) const
+        const skr::Arc<Image>& shadowMaskImage, const std::uint32_t frameIndex,
+        const float exposure) const
     {
         auto commandBuffer = commandPool->GetCommandBuffer();
 
@@ -447,6 +447,8 @@ namespace FREYA_NAMESPACE
 
         mLightingActive = true;
         BindPipeline(DefLightingPass, commandPool, frameIndex);
+        const std::array emissiveScale { exposure, exposure, exposure, 1.0f };
+        commandBuffer.setBlendConstants(emissiveScale.data());
     }
 
     void DeferredCompressedPass::recordLightingDebugInputs(

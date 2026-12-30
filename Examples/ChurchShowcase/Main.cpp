@@ -256,7 +256,7 @@ class MainApp final : public fra::AbstractApplication
                     ->SetAlbedoFactor(tints[i])
                     .SetRoughnessFactor(0.03f)
                     .SetMetalnessFactor(0.f)
-                    .SetEmissiveFactor(fra::Vec3(tints[i]) * 0.5f)
+                    .SetEmissiveFactor(fra::Vec3(tints[i]) * 0.7f)
                     .SetAlphaMode(fra::AlphaMode::Blend)
                     .SetTransmission(0.88f)
                     .SetIor(1.52f)
