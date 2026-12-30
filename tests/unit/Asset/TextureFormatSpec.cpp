@@ -37,3 +37,13 @@ TEST(TextureFormat, FullMipChainLengthFollowsLargestSide)
     EXPECT_EQ(fra::FullMipChainLength(8, 2), 4u);
     EXPECT_EQ(fra::FullMipChainLength(1024, 1024), 11u);
 }
+
+TEST(TextureFormat, SrgbFormatsSizeLikeTheirLinearOnes)
+{
+    static_assert(fra::IsSrgb(fra::TextureFormat::Rgba8Srgb));
+    static_assert(fra::IsSrgb(fra::TextureFormat::Bc7Srgb));
+    static_assert(!fra::IsSrgb(fra::TextureFormat::Bc7Unorm));
+    static_assert(fra::IsBlockCompressed(fra::TextureFormat::Bc7Srgb));
+    EXPECT_EQ(fra::MipByteSize(fra::TextureFormat::Rgba8Srgb, 4, 4), 64u);
+    EXPECT_EQ(fra::MipByteSize(fra::TextureFormat::Bc7Srgb, 1, 1), 16u);
+}

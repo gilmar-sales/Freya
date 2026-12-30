@@ -10,6 +10,17 @@ const uint kMaterialFlagDoubleSided   = 4u;
 const uint kMaterialFlagReceiveShadow = 8u;
 // Set by MaterialPool when the normal map is BC5 (x and y only).
 const uint kMaterialFlagTwoChannelNormal = 0x80000000u;
+// The sampler already decoded these maps from sRGB.
+const uint kMaterialFlagSrgbAlbedo   = 0x40000000u;
+const uint kMaterialFlagSrgbEmissive = 0x20000000u;
+
+// Linear color of a sampled albedo or emissive texel. Textures without the
+// flag hold gamma-encoded values in a linear format.
+vec3 DecodeColor(vec3 texel, uint materialFlags, uint srgbFlag) {
+    return (materialFlags & srgbFlag) != 0u
+        ? texel
+        : pow(texel, vec3(2.2));
+}
 
 // Must match C++ MaterialGPU (std430, 224 bytes).
 struct MaterialGPU

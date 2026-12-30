@@ -96,12 +96,13 @@ void main() {
         discard;
 
     vec3 albedoLin =
-        srgbToLinear(albedoSample.rgb) * inColor * mat.albedoFactor.rgb;
+        DecodeColor(albedoSample.rgb, mat.flags, kMaterialFlagSrgbAlbedo) * inColor * mat.albedoFactor.rgb;
     vec3 emissiveLin =
-        srgbToLinear(
+        DecodeColor(
             texture(uTextures[nonuniformEXT(mat.emissiveIndex)], inTexCoord,
                     inMaterialMipBias)
-                .rgb) *
+                .rgb,
+            mat.flags, kMaterialFlagSrgbEmissive) *
         mat.emissiveFactor.rgb * kEmissiveIntensity;
 
     float roughness;

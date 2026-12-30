@@ -43,17 +43,22 @@ namespace FREYA_NAMESPACE
         /** @return texture handle, or nullopt when the file is
          * missing/unreadable.
          */
-        std::optional<TextureHandle> CreateTextureFromFile(std::string path);
+        std::optional<TextureHandle> CreateTextureFromFile(
+            std::string       path,
+            TextureColorSpace colorSpace = TextureColorSpace::Linear);
 
         /**
          * @brief Create a texture from tightly packed 8-bit texels.
          *
          * @param channels 1 (R8), 3 or 4 (RGBA8). RGB is expanded to RGBA
          *                 with opaque alpha. Other counts are rejected.
+         * @param colorSpace Srgb for albedo and emissive maps; ignored for
+         *                   one channel. Sampled texels then arrive linear.
          */
         TextureHandle CreateTextureFromMemory(
             const void* pixels, std::uint32_t width, std::uint32_t height,
-            std::uint32_t channels = 4, std::uint32_t mipLevels = 0);
+            std::uint32_t channels = 4, std::uint32_t mipLevels = 0,
+            TextureColorSpace colorSpace = TextureColorSpace::Linear);
 
         /**
          * @brief Decode an encoded image (PNG, JPEG, ...) held in memory and
@@ -62,7 +67,8 @@ namespace FREYA_NAMESPACE
          * @return nullopt when the bytes are not a supported image.
          */
         std::optional<TextureHandle> CreateTextureFromEncodedMemory(
-            std::span<const std::byte> encoded);
+            std::span<const std::byte> encoded,
+            TextureColorSpace          colorSpace = TextureColorSpace::Linear);
 
         /**
          * @brief Create an empty texture whose mip levels are filled by

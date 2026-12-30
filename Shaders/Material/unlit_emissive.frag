@@ -46,7 +46,7 @@ void main() {
         worldNormal = -worldNormal;
 
     vec3 albedoLin =
-        srgbToLinear(albedoSample.rgb) * inColor * mat.albedoFactor.rgb;
+        DecodeColor(albedoSample.rgb, mat.flags, kMaterialFlagSrgbAlbedo) * inColor * mat.albedoFactor.rgb;
     vec3 emissiveLin = SampleEmissive(mat, inTexCoord);
 
     outAlbedo = vec4(albedoLin, float(inMaterialId & 255u) / 255.0);

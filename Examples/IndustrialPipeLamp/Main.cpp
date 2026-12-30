@@ -121,13 +121,15 @@ class MainApp final : public fra::AbstractApplication
         mModelMatrix[2] = fra::Translate(fra::Mat4(1), fra::Vec3(0, -6.05f, 0));
 
         mSofaAlbedo = mTexturePool->CreateTextureFromFile(
-            "./Resources/Textures/industrial_pipe_lamp_diff.jpg");
+            "./Resources/Textures/industrial_pipe_lamp_diff.jpg",
+            fra::TextureColorSpace::Srgb);
         mSofaNormal = mTexturePool->CreateTextureFromFile(
             "./Resources/Textures/industrial_pipe_lamp_nor_gl.png");
         mSofaRoughness = mTexturePool->CreateTextureFromFile(
             "./Resources/Textures/industrial_pipe_lamp_rough.png");
         mSofaEmissive = mTexturePool->CreateTextureFromFile(
-            "./Resources/Textures/industrial_pipe_lamp_emission.png");
+            "./Resources/Textures/industrial_pipe_lamp_emission.png",
+            fra::TextureColorSpace::Srgb);
         mSofaMetalness = mTexturePool->CreateTextureFromFile(
             "./Resources/Textures/industrial_pipe_lamp_metal.png");
 

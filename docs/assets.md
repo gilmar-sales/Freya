@@ -174,6 +174,23 @@ fra::TextureHandle fromMemory = texturePool->CreateTextureFromMemory(
 
 Both paths create a mipmapped image and linear anisotropic sampler.
 
+Pass `fra::TextureColorSpace::Srgb` for albedo and emissive maps. The texture
+is then stored in an sRGB format, so the sampler and the mips filter in linear
+light:
+
+```cpp
+auto albedo = texturePool->CreateTextureFromFile(
+    "./Resources/Textures/albedo.png", fra::TextureColorSpace::Srgb);
+```
+
+The default is `Linear`, for normals, roughness, masks and UI images. Materials
+accept either: a color map loaded as `Linear` is decoded in the shader, after
+filtering. `MaterialPool::CreateFromTextureFiles` and the model importer load
+color maps as sRGB. Create the material after the texture, so the pool can see
+its format. Custom shaders that sample a material's color map should check
+`kMaterialFlagSrgbAlbedo` (`Shaders/Include/material_gpu.inc`) before decoding.
+Billboards, particles and the UI expect `Linear` textures.
+
 To bind a texture outside the pool (for example an ImGui image), read its
 view and sampler. The result is empty when the handle is null or stale:
 
@@ -289,6 +306,7 @@ in any order, and each must be exactly `MipByteSize(format, w, h)` bytes.
 |--------|--------|
 | `Rgba8Unorm` | 4 bytes per texel |
 | `R8Unorm` | 1 byte per texel |
+| `Rgba8Srgb`, `Bc7Srgb` | sRGB-encoded color, sizes as the `Unorm` ones |
 | `Bc5Unorm`, `Bc7Unorm` | 16 bytes per 4x4 block; `textureCompressionBC` must be supported (`SupportsFormat`) |
 
 A `Bc5Unorm` texture used as a material's normal map stores only x and y; the

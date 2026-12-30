@@ -743,11 +743,16 @@ namespace FREYA_NAMESPACE
         std::optional<TextureHandle> loadAssimpTexture(
             const aiScene* scene, const std::string& directory,
             const aiString&                                 texPath,
-            std::unordered_map<std::string, TextureHandle>& cache)
+            std::unordered_map<std::string, TextureHandle>& cache,
+            const TextureColorSpace                         colorSpace)
         {
-            std::string key = texPath.C_Str();
-            if (key.empty())
+            const std::string source = texPath.C_Str();
+            if (source.empty())
                 return std::nullopt;
+            // The same image may be wanted as color and as data.
+            const std::string key = colorSpace == TextureColorSpace::Srgb
+                                        ? source + "|srgb"
+                                        : source;
 
             if (const auto it = cache.find(key); it != cache.end())
                 return it->second;
@@ -762,7 +767,8 @@ namespace FREYA_NAMESPACE
                         reinterpret_cast<const std::byte*>(embedded->pcData),
                         embedded->mWidth);
                     const auto decoded =
-                        texturePool->CreateTextureFromEncodedMemory(bytes);
+                        texturePool->CreateTextureFromEncodedMemory(
+                            bytes, colorSpace);
                     if (!decoded)
                     {
                         logger->LogError("Failed decoding embedded texture {}",
@@ -786,7 +792,7 @@ namespace FREYA_NAMESPACE
                         rgba[i * 4 + 3]   = texel.a;
                     }
                     id = texturePool->CreateTextureFromMemory(
-                        rgba.data(), w, h, 4);
+                        rgba.data(), w, h, 4, 0, colorSpace);
                 }
             }
             else
@@ -799,12 +805,13 @@ namespace FREYA_NAMESPACE
                         key);
                     return std::nullopt;
                 }
-                auto       file = normalizeSlashes(key);
+                auto       file = normalizeSlashes(source);
                 const bool absolute =
                     file.size() >= 2 && (file[0] == '/' || file[1] == ':');
                 if (!absolute)
                     file = directory + "/" + file;
-                const auto loaded = texturePool->CreateTextureFromFile(file);
+                const auto loaded =
+                    texturePool->CreateTextureFromFile(file, colorSpace);
                 if (!loaded)
                     return std::nullopt;
                 id = *loaded;
@@ -819,14 +826,16 @@ namespace FREYA_NAMESPACE
             const std::string&                              directory,
             std::initializer_list<aiTextureType>            types,
             std::unordered_map<std::string, TextureHandle>& cache,
-            aiString* matchedPath = nullptr)
+            aiString*         matchedPath = nullptr,
+            TextureColorSpace colorSpace  = TextureColorSpace::Linear)
         {
             aiString path;
             for (auto type : types)
             {
                 if (!tryTexturePath(mat, type, path))
                     continue;
-                auto id = loadAssimpTexture(scene, directory, path, cache);
+                auto id = loadAssimpTexture(
+                    scene, directory, path, cache, colorSpace);
                 if (id)
                 {
                     if (matchedPath)
@@ -869,8 +878,8 @@ namespace FREYA_NAMESPACE
                 cache);
             const auto emissive = loadFirstTexture(
                 mat, scene, directory,
-                { aiTextureType_EMISSIVE, aiTextureType_EMISSION_COLOR },
-                cache);
+                { aiTextureType_EMISSIVE, aiTextureType_EMISSION_COLOR }, cache,
+                nullptr, TextureColorSpace::Srgb);
             const auto occlusion = loadFirstTexture(
                 mat, scene, directory,
                 { aiTextureType_AMBIENT_OCCLUSION, aiTextureType_LIGHTMAP,
@@ -878,7 +887,8 @@ namespace FREYA_NAMESPACE
                 cache);
             albedo = loadFirstTexture(
                 mat, scene, directory,
-                { aiTextureType_BASE_COLOR, aiTextureType_DIFFUSE }, cache);
+                { aiTextureType_BASE_COLOR, aiTextureType_DIFFUSE }, cache,
+                nullptr, TextureColorSpace::Srgb);
 
             aiString metalPath;
             aiString roughPath;
@@ -934,7 +944,8 @@ namespace FREYA_NAMESPACE
             if (!albedo)
             {
                 albedo = loadFirstTexture(
-                    mat, scene, directory, { aiTextureType_OPACITY }, cache);
+                    mat, scene, directory, { aiTextureType_OPACITY }, cache,
+                    nullptr, TextureColorSpace::Srgb);
             }
 
             aiColor4D base(1.f, 1.f, 1.f, 1.f);

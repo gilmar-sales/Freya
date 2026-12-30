@@ -143,7 +143,7 @@ void main() {
             sampled = SampleTiled(albedo, inPosition.xz * scale,
                                   dpdx.xz * scale, dpdy.xz * scale, mixing)
                           .rgb;
-            if (layer.textures.w != 0u && axis.y < 0.98) {
+            if ((layer.textures.w & 1u) != 0u && axis.y < 0.98) {
                 vec3 side = SampleTiled(albedo, inPosition.zy * scale,
                                         dpdx.zy * scale, dpdy.zy * scale,
                                         mixing)
@@ -156,7 +156,11 @@ void main() {
             }
         }
         color[l] = sampled;
-        float height = dot(sampled, vec3(0.299, 0.587, 0.114));
+        // Heights are read from the encoded values, however they were sampled.
+        vec3 encoded = (layer.textures.w & 2u) != 0u
+            ? pow(sampled, vec3(1.0 / 2.2))
+            : sampled;
+        float height = dot(encoded, vec3(0.299, 0.587, 0.114));
         score[l] = w[l] + height * layer.surface.w;
         best = max(best, score[l]);
     }
@@ -180,7 +184,10 @@ void main() {
         vec2 dx = dpdx.xz * scale;
         vec2 dy = dpdy.xz * scale;
 
-        albedoLin += srgbToLinear(color[l]) * layer.tintTile.rgb * blend;
+        // Bit 1: the sampler already decoded the albedo from sRGB.
+        vec3 decoded = (layer.textures.w & 2u) != 0u ? color[l]
+                                                     : srgbToLinear(color[l]);
+        albedoLin += decoded * layer.tintTile.rgb * blend;
 
         if (layer.textures.y != kBindlessWhiteTexture) {
             vec2 n = Sample(layer.textures.y, uv, dx, dy).xy * 2.0 - 1.0;

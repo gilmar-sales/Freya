@@ -365,18 +365,22 @@ class MainApp final : public fra::AbstractApplication
         for (std::size_t i = 0; i < kLodColors.size(); ++i)
             mLodMaterials[i] = material(kLodColors[i]);
 
-        const auto texture = [this](const char* path) {
-            const auto handle = mTexturePool->CreateTextureFromFile(path);
-            if (!handle)
-                std::cerr << "Failed to load " << path << '\n';
-            return handle;
-        };
+        const auto texture =
+            [this](const char* path, fra::TextureColorSpace colorSpace =
+                                         fra::TextureColorSpace::Linear) {
+                const auto handle =
+                    mTexturePool->CreateTextureFromFile(path, colorSpace);
+                if (!handle)
+                    std::cerr << "Failed to load " << path << '\n';
+                return handle;
+            };
         auto shipFlags = fra::MaterialFlags::ReceiveShadow;
         fra::SetFlag(shipFlags, fra::MaterialFlags::DoubleSided, true);
         mShipMaterial =
             GetMainServiceProvider()
                 ->GetService<fra::MaterialBuilder>()
-                ->SetAlbedo(texture("./Resources/player_ship.png"))
+                ->SetAlbedo(texture("./Resources/player_ship.png",
+                                    fra::TextureColorSpace::Srgb))
                 .SetNormal(texture("./Resources/player_ship_normal.png"))
                 .SetRoughness(texture("./Resources/player_ship_roughness.png"))
                 .SetRoughnessFactor(mShipRoughness)

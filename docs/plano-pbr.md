@@ -254,8 +254,10 @@ Fazer logo depois de B1: com o D correto, os highlights vão cintilar.
 
 ### Fase 5: cor, texturas e unidades (M)
 
-1. Albedo e emissivo em formatos `*_SRGB`. Hoje são `Unorm`: o filtro e os
-   mips trabalham em gamma, e o shader decodifica depois com `pow(2.2)`.
+1. ~~Albedo e emissivo em formatos `*_SRGB`~~, feito:
+   `TextureColorSpace::Srgb` no `TexturePool`, usado pelo importador e por
+   `CreateFromTextureFiles`. O padrão continua `Linear` (UI, partículas,
+   dados); o shader decodifica as que ficaram assim.
 2. Curva sRGB exata na saída e dithering antes da quantização em 8 bits.
 3. Tonemapper selecionável (ACES atual, AgX, Khronos PBR Neutral).
 4. Unidades físicas (lux, lumen, candela, EV100), como no Frostbite. É uma

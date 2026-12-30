@@ -71,7 +71,7 @@ void main() {
         discard;
 
     vec3 albedoLin =
-        srgbToLinear(albedoSample.rgb) * inColor * mat.albedoFactor.rgb;
+        DecodeColor(albedoSample.rgb, mat.flags, kMaterialFlagSrgbAlbedo) * inColor * mat.albedoFactor.rgb;
 
     // Blend geometric normal with optional normal map (also triplanar).
     if (mat.normalIndex != kBindlessWhiteTexture) {

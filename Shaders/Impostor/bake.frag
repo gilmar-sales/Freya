@@ -56,7 +56,7 @@ void main() {
     if (!gl_FrontFacing)
         normal = -normal;
 
-    vec3 albedoLin = srgbToLinear(albedoSample.rgb) * inColor *
+    vec3 albedoLin = DecodeColor(albedoSample.rgb, mat.flags, kMaterialFlagSrgbAlbedo) * inColor *
                      mat.albedoFactor.rgb;
 
     float roughness;

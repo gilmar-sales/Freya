@@ -400,12 +400,12 @@ class MainApp final : public fra::AbstractApplication
             insertPost(mGradeEffect);
         }
 
-        const auto eyeAlbedo =
-            mTexturePool->CreateTextureFromFile("./Resources/Textures/eye.png");
+        const auto eyeAlbedo = mTexturePool->CreateTextureFromFile(
+            "./Resources/Textures/eye.png", fra::TextureColorSpace::Srgb);
         const auto bodyBAlbedo = mTexturePool->CreateTextureFromFile(
-            "./Resources/Textures/bodyB.png");
+            "./Resources/Textures/bodyB.png", fra::TextureColorSpace::Srgb);
         const auto bodyAAlbedo = mTexturePool->CreateTextureFromFile(
-            "./Resources/Textures/bodyA.png");
+            "./Resources/Textures/bodyA.png", fra::TextureColorSpace::Srgb);
 
         mGroundMesh = FreyaExamples::CreateGroundPlane(
             *mMeshPool, 8.0f, fra::Vec3(0.72f, 0.78f, 0.55f));

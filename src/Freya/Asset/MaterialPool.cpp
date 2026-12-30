@@ -20,6 +20,9 @@ namespace FREYA_NAMESPACE
         // Matches kMaterialFlagTwoChannelNormal in material_gpu.inc.
         constexpr auto kTwoChannelNormalFlag =
             static_cast<MaterialFlags>(1u << 31);
+        // Matches kMaterialFlagSrgbAlbedo and kMaterialFlagSrgbEmissive.
+        constexpr auto kSrgbAlbedoFlag   = static_cast<MaterialFlags>(1u << 30);
+        constexpr auto kSrgbEmissiveFlag = static_cast<MaterialFlags>(1u << 29);
     } // namespace
 
     struct MaterialPool::Impl
@@ -91,15 +94,16 @@ namespace FREYA_NAMESPACE
         MaterialBuilder builder { skr::Arc<MaterialPool> {} };
         auto&           data = builder.mData;
         if (!texturesPath.empty())
-            data.albedo = i.texturePool->CreateTextureFromFile(texturesPath[0]);
+            data.albedo = i.texturePool->CreateTextureFromFile(
+                texturesPath[0], TextureColorSpace::Srgb);
         if (texturesPath.size() > 1)
             data.normal = i.texturePool->CreateTextureFromFile(texturesPath[1]);
         if (texturesPath.size() > 2)
             data.roughness =
                 i.texturePool->CreateTextureFromFile(texturesPath[2]);
         if (texturesPath.size() > 3)
-            data.emissive =
-                i.texturePool->CreateTextureFromFile(texturesPath[3]);
+            data.emissive = i.texturePool->CreateTextureFromFile(
+                texturesPath[3], TextureColorSpace::Srgb);
         if (texturesPath.size() > 4)
             data.metalness =
                 i.texturePool->CreateTextureFromFile(texturesPath[4]);
@@ -271,6 +275,21 @@ namespace FREYA_NAMESPACE
             gpu.flags = static_cast<MaterialFlags>(
                 static_cast<std::uint32_t>(gpu.flags) |
                 static_cast<std::uint32_t>(kTwoChannelNormalFlag));
+        const auto srgb = [&](const std::optional<TextureHandle>& texture) {
+            if (!texture)
+                return false;
+            const auto format = texturePool->GetFormat(*texture);
+            return format && IsSrgb(*format);
+        };
+        const auto add = [&](const MaterialFlags flag) {
+            gpu.flags = static_cast<MaterialFlags>(
+                static_cast<std::uint32_t>(gpu.flags) |
+                static_cast<std::uint32_t>(flag));
+        };
+        if (srgb(info.albedo))
+            add(kSrgbAlbedoFlag);
+        if (srgb(info.emissive))
+            add(kSrgbEmissiveFlag);
         for (std::uint32_t i = 0; i < kMaterialCustomParams; ++i)
             gpu.custom[i] = info.custom[i];
 

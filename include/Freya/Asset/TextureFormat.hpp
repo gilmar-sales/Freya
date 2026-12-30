@@ -19,13 +19,30 @@ namespace FREYA_NAMESPACE
         R8Unorm,    ///< 1 byte per texel, linear
         Bc5Unorm,   ///< BC5 (two-channel normals), 16 bytes per 4x4 block
         Bc7Unorm,   ///< BC7 (high-quality RGBA), 16 bytes per 4x4 block
+        Rgba8Srgb,  ///< 4 bytes per texel, sRGB-encoded color
+        Bc7Srgb,    ///< BC7, sRGB-encoded color
     };
+
+    /// How the 8-bit color of an image is encoded.
+    enum class TextureColorSpace : std::uint8_t
+    {
+        Linear, ///< data: normals, roughness, masks, UI
+        Srgb,   ///< color: albedo and emissive, filtered in linear light
+    };
+
+    /// True for formats the sampler decodes from sRGB.
+    [[nodiscard]] constexpr bool IsSrgb(const TextureFormat format)
+    {
+        return format == TextureFormat::Rgba8Srgb ||
+               format == TextureFormat::Bc7Srgb;
+    }
 
     /// True for formats stored in 4x4 blocks.
     [[nodiscard]] constexpr bool IsBlockCompressed(const TextureFormat format)
     {
         return format == TextureFormat::Bc5Unorm ||
-               format == TextureFormat::Bc7Unorm;
+               format == TextureFormat::Bc7Unorm ||
+               format == TextureFormat::Bc7Srgb;
     }
 
     /**

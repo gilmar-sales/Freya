@@ -53,6 +53,8 @@ namespace
         bool ridges = false;
 
         std::optional<float> occlusion; // material AO factor
+        // Albedo map of black and white texels, stored as sRGB.
+        bool srgbChecker = false;
         // Box probe in slot 0: gray above its horizon, black below.
         std::optional<fra::ReflectionProbe> probe;
         // Gray level of the procedural sky's zenith; the rest of it is black.
@@ -194,6 +196,18 @@ namespace
             texels.data(), kSize, kSize, 4, 0);
     }
 
+    fra::TextureHandle CreateSrgbChecker(fra::TexturePool& textures)
+    {
+        constexpr std::uint32_t   kSize = 1024;
+        std::vector<std::uint8_t> texels(kSize * kSize * 4, 255);
+        for (std::uint32_t y = 0; y < kSize; ++y)
+            for (std::uint32_t x = 0; x < kSize; ++x)
+                for (int c = 0; c < 3; ++c)
+                    texels[(y * kSize + x) * 4 + c] = (x + y) % 2 ? 255 : 0;
+        return textures.CreateTextureFromMemory(
+            texels.data(), kSize, kSize, 4, 0, fra::TextureColorSpace::Srgb);
+    }
+
     /// A square of side 2 at the origin, facing Case::normal.
     class SurfaceApp final : public fra::AbstractApplication
     {
@@ -265,6 +279,9 @@ namespace
             if (gCase->ridges)
                 builder.SetNormal(
                     CreateRidges(*root->GetService<fra::TexturePool>()));
+            if (gCase->srgbChecker)
+                builder.SetAlbedo(
+                    CreateSrgbChecker(*root->GetService<fra::TexturePool>()));
             quad.material = builder.Build();
             fra::Mat4 model(1.0f);
             if (gCase->mirrored)
@@ -1324,4 +1341,15 @@ TEST(PbrProbe, SurfaceOutsideTheBoxKeepsTheGlobalEnvironment)
     test.probe->boxMax = { 3.0f, 3.0f, 3.0f };
     test.sky = test.ground = fra::Vec3(0.2f);
     ExpectRadiance(test, 0.2f);
+}
+
+// Half black, half white seen from afar is half the light, not the dimmer mean
+// of the encoded values: color textures are filtered in linear light.
+TEST(PbrMaterial, SrgbAlbedoIsFilteredInLinearLight)
+{
+    Case test;
+    test.name        = "srgb_checker";
+    test.ambient     = 1.0f;
+    test.srgbChecker = true;
+    ExpectRadiance(test, 0.5f);
 }

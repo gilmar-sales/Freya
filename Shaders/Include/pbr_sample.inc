@@ -53,10 +53,11 @@ vec3 SampleEmissive(MaterialGPU mat, vec2 uv)
     if (mat.emissiveIndex == kBindlessBlackTexture ||
         dot(mat.emissiveFactor.rgb, vec3(1.0)) <= 0.0)
         return vec3(0.0);
-    return srgbToLinear(
+    return DecodeColor(
                texture(uTextures[nonuniformEXT(mat.emissiveIndex)], uv,
                    inMaterialMipBias)
-               .rgb) *
+               .rgb,
+               mat.flags, kMaterialFlagSrgbEmissive) *
            mat.emissiveFactor.rgb;
 }
 

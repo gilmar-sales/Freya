@@ -61,7 +61,7 @@ void main() {
         worldNormal = -worldNormal;
 
     vec3 albedoLin =
-        srgbToLinear(albedoSample.rgb) * inColor *
+        DecodeColor(albedoSample.rgb, mat.flags, kMaterialFlagSrgbAlbedo) * inColor *
         mat.albedoFactor.rgb;
 
     // A = material ID (0–255); PostProcess BindMaterial reads this channel.

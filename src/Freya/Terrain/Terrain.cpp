@@ -54,6 +54,7 @@ namespace FREYA_NAMESPACE
         skr::Arc<Device>                      device;
         skr::Arc<MeshPool>                    meshes;
         skr::Arc<MaterialPool>                materials;
+        skr::Arc<TexturePool>                 textures;
         skr::Arc<MaterialDescriptorResources> descriptors;
 
         skr::Arc<Buffer>               buffer;
@@ -265,8 +266,13 @@ namespace FREYA_NAMESPACE
         {
             const auto& layer = layers[l];
             auto&       out   = i.gpu.layers[l];
-            out.textures      = { index(layer.albedo), index(layer.normal),
-                                  index(layer.orm), layer.triplanar ? 1u : 0u };
+            const auto  format =
+                layer.albedo ? i.state->textures->GetFormat(*layer.albedo)
+                             : std::nullopt;
+            const std::uint32_t options = (layer.triplanar ? 1u : 0u) |
+                                          (format && IsSrgb(*format) ? 2u : 0u);
+            out.textures = { index(layer.albedo), index(layer.normal),
+                             index(layer.orm), options };
             out.tintTile = Vec4(layer.tint, std::max(layer.tileSize, 0.01f));
             out.surface  = Vec4(layer.roughness, layer.metalness,
                                 layer.normalStrength, layer.heightBlend);
@@ -323,6 +329,7 @@ namespace FREYA_NAMESPACE
         mState->device    = serviceProvider->GetService<Device>();
         mState->meshes    = serviceProvider->GetService<MeshPool>();
         mState->materials = serviceProvider->GetService<MaterialPool>();
+        mState->textures  = serviceProvider->GetService<TexturePool>();
         mState->descriptors =
             serviceProvider->GetService<MaterialDescriptorResources>();
     }

@@ -53,6 +53,10 @@ namespace FREYA_NAMESPACE
                     return vk::Format::eBc5UnormBlock;
                 case TextureFormat::Bc7Unorm:
                     return vk::Format::eBc7UnormBlock;
+                case TextureFormat::Rgba8Srgb:
+                    return vk::Format::eR8G8B8A8Srgb;
+                case TextureFormat::Bc7Srgb:
+                    return vk::Format::eBc7SrgbBlock;
             }
             return vk::Format::eUndefined;
         }
@@ -230,7 +234,7 @@ namespace FREYA_NAMESPACE
     }
 
     std::optional<TextureHandle> TexturePool::CreateTextureFromFile(
-        std::string path)
+        std::string path, const TextureColorSpace colorSpace)
     {
         mImpl->logger->LogTrace("TexturePool::CreateTextureFromFile:");
         mImpl->logger->LogTrace("\tPath: {}", path);
@@ -247,14 +251,15 @@ namespace FREYA_NAMESPACE
 
         const auto id = CreateTextureFromMemory(
             imageData, static_cast<std::uint32_t>(width),
-            static_cast<std::uint32_t>(height), STBI_rgb_alpha);
+            static_cast<std::uint32_t>(height), STBI_rgb_alpha, 0, colorSpace);
 
         stbi_image_free(imageData);
         return id;
     }
 
     std::optional<TextureHandle> TexturePool::CreateTextureFromEncodedMemory(
-        const std::span<const std::byte> encoded)
+        const std::span<const std::byte> encoded,
+        const TextureColorSpace          colorSpace)
     {
         int        width    = 0;
         int        height   = 0;
@@ -272,14 +277,15 @@ namespace FREYA_NAMESPACE
 
         const auto id = CreateTextureFromMemory(
             pixels, static_cast<std::uint32_t>(width),
-            static_cast<std::uint32_t>(height), STBI_rgb_alpha);
+            static_cast<std::uint32_t>(height), STBI_rgb_alpha, 0, colorSpace);
         stbi_image_free(pixels);
         return id;
     }
 
     TextureHandle TexturePool::CreateTextureFromMemory(
         const void* pixels, std::uint32_t width, std::uint32_t height,
-        std::uint32_t channels, std::uint32_t mipLevelCount)
+        std::uint32_t channels, std::uint32_t mipLevelCount,
+        const TextureColorSpace colorSpace)
     {
         auto& i = *mImpl;
         i.logger->LogTrace("TexturePool::CreateTextureFromMemory:");
@@ -300,9 +306,15 @@ namespace FREYA_NAMESPACE
             channels = 4;
         }
 
+        const auto format =
+            channels == 1 ? TextureFormat::R8Unorm
+            : colorSpace == TextureColorSpace::Srgb
+                ? TextureFormat::Rgba8Srgb
+                : TextureFormat::Rgba8Unorm;
+
         // GPU upload (staging copy + SubmitAndWait) runs outside `lock`.
-        const auto image = [&i, pixels, width, height, channels,
-                            mipLevelCount] {
+        const auto image = [&i, pixels, width, height, channels, mipLevelCount,
+                            format] {
             std::scoped_lock uploadGuard(i.uploadMutex);
             i.pumpUploads();
 
@@ -317,6 +329,7 @@ namespace FREYA_NAMESPACE
                     .SetWidth(width)
                     .SetHeight(height)
                     .SetChannels(channels)
+                    .SetFormat(ToVkFormat(format))
                     .SetStagingBuffer(stagingBuffer)
                     .SetData(const_cast<void*>(pixels));
             if (mipLevelCount > 0)
@@ -340,8 +353,8 @@ namespace FREYA_NAMESPACE
                 .height       = height,
                 .external     = false,
                 .externalView = {},
-                .gpuBytes     = mipChainBytes(
-                    TextureFormat::Rgba8Unorm, width, height, mipLevels),
+                .format       = format,
+                .gpuBytes     = mipChainBytes(format, width, height, mipLevels),
             });
         }
         i.logger->LogTrace("TexturePool::CreateTextureFromMemory id={}",

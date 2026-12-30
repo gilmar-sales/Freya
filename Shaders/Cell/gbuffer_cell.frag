@@ -46,7 +46,7 @@ void main() {
         worldNormal = -worldNormal;
 
     vec3 albedoLin =
-        srgbToLinear(albedoSample.rgb) * inColor *
+        DecodeColor(albedoSample.rgb, mat.flags, kMaterialFlagSrgbAlbedo) * inColor *
         mat.albedoFactor.rgb;
 
     outAlbedo = vec4(albedoLin, float(inMaterialId & 255u) / 255.0);
