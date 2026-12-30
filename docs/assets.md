@@ -273,6 +273,12 @@ occlusion texture is set. `unlit` skips deferred/OIT analytic
 lights (emissive still writes scene color). `doubleSided` is lit on
 back-faces via no-cull G-buffer + flipped N.
 
+## Vertex tangents
+
+The bitangent is `cross(normal, tangent) * tangentSign`, along increasing v.
+Use -1 where the UVs are mirrored. Imported models get it from their UVs;
+meshes built by hand default to +1.
+
 ## TexturePool formats and streaming
 
 `CreateTexture(format, width, height, mipLevels)` creates an empty texture

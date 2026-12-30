@@ -49,6 +49,7 @@
 #include <unordered_set>
 #include <vector>
 
+#include "Freya/Internal/TangentSigns.hpp"
 #include "Freya/Math/Math.hpp"
 namespace FREYA_NAMESPACE
 {
@@ -581,6 +582,7 @@ namespace FREYA_NAMESPACE
                     out.indices.push_back(face.mIndices[j]);
             }
 
+            ComputeTangentSigns(out.vertices, out.indices);
             return out;
         }
 

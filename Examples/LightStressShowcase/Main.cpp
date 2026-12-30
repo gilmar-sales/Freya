@@ -83,14 +83,30 @@ namespace
         {
             const auto base    = static_cast<std::uint32_t>(vertices.size());
             const auto tangent = fra::Normalize(face[1] - face[0]);
-            vertices.push_back(
-                { face[0], fra::Vec3(1.f), face[4], tangent, { 0.f, 0.f } });
-            vertices.push_back(
-                { face[1], fra::Vec3(1.f), face[4], tangent, { 1.f, 0.f } });
-            vertices.push_back(
-                { face[2], fra::Vec3(1.f), face[4], tangent, { 1.f, 1.f } });
-            vertices.push_back(
-                { face[3], fra::Vec3(1.f), face[4], tangent, { 0.f, 1.f } });
+            vertices.push_back({ face[0],
+                                 fra::Vec3(1.f),
+                                 face[4],
+                                 tangent,
+                                 1.f,
+                                 { 0.f, 0.f } });
+            vertices.push_back({ face[1],
+                                 fra::Vec3(1.f),
+                                 face[4],
+                                 tangent,
+                                 1.f,
+                                 { 1.f, 0.f } });
+            vertices.push_back({ face[2],
+                                 fra::Vec3(1.f),
+                                 face[4],
+                                 tangent,
+                                 1.f,
+                                 { 1.f, 1.f } });
+            vertices.push_back({ face[3],
+                                 fra::Vec3(1.f),
+                                 face[4],
+                                 tangent,
+                                 1.f,
+                                 { 0.f, 1.f } });
             indices.insert(indices.end(), { base, base + 1, base + 2, base,
                                             base + 2, base + 3 });
         }

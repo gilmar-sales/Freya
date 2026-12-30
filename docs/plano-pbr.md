@@ -33,6 +33,7 @@ culling por tile e SH para o difuso.
 | B8 | Material sem textura usa a textura preta em metalness e emissivo | `MaterialPool.cpp` (`resolveIndex`) | `metallicFactor` e `emissiveFactor` ignorados | Alta (renderizado) |
 | B9 | Flag global de flip do `stb_image` | `TexturePool.cpp` | HDR carregado depois de um `TexturePool` entra de cabeça para baixo | Alta (teste) |
 | B10 | Area light vira luz pontual no clearcoat e no OIT | `resolveLight` (`pbr_light.inc`), `pbr_shade.inc`, `oit_accum.frag` | Brilho e forma não acompanham o LTC das superfícies opacas | Alta (leitura de código) |
+| B11 | Instância com escala negativa tem a normal invertida | `gbuffer.frag` (`gl_FrontFacing`) e `gbuffer.vert` | O lado visível é sombreado como verso | Média (leitura de código, sem teste) |
 
 **B1.** Em `NdotH = 1`, o D correto é `1/(π·α²)`. O clamp ativa para roughness
 abaixo de ~0,27:
@@ -118,6 +119,17 @@ A intensidade de uma area light agora é a radiância do painel. Quem compensava
 o erro precisa dividir por cerca de `2π`; o IndustrialPipeLamp foi de 1,5 para
 0,24.
 
+## Tangentes espelhadas
+
+B7 no `NormalTangentMirrorTest`: nas colunas com UVs espelhadas o relevo
+aparecia invertido.
+
+![UVs espelhadas, antes e depois](images/pbr/antes-depois-tangente.png)
+
+`Vertex` ganhou `tangentSign` logo após `tangent`. Quem monta vértices por
+inicialização posicional precisa incluir o campo; a designada e a atribuição
+não mudam.
+
 ## Specular AA
 
 Cenário `specaa`, câmera andando 1 pixel em 8 passos
@@ -158,7 +170,9 @@ Tamanho relativo: P, M ou G.
    `PbrAreaLight` em `PbrLightingSpec.cpp`.
 3. ~~B6~~, feito. O `MaterialPool` marca o material quando o mapa de normais é
    BC5 e o shader reconstrói `z = sqrt(1 - x² - y²)`.
-4. B7: `tangent.w` no `Vertex`; avaliar MikkTSpace, o padrão do glTF.
+4. ~~B7~~, feito. `Vertex::tangentSign` vem da orientação dos UVs na
+   importação (o `mBitangents` do Assimp não serve: o sentido muda conforme o
+   arquivo traga ou não `TANGENT`). MikkTSpace continua por avaliar.
 5. ~~Trocar a heurística "normal branca > 0,99" por comparação de índice~~, feito.
 6. B10: area lights por LTC no clearcoat e no OIT.
 

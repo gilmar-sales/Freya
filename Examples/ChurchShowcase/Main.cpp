@@ -49,10 +49,10 @@ static void AppendFace(std::vector<fra::Vertex>& vs, std::vector<uint32_t>& is,
     const fra::Vec3 tang =
         fra::Length(p1 - p0) > 1e-6f ? fra::Normalize(p1 - p0)
                                      : fra::Vec3(1.f, 0.f, 0.f);
-    vs.push_back({ p0, white, n, tang, { 0.f, 0.f } });
-    vs.push_back({ p1, white, n, tang, { 1.f, 0.f } });
-    vs.push_back({ p2, white, n, tang, { 1.f, 1.f } });
-    vs.push_back({ p3, white, n, tang, { 0.f, 1.f } });
+    vs.push_back({ p0, white, n, tang, 1.f, { 0.f, 0.f } });
+    vs.push_back({ p1, white, n, tang, 1.f, { 1.f, 0.f } });
+    vs.push_back({ p2, white, n, tang, 1.f, { 1.f, 1.f } });
+    vs.push_back({ p3, white, n, tang, 1.f, { 0.f, 1.f } });
     is.push_back(base);
     is.push_back(base + 1);
     is.push_back(base + 2);

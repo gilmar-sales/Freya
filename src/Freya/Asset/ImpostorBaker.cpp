@@ -157,7 +157,7 @@ namespace FREYA_NAMESPACE
                     2, 0, vk::Format::eR32G32B32Sfloat,
                     offsetof(Vertex, normal)),
                 vk::VertexInputAttributeDescription(
-                    3, 0, vk::Format::eR32G32B32Sfloat,
+                    3, 0, vk::Format::eR32G32B32A32Sfloat,
                     offsetof(Vertex, tangent)),
                 vk::VertexInputAttributeDescription(
                     4, 0, vk::Format::eR32G32Sfloat,

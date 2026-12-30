@@ -55,6 +55,7 @@ namespace
         std::optional<Rect>  area;
         // Tangent-space normal stored as (x, y) in a BC5 normal map.
         std::optional<std::array<std::uint8_t, 2>> bc5Normal;
+        float                                      tangentSign = 1.0f;
         bool emissiveTexture = false; // 1x1 white
 
         // A sphere of radius 0.5 instead of the square.
@@ -163,10 +164,11 @@ namespace
             std::vector<fra::Vertex> vertices(4);
             for (int i = 0; i < 4; ++i)
             {
-                vertices[i].position = corners[i];
-                vertices[i].color    = fra::Vec3(1.0f);
-                vertices[i].normal   = n;
-                vertices[i].tangent  = t;
+                vertices[i].position    = corners[i];
+                vertices[i].color       = fra::Vec3(1.0f);
+                vertices[i].normal      = n;
+                vertices[i].tangent     = t;
+                vertices[i].tangentSign = gCase->tangentSign;
             }
             fra::Scene::Instance quad {};
             // Counter-clockwise seen from the normal's side: front facing.
@@ -638,4 +640,28 @@ TEST(PbrMaterial, Bc5NormalMapTiltsTheSurface)
     // Diffuse falls with N.L: about 0.44 of albedo / pi times the sun.
     EXPECT_NEAR(CenterPixel(test.image)[0],
                 Display(0.5f / std::numbers::pi_v<float> * 2.0f * 0.44f), 10);
+}
+
+// The map tilts toward +y of the texture; on a mirrored mapping that is the
+// other side of the surface, away from the light here.
+TEST(PbrMaterial, MirroredMappingFlipsTheBitangent)
+{
+    Case test;
+    test.name            = "tangent_plain";
+    test.albedo          = 0.5f;
+    test.eye             = { 0.0f, 2.0f, 2.0f };
+    test.sun             = 2.0f;
+    test.bc5Normal       = { { 128, 242 } };
+    Case mirrored        = test;
+    mirrored.name        = "tangent_mirrored";
+    mirrored.tangentSign = -1.0f;
+    Render(test);
+    Render(mirrored);
+
+    ASSERT_TRUE(test.error.empty()) << test.error;
+    ASSERT_TRUE(mirrored.error.empty()) << mirrored.error;
+    ASSERT_FALSE(test.image.rgba.empty());
+    ASSERT_FALSE(mirrored.image.rgba.empty());
+    EXPECT_GE(CenterPixel(test.image)[0], Display(0.25f));
+    EXPECT_LE(CenterPixel(mirrored.image)[0], Display(0.05f));
 }

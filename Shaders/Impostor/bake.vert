@@ -11,7 +11,7 @@ layout (push_constant) uniform BakePush {
 layout (location = 0) in vec3 inPosition;
 layout (location = 1) in vec3 inColor;
 layout (location = 2) in vec3 inNormal;
-layout (location = 3) in vec3 inTangent;
+layout (location = 3) in vec4 inTangent; // w = bitangent sign
 layout (location = 4) in vec2 inTexCoord;
 
 layout (location = 0) out vec2 outTexCoord;
@@ -29,9 +29,9 @@ void main() {
                              push.normalColumns[1].xyz,
                              push.normalColumns[2].xyz);
     vec3 N = normalize(normalMatrix * inNormal);
-    vec3 T = normalMatrix * inTangent;
+    vec3 T = normalMatrix * inTangent.xyz;
     T = T - N * dot(N, T);
     // Meshes without tangents must not produce NaNs.
     T = dot(T, T) > 1e-10 ? normalize(T) : vec3(0.0);
-    outTBN = mat3(T, cross(N, T), N);
+    outTBN = mat3(T, cross(N, T) * inTangent.w, N);
 }

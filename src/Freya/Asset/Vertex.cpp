@@ -45,7 +45,7 @@ namespace FREYA_NAMESPACE
             vk::VertexInputAttributeDescription()
                 .setBinding(0)
                 .setLocation(3)
-                .setFormat(vk::Format::eR32G32B32Sfloat)
+                .setFormat(vk::Format::eR32G32B32A32Sfloat)
                 .setOffset(offsetof(Vertex, tangent)),
             vk::VertexInputAttributeDescription()
                 .setBinding(0)

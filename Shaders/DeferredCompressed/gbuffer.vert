@@ -34,7 +34,7 @@ layout(std430, set = 2, binding = 1) readonly buffer PrevBoneBuffer {
 layout (location = 0) in vec3 inPosition;
 layout (location = 1) in vec3 inColor;
 layout (location = 2) in vec3 inNormal;
-layout (location = 3) in vec3 inTangent;
+layout (location = 3) in vec4 inTangent; // w = bitangent sign
 layout (location = 4) in vec2 inTexCoord;
 layout (location = 5) in mat4 inModel;
 layout (location = 9) in mat4 inPrevModel;
@@ -59,7 +59,7 @@ void skinPositionNormalTangent(uint boneOffset, out vec3 pos, out vec3 nrm,
     if (boneOffset == kNoSkin) {
         pos = inPosition;
         nrm = inNormal;
-        tan = inTangent;
+        tan = inTangent.xyz;
         prevPos = inPosition;
         return;
     }
@@ -77,7 +77,7 @@ void skinPositionNormalTangent(uint boneOffset, out vec3 pos, out vec3 nrm,
     pos = (skin * vec4(inPosition, 1.0)).xyz;
     prevPos = (prevSkin * vec4(inPosition, 1.0)).xyz;
     nrm = normalize(mat3(skin) * inNormal);
-    tan = normalize(mat3(skin) * inTangent);
+    tan = normalize(mat3(skin) * inTangent.xyz);
 }
 
 void main() {
@@ -131,7 +131,7 @@ void main() {
     vec3 T = normalize(vec3(inModel * vec4(localT, 0.0)));
     vec3 N = normalize(vec3(inModel * vec4(localN, 0.0)));
     T = normalize(T - N * dot(N, T));
-    vec3 B = cross(N, T);
+    vec3 B = cross(N, T) * inTangent.w;
 
     outTBN = mat3(T, B, N);
 }
