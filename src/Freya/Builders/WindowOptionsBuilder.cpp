@@ -158,6 +158,14 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
+    WindowOptionsBuilder& WindowOptionsBuilder::SetAutoExposureEv100Range(
+        const float minEv100, const float maxEv100)
+    {
+        mWindowOptions->autoExposureMinEv100 = minEv100;
+        mWindowOptions->autoExposureMaxEv100 = maxEv100;
+        return *this;
+    }
+
     WindowOptionsBuilder& WindowOptionsBuilder::SetAutoExposureCompensation(
         float ev)
     {

@@ -10,14 +10,16 @@ layout(std430, binding = 0) readonly buffer Histogram {
     uint bins[256];
 } histogram;
 
-// Adapted exposure EV, carried from frame to frame.
+// Adapted log2 of the exposure multiplier, carried from frame to frame.
 layout(std430, binding = 1) buffer State {
     float adaptedEv;
 } state;
 
-// Multiplier for this frame's composite (exp2 of the EV).
+// factor: multiplier for this frame's composite. exposure: the metered total
+// one (Physical), read back by the CPU to pre-expose a later frame.
 layout(std430, binding = 2) writeonly buffer Result {
     float factor;
+    float exposure;
 } result;
 
 layout(push_constant) uniform PushConstants {
@@ -31,6 +33,9 @@ layout(push_constant) uniform PushConstants {
     float speedUp;
     float speedDown;
     float deltaSeconds;
+    float preExposure; // of the metered scene color; 0 = relative mode
+    float manualEv100;
+    uint snap;         // 1: jump to the target
 } pc;
 
 const float KEY_LOG2 = -2.47393;  // log2(0.18)
@@ -57,6 +62,7 @@ void main() {
     for (uint bin = 0u; bin < 256u; ++bin)
         total += float(histogram.bins[bin]);
 
+    bool physical = pc.preExposure > 0.0;
     float averageLog2 = pc.minLog2Lum;
     if (total > 0.0) {
         float sumW;
@@ -67,11 +73,21 @@ void main() {
         averageLog2 = sumWL / sumW;
     }
 
-    float target = clamp(KEY_LOG2 - averageLog2 + pc.compensationEv, pc.minEv, pc.maxEv);
-    float current = state.adaptedEv;
+    float target;
+    if (physical) {
+        // EV100 of the average (K = 12.5), then E = 2^c / (1.2 * 2^EV100).
+        float ev100 = total > 0.0
+            ? clamp(averageLog2 + 3.0, pc.minEv, pc.maxEv)
+            : pc.manualEv100;
+        target = pc.compensationEv - ev100 - log2(1.2);
+    } else {
+        target = clamp(KEY_LOG2 - averageLog2 + pc.compensationEv, pc.minEv, pc.maxEv);
+    }
+    float current = pc.snap != 0u ? target : state.adaptedEv;
     float speed = target > current ? pc.speedUp : pc.speedDown;
     float next = current + (target - current) * (1.0 - exp(-max(pc.deltaSeconds, 0.0) * speed));
 
     state.adaptedEv = next;
-    result.factor = exp2(next);
+    result.exposure = exp2(next);
+    result.factor = physical ? exp2(next) / pc.preExposure : exp2(next);
 }

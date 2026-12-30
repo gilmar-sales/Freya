@@ -109,6 +109,9 @@ namespace FREYA_NAMESPACE
         /// uses a 1.0 multiplier, so the image matches the disabled output.
         void               SetAutoExposure(bool enabled);
         [[nodiscard]] bool IsAutoExposureEnabled() const;
+        /// Makes auto exposure jump to its target on the next frame instead
+        /// of adapting, after a camera cut.
+        void ResetExposure();
 
         /// Turns analytic height fog on or off at runtime (RenderFlags::Fog).
         /// Takes effect the next frame. Tune the look with

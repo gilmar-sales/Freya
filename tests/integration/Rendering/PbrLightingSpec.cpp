@@ -65,6 +65,10 @@ namespace
         float exposure   = 1.0f;
         // Physical units, exposed at this EV100.
         std::optional<float> ev100;
+        // Meter instead: ev100 is then only the starting point.
+        bool autoExposure = false;
+        // The pre-exposure of the last frame.
+        float preExposure = 0.0f;
         // Radiance of one environment texel, about 20 degrees above +Z.
         std::optional<float> sunTexel;
         // Show the ambient occlusion buffer instead of the lit frame.
@@ -372,6 +376,9 @@ namespace
             ++mFrames;
             if (advanced.TryConsumeViewportCapture(gCase->image))
             {
+                gCase->preExposure = GetMainServiceProvider()
+                                         ->GetService<fra::LightService>()
+                                         ->GetExposure();
                 gCase->frames.push_back(gCase->image);
                 mPending = false;
             }
@@ -382,7 +389,8 @@ namespace
                 return;
             }
             // Virtual shadow map pages take a few frames to fill.
-            const unsigned settle = gCase->sunBlocker ? 30 : 4;
+            const unsigned settle =
+                gCase->sunBlocker || gCase->autoExposure ? 30 : 4;
             if (mFrames >= settle && !mPending)
                 mPending = advanced.RequestViewportCapture();
 
@@ -495,6 +503,8 @@ namespace
                             if (test.ev100)
                                 options.SetLightUnits(fra::LightUnits::Physical)
                                     .SetEv100(*test.ev100);
+                            if (test.autoExposure)
+                                options.SetAutoExposure(true);
                             if (test.tonemapper)
                                 options.SetTonemapper(*test.tonemapper);
                             options.SetTitle("Freya PBR lighting")
@@ -859,6 +869,31 @@ TEST(PbrPhysical, SunnySixteen)
                                    0.04f * ReferenceLobe(1.0f, 1, 1, 1));
     EXPECT_NEAR(CenterPixel(test.image)[0],
                 Display(nits * fra::ExposureFromEv100(15.0f)), 4);
+}
+
+// An average of L nits meters EV100 = log2(L) + 3, which shows it as 1 / 9.6
+// wherever the metering started: a room at 300 lux and a sunny day alike.
+TEST(PbrPhysical, AutoExposureSettlesAtTheMeteredEv100)
+{
+    for (const auto& [lux, start] :
+         { std::pair { 300.0f, 15.0f }, std::pair { 100000.0f, -4.0f } })
+    {
+        Case test;
+        test.name         = "physical_auto";
+        test.ev100        = start;
+        test.autoExposure = true;
+        test.sun          = lux;
+        Render(test);
+
+        ASSERT_TRUE(test.error.empty()) << test.error;
+        EXPECT_NEAR(CenterPixel(test.image)[0], Display(1.0f / 9.6f), 4)
+            << lux << " lux";
+        // The metered exposure came back to pre-expose the frame.
+        const float nits = lux * (0.96f / std::numbers::pi_v<float> +
+                                  0.04f * ReferenceLobe(1.0f, 1, 1, 1));
+        EXPECT_NEAR(std::log2(test.preExposure * nits * 9.6f), 0.0f, 0.15f)
+            << lux << " lux";
+    }
 }
 
 TEST(PbrPhysical, OneStopOfEvHalvesTheExposure)

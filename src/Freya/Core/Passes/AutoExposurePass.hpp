@@ -8,6 +8,8 @@
 
 #include <vulkan/vulkan.hpp>
 
+#include <optional>
+
 namespace FREYA_NAMESPACE
 {
     /// Vulkan handles owned by an AutoExposurePass, handed over by the
@@ -35,9 +37,9 @@ namespace FREYA_NAMESPACE
      * @brief Auto exposure: luminance histogram of the scene, then a single
      * resolve that adapts the exposure over time.
      *
-     * The output is a relative multiplier per frame in flight (one float,
-     * 1.0 at start). The composite applies it before tonemapping. Nothing is
-     * read back to the CPU.
+     * The output is a multiplier per frame in flight (1.0 at start) that the
+     * composite applies before tonemapping. In a Physical window the metered
+     * exposure is also read back, to pre-expose a later frame.
      */
     class AutoExposurePass
     {
@@ -72,7 +74,15 @@ namespace FREYA_NAMESPACE
         void ResetOutput(const skr::Arc<CommandPool>& commandPool,
                          std::uint32_t                frameIndex);
 
-        /// Buffer holding the frame's multiplier (one float).
+        /// Exposure metered the last time this frame slot ran, or nothing.
+        /// Only call once the slot's work has retired.
+        [[nodiscard]] std::optional<float> ReadExposure(
+            std::uint32_t frameIndex) const;
+
+        /// The next resolve jumps to its target (camera cut).
+        void ResetHistory() { mSnapFrames = mFrameCount + 1; }
+
+        /// Buffer holding the frame's multiplier (its first float).
         [[nodiscard]] skr::Arc<Buffer> GetExposureBuffer(
             std::uint32_t frameIndex) const;
 
@@ -87,5 +97,14 @@ namespace FREYA_NAMESPACE
         /// Scene view bound to each frame's histogram set (cache).
         std::vector<vk::ImageView> mBoundScene;
         std::vector<vk::Sampler>   mBoundSampler;
+
+        /// Slots whose result buffer holds a metered exposure.
+        std::vector<bool> mMetered;
+        /// Nothing was metered yet: a Physical window has no value to adapt
+        /// from.
+        bool mEmpty = true;
+        /// Resolves left that jump to the target. More than one: the first
+        /// metering may be of a clipped frame, pre-exposed far from it.
+        std::uint32_t mSnapFrames = 0;
     };
 } // namespace FREYA_NAMESPACE

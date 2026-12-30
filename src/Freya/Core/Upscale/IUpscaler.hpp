@@ -44,6 +44,9 @@ namespace FREYA_NAMESPACE
         float cameraFovYRadians = 0.785398f; ///< vertical FOV (45 degrees)
         /// Frame interval in milliseconds, used by temporal history.
         float frameTimeDeltaMs = 16.7f;
+        /// Factor already in the scene color (Physical windows), for
+        /// upscalers that undo it to keep their history when it changes.
+        float preExposure = 1.0f;
 
         /// Drop the temporal history: first frame, resize, camera cut.
         bool resetHistory = false;

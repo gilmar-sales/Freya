@@ -35,7 +35,24 @@ namespace FREYA_NAMESPACE
         /// Adaptation speed (1/s) when the target is brighter / darker.
         float speedUp   = 2.0f;
         float speedDown = 1.0f;
+
+        // --- Physical windows ---
+        /// Pre-exposure of the metered scene color; 0 selects the relative
+        /// mode, whose range fields above are log2 of scene color instead of
+        /// EV100.
+        float preExposure = 0.0f;
+        /// Metered when the frame has nothing to measure.
+        float manualEv100 = 15.0f;
+        /// Jump to the target instead of adapting (first frame, camera cut).
+        bool snap = false;
     };
+
+    /// EV100 that meters an average luminance in nits, as a reflected light
+    /// meter with K = 12.5 does.
+    inline float AutoExposureEv100(float averageLog2Nits)
+    {
+        return averageLog2Nits + 3.0f; // log2(100 / 12.5)
+    }
 
     /// Log2 of a linear luminance, floored so black maps to a finite value.
     inline float AutoExposureLog2Luminance(float luminance)
@@ -139,10 +156,21 @@ namespace FREYA_NAMESPACE
         const float average = AutoExposureAverageLog2Luminance(
             histogram, params.minLog2Lum, params.maxLog2Lum,
             params.lowPercentile, params.highPercentile);
-        const float target = AutoExposureTargetEv(
+        float target = AutoExposureTargetEv(
             average, params.compensationEv, params.minEv, params.maxEv);
+        if (params.preExposure > 0.0f)
+        {
+            // The log2 multiplier of the metered EV100: 2^c / (1.2 * 2^EV).
+            const bool  empty = std::all_of(histogram.begin(), histogram.end(),
+                                            [](auto n) { return n == 0; });
+            const float ev100 = empty ? params.manualEv100
+                                      : std::clamp(AutoExposureEv100(average),
+                                                   params.minEv, params.maxEv);
+            target            = params.compensationEv - ev100 - std::log2(1.2f);
+        }
         return AutoExposureAdapt(
-            currentEv, target, deltaSeconds, params.speedUp, params.speedDown);
+            params.snap ? target : currentEv, target, deltaSeconds,
+            params.speedUp, params.speedDown);
     }
 
     /// Multiplier applied to the scene for an exposure EV.

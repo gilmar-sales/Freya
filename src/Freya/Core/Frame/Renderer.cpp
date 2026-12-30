@@ -1,4 +1,5 @@
 #include "Freya/Compute/ComputeHost.hpp"
+#include "Freya/Internal/LightServiceGpu.hpp"
 #include "Freya/Internal/RendererImpl.hpp"
 
 #include "Freya/Internal/VulkanCompat.hpp"
@@ -2135,6 +2136,26 @@ namespace FREYA_NAMESPACE
         return true;
     }
 
+    void Renderer::Impl::applyMeteredExposure(const std::uint32_t frameIndex)
+    {
+        if (!mLightService)
+            return;
+        std::optional<float> metered;
+        if (mAutoExposurePass &&
+            HasFlag(mWindowOptions->renderFlags, RenderFlags::AutoExposure))
+        {
+            metered = mAutoExposurePass->ReadExposure(frameIndex);
+        }
+        LightServiceGpu::SetMeteredExposure(
+            *mLightService, frameIndex, metered);
+    }
+
+    void Renderer::Impl::ResetExposure()
+    {
+        if (mAutoExposurePass)
+            mAutoExposurePass->ResetHistory();
+    }
+
     void Renderer::Impl::BeginFrame()
     {
         ++mFrameNumber;
@@ -2151,6 +2172,7 @@ namespace FREYA_NAMESPACE
         mDevice->CollectRetired();
         // The same fence proves this slot's clip leases are no longer read.
         RetireGpuAnimFrameSlot(mSwapChain->GetCurrentFrameIndex());
+        applyMeteredExposure(mSwapChain->GetCurrentFrameIndex());
         mDebugDraw.Clear();
         mBillboardDraw.Clear();
         mUiDraw.Clear();

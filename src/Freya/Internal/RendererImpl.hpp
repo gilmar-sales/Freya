@@ -456,8 +456,11 @@ namespace FREYA_NAMESPACE
         bool mHasLastCameraPosition = false;
         Vec3 mLastCameraForward { 0.0f, 0.0f, -1.0f };
         /// Jitter of the projection committed as the previous one.
-        Vec2        mPrevJitterPixels { 0.0f, 0.0f };
-        bool        mResetUpscalerHistory = false;
+        Vec2 mPrevJitterPixels { 0.0f, 0.0f };
+        bool mResetUpscalerHistory = false;
+
+        void        applyMeteredExposure(std::uint32_t frameIndex);
+        void        ResetExposure();
         vk::Sampler mCompositeSampler;
         /// Nearest: depth formats need not support linear filtering.
         vk::Sampler mCompositeDepthSampler;

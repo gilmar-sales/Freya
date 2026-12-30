@@ -116,11 +116,11 @@ namespace FREYA_NAMESPACE
         results.reserve(frameCount);
         for (std::uint32_t frame = 0; frame < frameCount; ++frame)
         {
-            float unity = 1.0f;
+            std::array unity { 1.0f, 1.0f }; // factor, exposure
             results.push_back(BufferBuilder(mDevice)
                                   .SetUsage(BufferUsage::Storage)
-                                  .SetSize(sizeof(float))
-                                  .SetData(&unity)
+                                  .SetSize(sizeof(unity))
+                                  .SetData(unity.data())
                                   .Build());
         }
 
@@ -181,7 +181,7 @@ namespace FREYA_NAMESPACE
             vk::PushConstantRange()
                 .setStageFlags(vk::ShaderStageFlagBits::eCompute)
                 .setOffset(0)
-                .setSize(16);
+                .setSize(24);
         auto histogramLayout = vkDevice.createPipelineLayout(
             vk::PipelineLayoutCreateInfo()
                 .setSetLayouts(histogramSetLayout)
@@ -191,7 +191,7 @@ namespace FREYA_NAMESPACE
             vk::PushConstantRange()
                 .setStageFlags(vk::ShaderStageFlagBits::eCompute)
                 .setOffset(0)
-                .setSize(40);
+                .setSize(52);
         auto resolveLayout = vkDevice.createPipelineLayout(
             vk::PipelineLayoutCreateInfo()
                 .setSetLayouts(resolveSetLayout)

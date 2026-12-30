@@ -774,8 +774,11 @@ namespace FREYA_NAMESPACE
             inputs.jitterPixels = *ctx.jitterPixels;
         inputs.frameTimeDeltaMs = ctx.frameTimeDeltaMs;
         inputs.resetHistory     = ctx.resetUpscalerHistory;
-        inputs.cameraNear       = ctx.cameraNear;
-        inputs.cameraFar        = ctx.options->drawDistance;
+        if (ctx.lights && *ctx.lights &&
+            (*ctx.lights)->GetLightUnits() == LightUnits::Physical)
+            inputs.preExposure = (*ctx.lights)->GetExposure();
+        inputs.cameraNear = ctx.cameraNear;
+        inputs.cameraFar  = ctx.options->drawDistance;
         // Vertical FOV from the projection's y scale: P[1][1] = 1 / tan(fov/2).
         if (ctx.projection)
             inputs.cameraFovYRadians =
@@ -892,6 +895,16 @@ namespace FREYA_NAMESPACE
             ctx.lights && *ctx.lights
                 ? (*ctx.lights)->GetAutoExposureCompensation()
                 : ctx.options->autoExposureCompensationEv;
+        if (ctx.lights && *ctx.lights &&
+            (*ctx.lights)->GetLightUnits() == LightUnits::Physical)
+        {
+            params.preExposure = (*ctx.lights)->GetExposure();
+            params.manualEv100 = (*ctx.lights)->GetEv100();
+            params.minLog2Lum  = ctx.options->autoExposureMinEv100;
+            params.maxLog2Lum  = ctx.options->autoExposureMaxEv100;
+            params.minEv       = ctx.options->autoExposureMinEv100;
+            params.maxEv       = ctx.options->autoExposureMaxEv100;
+        }
 
         (*ctx.autoExposure)
             ->Execute(ctx.commandPool, ctx.frameIndex, scene,

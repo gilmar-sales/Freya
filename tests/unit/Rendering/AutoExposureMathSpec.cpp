@@ -189,3 +189,28 @@ TEST(AutoExposureMathSpec, DarkeningAdaptsSlowerThanBrightening)
     const float        darken   = AutoExposureResolve(bright, params, 0.0f, dt);
     EXPECT_GT(std::abs(brighten), std::abs(darken));
 }
+
+// Physical: the range is in EV100 and the result is the total exposure.
+TEST(AutoExposureMath, PhysicalResolveExposesTheMeteredEv100)
+{
+    AutoExposureParams params;
+    params.minLog2Lum     = -7.0f;
+    params.maxLog2Lum     = 15.0f;
+    params.minEv          = -4.0f;
+    params.maxEv          = 18.0f;
+    params.preExposure    = 1.0f;
+    params.manualEv100    = 9.0f;
+    params.snap           = true;
+    params.compensationEv = 1.0f;
+
+    std::array<std::uint32_t, kAutoExposureBins> histogram {};
+    // Nothing to measure: the manual EV100.
+    EXPECT_NEAR(AutoExposureResolve(histogram, params, 0.0f, 0.016f),
+                1.0f - 9.0f - std::log2(1.2f), 1e-5f);
+
+    const auto bin      = AutoExposureBin(6.0f, -7.0f, 15.0f);
+    histogram[bin]      = 1000;
+    const float average = AutoExposureBinLog2Luminance(bin, -7.0f, 15.0f);
+    EXPECT_NEAR(AutoExposureResolve(histogram, params, 0.0f, 0.016f),
+                1.0f - (average + 3.0f) - std::log2(1.2f), 1e-4f);
+}

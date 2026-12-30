@@ -414,7 +414,7 @@ namespace FREYA_NAMESPACE
         dispatch.enableSharpening        = false;
         dispatch.sharpness               = 0.0f;
         dispatch.frameTimeDelta          = inputs.frameTimeDeltaMs;
-        dispatch.preExposure             = 1.0f;
+        dispatch.preExposure             = inputs.preExposure;
         dispatch.reset                   = mResetHistory || inputs.resetHistory;
         dispatch.cameraNear              = inputs.cameraNear;
         dispatch.cameraFar               = inputs.cameraFar;

@@ -420,6 +420,10 @@ namespace FREYA_NAMESPACE
         /// Extra EV on top of the metered exposure. Adjustable at runtime
         /// with LightService::SetAutoExposureCompensation.
         float autoExposureCompensationEv = 0.0f;
+        /// Physical windows meter and clamp in EV100 instead of the range
+        /// above. Night sky to snow under the sun.
+        float autoExposureMinEv100 = -4.0f;
+        float autoExposureMaxEv100 = 18.0f;
 
         /// Fog parameters (RenderFlags::Fog). Adjustable at runtime with
         /// LightService::SetFogSettings.

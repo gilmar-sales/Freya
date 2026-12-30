@@ -132,6 +132,10 @@ namespace FREYA_NAMESPACE
         /// Exposure of a Physical window (see Ev100FromCamera).
         WindowOptionsBuilder& SetEv100(float ev100);
 
+        /// Range of auto exposure in a Physical window.
+        WindowOptionsBuilder& SetAutoExposureEv100Range(float minEv100,
+                                                        float maxEv100);
+
         /**
          * @brief Enables or disables RenderFlags::AutoExposure.
          */

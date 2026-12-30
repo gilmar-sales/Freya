@@ -2,6 +2,10 @@
 
 #include "Freya/Core/Vulkan/DebugLabels.hpp"
 
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+
 namespace FREYA_NAMESPACE
 {
     namespace
@@ -13,23 +17,28 @@ namespace FREYA_NAMESPACE
             float         maxLog2Lum;
             std::uint32_t width;
             std::uint32_t height;
+            float         log2PreExposure;
+            std::uint32_t skipBlack;
         };
-        static_assert(sizeof(HistogramPush) == 16);
+        static_assert(sizeof(HistogramPush) == 24);
 
         struct ResolvePush
         {
-            float minLog2Lum;
-            float maxLog2Lum;
-            float lowPercentile;
-            float highPercentile;
-            float compensationEv;
-            float minEv;
-            float maxEv;
-            float speedUp;
-            float speedDown;
-            float deltaSeconds;
+            float         minLog2Lum;
+            float         maxLog2Lum;
+            float         lowPercentile;
+            float         highPercentile;
+            float         compensationEv;
+            float         minEv;
+            float         maxEv;
+            float         speedUp;
+            float         speedDown;
+            float         deltaSeconds;
+            float         preExposure;
+            float         manualEv100;
+            std::uint32_t snap;
         };
-        static_assert(sizeof(ResolvePush) == 40);
+        static_assert(sizeof(ResolvePush) == 52);
 
         constexpr std::uint32_t kHistogramGroupSize = 16;
 
@@ -63,7 +72,7 @@ namespace FREYA_NAMESPACE
         mDevice(device), mFrameCount(frameCount),
         mResources(std::move(resources)),
         mBoundScene(frameCount, vk::ImageView {}),
-        mBoundSampler(frameCount, vk::Sampler {})
+        mBoundSampler(frameCount, vk::Sampler {}), mMetered(frameCount, false)
     {
     }
 
@@ -136,11 +145,19 @@ namespace FREYA_NAMESPACE
             vk::AccessFlagBits::eShaderRead | vk::AccessFlagBits::eShaderWrite,
             &histogram, 1);
 
+        // Physical ranges are EV100: the bins cover the same luminances.
+        const bool  physical   = params.preExposure > 0.0f;
+        const float offset     = physical ? -AutoExposureEv100(0.0f) : 0.0f;
+        const float minLog2Lum = params.minLog2Lum + offset;
+        const float maxLog2Lum = params.maxLog2Lum + offset;
+
         const HistogramPush histogramPush {
-            params.minLog2Lum,
-            params.maxLog2Lum,
+            minLog2Lum,
+            maxLog2Lum,
             extent.width,
             extent.height,
+            physical ? std::log2(params.preExposure) : 0.0f,
+            physical ? 1u : 0u,
         };
         cb.bindPipeline(vk::PipelineBindPoint::eCompute,
                         mResources.histogramPipeline);
@@ -159,11 +176,28 @@ namespace FREYA_NAMESPACE
                        vk::PipelineStageFlagBits::eComputeShader,
                        vk::AccessFlagBits::eShaderRead, &histogram, 1);
 
+        if (physical && mEmpty)
+            mSnapFrames = mFrameCount + 1;
+        mEmpty          = false;
+        const bool snap = mSnapFrames > 0;
+        if (snap)
+            --mSnapFrames;
+        mMetered[frameIndex] = physical;
+
         const ResolvePush resolvePush {
-            params.minLog2Lum,     params.maxLog2Lum,     params.lowPercentile,
-            params.highPercentile, params.compensationEv, params.minEv,
-            params.maxEv,          params.speedUp,        params.speedDown,
+            minLog2Lum,
+            maxLog2Lum,
+            params.lowPercentile,
+            params.highPercentile,
+            params.compensationEv,
+            params.minEv,
+            params.maxEv,
+            params.speedUp,
+            params.speedDown,
             deltaSeconds,
+            params.preExposure,
+            params.manualEv100,
+            snap ? 1u : 0u,
         };
         cb.bindPipeline(vk::PipelineBindPoint::eCompute,
                         mResources.resolvePipeline);
@@ -188,8 +222,31 @@ namespace FREYA_NAMESPACE
                            vk::PipelineStageFlagBits::eFragmentShader,
                        vk::AccessFlagBits::eShaderRead, outputs.data(),
                        static_cast<std::uint32_t>(outputs.size()));
+        if (physical)
+            storageBarrier(cb, vk::PipelineStageFlagBits::eComputeShader,
+                           vk::AccessFlagBits::eShaderWrite,
+                           vk::PipelineStageFlagBits::eHost,
+                           vk::AccessFlagBits::eHostRead, &outputs[1], 1);
 
         mDevice->EndDebugLabel(cb);
+    }
+
+    std::optional<float> AutoExposurePass::ReadExposure(
+        const std::uint32_t frameIndex) const
+    {
+        if (frameIndex >= mFrameCount || !mMetered[frameIndex])
+            return std::nullopt;
+
+        const auto& result = mResources.results[frameIndex];
+        result->InvalidateForHostRead();
+        float exposure = 0.0f;
+        std::memcpy(
+            &exposure,
+            static_cast<const std::byte*>(result->GetMapped()) + sizeof(float),
+            sizeof(exposure));
+        if (!(exposure > 0.0f) || !std::isfinite(exposure))
+            return std::nullopt;
+        return exposure;
     }
 
     void AutoExposurePass::ResetOutput(const skr::Arc<CommandPool>& commandPool,
@@ -206,6 +263,8 @@ namespace FREYA_NAMESPACE
         const auto result = mResources.results[frameIndex]->Get();
         cb.fillBuffer(state, 0, VK_WHOLE_SIZE, 0u);
         cb.fillBuffer(result, 0, VK_WHOLE_SIZE, kOneBits);
+        std::fill(mMetered.begin(), mMetered.end(), false);
+        mEmpty = true;
 
         const std::array outputs { state, result };
         storageBarrier(cb, vk::PipelineStageFlagBits::eTransfer,

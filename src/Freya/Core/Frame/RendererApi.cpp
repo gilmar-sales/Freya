@@ -174,6 +174,11 @@ namespace FREYA_NAMESPACE
                        RenderFlags::AutoExposure);
     }
 
+    void Renderer::ResetExposure()
+    {
+        mImpl->ResetExposure();
+    }
+
     void Renderer::SetFog(const bool enabled)
     {
         SetFlag(mImpl->mWindowOptions->renderFlags, RenderFlags::Fog, enabled);

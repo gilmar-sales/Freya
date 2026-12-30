@@ -17,6 +17,8 @@ layout(push_constant) uniform PushConstants {
     float maxLog2Lum;
     uint width;
     uint height;
+    float log2PreExposure; // undone, so the bins hold scene luminance
+    uint skipBlack;        // 1: pixels nothing was written to are not metered
 } pc;
 
 shared uint localBins[256];
@@ -29,10 +31,12 @@ void main() {
     if (gl_GlobalInvocationID.x < pc.width && gl_GlobalInvocationID.y < pc.height) {
         vec3 color = texelFetch(inScene, ivec2(gl_GlobalInvocationID.xy), 0).rgb;
         float luminance = dot(color, vec3(0.2126, 0.7152, 0.0722));
-        float log2Lum = log2(max(luminance, 1e-6));
+        if (pc.skipBlack == 0u || luminance > 0.0) {
+        float log2Lum = log2(max(luminance, 1e-6)) - pc.log2PreExposure;
         float t = (log2Lum - pc.minLog2Lum) / (pc.maxLog2Lum - pc.minLog2Lum);
         uint bin = uint(clamp(floor(t * 256.0), 0.0, 255.0));
         atomicAdd(localBins[bin], 1u);
+        }
     }
     barrier();
 
