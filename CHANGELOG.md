@@ -1,40 +1,6 @@
 # Changelog
 
-## 0.99.0-rc.3
-
-### Fixed
-
-- Lights, scene instances and bone matrices uploaded before `BeginFrame` no
-  longer overwrite buffers that a frame in flight is still reading.
-- Growing the GPU scene buffers no longer rewrites the descriptor sets of
-  frames in flight, also when the upload happens in the documented order.
-
-## 0.99.0-rc.2
-
-### Added
-
-- Physical light units per window (`LightUnits::Physical`): lux, candela,
-  lumen helpers, nits and EV100, auto exposure in EV100 with pre-exposure, an
-  `.hdr` environment calibrated by illuminance, and a directional light that
-  drives the sun of the clouds and fog. See `docs/physical-units.md`.
-- `Renderer::ResetExposure`, `LightService::GetLightRange`,
-  `BillboardFlags::Nits` and `ParticleEmitter::colorInNits`.
-- `PbrShowcase daylight` and `lamp` scenes.
-
-### Changed
-
-- The exposure now scales emissive, what glass reflects and emits, and the
-  procedural sky, as it already did lit surfaces. At the default 0.7 they look
-  darker than before: divide an emissive factor by the exposure to keep the old
-  look. Unlit materials, billboards, particles, UI and the clear color are
-  unaffected.
-
-### Fixed
-
-- Descriptor sets of frames in flight are no longer rewritten when the GPU
-  scene buffers grow.
-
-## 0.99.0-rc.1
+## 0.99.0
 
 ### Added
 
@@ -46,6 +12,13 @@
 - Local reflection probes with box parallax correction.
 - GTAO, specular occlusion and geometric specular antialiasing.
 - `PbrShowcase` example.
+- Physical light units per window (`LightUnits::Physical`): lux, candela,
+  lumen helpers, nits and EV100, auto exposure in EV100 with pre-exposure, an
+  `.hdr` environment calibrated by illuminance, and a directional light that
+  drives the sun of the clouds and fog. See `docs/physical-units.md`.
+- `Renderer::ResetExposure`, `LightService::GetLightRange`,
+  `BillboardFlags::Nits` and `ParticleEmitter::colorInNits`.
+- `PbrShowcase daylight` and `lamp` scenes.
 
 ### Changed
 
@@ -58,6 +31,11 @@
 - The environment is prefiltered on the GPU, and the procedural sky lights the
   scene.
 - Energy-conserving specular, layered clearcoat and LTC area lights.
+- The exposure now scales emissive, what glass reflects and emits, and the
+  procedural sky, as it already did lit surfaces. At the default 0.7 they look
+  darker than before: divide an emissive factor by the exposure to keep the old
+  look. Unlit materials, billboards, particles, UI and the clear color are
+  unaffected.
 
 ### Fixed
 
@@ -69,6 +47,10 @@
 - The device is released when the application is destroyed.
 - Camera projections use the output's aspect ratio.
 - SIGINT/SIGTERM close windows that cancel close requests.
+- Lights, scene instances and bone matrices uploaded before `BeginFrame` no
+  longer overwrite buffers that a frame in flight is still reading.
+- Growing the GPU scene buffers no longer rewrites the descriptor sets of
+  frames in flight, also when the upload happens in the documented order.
 
 ## 0.98.0
 
