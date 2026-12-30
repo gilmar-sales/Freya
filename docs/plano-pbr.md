@@ -5,7 +5,9 @@ modelo até o nível de referência (Filament, Frostbite, Unreal).
 
 **Status**: fases 0 a 5 feitas, com testes, exceto as unidades físicas
 (fase 5, item 4), a normal geométrica do clearcoat (fase 2) e a captura de cena
-para probes (fase 4). A fase 6 é sob demanda. Segue aberto o B15.
+para probes (fase 4). Da fase 6 estão feitas a
+transmissão com roughness e os parâmetros do OpenPBR; o resto é sob demanda.
+Segue aberto o B15.
 Comparação visual em [Antes e depois](#antes-e-depois).
 
 ## 1. O que existe hoje
@@ -276,11 +278,11 @@ Fazer logo depois de B1: com o D correto, os highlights vão cintilar.
 | Difuso EON | SIGGRAPH 2025; JCGT 2025 | Oren-Nayar que conserva energia |
 | Anisotropia | Filament | Precisa de tangente no G-buffer |
 | Sheen (tecido) | LTC sheen; OpenPBR | Novo lóbulo |
-| Transmissão com roughness | OpenPBR | Refração amostrando mips da cena |
-| Parâmetros alinhados ao OpenPBR | OpenPBR | Facilita importar assets |
+| Transmissão com roughness (feito) | OpenPBR, `KHR_materials_volume` | Refração amostrando mips da cena, com espessura e absorção |
+| Parâmetros alinhados ao OpenPBR (feito) | OpenPBR | `OpenPbrSurface`; sem `specular_color`, `coat_ior` e texturas de specular/transmissão |
 
-O RT2 só tem dois canais; anisotropia e sheen exigem um alvo extra ou um
-caminho forward. Decidir antes de começar.
+O RT2 passou a RGBA8 (o B guarda o F0 do dielétrico) e só o A está livre;
+anisotropia e sheen exigem um alvo extra ou um caminho forward. Decidir antes de começar.
 
 ## 4. Ordem recomendada
 

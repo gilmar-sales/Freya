@@ -12,7 +12,7 @@ layout (location = 7) flat in uint inMaterialId;
 
 layout (location = 0) out vec4 outAlbedo;
 layout (location = 1) out vec4 outNormal;
-layout (location = 2) out vec2 outPbr;
+layout (location = 2) out vec4 outPbr;
 layout (location = 3) out vec4 outSceneColor;
 layout (location = 4) out vec2 outVelocity;
 
@@ -66,7 +66,7 @@ void main() {
     metalness = 0.0;
     outNormal =
         GBufferPackNormal(worldNormal, roughness, kGBufferVariantCel, flags);
-    outPbr = GBufferPackPbr(metalness, ao);
+    outPbr = GBufferPackPbr(metalness, ao, mat.optics.x);
 
     outSceneColor =
         vec4(SampleEmissive(mat, inTexCoord) * kEmissiveIntensity, 0.0);

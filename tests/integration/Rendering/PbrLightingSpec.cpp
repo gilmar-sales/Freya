@@ -82,6 +82,12 @@ namespace
         float                                      tangentSign = 1.0f;
         bool emissiveTexture = false; // 1x1 white
 
+        std::optional<float>               ior;
+        std::optional<float>               specularWeight;
+        std::optional<fra::OpenPbrSurface> openPbr;
+        // A glTF file drawn instead of the square.
+        std::string model;
+
         // A sphere of radius 0.5 instead of the square.
         bool sphere = false;
         // Captures to take, the camera moving 1/count of a pixel each time.
@@ -268,6 +274,12 @@ namespace
             if (gCase->coatRoughness)
                 builder.SetClearcoat(1.0f).SetClearcoatRoughness(
                     *gCase->coatRoughness);
+            if (gCase->ior)
+                builder.SetIor(*gCase->ior);
+            if (gCase->specularWeight)
+                builder.SetSpecularWeight(*gCase->specularWeight);
+            if (gCase->openPbr)
+                builder.SetOpenPbr(*gCase->openPbr);
             if (gCase->blend)
                 builder.SetAlphaMode(fra::AlphaMode::Blend);
             if (gCase->bc5Normal)
@@ -287,6 +299,17 @@ namespace
                 builder.SetAlbedo(
                     CreateSrgbChecker(*root->GetService<fra::TexturePool>()));
             quad.material = builder.Build();
+            if (!gCase->model.empty())
+            {
+                const auto parts = meshes->CreateModelFromFile(gCase->model);
+                if (parts.size() == 1)
+                {
+                    quad.mesh     = parts[0].mesh;
+                    quad.material = parts[0].material;
+                }
+                else
+                    gCase->error = "Failed to load the model";
+            }
             fra::Mat4 model(1.0f);
             if (gCase->mirrored)
                 model[0][0] = -1.0f;
@@ -1498,4 +1521,111 @@ TEST(PbrCamera, ViewportProportionDoesNotStretchTheImage)
 TEST(PbrCamera, ResizingTheViewportRefitsTheProjection)
 {
     ExpectSquarePixels(true);
+}
+
+namespace
+{
+    /// What a white dielectric with no diffuse part returns of a uniform
+    /// environment of radiance 4: reflectance f0, rim f90.
+    void ExpectDielectric(Case& test, const float f0)
+    {
+        test.albedo       = 0.0f;
+        test.roughness    = 0.1f;
+        test.iblIntensity = 1.0f;
+        test.sky = test.ground = fra::Vec3(4.0f);
+        Render(test);
+        ASSERT_TRUE(test.error.empty()) << test.error;
+        ASSERT_FALSE(test.image.rgba.empty());
+
+        const auto  ab     = DirectionalAlbedo(test.roughness, 1.0f);
+        const float f90    = std::min(1.0f, f0 * 3.0f * 16.5f);
+        const float single = f0 * ab[0] + f90 * ab[1];
+        EXPECT_NEAR(CenterPixel(test.image)[0], Display(4.0f * single), 5)
+            << "f0 " << f0;
+    }
+
+    /// A 2x2 glTF quad facing +Z, black and rough 0.1, with the given
+    /// material extensions.
+    std::string WriteModel(const std::string& name,
+                           const std::string& extensions)
+    {
+        const float         data[] = { -1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0,
+                                       0,  0,  1, 0, 0,  1, 0, 0, 1, 0,  0, 1 };
+        const std::uint16_t indices[] = { 0, 1, 2, 0, 2, 3 };
+        {
+            std::ofstream bin(name + ".bin", std::ios::binary);
+            bin.write(reinterpret_cast<const char*>(data), sizeof(data));
+            bin.write(reinterpret_cast<const char*>(indices), sizeof(indices));
+        }
+        std::ofstream gltf(name + ".gltf");
+        gltf << R"({"asset":{"version":"2.0"},"scene":0,
+"extensionsUsed":["KHR_materials_ior","KHR_materials_specular"],
+"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],
+"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1},
+"indices":2,"material":0}]}],
+"materials":[{"pbrMetallicRoughness":{"baseColorFactor":[0,0,0,1],
+"metallicFactor":0,"roughnessFactor":0.1},"extensions":{)"
+             << extensions << R"(}}],
+"accessors":[
+{"bufferView":0,"componentType":5126,"count":4,"type":"VEC3",
+"min":[-1,-1,0],"max":[1,1,0]},
+{"bufferView":1,"componentType":5126,"count":4,"type":"VEC3"},
+{"bufferView":2,"componentType":5123,"count":6,"type":"SCALAR"}],
+"bufferViews":[
+{"buffer":0,"byteOffset":0,"byteLength":48},
+{"buffer":0,"byteOffset":48,"byteLength":48},
+{"buffer":0,"byteOffset":96,"byteLength":12}],
+"buffers":[{"byteLength":108,"uri":")"
+             << name << R"(.bin"}]})";
+        return name + ".gltf";
+    }
+} // namespace
+
+// F0 = specular_weight ((ior - 1) / (ior + 1))^2.
+TEST(PbrOpenPbr, SpecularIorAndWeightSetTheDielectricReflectance)
+{
+    Case plain;
+    plain.name = "f0_default";
+    ExpectDielectric(plain, 0.04f);
+
+    Case dense;
+    dense.name = "f0_ior";
+    dense.ior  = 2.5f;
+    ExpectDielectric(dense, (1.5f / 3.5f) * (1.5f / 3.5f));
+
+    Case weak;
+    weak.name           = "f0_weak";
+    weak.specularWeight = 0.25f;
+    ExpectDielectric(weak, 0.01f);
+
+    Case none;
+    none.name           = "f0_none";
+    none.specularWeight = 0.0f;
+    ExpectDielectric(none, 0.0f);
+}
+
+TEST(PbrOpenPbr, TheImporterReadsIorAndSpecularFromGltf)
+{
+    Case dense;
+    dense.name  = "gltf_ior";
+    dense.model = WriteModel("pbr_ior", R"("KHR_materials_ior":{"ior":2.5})");
+    ExpectDielectric(dense, (1.5f / 3.5f) * (1.5f / 3.5f));
+
+    Case weak;
+    weak.name  = "gltf_specular";
+    weak.model = WriteModel(
+        "pbr_specular", R"("KHR_materials_specular":{"specularFactor":0.25})");
+    ExpectDielectric(weak, 0.01f);
+}
+
+// base_color 0.8 by default, lit by a constant ambient of 1.
+TEST(PbrOpenPbr, TheDefaultSurfaceTakesOpenPbrValues)
+{
+    Case test;
+    test.name    = "openpbr_default";
+    test.openPbr = fra::OpenPbrSurface {};
+    test.ambient = 1.0f;
+    Render(test);
+    ASSERT_TRUE(test.error.empty()) << test.error;
+    EXPECT_NEAR(CenterPixel(test.image)[0], Display(0.8f), 4);
 }

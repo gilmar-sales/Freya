@@ -14,7 +14,7 @@ layout (location = 7) flat in uint inMaterialId;
 
 layout (location = 0) out vec4 outAlbedo;
 layout (location = 1) out vec4 outNormal;
-layout (location = 2) out vec2 outPbr;
+layout (location = 2) out vec4 outPbr;
 layout (location = 3) out vec4 outSceneColor;
 layout (location = 4) out vec2 outVelocity;
 

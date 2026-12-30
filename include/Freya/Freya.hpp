@@ -32,6 +32,7 @@
 #include "Freya/Asset/MaterialBuilder.hpp"
 #include "Freya/Asset/MaterialPool.hpp"
 #include "Freya/Asset/MeshPool.hpp"
+#include "Freya/Asset/OpenPbr.hpp"
 #include "Freya/Asset/Pose.hpp"
 #include "Freya/Asset/Rig.hpp"
 #include "Freya/Asset/SceneTransform.hpp"

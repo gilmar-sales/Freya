@@ -162,7 +162,7 @@ void main() {
     roughness     = FilterRoughness(roughness, N);
     coatRoughness = FilterRoughness(coatRoughness, N);
 
-    vec3 F0 = mix(kDielectricF0, albedoLin, metalness);
+    vec3 F0 = mix(vec3(mat.optics.x), albedoLin, metalness);
     float NdotV = max(dot(N, V), 0.0);
     vec3 Fr = fresnelSchlick(NdotV, F0);
     float fresnelCoverage = max(Fr.r, max(Fr.g, Fr.b));

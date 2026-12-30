@@ -81,7 +81,7 @@ vec3 LTC_Specular(vec3 N, vec3 V, vec3 P, vec3 points[4], float roughness,
                      vec3(t1.z, 0.0, t1.w));
 
     // t2.x is the lobe's single scattering albedo, as dfg.x + dfg.y is.
-    return (F0 * t2.x + (1.0 - F0) * t2.y) *
+    return (F0 * t2.x + (SpecularF90(F0) - F0) * t2.y) *
            EnergyCompensation(F0, vec2(t2.x, 0.0)) *
            LTC_Evaluate(N, V, P, Minv, points, true);
 }

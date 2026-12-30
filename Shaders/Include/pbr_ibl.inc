@@ -58,9 +58,10 @@ vec3 calculateIBL(vec3 worldPos, vec3 N, vec3 V, vec3 albedo, float roughness, f
 
     // Single scattering, then the further bounces between microfacets, which
     // act like a diffuse lobe (Fdez-Aguera, JCGT 2019).
-    vec3 single = F0 * dfg.x + dfg.y;
+    float f90 = SpecularF90(F0);
+    vec3 single = F0 * dfg.x + f90 * dfg.y;
     float lost = 1.0 - (dfg.x + dfg.y);
-    vec3 Favg = F0 + (1.0 - F0) / 21.0;
+    vec3 Favg = F0 + (f90 - F0) / 21.0;
     vec3 multiple = lost * single * Favg / (1.0 - Favg * lost);
 
     // Lambert takes what the specular lobe did not reflect. The map and the SH

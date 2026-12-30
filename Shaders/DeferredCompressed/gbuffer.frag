@@ -12,7 +12,7 @@ layout (location = 7) flat in uint inMaterialId;
 
 layout (location = 0) out vec4 outAlbedo;     // RGB albedo (gamma), A matID
 layout (location = 1) out vec4 outNormal;     // oct normal, rough|variant, flags
-layout (location = 2) out vec2 outPbr;        // R metal, G AO | coat nibbles
+layout (location = 2) out vec4 outPbr;        // R metal, G AO | coat, B F0
 layout (location = 3) out vec4 outSceneColor; // HDR emissive (alpha unused)
 layout (location = 4) out vec2 outVelocity;   // pixel motion (render target)
 
@@ -85,11 +85,12 @@ void main() {
         outPbr = GBufferPackPbrCoat(
             metalness, clearcoat,
             FilterRoughness(max(mat.clearcoatRoughness, kMinRoughness),
-                            worldNormal, mapVariance));
+                            worldNormal, mapVariance),
+            mat.optics.x);
     } else {
         outNormal = GBufferPackNormal(worldNormal, roughness,
                                       kGBufferVariantNone, flags);
-        outPbr = GBufferPackPbr(metalness, ao);
+        outPbr = GBufferPackPbr(metalness, ao, mat.optics.x);
     }
 
     outSceneColor =

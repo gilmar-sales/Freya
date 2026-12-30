@@ -295,6 +295,11 @@ namespace FREYA_NAMESPACE
 
         gpu.attenuation = Vec4(
             info.attenuationColor, std::max(info.attenuationDistance, 0.f));
+        // Reflectance at normal incidence from the IOR, scaled by the weight
+        // (OpenPBR 's specular modulation; glTF specularFactor).
+        const float root = (gpu.ior - 1.0f) / (gpu.ior + 1.0f);
+        gpu.optics.x =
+            std::clamp(info.specularWeight * root * root, 0.0f, 1.0f);
         gpu.optics.y = std::max(info.thickness, 0.0f);
 
         materialsRes->WriteMaterial(index, gpu);

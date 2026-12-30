@@ -6,6 +6,7 @@
 #include "Freya/Asset/GpuScene.hpp"
 #include "Freya/Asset/Material.hpp"
 #include "Freya/Asset/MaterialPool.hpp"
+#include "Freya/Asset/OpenPbr.hpp"
 #include "Freya/Scene/AssetHandle.hpp"
 
 #include <Skirnir/Skirnir.hpp>
@@ -196,7 +197,26 @@ namespace FREYA_NAMESPACE
             return *this;
         }
 
-        /// Index of refraction; ignored when transmission is 0.
+        /// Strength of the dielectric reflection (OpenPBR specular_weight,
+        /// glTF specularFactor). Metals ignore it.
+        MaterialBuilder& SetSpecularWeight(float weight)
+        {
+            mData.specularWeight = weight;
+            return *this;
+        }
+
+        /**
+         * @brief Sets every parameter from an OpenPBR surface.
+         *
+         * Alpha mode becomes Blend when the surface transmits or is not fully
+         * opaque, else Opaque; transmissive instances also need
+         * SceneInstanceFlags::Translucent. Textures, flags and technique are
+         * kept.
+         */
+        MaterialBuilder& SetOpenPbr(const OpenPbrSurface& surface);
+
+        /// Index of refraction: the dielectric reflectance, and the bending of
+        /// light through a volume.
         MaterialBuilder& SetIor(float ior)
         {
             mData.ior = ior;
@@ -289,6 +309,7 @@ namespace FREYA_NAMESPACE
             float               clearcoatRoughness = 0.03f;
             float               transmission       = 0.f;
             float               ior                = 1.5f;
+            float               specularWeight     = 1.f;
             float               thickness          = 0.f;
             Vec3                attenuationColor { 1.f, 1.f, 1.f };
             float               attenuationDistance = 0.f;

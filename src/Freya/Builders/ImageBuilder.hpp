@@ -20,7 +20,7 @@ namespace FREYA_NAMESPACE
         Texture,       ///< Texture/sampled image
         GBufferAlbedo, ///< Albedo RGB + 8-bit material ID (R8G8B8A8_SRGB)
         GBufferNormal, ///< Oct normal, roughness|variant, flags (A2B10G10R10)
-        GBufferPbr,    ///< Metalness, AO | clearcoat nibbles (RG8)
+        GBufferPbr,    ///< Metal, AO | coat, F0 (RGBA8)
         GBufferSceneColor, ///< HDR light accumulation / emissive (RGBA16F)
         GBufferVelocity,   ///< Screen-space motion vectors (RG16F)
         HiZDepth,          ///< Hi-Z depth pyramid (R32F storage + sampled)

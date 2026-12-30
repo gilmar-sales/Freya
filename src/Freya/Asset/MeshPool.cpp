@@ -870,6 +870,7 @@ namespace FREYA_NAMESPACE
             float                        thickness          = 0.f;
             Vec3                         attenuationColor { 1.f, 1.f, 1.f };
             float                        attenuationDistance = 0.f;
+            float                        specularWeight      = 1.f;
             Vec4                         albedoFactor { 1.f, 1.f, 1.f, 1.f };
             float                        roughnessFactor = 1.f;
             std::optional<Vec3>          emissiveFactor;
@@ -1036,9 +1037,19 @@ namespace FREYA_NAMESPACE
                 if (transmission > 1e-3f && alphaMode == AlphaMode::Opaque)
                     alphaMode = AlphaMode::Blend;
             }
+            // Other formats write an index of 1 or a Phong "specular factor"
+            // on ordinary surfaces, which would switch their reflection off:
+            // on opaque ones only glTF's are read.
+            const bool gltf =
+                mat->Get(AI_MATKEY_GLTF_ALPHAMODE, alphaModeName) == AI_SUCCESS;
             float iorValue = 1.5f;
-            if (mat->Get(AI_MATKEY_REFRACTI, iorValue) == AI_SUCCESS)
+            if ((gltf || transmission > 1e-3f) &&
+                mat->Get(AI_MATKEY_REFRACTI, iorValue) == AI_SUCCESS)
                 ior = iorValue;
+            float specularValue = 1.f;
+            if (gltf && mat->Get(AI_MATKEY_SPECULAR_FACTOR, specularValue) ==
+                            AI_SUCCESS)
+                specularWeight = specularValue;
 
             // KHR_materials_volume.
             mat->Get(AI_MATKEY_VOLUME_THICKNESS_FACTOR, thickness);
@@ -1070,6 +1081,7 @@ namespace FREYA_NAMESPACE
                 .SetClearcoatRoughness(clearcoatRoughness)
                 .SetTransmission(transmission)
                 .SetIor(ior)
+                .SetSpecularWeight(specularWeight)
                 .SetThickness(thickness)
                 .SetAttenuation(attenuationColor, attenuationDistance)
                 .SetFlags(flags);

@@ -246,7 +246,7 @@ The setters cover the material fields: texture slots (`SetAlbedo`, `SetNormal`,
 (`SetAlbedoFactor`, `SetRoughnessFactor`, `SetMetalnessFactor`,
 `SetEmissiveFactor`, `SetAoFactor`), coverage and optics (`SetAlphaMode`,
 `SetAlphaCutoff`, `SetClearcoat`, `SetClearcoatRoughness`, `SetTransmission`,
-`SetIor`), `SetFlags` (PackedMR, Unlit, DoubleSided, ReceiveShadow),
+`SetIor`, `SetSpecularWeight`, `SetThickness`, `SetAttenuation`), `SetFlags` (PackedMR, Unlit, DoubleSided, ReceiveShadow),
 `SetTechniqueId` and `SetDebugName`.
 
 `SetMetalnessFactor` and `SetEmissiveFactor` work with or without a texture.
@@ -277,9 +277,8 @@ The importer reads the transmission, IOR, thickness and attenuation factors
 not other translucent surfaces behind it.
 
 `clearcoat` (>0) enables a second dielectric GGX lobe in deferred lighting
-(F0=0.04). The weight is stored in G-buffer PBR.a. When coated, PBR.b holds
-`clearcoatRoughness` so the lighting pass does not need a material SSBO;
-otherwise PBR.b is material AO.
+(F0=0.04). Its weight and roughness share the G-buffer channel that otherwise
+holds the material AO.
 
 G-buffer / OIT bindless set 1:
 
@@ -302,6 +301,35 @@ white (1.0), as the glTF spec requires. Only non-glTF packed ORM maps
 occlusion texture is set. `unlit` skips deferred/OIT analytic
 lights (emissive still writes scene color). `doubleSided` is lit on
 back-faces via no-cull G-buffer + flipped N.
+
+### OpenPBR
+
+`SetOpenPbr` takes a `fra::OpenPbrSurface`, whose fields are the
+[OpenPBR Surface](https://academysoftwarefoundation.github.io/OpenPBR/)
+parameters Freya renders, in camelCase and with the specification's defaults:
+
+| `OpenPbrSurface` | glTF |
+|------------------|------|
+| `baseColor` × `baseWeight` | `baseColorFactor` |
+| `baseMetalness` | `metallicFactor` |
+| `specularRoughness` | `roughnessFactor` |
+| `specularIor` | `KHR_materials_ior` |
+| `specularWeight` | `KHR_materials_specular.specularFactor` |
+| `transmissionWeight` | `KHR_materials_transmission` |
+| `transmissionColor`, `transmissionDepth` | `KHR_materials_volume` attenuation color and distance |
+| `geometryThickness` | `KHR_materials_volume.thicknessFactor` |
+| `coatWeight`, `coatRoughness` | `KHR_materials_clearcoat` |
+| `emissionColor`, `emissionLuminance` | `emissiveFactor`, `KHR_materials_emissive_strength` |
+| `geometryOpacity` | base color alpha |
+
+The importer reads the factors in the right column. It reads the opaque IOR and
+the specular factor from glTF only, and no specular, transmission or thickness
+textures.
+
+Not supported: `specular_color`, `coat_color`, `coat_ior` (always 1.5),
+anisotropy, fuzz, subsurface, thin film, transmission scatter and dispersion,
+and `base_diffuse_roughness`. `emissionLuminance` is not in nits: Freya has no
+physical light units.
 
 ## Vertex tangents
 

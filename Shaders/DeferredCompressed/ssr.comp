@@ -205,7 +205,8 @@ void main()
         // Unlit and cel pixels take no IBL reflection to replace.
         if (flags != kGBufferFlagUnlit && variant != kGBufferVariantCel)
         {
-            vec2 pbrSample = texture(inPbr, uv).rg;
+            vec4 pbrTexel  = texture(inPbr, uv);
+            vec2 pbrSample = pbrTexel.rg;
             vec3 albedo    = texture(inAlbedo, uv).rgb;
             float roughness =
                 max(GBufferUnpackRoughness(normalSample), kMinRoughness);
@@ -226,10 +227,11 @@ void main()
             vec3 R   = reflect(-V, N);
 
             float NdotV = max(dot(N, V), 0.0);
-            vec3  F0    = mix(kDielectricF0, albedo, metalness);
+            vec3  F0    = mix(vec3(GBufferUnpackDielectricF0(pbrTexel)),
+                              albedo, metalness);
             F0          = CoatedBaseF0(F0, clearcoat);
             vec2  brdf  = texture(brdfLUT, vec2(NdotV, roughness)).rg;
-            vec3  specCoef = F0 * brdf.x + brdf.y;
+            vec3  specCoef = F0 * brdf.x + SpecularF90(F0) * brdf.y;
             float specAo   = SpecularOcclusion(NdotV, ao, roughness);
 
             vec3  Fc = fresnelSchlick(NdotV, kDielectricF0);

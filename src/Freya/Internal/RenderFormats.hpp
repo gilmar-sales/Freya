@@ -23,7 +23,7 @@ namespace FREYA_NAMESPACE::RenderFormats
         vk::Format::eA2B10G10R10UnormPack32;
 
     /// R metalness, G AO (or clearcoat|coat roughness nibbles).
-    inline constexpr vk::Format GBufferPbr = vk::Format::eR8G8Unorm;
+    inline constexpr vk::Format GBufferPbr = vk::Format::eR8G8B8A8Unorm;
 
     /**
      * Emissive HDR, then lighting accumulation. 32 bpp: alpha is unused and

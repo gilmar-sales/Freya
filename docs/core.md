@@ -569,7 +569,7 @@ levels and light-to-view table (21–26).
 
 ## DeferredCompressedPass (internal, src-only)
 
-Balanced G-buffer (22 B/px of color with velocity) plus HDR scene color:
+Balanced G-buffer (20 B/px of color with velocity) plus HDR scene color:
 depth pre-pass, then G-buffer. SSAO runs after geometry; lighting is a
 separate additive fullscreen pass, followed by translucency and bloom.
 
@@ -577,8 +577,8 @@ separate additive fullscreen pass, followed by translucency and bloom.
 |----|--------|----------|
 | Albedo | `RGBA8_SRGB` | albedo RGB, material ID (A) |
 | Normal | `A2B10G10R10` | octahedral normal (RG, 10+10), roughness(8)\|variant(2) (B), shading flags (A) |
-| PBR | `RG8` | metalness (R); AO, or clearcoat(4)\|coat roughness(4) when coated (G) |
-| Scene color | `RGBA16F` | emissive HDR, then lighting accumulation |
+| PBR | `RGBA8` | metalness (R); AO, or clearcoat(4)\|coat roughness(4) when coated (G); sqrt of the dielectric F0 (B) |
+| Scene color | `B10G11R11` | emissive HDR, then lighting accumulation |
 | Velocity | `RG16F` | UV-space motion |
 
 Packing lives in `Shaders/Include/gbuffer.inc` (`GBufferPackNormal`,

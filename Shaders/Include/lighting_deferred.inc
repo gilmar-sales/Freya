@@ -327,7 +327,8 @@ void main()
 
     vec4 albedoSample = texture(inAlbedo, inUV);
     vec4 normalSample = texture(inNormal, inUV);
-    vec2 pbrSample    = texture(inPbr, inUV).rg;
+    vec4 pbrTexel     = texture(inPbr, inUV);
+    vec2 pbrSample    = pbrTexel.rg;
 
     uint flags = GBufferUnpackFlags(normalSample);
     if (flags == kGBufferFlagUnlit)
@@ -367,7 +368,8 @@ void main()
 
     vec3 N  = GBufferUnpackNormal(normalSample);
     vec3 V  = normalize(lights.viewPosition.xyz - fragPos);
-    vec3 F0 = mix(kDielectricF0, albedo, metalness);
+    vec3 F0 = mix(vec3(GBufferUnpackDielectricF0(pbrTexel)), albedo,
+                  metalness);
     F0      = CoatedBaseF0(F0, clearcoat);
 
     float NdotV = max(dot(N, V), 0.0);
