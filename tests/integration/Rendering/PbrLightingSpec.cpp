@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <exception>
 #include <fstream>
+#include <numbers>
 #include <optional>
 #include <string>
 #include <vector>
@@ -39,11 +40,51 @@ namespace
         std::optional<float> emissive;
         bool                 emissiveTexture = false; // 1x1 white
 
-        std::string          error;
-        fra::ViewportCapture image;
+        // A sphere of radius 0.5 instead of the square.
+        bool sphere = false;
+        // Captures to take, the camera moving 1/count of a pixel each time.
+        unsigned offsets = 1;
+
+        std::string                       error;
+        fra::ViewportCapture              image; // last capture
+        std::vector<fra::ViewportCapture> frames;
     };
 
     Case* gCase = nullptr;
+
+    fra::MeshHandle CreateSphere(fra::MeshPool& meshes)
+    {
+        constexpr int   kRings   = 64;
+        constexpr int   kSectors = 128;
+        constexpr float kPi      = std::numbers::pi_v<float>;
+
+        std::vector<fra::Vertex>   vertices;
+        std::vector<std::uint32_t> indices;
+        for (int r = 0; r <= kRings; ++r)
+        {
+            const float theta = kPi * r / kRings;
+            for (int s = 0; s <= kSectors; ++s)
+            {
+                const float phi = 2.0f * kPi * s / kSectors;
+                fra::Vertex v {};
+                v.normal =
+                    fra::Vec3(std::sin(theta) * std::cos(phi), std::cos(theta),
+                              std::sin(theta) * std::sin(phi));
+                v.position = v.normal * 0.5f;
+                v.tangent  = fra::Vec3(-std::sin(phi), 0.0f, std::cos(phi));
+                v.color    = fra::Vec3(1.0f);
+                vertices.push_back(v);
+            }
+        }
+        for (int r = 0; r < kRings; ++r)
+            for (int s = 0; s < kSectors; ++s)
+            {
+                const std::uint32_t a = r * (kSectors + 1) + s;
+                const std::uint32_t b = a + kSectors + 1;
+                indices.insert(indices.end(), { a, a + 1, b, b, a + 1, b + 1 });
+            }
+        return meshes.CreateMesh(vertices, indices);
+    }
 
     // Flat Radiance RGBE equirect, sky on the top half. Always rewritten: the
     // IBL disk cache is keyed on the mtime, so every run bakes again.
@@ -100,7 +141,10 @@ namespace
             }
             fra::Scene::Instance quad {};
             // Counter-clockwise seen from the normal's side: front facing.
-            quad.mesh    = meshes->CreateMesh(vertices, { 0, 1, 2, 0, 2, 3 });
+            quad.mesh =
+                gCase->sphere
+                    ? CreateSphere(*meshes)
+                    : meshes->CreateMesh(vertices, { 0, 1, 2, 0, 2, 3 });
             auto builder = fra::MaterialBuilder(materials);
             builder
                 .SetAlbedoFactor(
@@ -141,17 +185,30 @@ namespace
         {
             auto advanced = fra::Advanced(*mRenderer);
             ++mFrames;
-            if (advanced.TryConsumeViewportCapture(gCase->image) ||
-                !gCase->error.empty() || mFrames > 60)
+            if (advanced.TryConsumeViewportCapture(gCase->image))
+            {
+                gCase->frames.push_back(gCase->image);
+                mPending = false;
+            }
+            if (gCase->frames.size() == gCase->offsets ||
+                !gCase->error.empty() || mFrames > 200)
             {
                 mWindow->Close();
                 return;
             }
-            if (mFrames == 4)
-                advanced.RequestViewportCapture();
+            if (mFrames >= 4 && !mPending)
+                mPending = advanced.RequestViewportCapture();
+
+            // World size of one pixel at the target (45 degree vertical fov).
+            const float pixel = 2.0f * fra::Length(gCase->eye) *
+                                std::tan(fra::Radians(22.5f)) / kHeight;
+            const float shift =
+                pixel * static_cast<float>(gCase->frames.size()) /
+                static_cast<float>(gCase->offsets);
+            const fra::Vec3 offset(shift, shift, 0.0f);
 
             mRenderer->UpdateCamera(
-                gCase->eye, fra::Vec3(0.0f), fra::Vec3(0.f, 1.f, 0.f));
+                gCase->eye + offset, offset, fra::Vec3(0.f, 1.f, 0.f));
             mRenderer->BeginFrame();
             mScene.Upload(*mRenderer);
             mRenderer->EndFrame([] {});
@@ -159,7 +216,8 @@ namespace
 
       private:
         fra::Scene mScene;
-        unsigned   mFrames = 0;
+        unsigned   mFrames  = 0;
+        bool       mPending = false;
     };
 
     void Render(Case& test)
@@ -187,7 +245,8 @@ namespace
                                         .SetShadowQuality(
                                             fra::ShadowQuality::Off)
                                         .SetSsaoQuality(fra::SsaoQuality::Off)
-                                        .SetEnableBloom(false);
+                                        .SetEnableBloom(false)
+                                        .SetEnableFxaa(false);
                                 });
                         })
                     .Build<SurfaceApp>();
@@ -355,4 +414,36 @@ TEST(PbrMaterial, EmissiveTextureWithoutAFactorGlows)
     ASSERT_TRUE(test.error.empty()) << test.error;
     ASSERT_FALSE(test.image.rgba.empty());
     EXPECT_NEAR(CenterPixel(test.image)[0], Display(2.0f), 4);
+}
+
+// A smooth sphere under the sun has a highlight far smaller than a pixel:
+// without filtering it flashes on and off as the camera moves.
+TEST(PbrSpecularAa, SubPixelHighlightStaysAsTheCameraMoves)
+{
+    Case test;
+    test.name      = "specular_aa";
+    test.sphere    = true;
+    test.roughness = 0.05f;
+    test.albedo    = 0.0f;
+    test.eye       = { 0.0f, 0.0f, 10.0f }; // sphere about 24 pixels wide
+    test.sun       = 0.3f;
+    test.offsets   = 8;
+    Render(test);
+
+    ASSERT_TRUE(test.error.empty()) << test.error;
+    ASSERT_EQ(test.frames.size(), test.offsets);
+    int         lowest  = 255;
+    int         highest = 0;
+    std::string peaks;
+    for (const auto& frame : test.frames)
+    {
+        int peak = 0;
+        for (std::size_t i = 0; i < frame.rgba.size(); i += 4)
+            peak = std::max<int>(peak, frame.rgba[i]);
+        lowest  = std::min(lowest, peak);
+        highest = std::max(highest, peak);
+        peaks += std::to_string(peak) + " ";
+    }
+    EXPECT_GE(lowest, Display(0.05f)) << peaks;
+    EXPECT_LE(highest - lowest, 80) << peaks;
 }

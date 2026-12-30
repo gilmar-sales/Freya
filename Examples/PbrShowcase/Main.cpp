@@ -2,6 +2,7 @@
 //
 //   ./PbrShowcase <scene>              interactive (RMB look, WASD move)
 //   ./PbrShowcase <scene> <out.ppm>    hidden window, one capture, exit
+//   ./PbrShowcase <scene> <out.ppm> <pixels>  camera shifted by that much
 //   ./PbrShowcase --list
 //
 // Captures are deterministic: fixed camera, no auto exposure, no SSAO, bloom
@@ -18,6 +19,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -50,6 +52,7 @@ namespace
         HighlightSpheres,
         AreaLightFloor,
         FactorSpheres,
+        SparkleSpheres,
         Models
     };
 
@@ -102,6 +105,13 @@ namespace
               1.0f,
               {},
               "factor-only materials: gold metals above, emissive below" },
+            { "specaa",
+              Content::SparkleSpheres,
+              kStudio,
+              0.05f,
+              2.0f,
+              {},
+              "specular aliasing: many small smooth spheres" },
             { "bottle",
               Content::Models,
               kOutdoor,
@@ -150,7 +160,8 @@ namespace
 
     const SceneDesc* gScene = nullptr;
     std::string      gCapturePath;
-    bool             gCaptured = false;
+    bool             gCaptured   = false;
+    float            gPixelShift = 0.0f;
 
     // Flat (uncompressed) Radiance RGBE equirect; `color(v)` with v = 0 at
     // the top row. Written once: the IBL disk cache is keyed on the mtime.
@@ -224,6 +235,9 @@ namespace
                 case Content::FactorSpheres:
                     buildFactorSpheres();
                     break;
+                case Content::SparkleSpheres:
+                    buildSparkleSpheres();
+                    break;
                 case Content::Models:
                     buildModels();
                     break;
@@ -288,7 +302,14 @@ namespace
                 target = eye + mCam.Forward();
             }
 
-            mRenderer->UpdateCamera(eye, target, fra::Vec3(0.f, 1.f, 0.f));
+            // World size of one pixel at the target (45 degree vertical fov).
+            const float     pixel = 2.0f * fra::Length(eye - target) *
+                                    std::tan(fra::Radians(22.5f)) / kHeight;
+            const fra::Vec3 shift =
+                fra::Vec3(1.0f, 1.0f, 0.0f) * (pixel * gPixelShift);
+
+            mRenderer->UpdateCamera(
+                eye + shift, target + shift, fra::Vec3(0.f, 1.f, 0.f));
             mRenderer->BeginFrame();
             mScene.Upload(*mRenderer);
             mRenderer->EndFrame([] {});
@@ -424,6 +445,23 @@ namespace
             mEye = { 0.0f, 0.0f, 6.0f };
         }
 
+        // Each sphere is about 20 pixels wide, so its highlight is far
+        // smaller than a pixel. Rows: dielectric, metal.
+        void buildSparkleSpheres()
+        {
+            const auto dark  = material(fra::Vec3(0.03f), 0.05f, 0.0f);
+            const auto metal = material(fra::Vec3(0.95f), 0.1f, 1.0f);
+            for (int row = 0; row < 8; ++row)
+                for (int col = 0; col < 16; ++col)
+                    add(mSphere, row % 2 == 0 ? dark : metal,
+                        fra::Scale(fra::Translate(
+                                       fra::Mat4(1.0f),
+                                       fra::Vec3((col - 7.5f) * 0.55f,
+                                                 (3.5f - row) * 0.55f, 0.0f)),
+                                   fra::Vec3(0.3f)));
+            mEye = { 0.0f, 0.0f, 9.0f };
+        }
+
         void buildAreaLightFloor()
         {
             constexpr std::array           roughness = { 0.1f, 0.3f, 0.6f };
@@ -525,6 +563,8 @@ int main(const int argc, const char** argv)
     }
     if (argc > 2)
         gCapturePath = argv[2];
+    if (argc > 3)
+        gPixelShift = std::strtof(argv[3], nullptr);
 
     WriteHdr(kFurnace, [](float) { return fra::Vec3(kFurnaceRadiance); });
     WriteHdr(kSplit, [](const float v) {

@@ -69,6 +69,7 @@ const float kEmissiveIntensity = 1.25;
 #define PBR_DIFFUSE_SCALE 0.15
 #include "Include/pbr_shade.inc"
 #include "Include/pbr_ibl.inc"
+#include "Include/specular_aa.inc"
 
 // Upper bound of wboitWeight: scales the velocity sum into half-float range.
 const float kVelocityWeight = 3e3;
@@ -110,6 +111,9 @@ void main() {
     vec3 V = normalize(lights.viewPosition.xyz - inWorldPos);
     if (dot(N, V) < 0.0)
         N = -N;
+
+    roughness     = FilterRoughness(roughness, N);
+    coatRoughness = FilterRoughness(coatRoughness, N);
 
     vec3 F0 = mix(kDielectricF0, albedoLin, metalness);
     float NdotV = max(dot(N, V), 0.0);

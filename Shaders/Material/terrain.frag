@@ -24,6 +24,7 @@ layout (set = 1, binding = 0) uniform sampler2D uTextures[];
 #include "Include/material_gpu.inc"
 #include "Include/pbr_sample.inc"
 #include "Include/gbuffer.inc"
+#include "Include/specular_aa.inc"
 #include "Include/velocity.inc"
 
 layout (std430, set = 1, binding = 1) readonly buffer MaterialBuffer {
@@ -214,7 +215,8 @@ void main() {
     vec3 worldNormal = normalize(geometric + vec3(bump.x, 0.0, -bump.y));
 
     outAlbedo = vec4(albedoLin, float(inMaterialId & 255u) / 255.0);
-    outNormal = GBufferPackNormal(worldNormal, max(roughness, kMinRoughness),
+    roughness   = FilterRoughness(max(roughness, kMinRoughness), worldNormal);
+    outNormal   = GBufferPackNormal(worldNormal, roughness,
                                   kGBufferVariantNone,
                                   kGBufferFlagReceiveShadow);
     outPbr = GBufferPackPbr(metalness, ao);

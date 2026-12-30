@@ -21,6 +21,7 @@ layout (set = 1, binding = 0) uniform sampler2D uTextures[];
 #include "Include/material_gpu.inc"
 #include "Include/pbr_sample.inc"
 #include "Include/gbuffer.inc"
+#include "Include/specular_aa.inc"
 #include "Include/velocity.inc"
 
 layout (std430, set = 1, binding = 1) readonly buffer MaterialBuffer {
@@ -67,13 +68,15 @@ void main() {
     float metalness;
     float ao;
     SamplePbrMaps(mat, inTexCoord, roughness, metalness, ao);
+    roughness = FilterRoughness(roughness, worldNormal);
     float clearcoat = clamp(mat.clearcoat, 0.0, 1.0);
     if (clearcoat > 1e-3) {
         outNormal = GBufferPackNormal(worldNormal, roughness,
                                       kGBufferVariantCoat, flags);
         outPbr = GBufferPackPbrCoat(
             metalness, clearcoat,
-            max(mat.clearcoatRoughness, kMinRoughness));
+            FilterRoughness(max(mat.clearcoatRoughness, kMinRoughness),
+                            worldNormal));
     } else {
         outNormal = GBufferPackNormal(worldNormal, roughness,
                                       kGBufferVariantNone, flags);
