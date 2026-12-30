@@ -415,16 +415,17 @@ the light service is present (also uploads `iblIntensity` for IBL).
 
 Not part of the public headers — resolved as a scoped service inside the
 engine. Provides split-sum image-based lighting: a specular **cube map** with
-GGX importance-sampled mips (roughness → LOD, six 128 px faces at mip 0), a
+GGX prefiltered mips (roughness → LOD, six 256 px faces at mip 0), a
 convolved irradiance map, a BRDF integration LUT, and the fitted LTC tables of
 Heitz et al. ([license](third-party-notices.md)) used by rectangular area
-lights. An area light's `intensity` is the radiance of its panel. Built at startup from
-`WindowOptions::environmentMapPath` (Radiance `.hdr` via `stbi_loadf`; maps
-wider than 1024px are downsampled for irradiance; the specular prefilter reads
-a source capped at 512px wide). The specular cube is sampled with the
-reflection direction (`texture(samplerCube, R)`); the equirect mapping is only
-kept for the irradiance map. CPU bakes are cached per HDR (cache version 4).
-Default path is
+lights. An area light's `intensity` is the radiance of its panel. Built at
+startup from `WindowOptions::environmentMapPath` (Radiance `.hdr` via
+`stbi_loadf`; maps wider than 1024px are downsampled). The specular cube is
+baked on the GPU (`IblBaker`): the equirect is resampled into a mipmapped cube,
+and each GGX sample reads the mip covering its solid angle (filtered importance
+sampling). Sample it with the reflection direction
+(`texture(samplerCube, R)`). The CPU bakes (irradiance, BRDF LUT) are cached
+(cache version 5). Default path is
 `./Resources/Environments/studio_small_09_4k.hdr` (copied from the repo-root
 `Resources/` into example binary dirs). Set the path to empty to force the
 procedural sky; if the file is missing, the procedural sky is used as well.

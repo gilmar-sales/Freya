@@ -84,9 +84,9 @@
 - Examples opt into hot reload with `FREYA_SHADER_HOT_RELOAD=1`
   (IndustrialPipeLamp, CellBulbasaur; `FreyaExamples/ShaderHotReload.hpp`).
 - The `Shaders` target is a dependency of `Freya`, so shaders build before the library.
-- Shader variants (14 directories under `Shaders/`): `Anim/`, `Billboard/`, `Cell/`,
+- Shader variants (15 directories under `Shaders/`): `Anim/`, `Billboard/`, `Cell/`,
   `Debug/`, `DeferredCompressed/`, `GpuDriven/`, `Ibl/`, `Impostor/`, `Include/`, `Material/`, `Pick/`,
-  `Post/`, `Shadow/`, `Ui/`.
+  `Post/`, `Shadow/`, `Ui/`, `Volumetric/`.
 - Each example gets the compiled shaders from `add_freya_example()`
   (`Examples/Common/AddFreyaExample.cmake`). It calls `add_shader_outputs(...)` into
   `<example_binary_dir>/Resources/Shaders`, keeping the `<variant>/` layout, and
@@ -118,7 +118,7 @@
 | `include/Freya/` | Public headers. Umbrella `Freya.hpp` is the app surface. Public `Builders/` holds only `WindowOptionsBuilder.hpp` and `PostProcessBuilder.hpp`; every other builder is private under `src/`. |
 | `src/Freya/` | Library sources and private headers, split into `Asset/`, `Builders/`, `Containers/`, `Core/`, `Debug/`, `Internal/`, `Scene/`, and `Vendor/` (`stb_image.h`, `stb_truetype.h`). Private PCH: `src/Freya/Pch.hpp`. |
 | `Examples/` | 10 demo apps (`IndustrialPipeLamp`, `SsaoDebug`, `SkinnedFox`, `CellBulbasaur`, `GameUiShowcase`, `ParticleShowcase`, `BillboardShowcase`, `ChurchShowcase`, `TranslucencyShowcase`, `LightStressShowcase`) plus the shared `Examples/Common/` (`FreyaExamplesCommon`, `add_freya_example()`). |
-| `Shaders/` | GLSL sources in 14 variant directories; shared snippets in `Shaders/Include/` (`.inc`). |
+| `Shaders/` | GLSL sources in 15 variant directories; shared snippets in `Shaders/Include/` (`.inc`). |
 | `Resources/` | IBL environment maps (`*.hdr`). Each example copies them into its own `Resources/Environments/`. Example textures and models live under each example's `Resources/`. |
 | `tests/` | `unit/` (`FreyaTests`, `FreyaSceneTests`), `integration/` (`FreyaGpuTests`), `fixtures/`. See [Tests](#tests). |
 | `benchmarks/` | google-benchmark suites, opt-in with `-DFREYA_BUILD_BENCHMARKS=ON`; currently `benchmarks/Animation/`. |
