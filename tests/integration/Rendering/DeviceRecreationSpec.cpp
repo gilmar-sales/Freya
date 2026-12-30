@@ -82,9 +82,13 @@ namespace
                 ++gResult.framesAfterLastRecreate;
 
             // Blank frame: exercises the renderer built on the current device.
-            auto renderer = GetRenderer(*mWindow);
-            renderer->BeginFrame();
-            renderer->EndFrame();
+            // Held in its own scope: a renderer still referenced when the
+            // device is recreated keeps its swapchain on the window.
+            {
+                const auto renderer = GetRenderer(*mWindow);
+                renderer->BeginFrame();
+                renderer->EndFrame();
+            }
 
             if (mFrame == 2)
                 RecreateDevice();
