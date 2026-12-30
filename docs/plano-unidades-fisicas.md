@@ -8,6 +8,30 @@ Fora do escopo: perfis IES, temperatura de cor em Kelvin, renderização
 espectral, balanço de branco e importação de `KHR_lights_punctual` (ver
 "Depois").
 
+**Status:** fases 5.4.0 a 5.4.5 implementadas. O uso está em
+[physical-units.md](physical-units.md). As seções abaixo registram o plano como
+foi escrito, antes da implementação.
+
+Diferenças em relação ao plano:
+
+- Não existe a função única de exposição para todo produtor: os shaders de
+  iluminação e translúcidos usam `PreExpose()`; o emissivo continua exposto
+  pela constante de blend (shaders de G-buffer do usuário não mudam).
+- A iluminância do HDR é calculada do próprio mapa, não do mapa de irradiância.
+- Auto exposição física: não mede o céu pintado pelo composite nem os pixels
+  pretos; salta para o alvo nos primeiros `frameCount + 1` quadros.
+- FSR3 recebe a pré-exposição. No XeSS `exposureScale` segue 1, porque a
+  pré-exposição acompanha a exposição medida (a razão pedida é cerca de 1).
+- D3: "nits como opção" virou `BillboardFlags::Nits` e
+  `ParticleEmitter::colorInNits`. Superfície em nits é material iluminado com
+  albedo preto e emissivo.
+
+Ficou de fora:
+
+- Os fatores dos translúcidos (difuso 0,15 e ambiente 0,25) continuam como
+  antes: um translúcido fosco fica mais escuro que um opaco sob a mesma luz.
+- FSR3 e XeSS não foram testados em uma janela física.
+
 ## 1. O que existe hoje
 
 A forma do cálculo já é quase fotométrica: o difuso é `albedo/π`, a direcional

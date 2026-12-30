@@ -289,11 +289,20 @@ namespace FREYA_NAMESPACE
         return depthTest ? p->alphaDepth : p->alphaNoDepth;
     }
 
+    namespace
+    {
+        Vec4 ScaleRgb(const Vec4& color, const float scale)
+        {
+            return Vec4(color.x * scale, color.y * scale, color.z * scale,
+                        color.w);
+        }
+    } // namespace
+
     void BillboardPass::Draw(
         const skr::Arc<CommandPool>& commandPool,
         const skr::Arc<SwapChain>& swapChain, const BillboardTarget target,
         const BillboardLayer layer, const BillboardDraw& source,
-        const Mat4& view, const Mat4& proj) const
+        const Mat4& view, const Mat4& proj, const float nitsScale) const
     {
         if (!commandPool || !swapChain)
             return;
@@ -356,7 +365,13 @@ namespace FREYA_NAMESPACE
             const int bi =
                 (q.blend == BillboardBlend::Additive ? 2 : 0) +
                 (HasFlag(q.flags, BillboardFlags::DepthTest) ? 0 : 1);
-            batches[bi].gpu.push_back(ToBillboardGpu(q));
+            auto gpu = ToBillboardGpu(q);
+            if (HasFlag(q.flags, BillboardFlags::Nits))
+            {
+                gpu.color        = ScaleRgb(gpu.color, nitsScale);
+                gpu.outlineColor = ScaleRgb(gpu.outlineColor, nitsScale);
+            }
+            batches[bi].gpu.push_back(gpu);
             ++total;
         }
 
@@ -422,7 +437,13 @@ namespace FREYA_NAMESPACE
             const int bi =
                 (q.blend == BillboardBlend::Additive ? 2 : 0) +
                 (HasFlag(q.flags, BillboardFlags::DepthTest) ? 0 : 1);
-            connectedBatches[bi].gpu.push_back(ToConnectedBillboardGpu(q));
+            auto gpu = ToConnectedBillboardGpu(q);
+            if (HasFlag(q.flags, BillboardFlags::Nits))
+            {
+                gpu.color0 = ScaleRgb(gpu.color0, nitsScale);
+                gpu.color1 = ScaleRgb(gpu.color1, nitsScale);
+            }
+            connectedBatches[bi].gpu.push_back(gpu);
             ++connectedTotal;
         }
 

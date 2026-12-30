@@ -94,7 +94,8 @@ namespace FREYA_NAMESPACE
         void Draw(const skr::Arc<CommandPool>& commandPool,
                   const skr::Arc<SwapChain>& swapChain, BillboardTarget target,
                   BillboardLayer layer, const BillboardDraw& source,
-                  const Mat4& view, const Mat4& proj) const;
+                  const Mat4& view, const Mat4& proj,
+                  float nitsScale = 1.0f) const;
 
       private:
         void destroyHdrFramebuffers();

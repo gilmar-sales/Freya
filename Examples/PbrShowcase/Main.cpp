@@ -53,6 +53,8 @@ namespace
         AreaLightFloor,
         FactorSpheres,
         SparkleSpheres,
+        DaylightSpheres,
+        LampSpheres,
         Models
     };
 
@@ -65,7 +67,17 @@ namespace
         float                    sunIntensity;
         std::vector<std::string> models;
         std::string_view         what;
+        // Above 0 the scene is in physical units, exposed at this EV100:
+        // sunIntensity is then in lux and iblIntensity is ignored.
+        float ev100 = 0.0f;
     };
+
+    // A clear sky in nits, and the lux a dim room's environment gives.
+    constexpr float kSkyNits = 8000.0f;
+    constexpr float kRoomLux = 20.0f;
+    // A 60 W incandescent equivalent, in a bulb of this radius (metres).
+    constexpr float kBulbLumens = 800.0f;
+    constexpr float kBulbRadius = 0.06f;
 
     const std::vector<SceneDesc>& Scenes()
     {
@@ -154,6 +166,22 @@ namespace
               0.0f,
               {},
               "LTC area light over floors of varying roughness" },
+            { "daylight",
+              Content::DaylightSpheres,
+              kStudio,
+              1.0f,
+              100000.0f,
+              {},
+              "physical units: 100 000 lux sun and a sky in nits, EV100 15",
+              15.0f },
+            { "lamp",
+              Content::LampSpheres,
+              kStudio,
+              1.0f,
+              0.0f,
+              {},
+              "physical units: an 800 lm bulb in a dim room, EV100 6",
+              6.0f },
         };
         return scenes;
     }
@@ -237,6 +265,12 @@ namespace
                     break;
                 case Content::SparkleSpheres:
                     buildSparkleSpheres();
+                    break;
+                case Content::DaylightSpheres:
+                    buildDaylightSpheres();
+                    break;
+                case Content::LampSpheres:
+                    buildLampSpheres();
                     break;
                 case Content::Models:
                     buildModels();
@@ -438,8 +472,8 @@ namespace
                        fra::MaterialBuilder(mMaterials)
                            .SetAlbedoFactor({ 0.0f, 0.0f, 0.0f, 1.0f })
                            .SetRoughnessFactor(0.8f)
-                           .SetEmissiveFactor(fra::Vec3(0.1f, 0.5f, 0.9f) *
-                                              (0.5f * (col + 1)))
+                           .SetEmissiveFactor(
+                               fra::Vec3(0.1f, 0.5f, 0.9f) * (0.5f * (col + 1)))
                            .Build());
             }
             mEye = { 0.0f, 0.0f, 6.0f };
@@ -491,6 +525,63 @@ namespace
                 4.0f));
             mEye    = { 0.0f, 2.6f, 5.5f };
             mTarget = { 0.0f, 0.0f, -0.5f };
+        }
+
+        void floor(const float y, const fra::MaterialHandle handle)
+        {
+            std::vector<fra::Vertex>       vertices(4);
+            const std::array<fra::Vec3, 4> corners = {
+                fra::Vec3(-6.0f, y, -5.0f), fra::Vec3(-6.0f, y, 5.0f),
+                fra::Vec3(6.0f, y, 5.0f), fra::Vec3(6.0f, y, -5.0f)
+            };
+            for (std::size_t i = 0; i < corners.size(); ++i)
+            {
+                vertices[i].position = corners[i];
+                vertices[i].normal   = fra::Vec3(0.0f, 1.0f, 0.0f);
+                vertices[i].tangent  = fra::Vec3(1.0f, 0.0f, 0.0f);
+                vertices[i].color    = fra::Vec3(1.0f);
+            }
+            add(mMeshes->CreateMesh(vertices, { 0, 1, 2, 0, 2, 3 }), handle,
+                fra::Mat4(1.0f));
+        }
+
+        // White, gold and dark spheres on a mid gray ground.
+        void materialRow()
+        {
+            floor(-0.5f, material(fra::Vec3(0.18f), 0.8f, 0.0f));
+            sphere(-1.4f, 0.0f, material(fra::Vec3(0.8f), 0.6f, 0.0f));
+            sphere(0.0f, 0.0f,
+                   material(fra::Vec3(1.0f, 0.77f, 0.34f), 0.3f, 1.0f));
+            sphere(1.4f, 0.0f, material(fra::Vec3(0.04f), 0.2f, 0.0f));
+        }
+
+        void buildDaylightSpheres()
+        {
+            materialRow();
+            mEye    = { 0.0f, 1.2f, 5.0f };
+            mTarget = { 0.0f, 0.0f, 0.0f };
+        }
+
+        void buildLampSpheres()
+        {
+            materialRow();
+            const fra::Vec3 bulb(0.7f, 0.9f, 0.6f);
+            mLights->AddLight(
+                fra::MakePointLight(bulb, fra::Vec3(1.0f, 0.82f, 0.62f), 1.0f,
+                                    fra::LumensToCandela(kBulbLumens)));
+            // The bulb itself: the same lumens over its surface, in nits.
+            const float area =
+                4.0f * std::numbers::pi_v<float> * kBulbRadius * kBulbRadius;
+            const float nits = kBulbLumens / (area * std::numbers::pi_v<float>);
+            add(mSphere,
+                fra::MaterialBuilder(mMaterials)
+                    .SetAlbedoFactor({ 0.0f, 0.0f, 0.0f, 1.0f })
+                    .SetEmissiveFactor(fra::Vec3(1.0f, 0.82f, 0.62f) * nits)
+                    .Build(),
+                fra::Scale(fra::Translate(fra::Mat4(1.0f), bulb),
+                           fra::Vec3(2.0f * kBulbRadius)));
+            mEye    = { 0.0f, 1.2f, 5.0f };
+            mTarget = { 0.0f, 0.0f, 0.0f };
         }
 
         // Every model is scaled to the same box and placed side by side.
@@ -595,6 +686,14 @@ int main(const int argc, const char** argv)
                 .SetSsaoQuality(fra::SsaoQuality::Off)
                 .SetEnableBloom(false)
                 .SetEnableFxaa(true);
+            if (gScene->ev100 > 0.0f)
+                o.SetLightUnits(fra::LightUnits::Physical)
+                    .SetEv100(gScene->ev100);
+            if (gScene->content == Content::DaylightSpheres)
+                o.SetSkyMode(fra::SkyMode::Procedural)
+                    .SetSkyIntensity(kSkyNits);
+            if (gScene->content == Content::LampSpheres)
+                o.SetEnvironmentIlluminance(kRoomLux);
             // What the glass model's reference screenshot is graded with.
             if (gScene->name == "transmission")
                 o.SetTonemapper(fra::Tonemapper::KhronosNeutral);

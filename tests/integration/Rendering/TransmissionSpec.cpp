@@ -43,6 +43,9 @@ namespace
         bool windy = false;
         // A black post in front of the middle of the pane.
         bool post = false;
+        // Physical units at this EV100, the billboard then in nits.
+        std::optional<float> ev100;
+        float                billboardNits = 0.0f;
         // When set, the camera stays at `from` until this frame and is at
         // `eye` in it, which is the frame captured.
         unsigned  jump = 0;
@@ -197,10 +200,18 @@ namespace
             mRenderer->BeginFrame();
             mScene.Upload(*mRenderer);
             if (gShot->billboard)
-                mRenderer->GetBillboardDraw().Quad(
-                    { .size  = fra::Vec2(1.6f),
-                      .color = { 0.5f, 0.5f, 0.5f, 1.0f },
-                      .layer = *gShot->billboard });
+            {
+                fra::Billboard quad { .size  = fra::Vec2(1.6f),
+                                      .color = { 0.5f, 0.5f, 0.5f, 1.0f },
+                                      .layer = *gShot->billboard };
+                if (gShot->billboardNits > 0.0f)
+                {
+                    const float nits = gShot->billboardNits;
+                    quad.color       = { nits, nits, nits, 1.0f };
+                    fra::SetFlag(quad.flags, fra::BillboardFlags::Nits, true);
+                }
+                mRenderer->GetBillboardDraw().Quad(quad);
+            }
             mRenderer->EndFrame([] {});
         }
 
@@ -238,6 +249,11 @@ namespace
                                         .SetSsaoQuality(fra::SsaoQuality::Off)
                                         .SetEnableBloom(false)
                                         .SetEnableFxaa(false);
+                                    if (gShot->ev100)
+                                        options
+                                            .SetLightUnits(
+                                                fra::LightUnits::Physical)
+                                            .SetEv100(*gShot->ev100);
                                 });
                         })
                     .Build<GlassApp>();
@@ -508,4 +524,21 @@ TEST(Transmission, TheExposureAppliesOnce)
     shot.emissive = 0.5f; // of the glass itself
     Render(shot);
     EXPECT_NEAR(At(shot), Behind(0.25f), 6);
+}
+
+// A billboard is relative to the exposure unless it says it is in nits.
+TEST(Transmission, BillboardsInNitsAreExposed)
+{
+    for (const float ev : { 13.0f, 14.0f })
+    {
+        Shot shot;
+        shot.glass         = false;
+        shot.glow          = 0.0f;
+        shot.billboard     = fra::BillboardLayer::Vfx;
+        shot.ev100         = ev;
+        shot.billboardNits = 3000.0f;
+        Render(shot);
+        EXPECT_NEAR(At(shot), Behind(3000.0f * fra::ExposureFromEv100(ev)), 4)
+            << "EV " << ev;
+    }
 }

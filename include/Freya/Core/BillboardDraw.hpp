@@ -49,7 +49,10 @@ namespace FREYA_NAMESPACE
         ScreenSize = 32u,
         /// Stretch along velocity; Billboard::velocity / velocityStretchScale.
         VelocityStretch = 64u,
-        TransposeUv     = 128u
+        TransposeUv     = 128u,
+        /// Physical windows, Vfx layer: colors are in nits and are exposed
+        /// with the scene. Without it they stay relative to the exposure.
+        Nits = 512u
     };
 
     /**

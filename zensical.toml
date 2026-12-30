@@ -9,6 +9,7 @@ edit_uri = "edit/main/docs/"
 nav = [
   { "Home" = "index.md" },
   { "Core" = "core.md" },
+  { "Physical light units" = "physical-units.md" },
   { "Flexibility" = "flexibility.md" },
   { "Screen-space reflections" = "ssr.md" },
   { "Impostors" = "impostors.md" },

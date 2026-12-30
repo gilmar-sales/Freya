@@ -196,6 +196,7 @@ namespace FREYA_NAMESPACE
             b.blend        = blend;
             b.layer        = BillboardLayer::Vfx;
             SetFlag(b.flags, BillboardFlags::DepthTest, true);
+            SetFlag(b.flags, BillboardFlags::Nits, colorInNits);
             b.rotation = p.rotation;
 
             if (useAtlas)

@@ -53,9 +53,12 @@ namespace FREYA_NAMESPACE
         float          size1     = 0.02f;
         Vec4           color0 { 0.35f, 0.85f, 1.f, 1.f };
         Vec4           color1 { 0.1f, 0.2f, 1.f, 0.f };
-        BillboardBlend blend        = BillboardBlend::Additive;
-        std::uint32_t  textureIndex = 0;
-        std::uint32_t  maxParticles = 256;
+        BillboardBlend blend = BillboardBlend::Additive;
+        /// Physical windows: color0 / color1 are in nits
+        /// (BillboardFlags::Nits).
+        bool          colorInNits  = false;
+        std::uint32_t textureIndex = 0;
+        std::uint32_t maxParticles = 256;
 
         // ── Forces ─────────────────────────────────────────────────────────
         Vec3  gravity { 0.f }; ///< World-space acceleration (m/s²).

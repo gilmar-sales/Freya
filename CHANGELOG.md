@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Added
+
+- Physical light units per window (`LightUnits::Physical`): lux, candela,
+  lumen helpers, nits and EV100, auto exposure in EV100 with pre-exposure, an
+  `.hdr` environment calibrated by illuminance, and a directional light that
+  drives the sun of the clouds and fog. See `docs/physical-units.md`.
+- `Renderer::ResetExposure`, `LightService::GetLightRange`,
+  `BillboardFlags::Nits` and `ParticleEmitter::colorInNits`.
+- `PbrShowcase daylight` and `lamp` scenes.
+
 ### Changed
 
 - The exposure now scales emissive, what glass reflects and emits, and the

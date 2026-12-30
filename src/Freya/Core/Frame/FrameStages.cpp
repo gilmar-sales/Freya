@@ -625,10 +625,16 @@ namespace FREYA_NAMESPACE
             !ctx.projection)
             return;
         const auto& proj = *ctx.projection;
+        // Billboards authored in nits take the frame's pre-exposure.
+        const float nitsScale =
+            ctx.lights && *ctx.lights &&
+                    (*ctx.lights)->GetLightUnits() == LightUnits::Physical
+                ? (*ctx.lights)->GetExposure()
+                : 1.0f;
         (*ctx.billboardPass)
             ->Draw(ctx.commandPool, ctx.swapChain, BillboardTarget::Hdr,
                    BillboardLayer::Vfx, *ctx.billboardDraw, proj.view,
-                   proj.projection);
+                   proj.projection, nitsScale);
         // Scaled frames have no output-sized LDR pass (BillboardUi), so the
         // UI billboards are drawn here, into the scene before the upscale.
         if (ctx.IsScaled())

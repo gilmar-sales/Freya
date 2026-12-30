@@ -477,6 +477,15 @@ Stock post frags under `Shaders/Post/` (and `Cell/`):
 Animated effects (`underwater`, `heat_haze`) expect a `time` field in push
 constants — update each frame via `SetPushConstants`.
 
+## Scene color is pre-exposed
+
+Custom shaders that write radiance into the scene color (shader passes,
+post-processes ahead of the composite, custom lighting fragments) must scale it
+by the frame's exposure, `LightService::GetExposure()`, or `lights.exposure` in
+a lighting shader (`PreExpose()` in `Include/exposure.inc`). Custom G-buffer
+shaders write emissive unexposed: the lighting draw exposes it. See
+[Physical light units](physical-units.md).
+
 ## Residual roadmap
 
 Not in this release (documented for planning):

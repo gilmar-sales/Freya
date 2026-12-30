@@ -217,7 +217,8 @@ Location: `Examples/PbrShowcase/`
 
 One scene per PBR situation (white furnace, IBL orientation, specular
 highlights, metal / roughness, clearcoat, normal maps, emissive, transmission,
-area light), with fixed cameras for before / after comparisons.
+area light), with fixed cameras for before / after comparisons. `daylight` and
+`lamp` are scenes in [physical light units](physical-units.md).
 
 ```sh
 cd build/Examples/PbrShowcase
