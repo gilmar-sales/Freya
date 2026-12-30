@@ -38,8 +38,8 @@ namespace FREYA_NAMESPACE
     }
 
     skr::Arc<TranslucentPass> TranslucentPassBuilder::Build(
-        const skr::Arc<SwapChain>& swapChain, const skr::Arc<Image>& depthImage,
-        vk::Extent2D extent)
+        const skr::Arc<SwapChain>&             swapChain,
+        const std::span<const skr::Arc<Image>> depthImages, vk::Extent2D extent)
     {
         if (extent.width == 0 || extent.height == 0)
             extent = swapChain->GetExtent();
@@ -824,7 +824,7 @@ namespace FREYA_NAMESPACE
                 oitReveal[i]->GetImageView(),
                 oitVelocityAccum[i]->GetImageView(),
                 background[i]->GetImageView(),
-                depthImage->GetImageView(),
+                depthImages[i]->GetImageView(),
             };
             accumulateFramebuffers[i] = mDevice->Get().createFramebuffer(
                 vk::FramebufferCreateInfo()

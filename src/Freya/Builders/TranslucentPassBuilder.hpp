@@ -13,6 +13,8 @@
 #include "Freya/EngineOptions.hpp"
 #include "Freya/WindowOptions.hpp"
 
+#include <span>
+
 namespace FREYA_NAMESPACE
 {
     class TranslucentPassBuilder
@@ -31,11 +33,14 @@ namespace FREYA_NAMESPACE
             const skr::Arc<skr::ServiceProvider>&        serviceProvider);
 
         /**
-         * @brief Build OIT pass; depthImage must match deferred depth.
+         * @brief Build OIT pass.
+         * @param depthImages The deferred depth of each frame in flight, so a
+         *        frame is tested against the depth it has just written.
          */
-        skr::Arc<TranslucentPass> Build(const skr::Arc<SwapChain>& swapChain,
-                                        const skr::Arc<Image>&     depthImage,
-                                        vk::Extent2D               extent = {});
+        skr::Arc<TranslucentPass> Build(
+            const skr::Arc<SwapChain>&       swapChain,
+            std::span<const skr::Arc<Image>> depthImages,
+            vk::Extent2D                     extent = {});
 
       private:
         skr::Arc<Device>                      mDevice;

@@ -39,7 +39,8 @@ namespace FREYA_NAMESPACE
         {
             vk::DescriptorSetLayout setLayout;
             vk::DescriptorPool      pool;
-            vk::DescriptorSet       set;
+            /// One per frame in flight, each reading that frame's depth.
+            std::vector<vk::DescriptorSet> sets;
         };
 
         BillboardPass(
@@ -67,26 +68,28 @@ namespace FREYA_NAMESPACE
         BillboardPass(const BillboardPass&)            = delete;
         BillboardPass& operator=(const BillboardPass&) = delete;
 
-        /// colors and masks are per frame in flight and must be the same
-        /// size: the HDR pass draws into the color and the reactive mask.
+        /// colors, masks and depths are per frame in flight: the HDR pass
+        /// draws into the color and the reactive mask of a frame, tested
+        /// against that frame's depth.
         void UpdateHdrTargets(std::span<const skr::Arc<Image>> colors,
                               std::span<const skr::Arc<Image>> masks,
-                              const skr::Arc<Image>&           depth,
+                              std::span<const skr::Arc<Image>> depths,
                               vk::Extent2D                     extent);
 
-        void UpdateDepthInput(vk::ImageView depthView);
+        /// depths is per frame in flight.
+        void UpdateDepthInputs(std::span<const skr::Arc<Image>> depths);
 
-        void UpdateLdrDepth(const skr::Arc<Image>&     depth,
-                            const skr::Arc<SwapChain>& swapChain);
+        void UpdateLdrDepth(std::span<const skr::Arc<Image>> depths,
+                            const skr::Arc<SwapChain>&       swapChain);
 
         /**
          * @brief LDR UI into an offscreen color (e.g. ImGui viewport) after
          * tonemap. Color must be ShaderReadOnlyOptimal; final layout stays
          * ShaderReadOnlyOptimal for sampling.
          */
-        void UpdateLdrOffscreen(const skr::Arc<Image>& color,
-                                const skr::Arc<Image>& depth,
-                                vk::Extent2D           extent);
+        void UpdateLdrOffscreen(const skr::Arc<Image>&           color,
+                                std::span<const skr::Arc<Image>> depths,
+                                vk::Extent2D                     extent);
 
         void Draw(const skr::Arc<CommandPool>& commandPool,
                   const skr::Arc<SwapChain>& swapChain, BillboardTarget target,
@@ -127,15 +130,16 @@ namespace FREYA_NAMESPACE
 
         std::vector<vk::Framebuffer> mHdrFramebuffers;
         std::vector<vk::ImageView>   mHdrColorViews;
-        vk::ImageView                mHdrDepthView {};
 
+        /// Per swap chain image and frame in flight (image * mLdrFrameCount
+        /// + frame); offscreen, per frame only.
         std::vector<vk::Framebuffer> mLdrFramebuffers;
-        vk::ImageView                mLdrDepthView {};
-        bool                         mLdrOffscreen = false;
+        std::uint32_t                mLdrFrameCount = 0;
+        bool                         mLdrOffscreen  = false;
 
-        vk::DescriptorSetLayout mDepthInputSetLayout {};
-        vk::DescriptorPool      mDepthInputPool {};
-        vk::DescriptorSet       mDepthInputSet {};
+        vk::DescriptorSetLayout        mDepthInputSetLayout {};
+        vk::DescriptorPool             mDepthInputPool {};
+        std::vector<vk::DescriptorSet> mDepthInputSets;
 
         vk::Extent2D  mHdrExtent {};
         vk::Extent2D  mLdrExtent {};

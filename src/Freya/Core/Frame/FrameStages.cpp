@@ -54,6 +54,19 @@ namespace FREYA_NAMESPACE
             commandBuffer.setViewport(0, 1, &viewport);
             commandBuffer.setScissor(0, 1, &scissor);
         }
+
+        /// The depth of every frame in flight, for passes that keep a
+        /// framebuffer per frame and test against the scene.
+        std::vector<skr::Arc<Image>> FrameDepths(
+            const DeferredCompressedPass& deferred,
+            const std::uint32_t           frameCount)
+        {
+            std::vector<skr::Arc<Image>> depths;
+            depths.reserve(frameCount);
+            for (std::uint32_t i = 0; i < frameCount; ++i)
+                depths.push_back(deferred.GetDepthImage(i));
+            return depths;
+        }
     } // namespace
 
     void PickFrameStage::Execute(StageContext& stageCtx)
@@ -530,9 +543,10 @@ namespace FREYA_NAMESPACE
         if (!ctx.translucent || !ctx.deferred || !*ctx.deferred)
             return;
         ctx.translucent->reset();
+        const auto depths =
+            FrameDepths(**ctx.deferred, ctx.options->frameCount);
         *ctx.translucent = sp.GetService<TranslucentPassBuilder>()->Build(
-            ctx.swapChain, (*ctx.deferred)->GetDepthImage(ctx.frameIndex),
-            ctx.VkExtent());
+            ctx.swapChain, depths, ctx.VkExtent());
     }
 
     void TranslucentFrameStage::Execute(StageContext& stageCtx)
@@ -578,9 +592,10 @@ namespace FREYA_NAMESPACE
         if (!ctx.billboardPass || !ctx.deferred || !*ctx.deferred)
             return;
         ctx.billboardPass->reset();
-        const auto depth   = (*ctx.deferred)->GetDepthImage(ctx.frameIndex);
+        const auto depths =
+            FrameDepths(**ctx.deferred, ctx.options->frameCount);
         *ctx.billboardPass = sp.GetService<BillboardPassBuilder>()->Build(
-            ctx.swapChain, depth, ctx.VkExtent());
+            ctx.swapChain, depths, ctx.VkExtent());
 
         // The HDR pass writes the reactive mask (translucent coverage) next
         // to the scene color, so both come from the translucent pass. It is
@@ -600,7 +615,7 @@ namespace FREYA_NAMESPACE
         }
         if (*ctx.billboardPass)
             (*ctx.billboardPass)
-                ->UpdateHdrTargets(colors, masks, depth, ctx.VkExtent());
+                ->UpdateHdrTargets(colors, masks, depths, ctx.VkExtent());
     }
 
     void BillboardVfxFrameStage::Execute(StageContext& stageCtx)
@@ -638,19 +653,17 @@ namespace FREYA_NAMESPACE
             (*ctx.billboardPass)->UpdateLdrDepth({}, ctx.swapChain);
             return;
         }
+        const auto depths =
+            FrameDepths(**ctx.deferred, ctx.options->frameCount);
         if (ctx.outputTarget && *ctx.outputTarget)
         {
             (*ctx.billboardPass)
-                ->UpdateLdrOffscreen(
-                    (*ctx.outputTarget)->GetColorImage(),
-                    (*ctx.deferred)->GetDepthImage(ctx.frameIndex),
-                    ctx.VkExtent());
+                ->UpdateLdrOffscreen((*ctx.outputTarget)->GetColorImage(),
+                                     depths, ctx.VkExtent());
         }
         else
         {
-            (*ctx.billboardPass)
-                ->UpdateLdrDepth((*ctx.deferred)->GetDepthImage(ctx.frameIndex),
-                                 ctx.swapChain);
+            (*ctx.billboardPass)->UpdateLdrDepth(depths, ctx.swapChain);
         }
     }
 

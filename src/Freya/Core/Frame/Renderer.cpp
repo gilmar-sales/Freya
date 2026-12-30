@@ -460,7 +460,7 @@ namespace FREYA_NAMESPACE
             }
         }
 
-        ctx.projection                 = &mCurrentProjection;
+        ctx.projection                 = &mPreparedProjection;
         ctx.deferred                   = &mDeferredPass;
         ctx.ssaoPass                   = &mSsaoPass;
         ctx.translucent                = &mTranslucentPass;
@@ -1021,10 +1021,9 @@ namespace FREYA_NAMESPACE
         }
         mCompositePass->SetCloudImage(frameIndex, cloudImage);
         mCompositePass->SetBackgroundShare(
-            frameIndex,
-            fillSky && mTranslucentPass
-                ? mTranslucentPass->GetBackgroundShare(frameIndex)
-                : skr::Arc<Image> {});
+            frameIndex, fillSky && mTranslucentPass
+                            ? mTranslucentPass->GetBackgroundShare(frameIndex)
+                            : skr::Arc<Image> {});
 
         mCompositePass->UpdateDescriptorSet(
             frameIndex, sceneImage, compositeBloomImage(frameIndex),
@@ -2299,9 +2298,9 @@ namespace FREYA_NAMESPACE
         // for this slot, while the other slots may still be read by the GPU:
         // changing them mid-frame would light a frame's depth with another
         // frame's camera.
+        mPreparedProjection = prepareDeferredProjection(mCurrentProjection);
         mDeferredPass->UpdateProjection(
-            prepareDeferredProjection(mCurrentProjection),
-            mSwapChain->GetCurrentFrameIndex());
+            mPreparedProjection, mSwapChain->GetCurrentFrameIndex());
 
         auto ctx                 = makeFrameContext();
         ctx.frameTimeDeltaMs     = mFrameTimeDeltaMs;

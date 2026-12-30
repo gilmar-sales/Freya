@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdint>
 #include <numbers>
+#include <optional>
 #include <vector>
 
 // Glass in front of a backdrop that is black on the left and glows on the
@@ -35,6 +36,16 @@ namespace
         bool sphere = false;
         // Display-referred color behind everything.
         fra::Vec3 clear = { 0.0f, 0.0f, 0.0f };
+        // A grey depth-tested billboard where the pane is, in this layer.
+        std::optional<fra::BillboardLayer> billboard;
+        // A gale along +X on the pane, pivoting 1 m below its center.
+        bool windy = false;
+        // A black post in front of the middle of the pane.
+        bool post = false;
+        // When set, the camera stays at `from` until this frame and is at
+        // `eye` in it, which is the frame captured.
+        unsigned  jump = 0;
+        fra::Vec3 from = { 0.0f, 0.0f, 3.0f };
 
         std::string          error;
         fra::ViewportCapture image;
@@ -119,6 +130,19 @@ namespace
             backdrop.entityId = 1;
             mScene.Add(backdrop);
 
+            if (gShot->post)
+            {
+                fra::Scene::Instance post {};
+                post.mesh     = rectangle(-0.15f, 0.15f, 2.0f, 0.5f);
+                post.material = fra::MaterialBuilder(materials)
+                                    .SetAlbedoFactor({ 0.f, 0.f, 0.f, 1.f })
+                                    .Build();
+                post.transform =
+                    fra::SceneTransform::FromMatrix(fra::Mat4(1.0f));
+                post.entityId = 3;
+                mScene.Add(post);
+            }
+
             if (gShot->glass)
             {
                 fra::Scene::Instance pane {};
@@ -141,8 +165,13 @@ namespace
                 model[0][0] = model[1][1] = model[2][2] = gShot->scale;
                 pane.transform = fra::SceneTransform::FromMatrix(model);
                 pane.entityId  = 2;
+                if (gShot->windy)
+                    pane.flags = fra::PackWind(pane.flags, 1.0f, 1.0f);
                 mScene.Add(pane);
             }
+
+            if (gShot->windy)
+                mRenderer->SetWind({ .strength = 2.0f });
 
             if (!fra::Advanced(*mRenderer).SetViewportTarget(kSize, kSize))
                 gShot->error = "Failed to set the viewport target";
@@ -158,12 +187,19 @@ namespace
                 mWindow->Close();
                 return;
             }
-            if (mFrames >= 4 && !mPending)
+            const auto captureFrom = gShot->jump > 0 ? gShot->jump : 4u;
+            if (mFrames >= captureFrom && !mPending)
                 mPending = advanced.RequestViewportCapture();
+            const auto eye = mFrames < gShot->jump ? gShot->from : gShot->eye;
             mRenderer->UpdateCamera(
-                gShot->eye, fra::Vec3(0.0f), fra::Vec3(0.f, 1.f, 0.f));
+                eye, fra::Vec3(0.0f), fra::Vec3(0.f, 1.f, 0.f));
             mRenderer->BeginFrame();
             mScene.Upload(*mRenderer);
+            if (gShot->billboard)
+                mRenderer->GetBillboardDraw().Quad(
+                    { .size  = fra::Vec2(1.6f),
+                      .color = { 0.5f, 0.5f, 0.5f, 1.0f },
+                      .layer = *gShot->billboard });
             mRenderer->EndFrame([] {});
         }
 
@@ -384,4 +420,74 @@ TEST(Transmission, TheClearColorBehindIsTintedToo)
     Render(shot);
     EXPECT_NEAR(At(shot, -5, 1), through(0.96f * 0.25f), 6);
     EXPECT_NEAR(At(shot, -60, 1), 204, 2);
+}
+
+// Every frame in flight has its own depth: a frame drawn right after the
+// camera moved must be occluded where the post is now, not where it was.
+TEST(Transmission, AMovingCameraKeepsTheOcclusionOfItsOwnFrame)
+{
+    Shot still;
+    still.glow     = 0.0f;
+    still.emissive = 0.5f;
+    still.post     = true;
+    Render(still);
+    ASSERT_LE(At(still, 0), 5);
+    ASSERT_GE(At(still, 40), Behind(0.4f));
+
+    // Three consecutive frames, so every slot is captured once.
+    for (const unsigned jump : { 8u, 9u, 10u })
+    {
+        Shot moved = still;
+        moved.from = { 1.2f, 0.0f, 3.0f };
+        moved.jump = jump;
+        Render(moved);
+        for (int dx = -60; dx <= 60; dx += 5)
+            EXPECT_NEAR(At(moved, dx), At(still, dx), 4)
+                << "frame " << jump << ", column " << dx;
+    }
+}
+
+// The HDR and the LDR billboard passes test against the frame's depth too.
+TEST(Transmission, AMovingCameraKeepsTheOcclusionOfBillboards)
+{
+    for (const auto layer :
+         { fra::BillboardLayer::Vfx, fra::BillboardLayer::Ui })
+    {
+        Shot still;
+        still.glow      = 0.0f;
+        still.glass     = false;
+        still.post      = true;
+        still.billboard = layer;
+        Render(still);
+        ASSERT_LE(At(still, 0), 5);
+        ASSERT_GE(At(still, 30), 60);
+
+        for (const unsigned jump : { 8u, 9u, 10u })
+        {
+            Shot moved = still;
+            moved.from = { 1.2f, 0.0f, 3.0f };
+            moved.jump = jump;
+            Render(moved);
+            for (int dx = -40; dx <= 40; dx += 5)
+                EXPECT_NEAR(At(moved, dx), At(still, dx), 4)
+                    << "layer " << static_cast<int>(layer) << ", frame " << jump
+                    << ", column " << dx;
+        }
+    }
+}
+
+// The pane takes the wind from the same camera uniforms as opaque geometry:
+// bent half a metre along +X, it leaves its left side uncovered.
+TEST(Transmission, WindBendsTranslucentSurfaces)
+{
+    Shot shot;
+    shot.glow     = 0.0f;
+    shot.emissive = 0.5f;
+    Render(shot);
+    ASSERT_GE(At(shot, -60), Behind(0.4f));
+
+    shot.windy = true;
+    Render(shot);
+    EXPECT_LE(At(shot, -60), 5);
+    EXPECT_GE(At(shot, 20), Behind(0.4f));
 }

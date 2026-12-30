@@ -435,6 +435,10 @@ namespace FREYA_NAMESPACE
         /// so the jitter never accumulates.
         ProjectionUniformBuffer mUnjitteredProjection;
         ProjectionUniformBuffer mCurrentProjection;
+        /// mCurrentProjection with what the vertex shaders read besides the
+        /// camera (previous matrix, render size, wind). Filled in EndScene and
+        /// read by the frame stages.
+        ProjectionUniformBuffer mPreparedProjection;
         Mat4                    mPrevViewProjection { 1.0f };
         /// Previous frame's view-projection without jitter (XeSS motion).
         Mat4 mPrevUnjitteredViewProjection { 1.0f };

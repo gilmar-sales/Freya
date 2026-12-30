@@ -398,8 +398,9 @@ namespace FREYA_NAMESPACE
     }
 
     skr::Arc<BillboardPass> BillboardPassBuilder::Build(
-        const skr::Arc<SwapChain>& swapChain, const skr::Arc<Image>& depthImage,
-        const vk::Extent2D renderExtent)
+        const skr::Arc<SwapChain>&             swapChain,
+        const std::span<const skr::Arc<Image>> depthImages,
+        const vk::Extent2D                     renderExtent)
     {
         const auto depthFormat =
             mPhysicalDevice->GetDepthFormat(mWindowOptions->depthPrecision);
@@ -592,23 +593,24 @@ namespace FREYA_NAMESPACE
         }
         mDevice->Get().updateDescriptorSets(writes, nullptr);
 
-        auto depthInputPoolSize =
+        const auto depthInputCount = mWindowOptions->frameCount;
+        auto       depthInputPoolSize =
             vk::DescriptorPoolSize()
                 .setType(vk::DescriptorType::eInputAttachment)
-                .setDescriptorCount(1);
+                .setDescriptorCount(depthInputCount);
         auto depthInputPool = mDevice->Get().createDescriptorPool(
             vk::DescriptorPoolCreateInfo()
                 .setPoolSizes(depthInputPoolSize)
-                .setMaxSets(1));
-        auto depthInputSet =
-            mDevice->Get()
-                .allocateDescriptorSets(vk::DescriptorSetAllocateInfo()
-                                            .setDescriptorPool(depthInputPool)
-                                            .setSetLayouts(depthInputSetLayout))
-                .front();
+                .setMaxSets(depthInputCount));
+        const std::vector depthInputLayouts(
+            depthInputCount, depthInputSetLayout);
 
         BillboardPass::DepthInputResources depthInput {
-            depthInputSetLayout, depthInputPool, depthInputSet
+            depthInputSetLayout, depthInputPool,
+            mDevice->Get().allocateDescriptorSets(
+                vk::DescriptorSetAllocateInfo()
+                    .setDescriptorPool(depthInputPool)
+                    .setSetLayouts(depthInputLayouts))
         };
 
         const auto outputExtent = swapChain->GetExtent();
@@ -627,12 +629,9 @@ namespace FREYA_NAMESPACE
             std::vector<vk::Framebuffer> {}, extent, maxQuads,
             maxConnectedQuads, depthInput);
 
-        if (depthImage)
-        {
-            pass->UpdateDepthInput(depthImage->GetImageView());
-            if (!scaled)
-                pass->UpdateLdrDepth(depthImage, swapChain);
-        }
+        pass->UpdateDepthInputs(depthImages);
+        if (!scaled)
+            pass->UpdateLdrDepth(depthImages, swapChain);
         return pass;
     }
 

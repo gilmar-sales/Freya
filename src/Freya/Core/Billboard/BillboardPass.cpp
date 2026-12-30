@@ -57,7 +57,8 @@ namespace FREYA_NAMESPACE
         mLdrExtent(extent), mMaxQuads(maxQuads),
         mMaxConnectedQuads(maxConnectedQuads),
         mDepthInputSetLayout(depthInput.setLayout),
-        mDepthInputPool(depthInput.pool), mDepthInputSet(depthInput.set)
+        mDepthInputPool(depthInput.pool),
+        mDepthInputSets(std::move(depthInput.sets))
     {
     }
 
@@ -124,7 +125,6 @@ namespace FREYA_NAMESPACE
         }
         mHdrFramebuffers.clear();
         mHdrColorViews.clear();
-        mHdrDepthView = nullptr;
     }
 
     void BillboardPass::destroyLdrFramebuffers()
@@ -135,33 +135,34 @@ namespace FREYA_NAMESPACE
                 mDevice->Get().destroyFramebuffer(fb);
         }
         mLdrFramebuffers.clear();
-        mLdrDepthView = nullptr;
-        mLdrOffscreen = false;
+        mLdrFrameCount = 0;
+        mLdrOffscreen  = false;
     }
 
     void BillboardPass::UpdateHdrTargets(
         const std::span<const skr::Arc<Image>> colors,
         const std::span<const skr::Arc<Image>> masks,
-        const skr::Arc<Image>& depth, const vk::Extent2D extent)
+        const std::span<const skr::Arc<Image>> depths,
+        const vk::Extent2D                     extent)
     {
         mDevice->WaitIdle();
         destroyHdrFramebuffers();
         mHdrExtent = extent;
-        if (!depth || colors.empty() || colors.size() != masks.size() ||
-            !mHdrRenderPass)
+        if (colors.empty() || colors.size() != masks.size() ||
+            colors.size() != depths.size() || !mHdrRenderPass)
             return;
 
-        mHdrDepthView = depth->GetImageView();
-        UpdateDepthInput(mHdrDepthView);
+        UpdateDepthInputs(depths);
         mHdrFramebuffers.resize(colors.size());
         mHdrColorViews.resize(colors.size());
         for (std::size_t i = 0; i < colors.size(); ++i)
         {
-            if (!colors[i] || !masks[i])
+            if (!colors[i] || !masks[i] || !depths[i])
                 continue;
-            mHdrColorViews[i]   = colors[i]->GetImageView();
-            auto views          = std::array { mHdrColorViews[i], mHdrDepthView,
-                                               masks[i]->GetImageView() };
+            mHdrColorViews[i] = colors[i]->GetImageView();
+            auto views =
+                std::array { mHdrColorViews[i], depths[i]->GetImageView(),
+                             masks[i]->GetImageView() };
             mHdrFramebuffers[i] = mDevice->Get().createFramebuffer(
                 vk::FramebufferCreateInfo()
                     .setRenderPass(mHdrRenderPass)
@@ -172,24 +173,28 @@ namespace FREYA_NAMESPACE
         }
     }
 
-    void BillboardPass::UpdateLdrDepth(const skr::Arc<Image>&     depth,
-                                       const skr::Arc<SwapChain>& swapChain)
+    void BillboardPass::UpdateLdrDepth(
+        const std::span<const skr::Arc<Image>> depths,
+        const skr::Arc<SwapChain>&             swapChain)
     {
         mDevice->WaitIdle();
         destroyLdrFramebuffers();
-        if (!depth || !swapChain || !mLdrRenderPass)
+        if (depths.empty() || !swapChain || !mLdrRenderPass)
             return;
 
-        mLdrOffscreen = false;
-        mLdrDepthView = depth->GetImageView();
-        UpdateDepthInput(mLdrDepthView);
+        UpdateDepthInputs(depths);
         const auto& frames = swapChain->GetFrames();
         const auto  extent = swapChain->GetExtent();
         mLdrExtent         = extent;
-        mLdrFramebuffers.resize(frames.size());
-        for (std::size_t i = 0; i < frames.size(); ++i)
+        mLdrFrameCount     = static_cast<std::uint32_t>(depths.size());
+        mLdrFramebuffers.resize(frames.size() * depths.size());
+        for (std::size_t i = 0; i < mLdrFramebuffers.size(); ++i)
         {
-            auto views = std::array { frames[i].imageView, mLdrDepthView };
+            const auto& depth = depths[i % depths.size()];
+            if (!depth)
+                continue;
+            auto views = std::array { frames[i / depths.size()].imageView,
+                                      depth->GetImageView() };
             mLdrFramebuffers[i] = mDevice->Get().createFramebuffer(
                 vk::FramebufferCreateInfo()
                     .setRenderPass(mLdrRenderPass)
@@ -200,47 +205,61 @@ namespace FREYA_NAMESPACE
         }
     }
 
-    void BillboardPass::UpdateLdrOffscreen(const skr::Arc<Image>& color,
-                                           const skr::Arc<Image>& depth,
-                                           const vk::Extent2D     extent)
+    void BillboardPass::UpdateLdrOffscreen(
+        const skr::Arc<Image>&                 color,
+        const std::span<const skr::Arc<Image>> depths,
+        const vk::Extent2D                     extent)
     {
         mDevice->WaitIdle();
         destroyLdrFramebuffers();
-        if (!color || !depth || !mOffscreenLdrRenderPass)
+        if (!color || depths.empty() || !mOffscreenLdrRenderPass)
             return;
         if (extent.width == 0 || extent.height == 0)
             return;
 
-        mLdrOffscreen = true;
-        mLdrDepthView = depth->GetImageView();
-        UpdateDepthInput(mLdrDepthView);
-        mLdrExtent = extent;
-        mLdrFramebuffers.resize(1);
-        auto views = std::array { color->GetImageView(), mLdrDepthView };
-        mLdrFramebuffers[0] = mDevice->Get().createFramebuffer(
-            vk::FramebufferCreateInfo()
-                .setRenderPass(mOffscreenLdrRenderPass)
-                .setAttachments(views)
-                .setWidth(extent.width)
-                .setHeight(extent.height)
-                .setLayers(1));
+        UpdateDepthInputs(depths);
+        mLdrOffscreen  = true;
+        mLdrExtent     = extent;
+        mLdrFrameCount = static_cast<std::uint32_t>(depths.size());
+        mLdrFramebuffers.resize(depths.size());
+        for (std::size_t i = 0; i < depths.size(); ++i)
+        {
+            if (!depths[i])
+                continue;
+            auto views =
+                std::array { color->GetImageView(), depths[i]->GetImageView() };
+            mLdrFramebuffers[i] = mDevice->Get().createFramebuffer(
+                vk::FramebufferCreateInfo()
+                    .setRenderPass(mOffscreenLdrRenderPass)
+                    .setAttachments(views)
+                    .setWidth(extent.width)
+                    .setHeight(extent.height)
+                    .setLayers(1));
+        }
     }
 
-    void BillboardPass::UpdateDepthInput(const vk::ImageView depthView)
+    void BillboardPass::UpdateDepthInputs(
+        const std::span<const skr::Arc<Image>> depths)
     {
-        if (!mDepthInputSet || !depthView)
-            return;
-        auto imgInfo =
-            vk::DescriptorImageInfo().setImageView(depthView).setImageLayout(
-                vk::ImageLayout::eDepthStencilReadOnlyOptimal);
-        auto write =
-            vk::WriteDescriptorSet()
-                .setDstSet(mDepthInputSet)
-                .setDstBinding(0)
-                .setDescriptorCount(1)
-                .setDescriptorType(vk::DescriptorType::eInputAttachment)
-                .setImageInfo(imgInfo);
-        mDevice->Get().updateDescriptorSets(write, nullptr);
+        const auto count = std::min(depths.size(), mDepthInputSets.size());
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            if (!depths[i])
+                continue;
+            auto imgInfo =
+                vk::DescriptorImageInfo()
+                    .setImageView(depths[i]->GetImageView())
+                    .setImageLayout(
+                        vk::ImageLayout::eDepthStencilReadOnlyOptimal);
+            auto write =
+                vk::WriteDescriptorSet()
+                    .setDstSet(mDepthInputSets[i])
+                    .setDstBinding(0)
+                    .setDescriptorCount(1)
+                    .setDescriptorType(vk::DescriptorType::eInputAttachment)
+                    .setImageInfo(imgInfo);
+            mDevice->Get().updateDescriptorSets(write, nullptr);
+        }
     }
 
     vk::Pipeline BillboardPass::pickPipeline(const BillboardTarget target,
@@ -302,18 +321,16 @@ namespace FREYA_NAMESPACE
                               : vk::Framebuffer {};
             renderPass  = mHdrRenderPass;
         }
-        else if (mLdrOffscreen)
+        else if (frameIndex < mLdrFrameCount)
         {
-            framebuffer = !mLdrFramebuffers.empty() ? mLdrFramebuffers[0]
-                                                    : vk::Framebuffer {};
-            renderPass  = mOffscreenLdrRenderPass;
-        }
-        else
-        {
-            framebuffer = imageIndex < mLdrFramebuffers.size()
-                              ? mLdrFramebuffers[imageIndex]
+            const auto index =
+                mLdrOffscreen ? frameIndex
+                              : imageIndex * mLdrFrameCount + frameIndex;
+            framebuffer = index < mLdrFramebuffers.size()
+                              ? mLdrFramebuffers[index]
                               : vk::Framebuffer {};
-            renderPass  = mLdrRenderPass;
+            renderPass =
+                mLdrOffscreen ? mOffscreenLdrRenderPass : mLdrRenderPass;
         }
         if (!framebuffer || !renderPass)
             return;
@@ -492,10 +509,10 @@ namespace FREYA_NAMESPACE
             &mInstanceSets[frameIndex], 0, nullptr);
         cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics,
                                mPipelineLayout, 1, 1, &bindless, 0, nullptr);
-        if (mDepthInputSet)
+        if (frameIndex < mDepthInputSets.size())
             cmd.bindDescriptorSets(
                 vk::PipelineBindPoint::eGraphics, mPipelineLayout, 2, 1,
-                &mDepthInputSet, 0, nullptr);
+                &mDepthInputSets[frameIndex], 0, nullptr);
 
         BillboardPush push { view, proj };
         cmd.pushConstants(mPipelineLayout, vk::ShaderStageFlagBits::eVertex, 0,
