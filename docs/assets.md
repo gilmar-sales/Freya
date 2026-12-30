@@ -259,9 +259,22 @@ uses `alphaCutoff` cutout in the G-buffer **and** in the shadow pass
 `AlphaMode::Blend` is filtered into the Weighted Blended OIT pass
 (`CullMode::Translucent`); use `albedoFactor.a` (and albedo alpha) for
 coverage, and typically `castShadows = false` on glass instances.
-`transmission` (>0) enables physical glass: OIT samples opaque HDR with a
-screen-space IOR bend and adds split-sum IBL; glTF
-`KHR_materials_transmission` / `KHR_materials_ior` map on import.
+`transmission` (>0) enables physical glass in the OIT pass. It follows
+`KHR_materials_transmission` and `KHR_materials_volume`:
+
+- What is behind is read from a mip chain of the opaque color, so
+  `SetRoughnessFactor` blurs it. An IOR near 1 blurs nothing.
+- `SetThickness` (mesh units, scaled by the instance) bends the ray with
+  `SetIor`. 0, the default, is a thin wall: no displacement.
+- `SetAttenuation(color, distance)` absorbs along that path (Beer-Lambert).
+  With a distance of 0, `color` tints at the surface instead.
+- The albedo tints the transmitted light. The specular reflection stays.
+- `albedoFactor.a` is coverage, not glass density: keep it at 1 for clear
+  glass.
+
+The importer reads the transmission, IOR, thickness and attenuation factors
+(not the transmission or thickness textures). Glass sees the opaque pass only,
+not other translucent surfaces behind it.
 
 `clearcoat` (>0) enables a second dielectric GGX lobe in deferred lighting
 (F0=0.04). The weight is stored in G-buffer PBR.a. When coated, PBR.b holds

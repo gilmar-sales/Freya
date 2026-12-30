@@ -243,10 +243,10 @@ class MainApp final : public fra::AbstractApplication
 
         // Amber / blue / crimson / emerald stained glass
         const std::array<fra::Vec4, 4> tints { {
-            { 1.00f, 0.65f, 0.10f, 0.18f },
-            { 0.15f, 0.38f, 1.00f, 0.18f },
-            { 0.85f, 0.08f, 0.10f, 0.18f },
-            { 0.08f, 0.65f, 0.22f, 0.18f },
+            { 1.00f, 0.65f, 0.10f, 1.f },
+            { 0.15f, 0.38f, 1.00f, 1.f },
+            { 0.85f, 0.08f, 0.10f, 1.f },
+            { 0.08f, 0.65f, 0.22f, 1.f },
         } };
         for (std::size_t i = 0; i < 4; ++i)
         {
@@ -256,7 +256,7 @@ class MainApp final : public fra::AbstractApplication
                     ->SetAlbedoFactor(tints[i])
                     .SetRoughnessFactor(0.03f)
                     .SetMetalnessFactor(0.f)
-                    .SetEmissiveFactor(fra::Vec3(tints[i]) * 0.4f)
+                    .SetEmissiveFactor(fra::Vec3(tints[i]) * 0.25f)
                     .SetAlphaMode(fra::AlphaMode::Blend)
                     .SetTransmission(0.88f)
                     .SetIor(1.52f)

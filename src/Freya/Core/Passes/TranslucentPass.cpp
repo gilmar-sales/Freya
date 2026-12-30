@@ -40,8 +40,8 @@ namespace FREYA_NAMESPACE
         std::vector<skr::Arc<Image>>                 transparencyComposition,
         std::vector<vk::Framebuffer>                 accumulateFramebuffers,
         std::vector<vk::Framebuffer>                 resolveFramebuffers,
-        const vk::Sampler sampler, const vk::Format depthFormat,
-        const vk::Extent2D extent) :
+        std::vector<skr::Arc<Image>> opaqueMips, const vk::Sampler sampler,
+        const vk::Format depthFormat, const vk::Extent2D extent) :
         mDevice(device), mWindowOptions(freyaOptions),
         mMaterialResources(materialResources), mBoneResources(boneResources),
         mLightService(lightService), mIblService(iblService),
@@ -66,8 +66,8 @@ namespace FREYA_NAMESPACE
         mAccumulateFramebuffers(std::move(accumulateFramebuffers)),
         mResolveFramebuffers(std::move(resolveFramebuffers)), mSampler(sampler),
         mDepthFormat(depthFormat), mExtent(extent),
-        mBoundOpaqueViews(resolveSets.size()),
-        mBoundGlassOpaqueViews(glassSets.size())
+        mOpaqueMips(std::move(opaqueMips)),
+        mBoundOpaqueViews(resolveSets.size())
     {
     }
 
@@ -101,6 +101,7 @@ namespace FREYA_NAMESPACE
         mOitVelocityAccum.clear();
         mTranslucentVelocity.clear();
         mTransparencyComposition.clear();
+        mOpaqueMips.clear();
         mUniformBuffer.reset();
         mMaterialResources.reset();
         mBoneResources.reset();
@@ -118,6 +119,79 @@ namespace FREYA_NAMESPACE
         mUniformBuffer->Copy(&upload, sizeof(ProjectionUniformBuffer), offset);
     }
 
+    void TranslucentPass::buildOpaqueMips(const vk::CommandBuffer commands,
+                                          Image& source, Image& target) const
+    {
+        using Layout = vk::ImageLayout;
+        using Stage  = vk::PipelineStageFlagBits;
+        using Access = vk::AccessFlagBits;
+
+        const auto barrier = [&](const vk::Image image, const std::uint32_t mip,
+                                 const std::uint32_t count, const Layout from,
+                                 const Layout to) {
+            commands.pipelineBarrier(
+                Stage::eAllCommands, Stage::eAllCommands, {}, {}, {},
+                vk::ImageMemoryBarrier()
+                    .setImage(image)
+                    .setOldLayout(from)
+                    .setNewLayout(to)
+                    .setSrcAccessMask(Access::eMemoryWrite)
+                    .setDstAccessMask(
+                        Access::eMemoryRead | Access::eMemoryWrite)
+                    .setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
+                    .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
+                    .setSubresourceRange(vk::ImageSubresourceRange(
+                        vk::ImageAspectFlagBits::eColor, mip, count, 0, 1)));
+        };
+        const auto blit = [&](const vk::Image from, const std::uint32_t fromMip,
+                              const vk::Extent2D fromSize, const vk::Image to,
+                              const std::uint32_t toMip,
+                              const vk::Extent2D  toSize) {
+            const auto corner = [](const vk::Extent2D size) {
+                return std::array {
+                    vk::Offset3D(0, 0, 0),
+                    vk::Offset3D(static_cast<std::int32_t>(size.width),
+                                 static_cast<std::int32_t>(size.height), 1)
+                };
+            };
+            const auto layers = [](const std::uint32_t mip) {
+                return vk::ImageSubresourceLayers(
+                    vk::ImageAspectFlagBits::eColor, mip, 0, 1);
+            };
+            commands.blitImage(from, Layout::eTransferSrcOptimal, to,
+                               Layout::eTransferDstOptimal,
+                               vk::ImageBlit(layers(fromMip), corner(fromSize),
+                                             layers(toMip), corner(toSize)),
+                               vk::Filter::eLinear);
+        };
+
+        const auto mips = target.GetMipLevels();
+        barrier(source.GetImage(), 0, 1, Layout::eShaderReadOnlyOptimal,
+                Layout::eTransferSrcOptimal);
+        barrier(target.GetImage(), 0, mips, Layout::eUndefined,
+                Layout::eTransferDstOptimal);
+        blit(source.GetImage(), 0, mExtent, target.GetImage(), 0, mExtent);
+
+        auto size = mExtent;
+        for (std::uint32_t mip = 1; mip < mips; ++mip)
+        {
+            const vk::Extent2D next { std::max(size.width / 2, 1u),
+                                      std::max(size.height / 2, 1u) };
+            barrier(target.GetImage(), mip - 1, 1, Layout::eTransferDstOptimal,
+                    Layout::eTransferSrcOptimal);
+            blit(target.GetImage(), mip - 1, size, target.GetImage(), mip,
+                 next);
+            size = next;
+        }
+        if (mips > 1)
+            barrier(target.GetImage(), 0, mips - 1, Layout::eTransferSrcOptimal,
+                    Layout::eShaderReadOnlyOptimal);
+        barrier(target.GetImage(), mips - 1, 1, Layout::eTransferDstOptimal,
+                Layout::eShaderReadOnlyOptimal);
+        barrier(source.GetImage(), 0, 1, Layout::eTransferSrcOptimal,
+                Layout::eShaderReadOnlyOptimal);
+    }
+
     void TranslucentPass::BeginAccumulate(
         const skr::Arc<CommandPool>& commandPool,
         const skr::Arc<Image>&       opaqueImage,
@@ -129,29 +203,9 @@ namespace FREYA_NAMESPACE
         if (frameIndex >= mAccumulateFramebuffers.size())
             return;
 
-        if (opaqueImage && frameIndex < mGlassSets.size())
-        {
-            const auto opaqueView = opaqueImage->GetImageView();
-            if (mBoundGlassOpaqueViews[frameIndex] != opaqueView)
-            {
-                mBoundGlassOpaqueViews[frameIndex] = opaqueView;
-                auto opaqueInfo =
-                    vk::DescriptorImageInfo()
-                        .setSampler(mSampler)
-                        .setImageView(opaqueView)
-                        .setImageLayout(
-                            vk::ImageLayout::eShaderReadOnlyOptimal);
-                auto writer =
-                    vk::WriteDescriptorSet()
-                        .setDstSet(mGlassSets[frameIndex])
-                        .setDstBinding(0)
-                        .setDescriptorType(
-                            vk::DescriptorType::eCombinedImageSampler)
-                        .setDescriptorCount(1)
-                        .setImageInfo(opaqueInfo);
-                mDevice->Get().updateDescriptorSets(1, &writer, 0, nullptr);
-            }
-        }
+        if (opaqueImage && frameIndex < mOpaqueMips.size())
+            buildOpaqueMips(commandBuffer, *opaqueImage,
+                            *mOpaqueMips[frameIndex]);
 
         auto clears = std::array {
             vk::ClearValue().setColor(

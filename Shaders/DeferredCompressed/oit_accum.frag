@@ -11,6 +11,7 @@ layout (location = 4) in float inViewZ;
 layout (location = 5) in vec3 inWorldNormal;
 layout (location = 6) in vec3 inCurrClip;
 layout (location = 7) in vec3 inPrevClip;
+layout (location = 8) flat in float inModelScale;
 
 layout (location = 0) out vec4 outAccum;
 layout (location = 1) out float outReveal;
@@ -60,7 +61,7 @@ layout (std430, set = 2, binding = 1) readonly buffer LightDataBuffer {
 
 #include "Include/fog.inc"
 
-// Opaque HDR + IBL for transmission / refraction.
+// Opaque HDR (mipped) + IBL for transmission / refraction.
 layout (set = 4, binding = 0) uniform sampler2D opaqueScene;
 layout (set = 4, binding = 1) uniform sampler2D irradianceMap;
 layout (set = 4, binding = 2) uniform samplerCube prefilterMap;
@@ -68,7 +69,8 @@ layout (set = 4, binding = 3) uniform sampler2D brdfLUT;
 layout (set = 4, binding = 4) uniform sampler2D ltcMatrixMap;
 layout (set = 4, binding = 5) uniform sampler2D ltcAmplMap;
 
-const float kEmissiveIntensity = 1.25;
+// As in Include/gbuffer.inc: glass glows like an opaque surface.
+const float kEmissiveIntensity = 2.0;
 
 #include "Include/pbr_shade.inc"
 #include "Include/ltc.inc"
@@ -83,6 +85,43 @@ const float kVelocityWeight = 3e3;
 
 float wboitWeight(float z, float a) {
     return clamp(a * max(1e-2, 3e3 * pow(1.0 - z / 200.0, 3.0)), 1e-2, 3e3);
+}
+
+// Cubic B-spline reconstruction of one mip from four bilinear taps: the
+// boxy texels of the chain would show through rough glass otherwise.
+vec3 SceneBicubic(vec2 uv, float lod) {
+    vec2 size = vec2(textureSize(opaqueScene, int(lod)));
+    vec2 st = uv * size - 0.5;
+    vec2 i = floor(st);
+    vec2 f = st - i;
+    vec2 f2 = f * f;
+    vec2 f3 = f2 * f;
+    vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0;
+    vec2 w1 = (3.0 * f3 - 6.0 * f2 + 4.0) / 6.0;
+    vec2 w3 = f3 / 6.0;
+    vec2 g0 = w0 + w1;
+    vec2 g1 = 1.0 - g0;
+    vec2 p0 = (i - 0.5 + w1 / g0) / size;
+    vec2 p1 = (i + 1.5 + w3 / g1) / size;
+    return g0.y * (g0.x * textureLod(opaqueScene, p0, lod).rgb +
+                   g1.x * textureLod(opaqueScene, vec2(p1.x, p0.y), lod).rgb) +
+           g1.y * (g0.x * textureLod(opaqueScene, vec2(p0.x, p1.y), lod).rgb +
+                   g1.x * textureLod(opaqueScene, p1, lod).rgb);
+}
+
+// What lies behind the glass, blurred by its roughness: the mip the glTF
+// sample renderer picks, an IOR near 1 scattering nothing.
+vec3 TransmittedScene(vec2 uv, float roughness, float ior) {
+    float levels = float(textureQueryLevels(opaqueScene));
+    float lod = log2(float(textureSize(opaqueScene, 0).x)) * roughness *
+                clamp(ior * 2.0 - 2.0, 0.0, 1.0);
+    lod = clamp(lod, 0.0, levels - 1.0);
+    float low = floor(lod);
+    vec3 a = low > 0.0 ? SceneBicubic(uv, low)
+                       : textureLod(opaqueScene, uv, 0.0).rgb;
+    if (lod <= low)
+        return a;
+    return mix(a, SceneBicubic(uv, low + 1.0), lod - low);
 }
 
 void main() {
@@ -132,8 +171,10 @@ void main() {
     // Coverage above keeps the uncoated F0: the coat reflects too.
     F0 = CoatedBaseF0(F0, clearcoat);
 
+    // What is transmitted never scatters back as diffuse.
+    vec3 diffuseAlbedo = albedoLin * (1.0 - transmission);
     vec3 ambient =
-        pub.ambientLight.rgb * pub.ambientLight.a * albedoLin * 0.25 * ao;
+        pub.ambientLight.rgb * pub.ambientLight.a * diffuseAlbedo * 0.25 * ao;
     vec3 lit = ambient * coatAtten;
     if ((mat.flags & kMaterialFlagUnlit) == 0u) {
         // Translucents are not tile-culled (the tiles bound opaque depth);
@@ -149,7 +190,7 @@ void main() {
                 continue;
             if (light.positionType.w >= 2.5) {
                 lit += calculateAreaLight(
-                    light, inWorldPos, N, V, albedoLin, roughness, metalness,
+                    light, inWorldPos, N, V, diffuseAlbedo, roughness, metalness,
                     F0, coatAtten, coatRoughness, clearcoat);
                 continue;
             }
@@ -158,11 +199,11 @@ void main() {
                 light.colorRadius.rgb, light.colorRadius.w, range,
                 light.directionInner.xyz, light.directionInner.w,
                 light.outerIntensity.x, light.outerIntensity.y, inWorldPos,
-                N, V, albedoLin, roughness, metalness, F0, false,
+                N, V, diffuseAlbedo, roughness, metalness, F0, false,
                 coatAtten, energy, coatRoughness, clearcoat);
         }
 
-        lit += calculateIBL(inWorldPos, N, V, albedoLin, roughness, metalness, F0,
+        lit += calculateIBL(inWorldPos, N, V, diffuseAlbedo, roughness, metalness, F0,
                             coatAtten, ao);
         lit += calculateClearcoatIBL(inWorldPos, N, V, coatRoughness, clearcoat, 1.0);
     }
@@ -170,25 +211,32 @@ void main() {
     vec3 C;
     float alpha;
     if (transmission > 1e-3) {
-        // Screen-space refraction bent by IOR / view-facing normal.
         vec2 sceneSize = vec2(textureSize(opaqueScene, 0));
-        vec2 screenUV = gl_FragCoord.xy / max(sceneSize, vec2(1.0));
-        float bend = (ior - 1.0) * 0.04 * transmission;
-        vec3 viewN = normalize(mat3(pub.view) * N);
-        vec2 refrUV = clamp(screenUV + viewN.xy * bend, vec2(0.001),
-                            vec2(0.999));
-        vec3 refracted = textureLod(opaqueScene, refrUV, 0.0).rgb * albedoLin;
+        vec2 uv = gl_FragCoord.xy / max(sceneSize, vec2(1.0));
+        float path = mat.optics.y * inModelScale;
+        if (path > 0.0) {
+            // Where the refracted ray leaves the volume, on screen.
+            vec3 ray = refract(-V, N, 1.0 / ior);
+            vec4 clip = pub.proj * pub.view *
+                        vec4(inWorldPos + normalize(ray) * path, 1.0);
+            if (clip.w > 0.0)
+                uv = clamp(clip.xy / clip.w * 0.5 + 0.5, vec2(0.0), vec2(1.0));
+        }
+        vec3 tint = mat.attenuation.w > 0.0
+                        ? pow(max(mat.attenuation.rgb, vec3(1e-4)),
+                              vec3(path / mat.attenuation.w))
+                        : mat.attenuation.rgb;
+        vec3 through = TransmittedScene(uv, roughness, ior) * albedoLin * tint *
+                       transmission * (1.0 - metalness) * (1.0 - Fr) *
+                       coatAtten;
 
-        float T = transmission * (1.0 - fresnelCoverage);
-        // The refracted background is already fogged in the opaque pass;
-        // only this surface's own radiance takes fog.
-        C = mix(ApplyFog(lit, inWorldPos, lights.viewPosition.xyz), refracted,
-                T) +
+        // The background is already fogged by the opaque pass; only this
+        // surface's own radiance takes fog.
+        C = ApplyFog(lit, inWorldPos, lights.viewPosition.xyz) + through +
             emissiveLin;
-        // High coverage so WBOIT resolve does not re-composite opaque under
-        // glass that already sampled the background.
-        alpha = clamp(max(baseAlpha, mix(0.75, fresnelCoverage, 0.5)), 0.55,
-                      1.0);
+        // The background is part of C: compositing any of it again would show
+        // it sharp over the refraction. Only the opacity uncovers it.
+        alpha = baseAlpha;
     } else {
         C = ApplyFog(lit * (1.0 - Fr) + lit * Fr * 2.5,
                      inWorldPos, lights.viewPosition.xyz) +

@@ -1,0 +1,296 @@
+#include "../Support/GpuTestUpscaler.hpp"
+
+#include <Freya/Advanced.hpp>
+#include <Freya/Freya.hpp>
+
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <vector>
+
+// Glass in front of a backdrop that is black on the left and glows on the
+// right, the edge at x = `edge`, one metre behind the pane.
+namespace
+{
+    constexpr std::uint32_t kSize = 256;
+
+    struct Shot
+    {
+        fra::Vec3 eye          = { 0.0f, 0.0f, 3.0f };
+        float     edge         = 0.0f; // the backdrop glows right of it
+        float     glow         = 1.0f;
+        bool      glass        = true;
+        float     roughness    = 0.0f;
+        float     thickness    = 0.0f;
+        float     scale        = 1.0f; // of the pane
+        fra::Vec3 color        = { 1.0f, 1.0f, 1.0f };
+        float     distance     = 0.0f; // attenuation distance
+        float     transmission = 1.0f;
+        float     emissive     = 0.0f; // of the pane
+        float     opacity      = 1.0f;
+
+        std::string          error;
+        fra::ViewportCapture image;
+    };
+
+    Shot* gShot = nullptr;
+
+    class GlassApp final : public fra::AbstractApplication
+    {
+      public:
+        explicit GlassApp(const skr::Arc<skr::ServiceProvider>& services) :
+            AbstractApplication(services)
+        {
+        }
+
+        void StartUp() override
+        {
+            const auto root      = GetRootServiceProvider();
+            const auto meshes    = root->GetService<fra::MeshPool>();
+            const auto materials = root->GetService<fra::MaterialPool>();
+
+            const auto rectangle = [&](const float left, const float right,
+                                       const float half, const float z) {
+                std::vector<fra::Vertex> vertices(4);
+                const fra::Vec3          corners[4] = { { left, -half, z },
+                                                        { right, -half, z },
+                                                        { right, half, z },
+                                                        { left, half, z } };
+                for (int i = 0; i < 4; ++i)
+                {
+                    vertices[i].position = corners[i];
+                    vertices[i].color    = fra::Vec3(1.0f);
+                    vertices[i].normal   = { 0.0f, 0.0f, 1.0f };
+                    vertices[i].tangent  = { 1.0f, 0.0f, 0.0f };
+                }
+                return meshes->CreateMesh(vertices, { 0, 1, 2, 0, 2, 3 });
+            };
+
+            fra::Scene::Instance backdrop {};
+            backdrop.mesh = rectangle(gShot->edge, 4.0f, 4.0f, -1.0f);
+            backdrop.material =
+                fra::MaterialBuilder(materials)
+                    .SetAlbedoFactor({ 0.f, 0.f, 0.f, 1.f })
+                    .SetEmissiveFactor(fra::Vec3(gShot->glow))
+                    .Build();
+            backdrop.transform =
+                fra::SceneTransform::FromMatrix(fra::Mat4(1.0f));
+            backdrop.entityId = 1;
+            mScene.Add(backdrop);
+
+            if (gShot->glass)
+            {
+                fra::Scene::Instance pane {};
+                pane.mesh = rectangle(-0.8f / gShot->scale, 0.8f / gShot->scale,
+                                      0.8f / gShot->scale, 0.0f);
+                auto builder = fra::MaterialBuilder(materials);
+                builder.SetAlbedoFactor({ 1.f, 1.f, 1.f, gShot->opacity })
+                    .SetRoughnessFactor(gShot->roughness)
+                    .SetTransmission(gShot->transmission)
+                    .SetThickness(gShot->thickness)
+                    .SetAttenuation(gShot->color, gShot->distance)
+                    .SetAlphaMode(fra::AlphaMode::Blend);
+                if (gShot->emissive > 0.0f)
+                    builder.SetEmissiveFactor(fra::Vec3(gShot->emissive));
+                pane.material = builder.Build();
+                fra::Mat4 model(1.0f);
+                model[0][0] = model[1][1] = model[2][2] = gShot->scale;
+                pane.transform = fra::SceneTransform::FromMatrix(model);
+                pane.entityId  = 2;
+                pane.flags |= fra::SceneInstanceFlags::Translucent;
+                mScene.Add(pane);
+            }
+
+            if (!fra::Advanced(*mRenderer).SetViewportTarget(kSize, kSize))
+                gShot->error = "Failed to set the viewport target";
+        }
+
+        void Update() override
+        {
+            auto advanced = fra::Advanced(*mRenderer);
+            ++mFrames;
+            if (advanced.TryConsumeViewportCapture(gShot->image) ||
+                !gShot->error.empty() || mFrames > 100)
+            {
+                mWindow->Close();
+                return;
+            }
+            if (mFrames >= 4 && !mPending)
+                mPending = advanced.RequestViewportCapture();
+            mRenderer->UpdateCamera(
+                gShot->eye, fra::Vec3(0.0f), fra::Vec3(0.f, 1.f, 0.f));
+            mRenderer->BeginFrame();
+            mScene.Upload(*mRenderer);
+            mRenderer->EndFrame([] {});
+        }
+
+      private:
+        fra::Scene mScene;
+        unsigned   mFrames  = 0;
+        bool       mPending = false;
+    };
+
+    void Render(Shot& shot)
+    {
+        gShot = &shot;
+        try
+        {
+            const auto app =
+                skr::ApplicationBuilder()
+                    .WithExtension<fra::FreyaExtension>(
+                        [](fra::FreyaExtension freya) {
+                            freya.WithOptions(
+                                [](fra::EngineOptionsBuilder& options) {
+                                    options.SetShaderRoot(FREYA_SHADER_ROOT);
+                                    FreyaGpuTests::ApplyTestUpscaler(options);
+                                    options.SetTitle("Freya transmission")
+                                        .SetWidth(kSize)
+                                        .SetHeight(kSize)
+                                        .SetVSync(false)
+                                        .SetExposure(1.0f)
+                                        .SetIblIntensity(0.0f)
+                                        .SetAmbient(fra::Vec3(1.0f), 0.0f)
+                                        .SetSsaoQuality(fra::SsaoQuality::Off)
+                                        .SetEnableBloom(false)
+                                        .SetEnableFxaa(false);
+                                });
+                        })
+                    .Build<GlassApp>();
+            app->Run();
+        }
+        catch (const std::exception& error)
+        {
+            shot.error = error.what();
+        }
+        gShot = nullptr;
+        ASSERT_TRUE(shot.error.empty()) << shot.error;
+        ASSERT_FALSE(shot.image.rgba.empty());
+    }
+
+    /// Channel of the pixel `dx` columns right of the center.
+    int At(const Shot& shot, const int dx = 0, const int channel = 0)
+    {
+        const auto& image = shot.image;
+        const auto  i     = (std::size_t { image.height / 2 } * image.width +
+                             image.width / 2 + dx) *
+                            4;
+        return image.rgba[i + channel];
+    }
+
+    /// Linear radiance to 8-bit output: ACES fit, then the sRGB curve.
+    int Display(const float x)
+    {
+        const float t = std::clamp(
+            (x * (2.51f * x + 0.03f)) / (x * (2.43f * x + 0.59f) + 0.14f), 0.f,
+            1.f);
+        return static_cast<int>(std::lround(
+            255.f *
+            (t <= 0.0031308f ? t * 12.92f
+                             : 1.055f * std::pow(t, 1.f / 2.4f) - 0.055f)));
+    }
+    /// Output of a share of what a glow of 1 emits: twice the factor, the
+    /// gain of emissive surfaces.
+    int Behind(const float share)
+    {
+        return Display(2.0f * share);
+    }
+} // namespace
+
+// The pane covers columns within about 82 of the center; the edge is at it.
+TEST(Transmission, RoughGlassBlursWhatIsBehindIt)
+{
+    Shot smooth;
+    smooth.glow = 0.25f;
+    Render(smooth);
+    Shot rough      = smooth;
+    rough.roughness = 0.6f;
+    Render(rough);
+
+    EXPECT_LE(At(smooth, -12), 5);
+    EXPECT_NEAR(At(smooth, 12), Behind(0.25f * 0.96f), 4);
+    // The lower mips carry light across the edge and take it from beyond.
+    EXPECT_GE(At(rough, -12), 40);
+    EXPECT_LE(At(rough, 12), At(smooth, 12) - 8);
+    // Far from the edge nothing changes what arrives.
+    EXPECT_NEAR(At(rough, 70), At(smooth, 70), 8);
+}
+
+TEST(Transmission, AttenuationFollowsThePathThroughTheVolume)
+{
+    Shot shot;
+    shot.edge      = -4.0f; // all glow
+    shot.color     = { 0.25f, 0.5f, 1.0f };
+    shot.distance  = 0.2f;
+    shot.thickness = 0.4f; // head on, two attenuation distances
+    Render(shot);
+    EXPECT_NEAR(At(shot, 0, 0), Behind(0.96f * 0.0625f), 4);
+    EXPECT_NEAR(At(shot, 0, 1), Behind(0.96f * 0.25f), 4);
+    EXPECT_NEAR(At(shot, 0, 2), Behind(0.96f), 4);
+
+    // The thickness is in mesh units: half of it on a pane twice as large.
+    Shot scaled      = shot;
+    scaled.scale     = 2.0f;
+    scaled.thickness = 0.2f;
+    Render(scaled);
+    EXPECT_NEAR(At(scaled, 0, 0), Behind(0.96f * 0.0625f), 4);
+}
+
+TEST(Transmission, WithoutADistanceTheColorTintsTheSurface)
+{
+    Shot shot;
+    shot.edge  = -4.0f;
+    shot.color = { 0.25f, 0.5f, 1.0f };
+    Render(shot);
+    EXPECT_NEAR(At(shot, 0, 0), Behind(0.96f * 0.25f), 4);
+    EXPECT_NEAR(At(shot, 0, 2), Behind(0.96f), 4);
+}
+
+// Seen at 30 degrees, a thin wall leaves the ray straight: it meets the
+// backdrop 0.58 left of the pane's center. A volume bends it toward the normal.
+TEST(Transmission, ThicknessBendsWhatIsSeenThrough)
+{
+    Shot thin;
+    thin.eye  = { 1.5f, 0.0f, 2.598f };
+    thin.edge = -0.47f;
+    Render(thin);
+    Shot thick      = thin;
+    thick.thickness = 1.0f;
+    Render(thick);
+
+    EXPECT_LE(At(thin), 5);
+    EXPECT_GE(At(thick), Behind(0.4f));
+}
+
+TEST(Transmission, OpacityIsWhatUncoversTheBackground)
+{
+    // Opaque-free glass: none of the sharp background is mixed back over the
+    // tinted light.
+    Shot shot;
+    shot.edge  = -4.0f;
+    shot.color = { 0.0f, 0.0f, 0.0f };
+    Render(shot);
+    EXPECT_LE(At(shot), 5);
+
+    Shot half    = shot;
+    half.opacity = 0.5f;
+    Render(half);
+    EXPECT_NEAR(At(half), Behind(0.5f), 4);
+}
+
+TEST(Transmission, GlassGlowsAsAnOpaqueSurfaceDoes)
+{
+    Shot opaque;
+    opaque.glass = false;
+    opaque.edge  = -4.0f;
+    opaque.glow  = 0.2f;
+    Render(opaque);
+
+    Shot glass     = opaque;
+    glass.glass    = true;
+    glass.glow     = 0.0f;
+    glass.emissive = 0.2f;
+    Render(glass);
+    EXPECT_NEAR(At(glass), At(opaque), 3);
+}

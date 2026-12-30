@@ -293,6 +293,10 @@ namespace FREYA_NAMESPACE
         for (std::uint32_t i = 0; i < kMaterialCustomParams; ++i)
             gpu.custom[i] = info.custom[i];
 
+        gpu.attenuation = Vec4(
+            info.attenuationColor, std::max(info.attenuationDistance, 0.f));
+        gpu.optics.y = std::max(info.thickness, 0.0f);
+
         materialsRes->WriteMaterial(index, gpu);
     }
 } // namespace FREYA_NAMESPACE

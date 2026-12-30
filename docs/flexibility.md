@@ -494,8 +494,8 @@ Not in this release (documented for planning):
 - SSR performance is not measured: no timestamp query helper exists yet
 
 WBOIT translucency supports physical glass: `transmission` / `ior` on
-`MaterialBuilder::SetTransmission` / `SetIor` drive screen-space refraction of opaque HDR plus IBL
-in `oit_accum`. Non-transmission `AlphaMode::Blend` keeps the weighted
+`MaterialBuilder::SetTransmission` / `SetIor` / `SetThickness` / `SetAttenuation` drive screen-space
+refraction of the mipped opaque HDR plus IBL in `oit_accum` (see [assets](assets.md)). Non-transmission `AlphaMode::Blend` keeps the weighted
 coverage path. Instances use a dedicated MDI cull (`CullMode::Translucent`),
 resolve over opaque before Bloom, then Composite tonemaps the combined
 HDR scene.

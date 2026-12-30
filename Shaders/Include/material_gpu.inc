@@ -22,7 +22,7 @@ vec3 DecodeColor(vec3 texel, uint materialFlags, uint srgbFlag) {
         : pow(texel, vec3(2.2));
 }
 
-// Must match C++ MaterialGPU (std430, 224 bytes).
+// Must match C++ MaterialGPU (std430, 256 bytes).
 struct MaterialGPU
 {
     uint  albedoIndex;
@@ -43,6 +43,8 @@ struct MaterialGPU
     float transmission;
     float ior;
     vec4  custom[8]; // kMaterialCustomParams; meaning is defined by the technique
+    vec4  attenuation; // rgb color, w distance (0: tint at the surface)
+    vec4  optics;      // x dielectric F0, y thickness (0: thin wall)
 };
 
 #endif

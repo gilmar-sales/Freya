@@ -40,6 +40,7 @@ add_executable(FreyaGpuTests
         Rendering/BorderlessWindowSpec.cpp
         Rendering/PlatformWindowSpec.cpp
         Rendering/SharedWindowsSpec.cpp
+        Rendering/TransmissionSpec.cpp
         Rendering/TerrainSpec.cpp
         Rendering/StaticInstancesSpec.cpp
         Rendering/ShaderPassSpec.cpp

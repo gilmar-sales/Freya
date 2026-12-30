@@ -144,12 +144,13 @@ class MainApp final : public fra::AbstractApplication
                 GetMainServiceProvider()
                     ->GetService<fra::MaterialBuilder>()
                     ->SetAlbedoFactor(
-                        { colors[i].x, colors[i].y, colors[i].z, 0.22f })
+                        { colors[i].x, colors[i].y, colors[i].z, 1.f })
                     .SetRoughnessFactor(0.08f)
                     .SetMetalnessFactor(0.f)
                     .SetAlphaMode(fra::AlphaMode::Blend)
                     .SetTransmission(0.88f)
                     .SetIor(1.46f)
+                    .SetThickness(0.25f)
                     .Build();
             auto transform = fra::Translate(
                 fra::Mat4(1.f),

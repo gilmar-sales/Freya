@@ -867,6 +867,9 @@ namespace FREYA_NAMESPACE
             float                        clearcoatRoughness = 0.03f;
             float                        transmission       = 0.f;
             float                        ior                = 1.5f;
+            float                        thickness          = 0.f;
+            Vec3                         attenuationColor { 1.f, 1.f, 1.f };
+            float                        attenuationDistance = 0.f;
             Vec4                         albedoFactor { 1.f, 1.f, 1.f, 1.f };
             float                        roughnessFactor = 1.f;
             std::optional<Vec3>          emissiveFactor;
@@ -1037,6 +1040,20 @@ namespace FREYA_NAMESPACE
             if (mat->Get(AI_MATKEY_REFRACTI, iorValue) == AI_SUCCESS)
                 ior = iorValue;
 
+            // KHR_materials_volume.
+            mat->Get(AI_MATKEY_VOLUME_THICKNESS_FACTOR, thickness);
+            float distance = 0.f;
+            // An absent or infinite distance attenuates nothing.
+            if (mat->Get(AI_MATKEY_VOLUME_ATTENUATION_DISTANCE, distance) ==
+                    AI_SUCCESS &&
+                distance > 0.f && distance < std::numeric_limits<float>::max())
+            {
+                aiColor3D color(1.f, 1.f, 1.f);
+                mat->Get(AI_MATKEY_VOLUME_ATTENUATION_COLOR, color);
+                attenuationColor    = { color.r, color.g, color.b };
+                attenuationDistance = distance;
+            }
+
             auto builder = MaterialBuilder(materialPool);
             builder.SetAlbedo(albedo)
                 .SetNormal(normal)
@@ -1053,6 +1070,8 @@ namespace FREYA_NAMESPACE
                 .SetClearcoatRoughness(clearcoatRoughness)
                 .SetTransmission(transmission)
                 .SetIor(ior)
+                .SetThickness(thickness)
+                .SetAttenuation(attenuationColor, attenuationDistance)
                 .SetFlags(flags);
             if (metalnessFactor)
                 builder.SetMetalnessFactor(*metalnessFactor);

@@ -43,6 +43,8 @@ layout (location = 3) flat out uint outMaterialId;
 layout (location = 4) out float outViewZ;
 layout (location = 5) out vec3 outWorldNormal;
 layout (location = 10) flat out float outMaterialMipBias;
+// Mean scale of the instance: the material thickness is in mesh units.
+layout (location = 8) flat out float outModelScale;
 // Clip xyw at the current and previous frame, scaled by the render size (the
 // same convention as gbuffer.vert); the fragment shader divides per pixel.
 layout (location = 6) out vec3 outCurrClip;
@@ -114,5 +116,7 @@ void main() {
     outPrevClip = vec3(prevClip.xy * renderSize, prevClip.w);
 
     mat3 normalMat = mat3(inModel);
+    outModelScale = (length(normalMat[0]) + length(normalMat[1]) +
+                     length(normalMat[2])) / 3.0;
     outWorldNormal = normalize(normalMat * localN);
 }

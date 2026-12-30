@@ -141,9 +141,15 @@ namespace FREYA_NAMESPACE
         float         ior          = 1.5f; ///< index of refraction
         /// Meaning is defined by the technique. Zero unless set.
         Vec4 custom[kMaterialCustomParams] {};
+        /// rgb: color of white light after attenuationDistance metres inside
+        /// the volume; w: that distance, 0 to tint at the surface instead.
+        Vec4 attenuation = Vec4(1.0f, 1.0f, 1.0f, 0.0f);
+        /// x: dielectric reflectance at normal incidence; y: volume thickness
+        /// in mesh units, 0 for a thin wall.
+        Vec4 optics = Vec4(0.04f, 0.0f, 0.0f, 0.0f);
     };
 
-    static_assert(sizeof(MaterialGPU) == 224, "MaterialGPU must match GLSL");
+    static_assert(sizeof(MaterialGPU) == 256, "MaterialGPU must match GLSL");
 
     /**
      * @brief Cull push constants (Approach B: per-instance compact + LOD).

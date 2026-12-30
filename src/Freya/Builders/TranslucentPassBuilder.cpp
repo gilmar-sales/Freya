@@ -14,6 +14,7 @@
 #include "Freya/Core/Vulkan/UniformBuffer.hpp"
 
 #include <array>
+#include <bit>
 
 namespace FREYA_NAMESPACE
 {
@@ -80,6 +81,9 @@ namespace FREYA_NAMESPACE
         std::vector<skr::Arc<Image>> oitVelocityAccum(frameCount);
         std::vector<skr::Arc<Image>> translucentVelocity(frameCount);
         std::vector<skr::Arc<Image>> transparencyComposition(frameCount);
+        std::vector<skr::Arc<Image>> opaqueMips(frameCount);
+        const auto                   mipCount = static_cast<std::uint32_t>(
+            std::bit_width(std::max(extent.width, extent.height)));
         for (std::uint32_t i = 0; i < frameCount; ++i)
         {
             oitAccum[i] = createImage(
@@ -88,6 +92,16 @@ namespace FREYA_NAMESPACE
                 createImage(ImageUsage::Color, RenderFormats::OitReveal);
             sceneWithTranslucency[i] = createImage(
                 ImageUsage::GBufferSceneColor, RenderFormats::HdrScene);
+            {
+                auto builder = mServiceProvider->GetService<ImageBuilder>();
+                builder->SetUsage(ImageUsage::GBufferSceneColor)
+                    .SetWidth(extent.width)
+                    .SetHeight(extent.height)
+                    .SetSamples(vk::SampleCountFlagBits::e1)
+                    .SetFormat(RenderFormats::HdrScene);
+                builder->SetMipLevels(mipCount);
+                opaqueMips[i] = builder->Build();
+            }
             reactiveMask[i] =
                 createImage(ImageUsage::Color, RenderFormats::ReactiveMask);
             oitVelocityAccum[i] =
@@ -102,7 +116,8 @@ namespace FREYA_NAMESPACE
             vk::SamplerCreateInfo()
                 .setMagFilter(vk::Filter::eLinear)
                 .setMinFilter(vk::Filter::eLinear)
-                .setMipmapMode(vk::SamplerMipmapMode::eNearest)
+                .setMipmapMode(vk::SamplerMipmapMode::eLinear)
+                .setMaxLod(VK_LOD_CLAMP_NONE)
                 .setAddressModeU(vk::SamplerAddressMode::eClampToEdge)
                 .setAddressModeV(vk::SamplerAddressMode::eClampToEdge)
                 .setAddressModeW(vk::SamplerAddressMode::eClampToEdge));
@@ -428,12 +443,6 @@ namespace FREYA_NAMESPACE
                 .setImageView(mIblService->GetLtcAmplMap()->GetImageView())
                 .setImageLayout(vk::ImageLayout::eShaderReadOnlyOptimal);
 
-        auto placeholderOpaque =
-            vk::DescriptorImageInfo()
-                .setSampler(sampler)
-                .setImageView(sceneWithTranslucency[0]->GetImageView())
-                .setImageLayout(vk::ImageLayout::eShaderReadOnlyOptimal);
-
         const auto probeMaps = mIblService->GetProbeMapInfos();
         const auto probeBlock =
             vk::DescriptorBufferInfo()
@@ -443,6 +452,11 @@ namespace FREYA_NAMESPACE
 
         for (std::uint32_t i = 0; i < mWindowOptions->frameCount; ++i)
         {
+            const auto opaqueInfo =
+                vk::DescriptorImageInfo()
+                    .setSampler(sampler)
+                    .setImageView(opaqueMips[i]->GetImageView())
+                    .setImageLayout(vk::ImageLayout::eShaderReadOnlyOptimal);
             auto writes = std::array {
                 vk::WriteDescriptorSet()
                     .setDstSet(glassSets[i])
@@ -450,7 +464,7 @@ namespace FREYA_NAMESPACE
                     .setDescriptorType(
                         vk::DescriptorType::eCombinedImageSampler)
                     .setDescriptorCount(1)
-                    .setImageInfo(placeholderOpaque),
+                    .setImageInfo(opaqueInfo),
                 vk::WriteDescriptorSet()
                     .setDstSet(glassSets[i])
                     .setDstBinding(1)
@@ -827,7 +841,7 @@ namespace FREYA_NAMESPACE
             std::move(oitVelocityAccum), std::move(translucentVelocity),
             std::move(transparencyComposition),
             std::move(accumulateFramebuffers), std::move(resolveFramebuffers),
-            sampler, depthFormat, extent);
+            std::move(opaqueMips), sampler, depthFormat, extent);
     }
 
 } // namespace FREYA_NAMESPACE

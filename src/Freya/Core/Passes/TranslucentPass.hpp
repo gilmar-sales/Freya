@@ -57,7 +57,8 @@ namespace FREYA_NAMESPACE
             std::vector<skr::Arc<Image>>          transparencyComposition,
             std::vector<vk::Framebuffer>          accumulateFramebuffers,
             std::vector<vk::Framebuffer>          resolveFramebuffers,
-            vk::Sampler sampler, vk::Format depthFormat, vk::Extent2D extent);
+            std::vector<skr::Arc<Image>> opaqueMips, vk::Sampler sampler,
+            vk::Format depthFormat, vk::Extent2D extent);
 
         ~TranslucentPass();
 
@@ -118,6 +119,9 @@ namespace FREYA_NAMESPACE
                      std::uint32_t                frameIndex) const;
 
       private:
+        void buildOpaqueMips(vk::CommandBuffer commands, Image& source,
+                             Image& target) const;
+
         skr::Arc<Device>                      mDevice;
         skr::Arc<WindowOptions>               mWindowOptions;
         skr::Arc<MaterialDescriptorResources> mMaterialResources;
@@ -140,6 +144,9 @@ namespace FREYA_NAMESPACE
         vk::DescriptorSetLayout        mGlassSetLayout;
         vk::DescriptorPool             mGlassDescriptorPool;
         std::vector<vk::DescriptorSet> mGlassSets;
+        /// Copy of the opaque color with a full mip chain: rough glass reads
+        /// the lower mips.
+        std::vector<skr::Arc<Image>> mOpaqueMips;
 
         vk::DescriptorSetLayout        mResolveSetLayout;
         vk::DescriptorPool             mResolveDescriptorPool;
@@ -160,7 +167,6 @@ namespace FREYA_NAMESPACE
         vk::Extent2D                 mExtent {};
 
         mutable std::vector<vk::ImageView> mBoundOpaqueViews;
-        mutable std::vector<vk::ImageView> mBoundGlassOpaqueViews;
     };
 
 } // namespace FREYA_NAMESPACE

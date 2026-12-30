@@ -177,6 +177,25 @@ namespace FREYA_NAMESPACE
             return *this;
         }
 
+        /// Thickness of the volume behind the surface, in mesh units (the
+        /// instance scale applies). 0, the default, is a thin wall: light
+        /// crosses it without being displaced.
+        MaterialBuilder& SetThickness(float thickness)
+        {
+            mData.thickness = thickness;
+            return *this;
+        }
+
+        /// White light turns into `color` after `distance` metres inside the
+        /// volume (Beer-Lambert). A distance of 0, the default, multiplies the
+        /// transmitted light by `color` whatever the path.
+        MaterialBuilder& SetAttenuation(const Vec3& color, float distance)
+        {
+            mData.attenuationColor    = color;
+            mData.attenuationDistance = distance;
+            return *this;
+        }
+
         /// Index of refraction; ignored when transmission is 0.
         MaterialBuilder& SetIor(float ior)
         {
@@ -270,6 +289,9 @@ namespace FREYA_NAMESPACE
             float               clearcoatRoughness = 0.03f;
             float               transmission       = 0.f;
             float               ior                = 1.5f;
+            float               thickness          = 0.f;
+            Vec3                attenuationColor { 1.f, 1.f, 1.f };
+            float               attenuationDistance = 0.f;
             MaterialFlags       flags       = MaterialFlags::ReceiveShadow;
             std::uint32_t       techniqueId = 0;
 
