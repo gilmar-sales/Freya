@@ -270,6 +270,8 @@ Fazer logo depois de B1: com o D correto, os highlights vão cintilar.
 4. Unidades físicas (lux, lumen, candela, EV100), como no Frostbite. É uma
    **mudança de API**: hoje `radius` funciona como intensidade. Vale um modo
    opcional. **Fora desta rodada**, por decisão do autor.
+   Plano detalhado em
+   [plano-unidades-fisicas.md](plano-unidades-fisicas.md).
 
 ### Fase 6: materiais novos (G, sob demanda)
 
