@@ -135,6 +135,9 @@ namespace FREYA_NAMESPACE
         /// Illuminance where automatic light ranges end (Physical windows).
         WindowOptionsBuilder& SetLightCutoffLux(float lux);
 
+        /// Lux the .hdr environment lights a Physical window with.
+        WindowOptionsBuilder& SetEnvironmentIlluminance(float lux);
+
         /// Range of auto exposure in a Physical window.
         WindowOptionsBuilder& SetAutoExposureEv100Range(float minEv100,
                                                         float maxEv100);

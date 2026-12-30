@@ -28,6 +28,8 @@ namespace FREYA_NAMESPACE
         float            mEv100        = 15.0f;
         /// Physical windows: automatic light range ends at this illuminance.
         float mLightCutoffLux = 0.1f;
+        /// Physical windows: IBL multiplier calibrating the environment.
+        float mPhysicalIblScale = 1.0f;
         float rangeOf(const Light& light) const;
         /// Metered exposure of this frame (Physical with auto exposure).
         std::optional<float> mMeteredExposure;
@@ -70,6 +72,19 @@ namespace FREYA_NAMESPACE
         static void SetMeteredExposure(LightService&        lights,
                                        std::uint32_t        frameIndex,
                                        std::optional<float> exposure);
+
+        static void SetPhysicalIblScale(LightService& lights, const float scale)
+        {
+            lights.mImpl->mPhysicalIblScale = scale;
+        }
+
+        /// The sun of a Physical window: the first enabled directional light.
+        struct Sun
+        {
+            Vec3 toSun       = Vec3(0.0f, 1.0f, 0.0f);
+            Vec3 illuminance = Vec3(0.0f); ///< lux
+        };
+        static std::optional<Sun> GetSun(const LightService& lights);
 
         /// Keeps a LightService on Relative units in a Physical window.
         static void SetRelativeUnits(LightService& lights)

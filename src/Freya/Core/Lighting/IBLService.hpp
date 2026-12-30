@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Freya/Core/Lighting/EnvironmentMath.hpp"
+
 #include "Freya/Core/ReflectionProbe.hpp"
 #include "Freya/Core/Vulkan/Buffer.hpp"
 #include "Freya/Core/Vulkan/Device.hpp"
@@ -47,8 +49,13 @@ namespace FREYA_NAMESPACE
         skr::Arc<Image> GetBrdfLut() const { return mBrdfLut; }
         /// std140 `vec4[9]` order-2 SH of the irradiance map (diffuse IBL).
         skr::Arc<Buffer> GetIrradianceShBuffer() const { return mIrradianceSh; }
-        skr::Arc<Image>  GetLtcMatrixMap() const { return mLtcMatrix; }
-        skr::Arc<Image>  GetLtcAmplMap() const { return mLtcAmpl; }
+        /// What the map that lights the scene sends to a surface facing up,
+        /// in its own units.
+        float GetIlluminance() const { return mLevels.illuminance; }
+        /// The environment is the procedural sky, authored in scene units.
+        bool            IsProceduralSky() const { return mProceduralSky; }
+        skr::Arc<Image> GetLtcMatrixMap() const { return mLtcMatrix; }
+        skr::Arc<Image> GetLtcAmplMap() const { return mLtcAmpl; }
 
         vk::Sampler GetEnvironmentSampler() const
         {
@@ -111,12 +118,14 @@ namespace FREYA_NAMESPACE
         skr::Arc<skr::Logger<IBLService>> mLogger;
         float                             mIntensity = 1.0f;
 
-        skr::Arc<Image>  mEnvironment;
-        skr::Arc<Image>  mIrradiance;
-        skr::Arc<Buffer> mIrradianceSh;
-        skr::Arc<Image>  mBrdfLut;
-        skr::Arc<Image>  mLtcMatrix;
-        skr::Arc<Image>  mLtcAmpl;
+        skr::Arc<Image>   mEnvironment;
+        skr::Arc<Image>   mIrradiance;
+        skr::Arc<Buffer>  mIrradianceSh;
+        EnvironmentLevels mLevels;
+        bool              mProceduralSky = false;
+        skr::Arc<Image>   mBrdfLut;
+        skr::Arc<Image>   mLtcMatrix;
+        skr::Arc<Image>   mLtcAmpl;
 
         /// std140 mirror of one probes.inc ReflectionProbe.
         struct ProbeData

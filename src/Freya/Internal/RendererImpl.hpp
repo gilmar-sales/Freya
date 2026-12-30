@@ -459,9 +459,12 @@ namespace FREYA_NAMESPACE
         Vec2 mPrevJitterPixels { 0.0f, 0.0f };
         bool mResetUpscalerHistory = false;
 
-        void        applyMeteredExposure(std::uint32_t frameIndex);
-        void        ResetExposure();
-        vk::Sampler mCompositeSampler;
+        void applyMeteredExposure(std::uint32_t frameIndex);
+        void ResetExposure();
+        /// The camera uniform's ambient term, in the window's units.
+        [[nodiscard]] Vec4 ambientUniform(const Vec3& color,
+                                          float       intensity) const;
+        vk::Sampler        mCompositeSampler;
         /// Nearest: depth formats need not support linear filtering.
         vk::Sampler mCompositeDepthSampler;
 

@@ -1,4 +1,7 @@
+#include <numbers>
+
 #include "Freya/Compute/ComputeHost.hpp"
+#include "Freya/Core/Lighting/IBLService.hpp"
 #include "Freya/Internal/LightServiceGpu.hpp"
 #include "Freya/Internal/RendererImpl.hpp"
 
@@ -81,6 +84,15 @@ namespace FREYA_NAMESPACE
         if (mLightService)
             mLightService->SetRenderFlags(
                 LightServiceRenderFlags(*freyaOptions));
+        if (mLightService && freyaOptions->lightUnits == LightUnits::Physical &&
+            freyaOptions->environmentIlluminance)
+        {
+            const auto ibl = serviceProvider->GetService<IBLService>();
+            if (!ibl->IsProceduralSky() && ibl->GetIlluminance() > 0.0f)
+                LightServiceGpu::SetPhysicalIblScale(
+                    *mLightService, *freyaOptions->environmentIlluminance /
+                                        ibl->GetIlluminance());
+        }
 
         ClearProjections();
 
@@ -974,6 +986,14 @@ namespace FREYA_NAMESPACE
                 cloud.sunDirection =
                     Vec4(mWindowOptions->skySunDirection,
                          std::max(1.0f, mWindowOptions->skySunIntensity));
+                if (mWindowOptions->lightUnits == LightUnits::Physical &&
+                    mLightService)
+                {
+                    const auto sun = LightServiceGpu::GetSun(*mLightService);
+                    const auto lit = sun.value_or(LightServiceGpu::Sun {});
+                    cloud.sunDirection = Vec4(lit.toSun, sun ? 1.0f : 0.0f);
+                    cloud.sunLight     = Vec4(lit.illuminance, 1.0f);
+                }
                 cloud.zenith  = Vec4(mWindowOptions->skyZenithColor,
                                      mWindowOptions->skyIntensity);
                 cloud.horizon = Vec4(mWindowOptions->skyHorizonColor, 0.0f);
@@ -1081,6 +1101,19 @@ namespace FREYA_NAMESPACE
             sky.fogColor  = Vec4(fog.color, fog.sunInScatter);
             sky.fogSun    = Vec4(mWindowOptions->skySunDirection, 0.0f);
             sky.cameraPosition = Inverse(mCurrentProjection.view)[3];
+        }
+        if (mWindowOptions->lightUnits == LightUnits::Physical && mLightService)
+        {
+            // The directional light is the sun of the disc and the fog.
+            const auto sun = LightServiceGpu::GetSun(*mLightService);
+            if (sun && procedural)
+                sky.sunDirection =
+                    Vec4(sun->toSun, mWindowOptions->skySunIntensity);
+            if (sun && skyFog)
+                sky.fogSun = Vec4(sun->toSun, sky.fogSun.w);
+            const Vec3 illuminance = sun ? sun->illuminance : Vec3(0.0f);
+            sky.sunColor =
+                Vec4(illuminance / (4.0f * std::numbers::pi_v<float>), 0.0f);
         }
         sky.cameraPosition.w =
             mLightService ? mLightService->GetExposure() : 1.0f;
@@ -1372,8 +1405,8 @@ namespace FREYA_NAMESPACE
                            cameraUp),
             .projection =
                 MakeProjection(Radians(45.0f), outputAspect(), near, far),
-            .ambientLight = Vec4(mWindowOptions->ambientColor,
-                                 mWindowOptions->ambientIntensity)
+            .ambientLight = ambientUniform(
+                mWindowOptions->ambientColor, mWindowOptions->ambientIntensity)
         };
 
         setUnjitteredProjection(projectionUniformBuffer);
@@ -1540,10 +1573,19 @@ namespace FREYA_NAMESPACE
         }
     }
 
+    Vec4 Renderer::Impl::ambientUniform(const Vec3& color,
+                                        const float intensity) const
+    {
+        // Lux in a Physical window, and albedo * E / pi nits leave a surface.
+        return Vec4(color, mWindowOptions->lightUnits == LightUnits::Physical
+                               ? intensity / std::numbers::pi_v<float>
+                               : intensity);
+    }
+
     void Renderer::Impl::SetAmbient(const Vec3& color, float intensity)
     {
-        mUnjitteredProjection.ambientLight = Vec4(color, intensity);
-        mCurrentProjection.ambientLight    = Vec4(color, intensity);
+        mUnjitteredProjection.ambientLight = ambientUniform(color, intensity);
+        mCurrentProjection.ambientLight    = ambientUniform(color, intensity);
     }
 
     bool Renderer::Impl::SetReflectionProbe(const std::uint32_t    slot,

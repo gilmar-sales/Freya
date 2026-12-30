@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <numbers>
 namespace FREYA_NAMESPACE
 {
     float EffectiveLightRange(const Light& light)
@@ -417,9 +418,10 @@ namespace FREYA_NAMESPACE
         if (frameIndex >= i.mFrameCount)
             return;
 
-        LightUniformBuffer header = {};
-        header.iblIntensity       = i.mIblIntensity;
-        header.exposure           = i.effectiveExposure();
+        LightUniformBuffer header   = {};
+        const bool         physical = i.mUnits == LightUnits::Physical;
+        header.iblIntensity = physical ? i.mPhysicalIblScale : i.mIblIntensity;
+        header.exposure     = i.effectiveExposure();
         // Cel bands quantize exposed light in a Physical window.
         header.celScale =
             i.mUnits == LightUnits::Physical ? header.exposure : 1.0f;
@@ -427,7 +429,11 @@ namespace FREYA_NAMESPACE
         header.cameraForward = Vec4(cameraForward, 0.0f);
         header.fogParams     = Vec4(i.mFog.density, i.mFog.heightFalloff,
                                     i.mFog.baseHeight, i.mFog.distanceStart);
-        header.fogColor      = Vec4(i.mFog.color, i.mFog.sunInScatter);
+        // In lux the sun needs no 4 pi to in-scatter as much as its phase.
+        header.fogColor = Vec4(
+            i.mFog.color,
+            physical ? i.mFog.sunInScatter / (4.0f * std::numbers::pi_v<float>)
+                     : i.mFog.sunInScatter);
         header.fogEnabled = HasFlag(i.mRenderFlags, RenderFlags::Fog) ? 1u : 0u;
         header.volumeParams = Vec4(
             HasFlag(i.mRenderFlags, RenderFlags::VolumetricFog) ? 1.0f : 0.0f,
@@ -503,6 +509,29 @@ namespace FREYA_NAMESPACE
     {
         SpinLockGuard lock(mImpl->mLock);
         return mImpl->mEv100;
+    }
+
+    std::optional<LightServiceGpu::Sun> LightServiceGpu::GetSun(
+        const LightService& lights)
+    {
+        auto&          i = *lights.mImpl;
+        SpinLockGuard  lock(i.mLock);
+        constexpr auto type =
+            static_cast<std::uint32_t>(LightType::Directional);
+        if (!HasFlag(i.mTypeFlags[type], LightFlags::Enabled))
+            return std::nullopt;
+        for (std::size_t n = 0; n < i.mLights.size(); ++n)
+        {
+            const auto& light = i.mLights[n];
+            if (!i.mAlive[n] || light.type != LightType::Directional ||
+                !HasFlag(light.flags, LightFlags::Enabled) ||
+                light.intensity <= 0.0f ||
+                Dot(light.direction, light.direction) <= 1e-12f)
+                continue;
+            return Sun { Normalize(light.direction) * -1.0f,
+                         light.color * light.intensity };
+        }
+        return std::nullopt;
     }
 
     void LightServiceGpu::SetMeteredExposure(

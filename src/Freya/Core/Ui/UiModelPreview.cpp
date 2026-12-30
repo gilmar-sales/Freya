@@ -1,3 +1,5 @@
+#include <numbers>
+
 #include "Freya/Core/UiModelPreview.hpp"
 #include "Freya/Internal/LightServiceGpu.hpp"
 #include "Freya/Internal/SynchronizedState.hpp"
@@ -165,9 +167,14 @@ namespace FREYA_NAMESPACE
 
         Vec4 ambient() const
         {
-            return Vec4(
-                look.ambientColor.value_or(options->ambientColor),
-                look.ambientIntensity.value_or(options->ambientIntensity));
+            // The preview's rig is relative: a Physical window's ambient, in
+            // lux, is not for it.
+            const float windowAmbient =
+                options->lightUnits == LightUnits::Physical
+                    ? WindowOptions {}.ambientIntensity
+                    : options->ambientIntensity;
+            return Vec4(look.ambientColor.value_or(options->ambientColor),
+                        look.ambientIntensity.value_or(windowAmbient));
         }
 
         struct PostEntry
@@ -356,7 +363,14 @@ namespace FREYA_NAMESPACE
             auto bones = serviceProvider->GetService<BoneMatrixResources>();
             auto materials =
                 serviceProvider->GetService<MaterialDescriptorResources>();
-            auto ibl      = serviceProvider->GetService<IBLService>();
+            auto ibl = serviceProvider->GetService<IBLService>();
+            // Bring a map in nits to the level of the relative rig: a mean
+            // sky radiance of 1.
+            if (options->lightUnits == LightUnits::Physical &&
+                ibl->GetIlluminance() > 0.0f)
+                lights->SetIblIntensity(
+                    options->iblIntensity * std::numbers::pi_v<float> /
+                    ibl->GetIlluminance());
             auto meshPool = serviceProvider->GetService<MeshPool>();
 
             // A preview covers a small viewport: a small page pool is

@@ -409,8 +409,12 @@ namespace FREYA_NAMESPACE
         float ev100 = 15.0f;
         /// Physical windows: a point or spot light without an explicit range
         /// ends where its illuminance drops below this.
-        float      lightCutoffLux = 0.1f;
-        Tonemapper tonemapper     = Tonemapper::Aces;
+        float lightCutoffLux = 0.1f;
+        /// Physical windows: scales the .hdr environment so a surface facing up
+        /// receives this much from it. Unset, the map is read as nits. The
+        /// procedural sky is authored in nits and is not scaled.
+        std::optional<float> environmentIlluminance;
+        Tonemapper           tonemapper = Tonemapper::Aces;
 
         // --- Auto exposure (RenderFlags::AutoExposure) ---
         /// Log2 luminance range of the histogram; also clamps the exposure

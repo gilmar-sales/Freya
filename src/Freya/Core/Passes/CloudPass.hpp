@@ -39,6 +39,8 @@ namespace FREYA_NAMESPACE
         Vec4 distribution = Vec4(1.9f, 300.0f, 4000.0f, 0.6f);
         /// x cloud type, y seed, z region count
         Vec4 weather = Vec4(0.75f, 1.0f, 0.0f, 0.0f);
+        /// Physical windows: rgb = the sun's lux, w = 1
+        Vec4 sunLight = Vec4(0.0f);
         /// CloudRegionData[8] of Include/cloud_regions.inc: area then values.
         struct Region
         {
@@ -46,7 +48,7 @@ namespace FREYA_NAMESPACE
             Vec4 values; ///< x coverage, y density, z type
         } regions[8] {};
     };
-    static_assert(sizeof(CloudUniforms) == 496,
+    static_assert(sizeof(CloudUniforms) == 512,
                   "CloudUniforms must match CloudBlock in cloud_march.comp");
 
     /// Push constants of cloud_weather.comp (WeatherPush). 24 bytes.

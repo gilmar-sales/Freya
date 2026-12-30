@@ -67,6 +67,8 @@ namespace
         std::optional<float> ev100;
         // Meter instead: ev100 is then only the starting point.
         bool autoExposure = false;
+        // Lux the .hdr environment is calibrated to.
+        std::optional<float> environmentLux;
         // The pre-exposure of the last frame.
         float preExposure = 0.0f;
         // Radiance of one environment texel, about 20 degrees above +Z.
@@ -525,6 +527,9 @@ namespace
                             if (test.ev100)
                                 options.SetLightUnits(fra::LightUnits::Physical)
                                     .SetEv100(*test.ev100);
+                            if (test.environmentLux)
+                                options.SetEnvironmentIlluminance(
+                                    *test.environmentLux);
                             if (test.autoExposure)
                                 options.SetAutoExposure(true);
                             if (test.tonemapper)
@@ -961,6 +966,66 @@ TEST(PbrPhysical, AreaLightIsInNits)
     const float exposure = fra::ExposureFromEv100(12.0f);
     EXPECT_GE(CenterPixel(test.image)[0], Display(0.46f * 3000.0f * exposure));
     EXPECT_LE(CenterPixel(test.image)[0], Display(0.52f * 3000.0f * exposure));
+}
+
+TEST(PbrPhysical, AmbientIsInLux)
+{
+    Case test;
+    test.name    = "physical_ambient";
+    test.albedo  = 0.5f;
+    test.ambient = 10000.0f; // lux
+    test.ev100   = 11.0f;
+    Render(test);
+
+    ASSERT_TRUE(test.error.empty()) << test.error;
+    const float nits = 0.5f * 10000.0f / std::numbers::pi_v<float>;
+    EXPECT_NEAR(CenterPixel(test.image)[0],
+                Display(nits * fra::ExposureFromEv100(11.0f)), 4);
+}
+
+// A uniform .hdr of any radiance, calibrated to E lux, lights a surface with
+// E lux: about rho E / pi nits, the rough specular adding a few percent.
+TEST(PbrPhysical, EnvironmentIsCalibratedByIlluminance)
+{
+    for (const float radiance : { 0.25f, 2.0f })
+    {
+        Case test;
+        test.name           = "physical_environment";
+        test.albedo         = 0.5f;
+        test.sky            = fra::Vec3(radiance);
+        test.ground         = fra::Vec3(radiance);
+        test.environmentLux = 10000.0f;
+        test.ev100          = 11.0f;
+        Render(test);
+
+        ASSERT_TRUE(test.error.empty()) << test.error;
+        const float lambert = 10000.0f / std::numbers::pi_v<float> *
+                              fra::ExposureFromEv100(11.0f);
+        EXPECT_GE(CenterPixel(test.image)[0], Display(0.47f * lambert))
+            << radiance;
+        EXPECT_LE(CenterPixel(test.image)[0], Display(0.56f * lambert))
+            << radiance;
+    }
+}
+
+// The procedural sky is in nits, drawn and lighting alike.
+TEST(PbrPhysical, ProceduralSkyIsInNits)
+{
+    Case test;
+    test.name         = "physical_sky";
+    test.albedo       = 0.5f;
+    test.skyZenith    = 2000.0f;
+    test.uniformSky   = true;
+    test.iblIntensity = 0.0f; // ignored in a Physical window
+    test.ev100        = 11.0f;
+    Render(test);
+
+    ASSERT_TRUE(test.error.empty()) << test.error;
+    const float exposure = fra::ExposureFromEv100(11.0f);
+    EXPECT_NEAR(test.image.rgba[(4 * test.image.width + 4) * 4],
+                Display(2000.0f * exposure), 4);
+    EXPECT_GE(CenterPixel(test.image)[0], Display(0.47f * 2000.0f * exposure));
+    EXPECT_LE(CenterPixel(test.image)[0], Display(0.56f * 2000.0f * exposure));
 }
 
 TEST(PbrPhysical, OneStopOfEvHalvesTheExposure)

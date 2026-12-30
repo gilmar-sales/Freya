@@ -155,6 +155,10 @@ namespace
         fra::TexturePool&                  Textures() { return *mTexturePool; }
         const skr::Arc<fra::MaterialPool>& Materials() { return mMaterialPool; }
         fra::Scene&                        Geometry() { return mGeometry; }
+        skr::Arc<fra::LightService>        Lights()
+        {
+            return GetMainServiceProvider()->GetService<fra::LightService>();
+        }
 
         void View(const fra::Vec3& eye, const fra::Vec3& target,
                   const fra::Vec3& up = fra::Vec3(0.0f, 1.0f, 0.0f))
@@ -633,6 +637,58 @@ namespace
 // ---------------------------------------------------------------------------
 // Volumetric clouds
 // ---------------------------------------------------------------------------
+
+// In a Physical window the directional light is the sun of the clouds and of
+// the sky's fog: without one neither is lit by it.
+TEST(Atmosphere, PhysicalSunLightsCloudsAndSkyFog)
+{
+    const auto clouds = [](const bool enabled) -> ShotFn {
+        return [enabled](ShotApp& app) { ApplyClouds(app, enabled, 0.9f); };
+    };
+    const auto fog = [](ShotApp& app) {
+        ApplyClouds(app, false, 0.0f);
+        app.Gfx().SetFog(true);
+        fra::FogSettings settings;
+        settings.density      = 0.02f;
+        settings.color        = fra::Vec3(0.0f);
+        settings.sunInScatter = 1.0f;
+        app.Lights()->SetFogSettings(settings);
+    };
+    const auto withSun = [](ShotFn shot) -> ShotFn {
+        return [shot](ShotApp& app) {
+            app.Gfx().SetFog(false);
+            if (app.Lights()->GetLightCount() == 0)
+                app.Lights()->AddLight(fra::MakeDirectionalLight(
+                    fra::Vec3(-0.8f, -0.3f, -0.6f), fra::Vec3(1.0f), 50000.0f));
+            shot(app);
+        };
+    };
+
+    const auto run = RunShots(
+        [](fra::EngineOptionsBuilder& options) {
+            options.SetTitle("Freya atmosphere physical sun")
+                .SetLightUnits(fra::LightUnits::Physical)
+                .SetEv100(13.0f)
+                .SetAmbient(fra::Vec3(1.0f), 0.0f)
+                .SetSkyMode(fra::SkyMode::Procedural)
+                .SetSkyColors(fra::Vec3(500.0f), fra::Vec3(500.0f),
+                              fra::Vec3(500.0f));
+        },
+        [](ShotApp&) {},
+        { clouds(true), fog, withSun(clouds(true)), withSun(fog) });
+
+    ASSERT_TRUE(run.error.empty()) << run.error;
+    ASSERT_EQ(run.images.size(), 4u);
+    const auto mean = [&](const std::size_t i) {
+        const auto& image = run.images[i];
+        double      sum   = 0.0;
+        for (std::size_t p = 0; p < image.rgba.size(); p += 4)
+            sum += image.rgba[p];
+        return sum / (image.rgba.size() / 4);
+    };
+    EXPECT_GT(mean(2), mean(0) + 10.0) << "clouds";
+    EXPECT_GT(mean(3), mean(1) + 10.0) << "fog";
+}
 
 TEST(Atmosphere, CloudsOnlyChangeTheSky)
 {

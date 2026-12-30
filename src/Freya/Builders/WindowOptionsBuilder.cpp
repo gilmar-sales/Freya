@@ -143,6 +143,13 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
+    WindowOptionsBuilder& WindowOptionsBuilder::SetEnvironmentIlluminance(
+        const float lux)
+    {
+        mWindowOptions->environmentIlluminance = lux;
+        return *this;
+    }
+
     WindowOptionsBuilder& WindowOptionsBuilder::SetAutoExposure(bool enable)
     {
         SetFlag(mWindowOptions->renderFlags, RenderFlags::AutoExposure, enable);

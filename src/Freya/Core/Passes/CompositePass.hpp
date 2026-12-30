@@ -24,20 +24,24 @@ namespace FREYA_NAMESPACE
         /// Inverse of projection * view. Direction comes from two depths
         /// (0.25 and 0.75) so it does not depend on the camera position.
         Mat4 invViewProjection = Mat4(1.0f);
-        Vec4 zenith  = Vec4(0.0f); ///< rgb, w = intensity
-        Vec4 horizon = Vec4(0.0f); ///< rgb
-        Vec4 ground  = Vec4(0.0f); ///< rgb
-        /// xyz = sun direction (unit, +Y up; zero means no sun), w = sun intensity
+        Vec4 zenith            = Vec4(0.0f); ///< rgb, w = intensity
+        Vec4 horizon           = Vec4(0.0f); ///< rgb
+        Vec4 ground            = Vec4(0.0f); ///< rgb
+        /// xyz = sun direction (unit, +Y up; zero means no sun), w = sun
+        /// intensity
         Vec4 sunDirection = Vec4(0.0f);
         /// x = procedural sky on, y = reverse-Z depth, z/w = sky fade
         /// start/end distance (off while w <= z)
-        Vec4 params = Vec4(0.0f);
+        Vec4 params         = Vec4(0.0f);
         Vec4 cameraPosition = Vec4(0.0f); ///< xyz world, sky fade and fog
         /// x density (0 = no sky fog), y height falloff, z base, w start
         Vec4 fogParams = Vec4(0.0f);
         Vec4 fogColor  = Vec4(0.0f); ///< rgb in-scatter, w sun in-scatter
         /// xyz toward the sun, w cloud layer altitude (0 = no clouds)
         Vec4 fogSun = Vec4(0.0f);
+        /// rgb scale of the sun terms of the sky fog (the sun's lux / 4 pi in
+        /// a Physical window)
+        Vec4 sunColor = Vec4(1.0f, 1.0f, 1.0f, 0.0f);
     };
 
     class CompositePass
@@ -127,9 +131,11 @@ namespace FREYA_NAMESPACE
          * The builder binds a zeroed buffer, which keeps the sky off. The
          * buffer is kept alive here.
          */
-        void SetSkyBuffer(std::uint32_t frameIndex, const skr::Arc<Buffer>& sky);
+        void SetSkyBuffer(std::uint32_t           frameIndex,
+                          const skr::Arc<Buffer>& sky);
 
-        /// Uploads this frame's sky parameters. Call once the frame's fence has signalled.
+        /// Uploads this frame's sky parameters. Call once the frame's fence has
+        /// signalled.
         void UpdateSky(std::uint32_t frameIndex, const SkyUniforms& sky);
 
         /**

@@ -36,6 +36,7 @@ layout(std140, binding = 4) uniform SkyBlock {
                             // w distance start
     vec4 fogColor;          // rgb in-scatter, w sun in-scatter
     vec4 fogSun;            // xyz toward the sun
+    vec4 sunColor;          // rgb scale of the fog\'s sun term
 } skyUbo;
 
 layout(push_constant) uniform PushConstants {
@@ -167,7 +168,7 @@ vec3 skyFogColor(vec3 dir) {
     vec3 color  = skyUbo.fogColor.rgb;
     vec3 sunDir = skyUbo.fogSun.xyz;
     if (skyUbo.fogColor.w > 0.0 && dot(sunDir, sunDir) > 1e-8)
-        color += skyUbo.fogColor.w * 4.0 * 3.14159265 *
+        color += skyUbo.sunColor.rgb * skyUbo.fogColor.w * 4.0 * 3.14159265 *
                  FogHenyeyGreenstein(dot(dir, normalize(sunDir)),
                                      kFogAnisotropy);
     return color;

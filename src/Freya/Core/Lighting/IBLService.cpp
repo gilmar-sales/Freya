@@ -711,6 +711,18 @@ namespace FREYA_NAMESPACE
             generateProceduralSky(src, width, height);
         }
 
+        mProceduralSky = sky;
+        mLevels        = MeasureEnvironment(src, width, height);
+        if (!sky && options.lightUnits == LightUnits::Physical &&
+            mLevels.peakLuminance > 1000.0f * mLevels.meanLuminance)
+        {
+            mLogger->LogWarning(
+                "The environment map holds a very bright source (peak {}x "
+                "its mean). A sun baked into it adds to a directional light "
+                "and dominates the illuminance calibration.",
+                mLevels.peakLuminance / mLevels.meanLuminance);
+        }
+
         mLogger->LogTrace("\tPrefiltering specular cube faces {}",
                           kCubeFaceSize);
         const auto equirect = uploadFloatRgb(src, width, height, false);
