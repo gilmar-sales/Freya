@@ -226,7 +226,8 @@ cd build/Examples/PbrShowcase
 ./PbrShowcase furnace furnace.ppm  # hidden window, one capture
 ```
 
-`capture.py` renders every scene and compares two sets (needs Pillow).
+`capture.py` renders every scene and compares two sets (needs Pillow). See the
+[PBR plan](plano-pbr.md) and the [model survey](pbr-modelos-abertos.md).
 
 ## Creating a new example
 

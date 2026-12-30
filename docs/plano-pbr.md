@@ -1,0 +1,203 @@
+# Plano de melhorias do PBR da Freya
+
+**Objetivo**: corrigir os erros de energia do shading atual e depois evoluir o
+modelo até o nível de referência (Filament, Frostbite, Unreal).
+
+**Status**: B1, B2, B3 e B9 corrigidos, com testes. O resto é proposta.
+Comparação visual em [Antes e depois](#antes-e-depois).
+
+## 1. O que existe hoje
+
+- Deferred com GGX (D), Schlick-GGX separável (G), Schlick (F) e Lambert.
+- IBL split-sum: cubemap prefiltrado, LUT BRDF 256² e irradiância em SH9,
+  tudo calculado na CPU com cache em disco.
+- Clearcoat, emissivo, area lights por LTC, VSM, SSAO, SSR, WBOIT com refração.
+- Exposição (manual ou automática), ACES (ajuste de curva) e gamma 2.2.
+
+A base é boa: G-buffer compacto, luzes com janela de alcance (Karis 2013),
+culling por tile e SH para o difuso.
+
+## 2. Bugs
+
+| # | Problema | Onde | Efeito | Confiança |
+|---|---|---|---|---|
+| B1 | `max(denom, 1e-4)` trunca o D do GGX | `Shaders/Include/pbr_brdf.inc:14` | Highlights de superfícies lisas quase somem | Alta (numérico) |
+| B2 | Irradiância gravada numa convenção de direção e lida na antípoda | `IBLService.cpp` (`convolveIrradiance`) e `IrradianceSh.hpp` | O difuso de `N` recebe a luz de `-N` | Alta (espelho numérico) |
+| B3 | Difuso do IBL sem `/π` | `pbr_ibl.inc` (`irradiance * albedo`) | Difuso ambiente π vezes mais claro | Alta |
+| B4 | Area light dividida por `2π` de novo | `ltc.inc` (retorno de `calculateAreaLight`) | Area lights cerca de 6,3x mais fracas | Alta (numérico) |
+| B5 | LUTs LTC são uma aproximação inventada, não o ajuste de Heitz | `IBLService::generateLtcLuts` | Forma e energia do especular erradas; sem clipping de horizonte | Alta |
+| B6 | Normal map BC5 sem reconstrução de Z | `gbuffer.frag` | Com BC5, `z = -1` | Alta, se alguém usar BC5 |
+| B7 | Tangente sem sinal (`B = cross(N, T)`) | `Vertex.hpp`, `gbuffer.vert` | Normal map invertido em UVs espelhadas | Alta |
+
+| B8 | Material sem textura usa a textura preta em metalness e emissivo | `MaterialPool.cpp` (`resolveIndex`) | `metallicFactor` e `emissiveFactor` ignorados | Alta (renderizado) |
+| B9 | Flag global de flip do `stb_image` | `TexturePool.cpp` | HDR carregado depois de um `TexturePool` entra de cabeça para baixo | Alta (teste) |
+
+**B1.** Em `NdotH = 1`, o D correto é `1/(π·α²)`. O clamp ativa para roughness
+abaixo de ~0,27:
+
+| roughness | D correto | D no shader |
+|---|---|---|
+| 0,045 | 77 625 | 0,041 |
+| 0,10 | 3 183 | 1,0 |
+| 0,20 | 199 | 16 |
+| 0,35 | 21,2 | 21,2 |
+
+Afeta também o clearcoat, que usa roughness baixa. Correção: a forma do
+Filament, com `1 - NdotH²` calculado como `dot(cross(N,H), cross(N,H))`, sem
+clamp no denominador.
+
+**B2.** `DirectionFromEquirect` usa `v = 0` para cima e `phi = 2πu`.
+`ProjectIrradianceSh` e `SampleSphericalMap` usam `v = 0` para baixo e
+`phi = 2π(u - 0,5)`. Para todo texel, a direção lida é o negativo da gravada.
+Os testes de `IrradianceShSpec.cpp` passam porque geram o mapa com a convenção
+do leitor. O caminho sem SH (`oit_accum.frag`) lê o mesmo mapa e tem o mesmo
+erro.
+
+**B3.** `convolveIrradiance` devolve a irradiância `E` (um ambiente constante 1
+resulta em π). A radiância Lambertiana é `albedo · E / π`.
+
+**B4.** O ajuste `a/b` de `IntegrateEdgeVec` já vale `θ / (2π·sin θ)` (em
+`x = 0` dá 0,25), então a soma já é o fator de forma normalizado.
+
+**Atenção**: B2, B3 e B4 mudam o visual de todos os exemplos. Vários usam
+`SetIblIntensity` entre 0,04 e 0,2, possivelmente para compensar B3. Retune
+depois das correções. B2 exige subir `kIblCacheVersion`.
+
+**B8** contraria o glTF, em que o fator sozinho vale. Deve entrar na próxima
+leva: branco como textura padrão de metalness e emissivo, mantendo o fator
+padrão em zero.
+
+## Antes e depois
+
+`Examples/PbrShowcase` renderiza um cenário por situação, com câmera fixa:
+
+```sh
+cmake --build build --parallel --target PbrShowcase
+python3 Examples/PbrShowcase/capture.py render build/Examples/PbrShowcase out/after
+python3 Examples/PbrShowcase/capture.py compare out/before out/after out/compare
+```
+
+![Furnace, orientação, highlights e fatores](images/pbr/antes-depois-1.png)
+![Metal/roughness, garrafa, clearcoat e vidro](images/pbr/antes-depois-2.png)
+![Normais, emissivo e area light](images/pbr/antes-depois-3.png)
+![Highlights ampliados](images/pbr/highlights-zoom.png)
+
+- **furnace**: os dielétricos brancos deixam de brilhar mais que o ambiente. Os
+  metais rugosos continuam escurecendo (multiple scattering, fase 2).
+- **orientation**: o difuso passa a ter o céu em cima.
+- **highlights**: os picos em roughness baixa aparecem.
+- **factors**, **emissive**, **arealight**: ainda mostram B8 e B4.
+
+## 3. Plano
+
+Tamanho relativo: P, M ou G.
+
+### Fase 0: rede de segurança (M)
+
+- **Furnace test** no `FreyaGpuTests`: ambiente constante, esfera branca, varrer
+  roughness e metalness. A saída não pode passar do ambiente.
+- Teste CPU que liga `convolveIrradiance` a `ProjectIrradianceSh` de ponta a
+  ponta (pega B2). Exige expor o bake num header interno.
+- Capturas de referência (`ViewportCaptureSpec` já existe) de uma grade
+  roughness x metalness.
+
+### Fase 1: correções (P/M)
+
+1. ~~B1, B2, B3 e B9~~, feitos. Testes em `PbrLightingSpec.cpp` e
+   `IrradianceShSpec.cpp`; `kIblCacheVersion` subiu para 3. Junto, a saída HDR
+   passou a ser limitada a 64000 para o novo pico não virar infinito.
+2. B4 junto com B5: trocar as LUTs pelas tabelas `ltc_1`/`ltc_2` do repositório
+   de referência de Heitz (conferir a licença ao vendorizar).
+3. B6: flag de material para normal de dois canais, `z = sqrt(1 - x² - y²)`.
+4. B7: `tangent.w` no `Vertex`; avaliar MikkTSpace, o padrão do glTF.
+5. Trocar a heurística "normal branca > 0,99" por comparação de índice.
+
+### Fase 2: energia e BRDF (M)
+
+1. **Smith height-correlated** no lugar do G separável (Filament 4.4.2,
+   Hammon GDC 2017). O remap `k = (r+1)²/8` deixa de ser necessário.
+2. **Multiple scattering** no IBL (Fdez-Agüera, JCGT 2019, Listing 2). Usa a
+   LUT atual: `Ess = x + y`. Também substitui o `kD = 1 - F` dos dielétricos.
+3. **Compensação nas luzes diretas**: `1 + F0·(1/r - 1)`, com `r` da LUT
+   (Filament 4.7.2).
+4. **Fresnel do split-sum**: hoje é `F_roughness · x + y`. Karis e Filament usam
+   `F0 · x + y`; Fdez-Agüera usa a variante com roughness no código. Decidir
+   pelo furnace test junto com o item 2.
+5. **Clearcoat**: visibilidade de Kelemen, atenuar também o difuso e o IBL base
+   por `1 - Fc`, corrigir o F0 da base e usar a normal geométrica no coat.
+6. `ssr.comp` precisa repetir exatamente o especular IBL novo, pois ele o
+   subtrai.
+
+### Fase 3: aliasing e oclusão (M)
+
+Fazer logo depois de B1: com o D correto, os highlights vão cintilar.
+
+1. **Specular AA geométrico** no `gbuffer.frag` (Tokuyoshi e Kaplanyan 2019;
+   versão estável no JCGT 2021). Grava roughness filtrada, sem custo no
+   lighting.
+2. **Variância do normal map nos mips** (estilo Toksvig/LEAN), na geração de
+   mips ou no import.
+3. **Specular occlusion**: hoje o AO escalar multiplica o especular. Usar a
+   aproximação de Lagarde (Filament).
+4. **GTAO** (Jimenez, SIGGRAPH 2016) no lugar do SSAO, com multi-bounce.
+
+### Fase 4: qualidade do IBL (M/G)
+
+1. **Filtered importance sampling** no prefilter (GPU Gems 3, cap. 20): mips do
+   ambiente e escolha do mip por PDF. Hoje são 64 amostras sobre uma fonte
+   reduzida com um único toque bilinear, o que gera fireflies com o sol.
+2. Levar o bake para compute shader. Permite faces 256² e probes em runtime.
+3. Ligar o IBL ao céu procedural, para atmosfera e iluminação concordarem.
+4. **Reflection probes** locais com correção de paralaxe.
+
+### Fase 5: cor, texturas e unidades (M)
+
+1. Albedo e emissivo em formatos `*_SRGB`. Hoje são `Unorm`: o filtro e os
+   mips trabalham em gamma, e o shader decodifica depois com `pow(2.2)`.
+2. Curva sRGB exata na saída e dithering antes da quantização em 8 bits.
+3. Tonemapper selecionável (ACES atual, AgX, Khronos PBR Neutral).
+4. Unidades físicas (lux, lumen, candela, EV100), como no Frostbite. É uma
+   **mudança de API**: hoje `radius` funciona como intensidade. Vale um modo
+   opcional.
+
+### Fase 6: materiais novos (G, sob demanda)
+
+| Recurso | Referência | Observação |
+|---|---|---|
+| Difuso EON | SIGGRAPH 2025; JCGT 2025 | Oren-Nayar que conserva energia |
+| Anisotropia | Filament | Precisa de tangente no G-buffer |
+| Sheen (tecido) | LTC sheen; OpenPBR | Novo lóbulo |
+| Transmissão com roughness | OpenPBR | Refração amostrando mips da cena |
+| Parâmetros alinhados ao OpenPBR | OpenPBR | Facilita importar assets |
+
+O RT2 só tem dois canais; anisotropia e sheen exigem um alvo extra ou um
+caminho forward. Decidir antes de começar.
+
+## 4. Ordem recomendada
+
+`Fase 0 → Fase 1 → Fase 3 (item 1) → Fase 2 → resto da 3 → 4 → 5 → 6`
+
+## 5. Fontes
+
+Lidas nesta revisão:
+
+- [Filament: Physically Based Rendering](https://google.github.io/filament/main/filament.html)
+  (GGX, Smith, compensação de energia e F0 do clearcoat lidos na íntegra;
+  specular AO, split-sum e atenuação do IBL sob o coat só por resumo)
+- [Fdez-Agüera, JCGT 2019](https://www.jcgt.org/published/0008/01/03/paper.pdf)
+- [LTC, código de referência de Heitz et al.](https://github.com/selfshadow/ltc_code)
+- [GPU Gems 3, cap. 20](https://developer.nvidia.com/gpugems/gpugems3/part-iii-rendering/chapter-20-gpu-based-importance-sampling)
+  (as equações são imagens; a fórmula exata do mip precisa ser conferida)
+- [SIGGRAPH 2025, Physically Based Shading](https://blog.selfshadow.com/publications/s2025-shading-course/)
+  (programa do curso)
+
+Localizadas, mas não lidas; conferir antes de implementar:
+
+- [Hammon, GDC 2017](https://gdcvault.com/play/1024478/contactUs)
+- [Lagarde e de Rousiers, Frostbite PBR](https://blog.selfshadow.com/publications/s2014-shading-course/)
+- [Tokuyoshi e Kaplanyan, JCGT 2021](https://www.jcgt.org/published/0010/02/02/paper-lowres.pdf)
+- [EON](https://arxiv.org/pdf/2410.18026)
+- [OpenPBR](https://arxiv.org/html/2512.23696v1)
+
+Citadas de memória: Karis 2013 (split-sum; o PDF excede o limite de download),
+Jimenez 2016 (GTAO), Toksvig/LEAN, MikkTSpace, AgX e PBR Neutral.
