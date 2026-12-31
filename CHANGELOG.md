@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.102.0
+
+### Added
+
+- `Terrain::Sync(data, maxChunks)` and `Terrain::PendingChunks`, to build a large
+  terrain over several frames.
+
 ## 0.101.0
 
 ### Added
