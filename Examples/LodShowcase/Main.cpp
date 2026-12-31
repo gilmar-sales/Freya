@@ -1143,9 +1143,7 @@ int main(int, const char**)
                 .SetFullscreen(false)
                 .SetVSync(true)
                 .WithReverseZ()
-                .SetIblIntensity(0.6f)
-                .SetShadowQuality(fra::ShadowQuality::High)
-                .SetEnableBloom(false);
+                .SetShadowQuality(fra::ShadowQuality::High);
         },
         [](skr::LoggingExtension& l) {
             FreyaExamples::ConfigureLogging(l, "LodShowcase.log");
