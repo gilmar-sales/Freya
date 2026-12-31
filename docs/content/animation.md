@@ -20,9 +20,9 @@ shaders apply Linear Blend Skinning (4 influences) from a bone palette SSBO
 ```mermaid
 flowchart LR
   load[SkinnedModel load] --> bake[Optional BakeClip]
-  bake --> graph[AnimGraph tick]
-  graph --> cpuPath[CPU: PoseToSkinMatrices]
-  graph --> gpuPath[GPU: GpuAnimPass compute]
+  bake --> animGraph[AnimGraph tick]
+  animGraph --> cpuPath[CPU: PoseToSkinMatrices]
+  animGraph --> gpuPath[GPU: GpuAnimPass compute]
   cpuPath --> palette[BoneMatrixResources]
   gpuPath --> palette
   palette --> vs[Vertex LBS]

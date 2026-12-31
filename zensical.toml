@@ -61,7 +61,6 @@ nav = [
     "content/index.md",
     { "Assets" = [
       "content/assets.md",
-      "content/pbr-modelos-abertos.md",
     ] },
     { "Animation" = "content/animation.md" },
   ] },
