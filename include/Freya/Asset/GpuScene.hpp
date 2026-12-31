@@ -60,7 +60,9 @@ namespace FREYA_NAMESPACE
         std::uint32_t indexCount   = 0;
         std::uint32_t firstIndex   = 0;
         std::int32_t  vertexOffset = 0;
-        std::uint32_t _pad         = 0;
+        /// Screen diameter (px) below which this LOD is used. 0 = from
+        /// WindowOptions::meshLodPixelRef / meshLodStep.
+        float screenSize = 0.0f;
     };
 
     static_assert(sizeof(MeshLodInfo) == 16, "MeshLodInfo must match GLSL");

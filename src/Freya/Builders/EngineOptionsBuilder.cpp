@@ -1,5 +1,7 @@
 #include "Freya/Builders/EngineOptionsBuilder.hpp"
 
+#include <algorithm>
+
 namespace FREYA_NAMESPACE
 {
     EngineOptionsBuilder::EngineOptionsBuilder() :
@@ -45,6 +47,13 @@ namespace FREYA_NAMESPACE
         const std::uint32_t frame)
     {
         mEngineOptions->debugForceDeviceLostFrame = frame;
+        return *this;
+    }
+
+    EngineOptionsBuilder& EngineOptionsBuilder::SetTextureAnisotropy(
+        const float anisotropy)
+    {
+        mEngineOptions->textureAnisotropy = std::clamp(anisotropy, 1.0f, 16.0f);
         return *this;
     }
 

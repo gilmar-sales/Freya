@@ -5,6 +5,9 @@ of it. `fra::ImpostorBaker` renders an object from a grid of octahedral view
 directions into texture atlases, and `MeshPool::SetImpostor` makes the atlas
 the level after the last mesh LOD.
 
+An impostor can also be the last entry of an
+[explicit LOD chain](../content/assets.md#explicit-lod-chains).
+
 ## Baking
 
 Bake while loading, after a window exists, on the thread that owns the GPU.

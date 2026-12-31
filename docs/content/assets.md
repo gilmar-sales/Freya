@@ -68,6 +68,55 @@ Virtual shadow casters use the same thresholds, measured in shadow texels.
 Skinned imports stay LOD0-only unless you pass
 `MeshLodBuildOptions{ .enabled = true }` to `CreateSkinnedModelFromFile`.
 
+### Explicit LOD chains
+
+`CreateMesh` and `CreateModelFromFile` (also `CreateModelFromMemory` and
+`PrepareModelFrom*`) accept the list of levels after LOD0:
+
+```cpp
+meshPool->CreateMesh(vertices, indices,
+    { fra::MeshLod::Simplify({ .ratio = 0.4f }).Below(200.f),
+      fra::MeshLod::Geometry(lowVertices, lowIndices) });
+
+fra::ImpostorBaker baker(GetMainServiceProvider());
+meshPool->CreateModelFromFile("tree.glb",
+    { fra::MeshLod::File("tree_lod1.glb"),
+      fra::MeshLod::Impostor(baker, { .frameSize = 128 }).Below(40.f) });
+```
+
+The list is the whole chain: Freya adds no level of its own. An empty list
+builds the automatic LODs. It holds up to 3 mesh levels, plus an optional
+impostor as the last one.
+
+| Level | Source |
+|---|---|
+| `Simplify` | Decimated from LOD0 with its own ratio, error and weights. Dropped, with a warning, when it removes less than 15% of the previous level. |
+| `Geometry` | Your vertices and indices. Single-part meshes only. |
+| `File` | A model file (model imports only). |
+| `Impostor` | Baked by an `ImpostorBaker`, or a ready `ImpostorAtlas` ([Impostors](../rendering/impostors.md)). |
+
+`Below(pixels)` sets the screen diameter under which the level is used, for
+the camera and, in shadow texels, for virtual shadow casters. Explicit values
+must decrease along the list. Without it, a level starts at the previous one
+divided by `meshLodStep` (LOD1 at `meshLodPixelRef`); an impostor starts at
+24 px. A level whose explicit value is above the computed start of the one
+before it hides that earlier level.
+
+Rules:
+
+- All levels use the material of LOD0, so pre-built geometry must share its UV
+  layout.
+- Parts of a `File` level are matched to the model's parts by material name,
+  then file order. Single-part files match whatever their names.
+- A baked impostor needs the thread that owns the GPU and a live window, and
+  the baker must outlive the call (or `CommitModel`). `CreateMesh` also needs
+  the material: `MeshLod::Impostor(baker, options, material)`. Freya destroys
+  the baked textures with the impostor.
+- A bad chain logs an error and returns a null handle or no submeshes.
+- `UpdateMesh` expects the vertices of the `Geometry` levels appended after
+  those of LOD0.
+- Skinned imports do not take chains.
+
 Full stack (AnimGraph, bake, CPU/GPU skin, anim LOD, look/IK): see
 [Animation](animation.md). Example:
 

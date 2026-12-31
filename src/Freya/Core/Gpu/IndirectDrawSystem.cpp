@@ -1636,10 +1636,11 @@ namespace FREYA_NAMESPACE
         for (std::uint32_t i = 0; i < outDrawCount; ++i)
         {
             const auto slot = i < counts[0] ? i : singleSize + (i - counts[0]);
-            const auto source        = draws[slot].firstInstance;
-            outSurvivors[i].slot     = slot;
-            outSurvivors[i].entityId = kPickMissId;
-            outSurvivors[i].meshId   = 0;
+            const auto source          = draws[slot].firstInstance;
+            outSurvivors[i].slot       = slot;
+            outSurvivors[i].entityId   = kPickMissId;
+            outSurvivors[i].meshId     = 0;
+            outSurvivors[i].indexCount = draws[slot].indexCount;
             if (source < mInstanceCount)
             {
                 const auto inst          = instanceAt(source);

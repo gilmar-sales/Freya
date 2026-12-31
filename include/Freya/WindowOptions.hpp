@@ -496,6 +496,10 @@ namespace FREYA_NAMESPACE
         /// Diameter shrink factor per LOD step (must be > 1).
         float meshLodStep = 1.75f;
 
+        /// Added to the mip level of material textures, on top of the
+        /// upscaler's bias. Negative = sharper, positive = blurrier.
+        float textureMipBias = 0.0f;
+
         /// 1 = full, 2 = half, 4 = quarter of render extent.
         std::uint32_t ssaoResolutionDivisor = 2;
         /// Occlusion search radius in view-space meters.

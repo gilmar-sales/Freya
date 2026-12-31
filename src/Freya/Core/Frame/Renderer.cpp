@@ -1515,7 +1515,8 @@ namespace FREYA_NAMESPACE
                            : mPrevUnjitteredViewProjection;
         upload.unjitteredViewProjection =
             mUnjitteredProjection.projection * mUnjitteredProjection.view;
-        upload.renderParams.x = upscalerMipBias();
+        upload.renderParams.x =
+            upscalerMipBias() + mWindowOptions->textureMipBias;
         upload.renderParams.y = jitteredMotion ? 1.0f : 0.0f;
         // Velocity is written in pixels of the render target (gbuffer.vert).
         const auto render     = getRenderExtent();

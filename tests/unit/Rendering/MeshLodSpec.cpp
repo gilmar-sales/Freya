@@ -1,3 +1,4 @@
+#include <Freya/Asset/LodPartMatch.hpp>
 #include <Freya/Asset/MeshLod.hpp>
 #include <Freya/Asset/Vertex.hpp>
 
@@ -185,4 +186,89 @@ TEST(MeshLod, UnrelatedPartsAreNotLocked)
     const std::span<const fra::Vertex> parts[] = { a, b };
     for (const auto& lock : fra::BuildSharedVertexLocks(parts))
         EXPECT_TRUE(lock.empty());
+}
+
+namespace
+{
+    std::expected<fra::MeshLodSet, std::string> Chain(
+        const std::vector<fra::MeshLod>& chain)
+    {
+        std::vector<fra::Vertex>   verts;
+        std::vector<std::uint32_t> indices;
+        MakeGrid(verts, indices, 32);
+        return fra::BuildMeshLodSet(verts, indices, chain);
+    }
+
+    fra::MeshLod Triangle()
+    {
+        return fra::MeshLod::Geometry(
+            { V(0, 0, 0, 0, 0), V(32, 0, 0, 1, 0), V(0, 0, 32, 0, 1) },
+            { 0, 2, 1 });
+    }
+} // namespace
+
+TEST(MeshLodChain, ContainsOnlyTheListedLevels)
+{
+    const auto set = Chain({ fra::MeshLod::Simplify({ .ratio = 0.4f }) });
+    ASSERT_TRUE(set) << set.error();
+    ASSERT_EQ(set->lods.size(), 2u);
+    EXPECT_LT(set->lods[1].size(), set->lods[0].size());
+    EXPECT_EQ(set->screenSizes, (std::vector<float> { 0.f, 0.f }));
+}
+
+TEST(MeshLodChain, AppendsGeometryVerticesAndRebasesIndices)
+{
+    const auto set = Chain({ Triangle().Below(80.f) });
+    ASSERT_TRUE(set) << set.error();
+    constexpr std::uint32_t base = 33 * 33;
+    EXPECT_EQ(set->vertices.size(), base + 3u);
+    EXPECT_EQ(set->lods[1],
+              (std::vector<std::uint32_t> { base, base + 2, base + 1 }));
+    EXPECT_EQ(set->screenSizes, (std::vector<float> { 0.f, 80.f }));
+}
+
+TEST(MeshLodChain, DropsALevelThatDoesNotReduceAndKeepsTheOthersSizes)
+{
+    const auto set =
+        Chain({ Triangle().Below(200.f),
+                fra::MeshLod::Simplify({ .ratio = 0.5f }).Below(50.f) });
+    ASSERT_TRUE(set) << set.error();
+    EXPECT_EQ(set->lods.size(), 2u);
+    EXPECT_EQ(set->screenSizes.back(), 200.f);
+    EXPECT_EQ(set->warnings.size(), 1u);
+}
+
+TEST(MeshLodChain, ImpostorIsLastAndTakesNoMeshLevel)
+{
+    const auto impostor = fra::MeshLod::Impostor(fra::ImpostorAtlas {});
+    const auto set = Chain({ Triangle(), Triangle(), Triangle(), impostor });
+    ASSERT_TRUE(set) << set.error();
+    EXPECT_EQ(set->lods.size(), 4u);
+    EXPECT_FALSE(Chain({ impostor, Triangle() }));
+}
+
+TEST(MeshLodChain, RejectsBadChains)
+{
+    EXPECT_FALSE(Chain({ Triangle(), Triangle(), Triangle(), Triangle() }));
+    EXPECT_FALSE(Chain({ Triangle().Below(50.f), Triangle().Below(50.f) }));
+    EXPECT_FALSE(Chain({ Triangle().Below(-1.f) }));
+    EXPECT_FALSE(Chain({ fra::MeshLod::Simplify({ .ratio = 1.f }) }));
+    EXPECT_FALSE(Chain({ fra::MeshLod::Geometry({}, { 0, 1, 2 }) }));
+    EXPECT_FALSE(Chain({ fra::MeshLod::File("rock_lod1.glb") }));
+}
+
+TEST(MeshLodParts, MatchesByMaterialThenOrder)
+{
+    using Names = std::vector<std::string>;
+    const Names base { "bark", "leaf", "bark" };
+    const Names lod { "leaf", "bark", "bark" };
+    const auto  match = fra::detail::MatchLodParts(base, lod);
+    ASSERT_TRUE(match) << match.error();
+    EXPECT_EQ(*match, (std::vector<std::size_t> { 1, 0, 2 }));
+
+    const Names one { "a" }, other { "b" };
+    EXPECT_TRUE(fra::detail::MatchLodParts(one, other));
+    EXPECT_FALSE(fra::detail::MatchLodParts(base, Names { "bark", "leaf" }));
+    EXPECT_FALSE(fra::detail::MatchLodParts(
+        base, Names { "bark", "bark", "leaf", "moss" }));
 }

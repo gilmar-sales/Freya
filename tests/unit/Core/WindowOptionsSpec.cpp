@@ -1,3 +1,4 @@
+#include <Freya/Builders/EngineOptionsBuilder.hpp>
 #include <Freya/WindowOptions.hpp>
 
 #include <gtest/gtest.h>
@@ -114,4 +115,20 @@ TEST(WindowOptions, ShadowSettingsClampAndRejectInvalidScales)
     EXPECT_EQ(fra::GetVsmSettings(o).physicalPages, 64u);
     o.vsmPhysicalPages = 5000;
     EXPECT_EQ(fra::GetVsmSettings(o).physicalPages, 4096u);
+}
+
+TEST(EngineOptions, TextureAnisotropyIsClamped)
+{
+    fra::EngineOptionsBuilder low, high;
+    low.SetTextureAnisotropy(0.0f);
+    high.SetTextureAnisotropy(64.0f);
+    EXPECT_EQ(low.Build()->textureAnisotropy, 1.0f);
+    EXPECT_EQ(high.Build()->textureAnisotropy, 16.0f);
+}
+
+TEST(WindowOptions, TextureMipBiasIsClamped)
+{
+    fra::WindowOptionsBuilder builder;
+    builder.SetTextureMipBias(-10.0f);
+    EXPECT_EQ(builder.Build()->textureMipBias, -4.0f);
 }

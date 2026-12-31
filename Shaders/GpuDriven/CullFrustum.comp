@@ -21,7 +21,7 @@ struct MeshLodInfo {
     uint indexCount;
     uint firstIndex;
     int  vertexOffset;
-    uint _pad;
+    float screenSize; // px below which this LOD is used, 0 = default
 };
 
 struct SceneInstance {
@@ -299,7 +299,7 @@ bool projectAabb(vec4 corners[8], out vec2 smin, out vec2 smax,
     return valid != 0;
 }
 
-uint selectLod(float screenDiameter, uint lodCount)
+uint selectLod(float screenDiameter, uint lodBase, uint lodCount)
 {
     if (lodCount <= 1u || cullMode() == kCullModeShadow)
         return 0u;
@@ -308,8 +308,14 @@ uint selectLod(float screenDiameter, uint lodCount)
     float step = max(cull.lodStep, 1.01);
     uint lod = 0u;
     float threshold = ref;
-    while (lod + 1u < lodCount && screenDiameter < threshold)
+    while (lod + 1u < lodCount)
     {
+        // A level with its own size also sets where the next ones start.
+        float own = lods[lodBase + lod + 1u].screenSize;
+        if (own > 0.0)
+            threshold = own;
+        if (screenDiameter >= threshold)
+            break;
         ++lod;
         threshold /= step;
     }
@@ -482,7 +488,7 @@ void main()
         screenDiameter = length((projMax - projMin) * cull.screenSize);
     }
 
-    uint lod = selectLod(screenDiameter, mesh.lodCount);
+    uint lod = selectLod(screenDiameter, mesh.lodBase, mesh.lodCount);
     MeshLodInfo range = lods[mesh.lodBase + lod];
     if (range.indexCount == 0u)
         return;

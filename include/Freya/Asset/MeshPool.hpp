@@ -17,6 +17,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <memory>
 #include <span>
 #include <string>
@@ -64,6 +65,22 @@ namespace FREYA_NAMESPACE
             std::span<const std::vector<std::uint32_t>> lodIndexSets);
 
         /**
+         * @brief Upload a mesh with an explicit LOD chain.
+         *
+         * `lods` are the levels after LOD0 (`vertices` / `indices`), see
+         * MeshLod. An empty list builds the automatic LODs. An impostor level
+         * treats this mesh as the whole object.
+         *
+         * @return an invalid handle, with a logged reason, for a bad chain.
+         */
+        MeshHandle CreateMesh(const std::vector<Vertex>&        vertices,
+                              const std::vector<std::uint32_t>& indices,
+                              std::span<const MeshLod>          lods);
+        MeshHandle CreateMesh(const std::vector<Vertex>&        vertices,
+                              const std::vector<std::uint32_t>& indices,
+                              std::initializer_list<MeshLod>    lods);
+
+        /**
          * @brief Rewrite the vertices and indices of a live mesh in place.
          *
          * For meshes that change shape, such as edited terrain. The vertex
@@ -91,6 +108,15 @@ namespace FREYA_NAMESPACE
             std::span<const std::byte> data, const std::string& formatHint,
             const MeshLodBuildOptions& lodOptions = {}) const;
 
+        /// PrepareModelFromFile with an explicit LOD chain (see MeshLod).
+        /// An impostor level is baked and set by CommitModel.
+        [[nodiscard]] PreparedModel PrepareModelFromFile(
+            const std::string& path, std::span<const MeshLod> lods) const;
+
+        [[nodiscard]] PreparedModel PrepareModelFromMemory(
+            std::span<const std::byte> data, const std::string& formatHint,
+            std::span<const MeshLod> lods) const;
+
         /// GPU step: creates materials, textures and mesh LODs for a prepared
         /// model. Consumes `model`.
         std::vector<ModelSubmesh> CommitModel(PreparedModel&& model);
@@ -105,6 +131,19 @@ namespace FREYA_NAMESPACE
         std::vector<ModelSubmesh> CreateModelFromMemory(
             std::span<const std::byte> data, const std::string& formatHint,
             const MeshLodBuildOptions& lodOptions = {});
+
+        /// Static model import with an explicit LOD chain (see MeshLod).
+        /// Returns no submeshes when the chain cannot be built.
+        std::vector<ModelSubmesh> CreateModelFromFile(
+            const std::string& path, std::span<const MeshLod> lods);
+        std::vector<ModelSubmesh> CreateModelFromFile(
+            const std::string& path, std::initializer_list<MeshLod> lods);
+        std::vector<ModelSubmesh> CreateModelFromMemory(
+            std::span<const std::byte> data, const std::string& formatHint,
+            std::span<const MeshLod> lods);
+        std::vector<ModelSubmesh> CreateModelFromMemory(
+            std::span<const std::byte> data, const std::string& formatHint,
+            std::initializer_list<MeshLod> lods);
 
         /// GPU step for a skinned import: materials and one mesh per submesh.
         /// Consumes `model`; an invalid model returns an empty SkinnedModel and
@@ -158,6 +197,9 @@ namespace FREYA_NAMESPACE
       private:
         friend class IndirectDrawSystem;
         friend class MeshPoolGpuAccess;
+
+        void applyImpostorLevel(std::span<const ImpostorBakePart> parts,
+                                const MeshLod&                    level);
 
         void BindGeometry(const skr::Arc<CommandPool>& commandPool) const;
 

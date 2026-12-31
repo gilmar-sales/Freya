@@ -144,25 +144,24 @@ TEST(FrameSync, VSyncChangedMidFrameWaitsForTheNextFrame)
 TEST(FrameSync, QualityChangedFromTheUiCallbackWaitsForTheNextFrame)
 {
     bool hadPass = false, keptPass = false, applied = false;
-    EXPECT_EQ(
-        RunScript([&](fra::Renderer& r, const auto&, unsigned frame) {
-            // The UI callback only runs with a viewport target.
-            if (frame == 1)
-                fra::Advanced(r).SetViewportTarget(128, 128);
-            r.BeginFrame();
-            r.EndFrame([&] {
-                if (frame != 4)
-                    return;
-                const auto pass = Impl(r).mSsaoPass.get();
-                r.SetSsaoQuality(fra::SsaoQuality::Off);
-                hadPass  = pass != nullptr;
-                keptPass = Impl(r).mSsaoPass.get() == pass;
-            });
-            if (frame == 6)
-                applied = r.GetSsaoQuality() == fra::SsaoQuality::Off;
-            return frame == 10;
-        }),
-        "");
+    EXPECT_EQ(RunScript([&](fra::Renderer& r, const auto&, unsigned frame) {
+                  // The UI callback only runs with a viewport target.
+                  if (frame == 1)
+                      fra::Advanced(r).SetViewportTarget(128, 128);
+                  r.BeginFrame();
+                  r.EndFrame([&] {
+                      if (frame != 4)
+                          return;
+                      const auto pass = Impl(r).mSsaoPass.get();
+                      r.SetSsaoQuality(fra::SsaoQuality::Off);
+                      hadPass  = pass != nullptr;
+                      keptPass = Impl(r).mSsaoPass.get() == pass;
+                  });
+                  if (frame == 6)
+                      applied = r.GetSsaoQuality() == fra::SsaoQuality::Off;
+                  return frame == 10;
+              }),
+              "");
     EXPECT_TRUE(hadPass);
     EXPECT_TRUE(keptPass);
     EXPECT_TRUE(applied);
@@ -207,44 +206,44 @@ TEST(FrameSync, SharedBufferWritesWaitForTheFramesInFlight)
 {
     skr::Arc<fra::Buffer> buffer;
     std::uint32_t         whileRecording = 0, later = 0, abandoned = 0;
-    EXPECT_EQ(
-        RunScript([&](fra::Renderer& r, const auto& sp, unsigned frame) {
-            const auto device = sp->template GetService<fra::Device>();
-            if (frame == 1)
-                buffer = Impl(r).GetBufferBuilder()
-                             .SetUsage(fra::BufferUsage::Storage)
-                             .SetSize(sizeof(std::uint32_t))
-                             .Build();
-            const auto write = [&](const std::uint32_t value) {
-                device->Write(*buffer, &value, sizeof(value));
-            };
+    EXPECT_EQ(RunScript([&](fra::Renderer& r, const auto& sp, unsigned frame) {
+                  const auto device = sp->template GetService<fra::Device>();
+                  if (frame == 1)
+                      buffer = Impl(r)
+                                   .GetBufferBuilder()
+                                   .SetUsage(fra::BufferUsage::Storage)
+                                   .SetSize(sizeof(std::uint32_t))
+                                   .Build();
+                  const auto write = [&](const std::uint32_t value) {
+                      device->Write(*buffer, &value, sizeof(value));
+                  };
 
-            r.BeginFrame();
-            if (frame == 3)
-            {
-                buffer->Copy(&frame, sizeof(frame));
-                write(7);
-                whileRecording = Read(*buffer);
-            }
-            if (frame == 10)
-            {
-                // Recorded in a frame that is never submitted.
-                write(9);
-                r.EndScene();
-                r.BeginFrame();
-            }
-            r.EndFrame();
+                  r.BeginFrame();
+                  if (frame == 3)
+                  {
+                      buffer->Copy(&frame, sizeof(frame));
+                      write(7);
+                      whileRecording = Read(*buffer);
+                  }
+                  if (frame == 10)
+                  {
+                      // Recorded in a frame that is never submitted.
+                      write(9);
+                      r.EndScene();
+                      r.BeginFrame();
+                  }
+                  r.EndFrame();
 
-            if (frame == 8)
-                later = Read(*buffer);
-            if (frame == 16)
-                abandoned = Read(*buffer);
-            if (frame != 16)
-                return false;
-            buffer.reset();
-            return true;
-        }),
-        "");
+                  if (frame == 8)
+                      later = Read(*buffer);
+                  if (frame == 16)
+                      abandoned = Read(*buffer);
+                  if (frame != 16)
+                      return false;
+                  buffer.reset();
+                  return true;
+              }),
+              "");
     EXPECT_EQ(whileRecording, 3u);
     EXPECT_EQ(later, 7u);
     EXPECT_EQ(abandoned, 9u);
@@ -254,36 +253,35 @@ TEST(FrameSync, SharedBufferWritesWaitForTheFramesInFlight)
 TEST(FrameSync, JointExtractOnlyReturnsRetiredFrames)
 {
     bool early = true, late = false;
-    EXPECT_EQ(
-        RunScript([&](fra::Renderer& r, const auto&, unsigned frame) {
-            auto& gpu = fra::Advanced(r).GpuAnimation();
-            if (frame == 1)
-            {
-                gpu.SetEnabled(true);
-                fra::GpuSkeletonPack skeleton;
-                skeleton.jointCount  = 1;
-                skeleton.parents     = { -1 };
-                skeleton.inverseBind = { fra::Mat4(1.f) };
-                gpu.UploadSkeleton(skeleton);
-                const fra::GpuJointExtractRequest request {};
-                gpu.SetJointExtract(std::span(&request, 1));
-            }
-            r.BeginFrame();
-            fra::GpuAnimInstance instance;
-            instance.jointCount = 1;
-            gpu.UploadInstances(std::span(&instance, 1));
-            r.EndFrame();
+    EXPECT_EQ(RunScript([&](fra::Renderer& r, const auto&, unsigned frame) {
+                  auto& gpu = fra::Advanced(r).GpuAnimation();
+                  if (frame == 1)
+                  {
+                      gpu.SetEnabled(true);
+                      fra::GpuSkeletonPack skeleton;
+                      skeleton.jointCount  = 1;
+                      skeleton.parents     = { -1 };
+                      skeleton.inverseBind = { fra::Mat4(1.f) };
+                      gpu.UploadSkeleton(skeleton);
+                      const fra::GpuJointExtractRequest request {};
+                      gpu.SetJointExtract(std::span(&request, 1));
+                  }
+                  r.BeginFrame();
+                  fra::GpuAnimInstance instance;
+                  instance.jointCount = 1;
+                  gpu.UploadInstances(std::span(&instance, 1));
+                  r.EndFrame();
 
-            fra::GpuJointExtractSample sample {};
-            std::uint32_t              count = 0;
-            const bool ready = gpu.PollJointExtract(std::span(&sample, 1),
-                                                    &count);
-            if (frame == 1)
-                early = ready;
-            late = ready;
-            return frame == 6;
-        }),
-        "");
+                  fra::GpuJointExtractSample sample {};
+                  std::uint32_t              count = 0;
+                  const bool                 ready =
+                      gpu.PollJointExtract(std::span(&sample, 1), &count);
+                  if (frame == 1)
+                      early = ready;
+                  late = ready;
+                  return frame == 6;
+              }),
+              "");
     EXPECT_FALSE(early);
     EXPECT_TRUE(late);
 }

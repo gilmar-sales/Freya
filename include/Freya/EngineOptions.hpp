@@ -58,6 +58,11 @@ namespace FREYA_NAMESPACE
         /// frames, to exercise device recreation on a healthy device. 0 = off.
         std::uint32_t debugForceDeviceLostFrame = 0;
 
+        /// Anisotropic filtering of the textures the TexturePool creates,
+        /// clamped to the device limit. 1 = off. Process-wide because the
+        /// pool is shared by every window.
+        float textureAnisotropy = 16.0f;
+
         /// The WindowOptions a new window starts from: the built-in defaults
         /// with windowDefaultConfigure applied.
         [[nodiscard]] skr::Arc<WindowOptions> MakeWindowOptions() const

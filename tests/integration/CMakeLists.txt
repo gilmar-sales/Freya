@@ -20,6 +20,7 @@ add_executable(FreyaGpuTests
         Rendering/GpuCullSpec.cpp
         Rendering/ImpostorBakeSpec.cpp
         Rendering/ImpostorDrawSpec.cpp
+        Rendering/MeshLodDrawSpec.cpp
         Rendering/AssetStatsSpec.cpp
         Rendering/MeshPoolConcurrencySpec.cpp
         Rendering/ModelImportSpec.cpp

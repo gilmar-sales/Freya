@@ -128,7 +128,7 @@ struct MeshLodInfo
     uint indexCount;
     uint firstIndex;
     int  vertexOffset;
-    uint _pad;
+    float screenSize; // px below which this LOD is used, 0 = default
 };
 
 struct SceneInstance
@@ -423,8 +423,13 @@ void EmitCaster(uint instance, MeshInfo mesh, uint level, ivec4 rect,
 {
     uint  lod       = 0u;
     float threshold = vsm.lod.y;
-    while (lod + 1u < mesh.lodCount && texels < threshold)
+    while (lod + 1u < mesh.lodCount)
     {
+        float own = lods[mesh.lodBase + lod + 1u].screenSize;
+        if (own > 0.0)
+            threshold = own;
+        if (texels >= threshold)
+            break;
         ++lod;
         threshold /= vsm.lod.z;
     }

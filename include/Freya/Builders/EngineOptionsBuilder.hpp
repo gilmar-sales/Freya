@@ -54,6 +54,10 @@ namespace FREYA_NAMESPACE
         /// Debug: simulate device loss after @p frame frames (0 disables).
         EngineOptionsBuilder& SetDebugForceDeviceLostFrame(std::uint32_t frame);
 
+        /// Anisotropic filtering of pool textures, 1 (off) to 16 (see
+        /// EngineOptions::textureAnisotropy).
+        EngineOptionsBuilder& SetTextureAnisotropy(float anisotropy);
+
         /// Builds the engine options. The window defaults are the options
         /// built so far by the WindowOptionsBuilder part.
         skr::Arc<EngineOptions> Build();

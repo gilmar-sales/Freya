@@ -18,9 +18,12 @@
 #include "Freya/Containers/SlotMap.hpp" // src/Freya/Containers (internal)
 #include "Freya/Containers/SlotRecycleQueue.hpp" // src/Freya/Containers
 #include "Freya/Core/Vulkan/Device.hpp"
+#include "Freya/Core/Vulkan/PhysicalDevice.hpp"
 #include "Freya/Core/Vulkan/TransferCommandPool.hpp"
 #include "Freya/Internal/DeviceEpoch.hpp"
 #include "Freya/Internal/ExpandRgbToRgba.hpp"
+
+#include "Freya/EngineOptions.hpp"
 
 #include <vulkan/vulkan.hpp>
 
@@ -87,6 +90,8 @@ namespace FREYA_NAMESPACE
         skr::Arc<Device>                      device;
         skr::Arc<TransferCommandPool>         transferPool;
         skr::Arc<MaterialDescriptorResources> materialsRes;
+        // EngineOptions::textureAnisotropy clamped to the device limit.
+        float anisotropy = 1.0f;
         // Staging buffers are leased: a busy slot backs an in-flight copy
         // (or a synchronous upload) and is reused only after it completes.
         struct StagingSlot
@@ -196,6 +201,14 @@ namespace FREYA_NAMESPACE
         mImpl->textures.SetGenerationBase(
             serviceProvider->GetService<DeviceEpoch>()->GenerationBase());
         mImpl->device = serviceProvider->GetService<Device>();
+        const auto limits =
+            serviceProvider->GetService<PhysicalDevice>()
+                ->Get()
+                .getProperties()
+                .limits;
+        mImpl->anisotropy = std::clamp(
+            serviceProvider->GetService<EngineOptions>()->textureAnisotropy,
+            1.0f, limits.maxSamplerAnisotropy);
         mImpl->transferPool =
             serviceProvider->GetService<TransferCommandPool>();
         mImpl->materialsRes =
@@ -744,8 +757,8 @@ namespace FREYA_NAMESPACE
                 .setMipLodBias(0.0f)
                 .setMinLod(0.0f)
                 .setMaxLod(static_cast<float>(mipLevels))
-                .setAnisotropyEnable(true)
-                .setMaxAnisotropy(16);
+                .setAnisotropyEnable(anisotropy > 1.0f)
+                .setMaxAnisotropy(anisotropy);
 
         return device->Get().createSampler(samplerCreateInfo);
     }

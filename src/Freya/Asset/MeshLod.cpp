@@ -5,7 +5,9 @@
 #include <bit>
 #include <cmath>
 #include <cstddef>
+#include <limits>
 #include <unordered_map>
+#include <utility>
 
 #include <meshoptimizer.h>
 
@@ -181,6 +183,148 @@ namespace FREYA_NAMESPACE
             }
         }
         return locks;
+    }
+
+    MeshLod MeshLod::Simplify(const MeshLodSimplify& settings)
+    {
+        return MeshLod { .source = settings };
+    }
+
+    MeshLod MeshLod::Geometry(std::vector<Vertex>        vertices,
+                              std::vector<std::uint32_t> indices)
+    {
+        return MeshLod { .source = MeshLodGeometry {
+                             std::move(vertices), std::move(indices) } };
+    }
+
+    MeshLod MeshLod::File(std::string path)
+    {
+        return MeshLod { .source = MeshLodFile { std::move(path) } };
+    }
+
+    MeshLod MeshLod::Impostor(ImpostorBaker&             baker,
+                              const ImpostorBakeOptions& options,
+                              const MaterialHandle       material)
+    {
+        return MeshLod { .source = MeshLodImpostor { .baker    = &baker,
+                                                     .options  = options,
+                                                     .material = material } };
+    }
+
+    MeshLod MeshLod::Impostor(const ImpostorAtlas& atlas)
+    {
+        return MeshLod { .source = MeshLodImpostor { .atlas = atlas } };
+    }
+
+    MeshLod MeshLod::Below(const float pixels) const
+    {
+        auto level       = *this;
+        level.screenSize = pixels;
+        return level;
+    }
+
+    std::expected<MeshLodSet, std::string> BuildMeshLodSet(
+        const std::span<const Vertex>        vertices,
+        const std::span<const std::uint32_t> indices,
+        const std::span<const MeshLod>       chain,
+        const std::span<const std::uint8_t>  vertexLock)
+    {
+        float       previousSize = std::numeric_limits<float>::max();
+        std::size_t meshLevels   = 0;
+        for (std::size_t i = 0; i < chain.size(); ++i)
+        {
+            const float size = chain[i].screenSize;
+            if (!std::isfinite(size) || size < 0.0f)
+                return std::unexpected("invalid screen size");
+            if (size > 0.0f)
+            {
+                if (size >= previousSize)
+                    return std::unexpected(
+                        "screen sizes must decrease from level to level");
+                previousSize = size;
+            }
+            if (!std::holds_alternative<MeshLodImpostor>(chain[i].source))
+                ++meshLevels;
+            else if (i + 1 != chain.size())
+                return std::unexpected("the impostor must be the last level");
+        }
+        if (meshLevels > kMaxLodsPerMesh - 1)
+            return std::unexpected("too many mesh levels");
+
+        MeshLodSet set;
+        set.vertices.assign(vertices.begin(), vertices.end());
+        set.lods.emplace_back(indices.begin(), indices.end());
+        set.screenSizes.push_back(0.0f);
+
+        for (std::size_t i = 0; i < chain.size(); ++i)
+        {
+            const auto& level = chain[i];
+            const auto  name  = "LOD" + std::to_string(i + 1);
+
+            if (const auto* simplify =
+                    std::get_if<MeshLodSimplify>(&level.source))
+            {
+                if (!(simplify->ratio > 0.0f && simplify->ratio < 1.0f))
+                    return std::unexpected(name + ": ratio must be in (0, 1)");
+
+                const MeshLodBuildOptions options {
+                    .ratios           = { simplify->ratio, 0.0f, 0.0f },
+                    .targetError      = simplify->targetError,
+                    .minSourceIndices = 0,
+                    .uvWeight         = simplify->uvWeight,
+                    .normalWeight     = simplify->normalWeight,
+                    .permissive       = simplify->permissive,
+                    .prune            = simplify->prune,
+                    .regularize       = simplify->regularize,
+                    .lockBorder       = simplify->lockBorder,
+                };
+                auto built = BuildMeshLodIndexSets(
+                    vertices, indices, options, vertexLock);
+                if (built.size() < 2 ||
+                    static_cast<double>(built[1].size()) >
+                        static_cast<double>(set.lods.back().size()) *
+                            kMaxLevelSize)
+                {
+                    set.warnings.push_back(
+                        name + " dropped: it does not reduce the previous "
+                               "level enough");
+                    continue;
+                }
+                set.lods.push_back(std::move(built[1]));
+            }
+            else if (const auto* geometry =
+                         std::get_if<MeshLodGeometry>(&level.source))
+            {
+                const auto count = geometry->vertices.size();
+                if (geometry->indices.empty() ||
+                    geometry->indices.size() % 3 != 0 ||
+                    std::ranges::any_of(geometry->indices, [count](auto index) {
+                        return index >= count;
+                    }))
+                    return std::unexpected(name + ": invalid geometry");
+
+                const auto base =
+                    static_cast<std::uint32_t>(set.vertices.size());
+                set.vertices.insert(set.vertices.end(),
+                                    geometry->vertices.begin(),
+                                    geometry->vertices.end());
+                auto& lod = set.lods.emplace_back(geometry->indices);
+                for (auto& index : lod)
+                    index += base;
+            }
+            else if (std::holds_alternative<MeshLodFile>(level.source))
+            {
+                return std::unexpected(
+                    name + ": File levels need a model import");
+            }
+            else
+            {
+                continue;
+            }
+            set.screenSizes.push_back(level.screenSize);
+        }
+
+        return set;
     }
 
 } // namespace FREYA_NAMESPACE

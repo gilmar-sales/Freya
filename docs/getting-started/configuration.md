@@ -41,6 +41,7 @@ freya.WithOptions([](fra::WindowOptionsBuilder& freyaOptions) {
 | `vsmMaxLocalViews` | `std::uint32_t` | `64` | Local shadow views (0–64, six per point light) |
 | `vsmFilter` | `VsmFilter` | `Pcf4x4` | `Hard`, `Pcf2x2` or `Pcf4x4` |
 | `depthPrecision` | `DepthPrecision` | `Standard` | D24 default; `Low` for D16, `High` for D32F via `SetDepthPrecision()` / `SetHighPrecisionDepth()` |
+| `textureAnisotropy` | `float` | `16.0f` | Process-wide (`EngineOptions`): anisotropic filtering of pool textures, 1 = off (`SetTextureAnisotropy()`) |
 | `shaderRoot` | `std::string` | `./Resources/Shaders` | SPIR-V directory root |
 | `shaderSourceRoot` | `std::string` | `""` | GLSL tree compiled at runtime in place of matching `.spv` ([Shaders](../shaders/shaders.md)) |
 | `shaderHotReload` | `bool` | `false` | Rebuild pipelines when a loaded shader file changes ([Shaders](../shaders/shaders.md)) |
@@ -58,6 +59,7 @@ freya.WithOptions([](fra::WindowOptionsBuilder& freyaOptions) {
 | `bloomStrength` | `float` | `0.8f` | Bloom mix in composite |
 | `meshLodPixelRef` | `float` | `128.0f` | Screen diameter (px) keeping LOD0 |
 | `meshLodStep` | `float` | `1.75f` | Diameter shrink per LOD step (> 1) |
+| `textureMipBias` | `float` | `0.0f` | Mip bias of material textures, added to the upscaler's; negative is sharper (-4–4, `SetTextureMipBias()`) |
 | `animFlags` | `AnimFlags` | `Lod \| QuantizeJoints` | Animation features (`SetAnimLodEnabled()` / `SetQuantizeGpuAnimJoints()`) |
 | `animLodHz` | `float[4]` | `{60,30,15,8}` | Pose updates/sec per tier (Near→Far) |
 | `animLodExitDist` | `float[3]` | `{20,38,55}` | Leave-tier distances (meters) |

@@ -553,6 +553,12 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
+    WindowOptionsBuilder& WindowOptionsBuilder::SetTextureMipBias(float bias)
+    {
+        mWindowOptions->textureMipBias = std::clamp(bias, -4.0f, 4.0f);
+        return *this;
+    }
+
     skr::Arc<WindowOptions> WindowOptionsBuilder::Build()
     {
         return mWindowOptions;

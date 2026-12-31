@@ -315,6 +315,10 @@ namespace FREYA_NAMESPACE
         /// Diameter shrink per LOD step (> 1). Lower = denser LOD ladder.
         WindowOptionsBuilder& SetMeshLodStep(float step);
 
+        /// Mip bias of material textures, -4 to 4 (see
+        /// WindowOptions::textureMipBias).
+        WindowOptionsBuilder& SetTextureMipBias(float bias);
+
         /**
          * @brief Builds and returns the WindowOptions object.
          * @return Shared pointer to configured WindowOptions

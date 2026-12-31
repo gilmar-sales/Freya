@@ -17,6 +17,8 @@ namespace FREYA_NAMESPACE
         std::uint32_t entityId = 0;
         std::uint32_t meshId   = 0;
         std::uint32_t slot     = 0;
+        /// Indices of the draw, which tells the selected LOD.
+        std::uint32_t indexCount = 0;
     };
 
     /**

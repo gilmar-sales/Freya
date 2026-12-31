@@ -1,4 +1,5 @@
 #include "Freya/Asset/MeshPool.hpp"
+#include "Freya/Asset/LodPartMatch.hpp"
 
 #include "Freya/Asset/AssimpImport.hpp"
 #include "Freya/Asset/SkinnedModelImportImpl.hpp"
@@ -65,7 +66,8 @@ namespace FREYA_NAMESPACE
         std::vector<Vertex>                     vertices;
         std::vector<std::uint32_t>              indices; ///< LOD0, until built
         std::vector<std::vector<std::uint32_t>> lods;
-        unsigned                                materialIndex = 0;
+        std::vector<float> screenSizes; ///< per LOD; empty = all default
+        unsigned           materialIndex = 0;
     };
 
     struct PreparedModel::Impl
@@ -74,6 +76,7 @@ namespace FREYA_NAMESPACE
         const aiScene*               scene = nullptr;
         std::string                  directory; // empty for memory imports
         std::vector<PreparedSubmesh> submeshes;
+        std::optional<MeshLod>       impostor; ///< applied on commit
     };
 
     struct MeshPool::Impl
@@ -81,7 +84,9 @@ namespace FREYA_NAMESPACE
         struct ImpostorGroup
         {
             std::vector<MeshHandle> meshes; ///< empty = free slot
-            ImpostorInfo            info {};
+            /// Atlas maps baked for a MeshLod::Impostor level.
+            std::vector<TextureHandle> ownedTextures;
+            ImpostorInfo               info {};
         };
 
         /// Index is Mesh::impostor - 1. Guarded by `lock`.
@@ -100,8 +105,26 @@ namespace FREYA_NAMESPACE
                     mesh->impostorOwner = false;
                 }
             }
+            auto& owned = impostors[impostor - 1].ownedTextures;
+            releasedTextures.insert(
+                releasedTextures.end(), owned.begin(), owned.end());
             impostors[impostor - 1] = {};
             ++revision;
+        }
+
+        /// Owned atlas maps of released impostors. Guarded by `lock`.
+        std::vector<TextureHandle> releasedTextures;
+
+        /// Call without `lock`.
+        void destroyReleasedTextures()
+        {
+            std::vector<TextureHandle> textures;
+            {
+                SpinLockGuard guard(lock);
+                textures.swap(releasedTextures);
+            }
+            for (const auto texture : textures)
+                texturePool->Destroy(texture);
         }
 
         skr::Arc<Device>         device;
@@ -245,6 +268,7 @@ namespace FREYA_NAMESPACE
             std::span<const Vertex>                     vertices;
             std::span<const std::vector<std::uint32_t>> lods;
             bool                                        inflateAabb = false;
+            std::span<const float> screenSizes {}; ///< per LOD, may be empty
 
             [[nodiscard]] std::uint64_t Bytes() const
             {
@@ -288,16 +312,21 @@ namespace FREYA_NAMESPACE
         {
             // Everything that needs no lock comes first.
             using Lods = std::vector<std::span<const std::uint32_t>>;
-            std::vector<Lods> lodsOf(sources.size());
-            std::uint32_t     vertexBytes = 0;
-            std::uint32_t     indexBytes  = 0;
+            std::vector<Lods>               lodsOf(sources.size());
+            std::vector<std::vector<float>> sizesOf(sources.size());
+            std::uint32_t                   vertexBytes = 0;
+            std::uint32_t                   indexBytes  = 0;
             for (std::size_t i = 0; i < sources.size(); ++i)
             {
-                for (const auto& lod : sources[i].lods)
+                for (std::size_t n = 0; n < sources[i].lods.size(); ++n)
                 {
+                    const auto& lod = sources[i].lods[n];
                     if (lod.empty())
                         continue;
                     lodsOf[i].emplace_back(lod);
+                    sizesOf[i].push_back(n < sources[i].screenSizes.size()
+                                             ? sources[i].screenSizes[n]
+                                             : 0.0f);
                     indexBytes += static_cast<std::uint32_t>(
                         lod.size() * sizeof(std::uint32_t));
                     if (lodsOf[i].size() >= kMaxLodsPerMesh)
@@ -344,13 +373,16 @@ namespace FREYA_NAMESPACE
                     static_cast<std::uint32_t>(lodsOf[i].front().size());
                 mesh.lodCount = static_cast<std::uint32_t>(lodsOf[i].size());
                 mesh.lodBase  = static_cast<std::uint32_t>(meshLods.size());
-                for (const auto& lod : lodsOf[i])
+                for (std::size_t n = 0; n < lodsOf[i].size(); ++n)
                 {
-                    const auto count = static_cast<std::uint32_t>(lod.size());
+                    const auto count =
+                        static_cast<std::uint32_t>(lodsOf[i][n].size());
                     meshLods.push_back(MeshLodInfo {
                         .indexCount   = count,
                         .firstIndex   = indexOffset / kIndexBytes,
                         .vertexOffset = mesh.vertexOffset,
+                        .screenSize =
+                            n < sizesOf[i].size() ? sizesOf[i][n] : 0.0f,
                     });
                     indexOffset += count * kIndexBytes;
                 }
@@ -571,6 +603,29 @@ namespace FREYA_NAMESPACE
             return createMesh(vertices, lods);
         }
 
+        void logWarnings(const MeshLodSet& set) const
+        {
+            for (const auto& warning : set.warnings)
+                logger->LogWarning("MeshPool: {}", warning);
+        }
+
+        /// Invalid handle when the chain cannot be built.
+        MeshHandle createMesh(const std::vector<Vertex>&        vertices,
+                              const std::vector<std::uint32_t>& indices,
+                              const std::span<const MeshLod>    chain)
+        {
+            const auto set = BuildMeshLodSet(vertices, indices, chain);
+            if (!set)
+            {
+                logger->LogError("MeshPool::CreateMesh: {}", set.error());
+                return {};
+            }
+            logWarnings(*set);
+            const MeshSource source { set->vertices, set->lods, false,
+                                      set->screenSizes };
+            return createMeshes({ &source, 1 }).front();
+        }
+
         /// CPU only: vertex and LOD0 index data for one aiMesh.
         static PreparedSubmesh buildStaticSubmesh(const aiMesh* mesh)
         {
@@ -650,7 +705,8 @@ namespace FREYA_NAMESPACE
 
         std::unique_ptr<PreparedModel::Impl> finishPrepare(
             std::unique_ptr<PreparedModel::Impl> model,
-            const std::string& label, const MeshLodBuildOptions& lodOptions)
+            const std::string& label, const MeshLodBuildOptions& lodOptions,
+            const std::span<const MeshLod> chain = {})
         {
             if (!model)
                 return nullptr;
@@ -685,6 +741,15 @@ namespace FREYA_NAMESPACE
                     MarkFoliageStatic(submesh.vertices);
             }
 
+            if (!chain.empty())
+            {
+                if (!buildChain(*model, label, chain, anyLeaves))
+                    return nullptr;
+                logger->LogTrace("Prepared {} submesh(es) from {}",
+                                 model->submeshes.size(), label);
+                return model;
+            }
+
             // After the walk: shared borders need every submesh.
             const auto locks =
                 submeshLocks<PreparedSubmesh>(model->submeshes, lodOptions);
@@ -699,6 +764,123 @@ namespace FREYA_NAMESPACE
             logger->LogTrace("Prepared {} submesh(es) from {}",
                              model->submeshes.size(), label);
             return model;
+        }
+
+        /// Parts of a File level, with their material names.
+        struct LodFileParts
+        {
+            std::vector<PreparedSubmesh> submeshes;
+            std::vector<std::string>     materials;
+        };
+
+        static std::string materialName(const aiScene* scene,
+                                        const unsigned index)
+        {
+            return index < scene->mNumMaterials
+                       ? scene->mMaterials[index]->GetName().C_Str()
+                       : "";
+        }
+
+        std::optional<LodFileParts> readLodFile(const std::string& path,
+                                                const bool hasLeaves) const
+        {
+            const auto  file  = readStaticFile(path);
+            const auto* scene = file->scene;
+            if (!scene || scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE ||
+                !scene->mRootNode)
+            {
+                logger->LogError("Failed loading LOD file {}: {}", path,
+                                 file->importer.GetErrorString());
+                return std::nullopt;
+            }
+
+            LodFileParts parts;
+            walkSceneSubmeshes(scene, [&](const aiMesh*  mesh,
+                                          const unsigned materialIndex) {
+                auto submesh = buildStaticSubmesh(mesh);
+                // Same foliage data as LOD0, so both move alike.
+                if (hasLeaves)
+                    AnalyzeFoliage(submesh.vertices, submesh.indices);
+                else
+                    MarkFoliageStatic(submesh.vertices);
+                parts.submeshes.push_back(std::move(submesh));
+                parts.materials.push_back(materialName(scene, materialIndex));
+            });
+            return parts;
+        }
+
+        /// Replaces the automatic LODs of every submesh with `chain`.
+        bool buildChain(PreparedModel::Impl& model, const std::string& label,
+                        const std::span<const MeshLod> chain,
+                        const bool                     hasLeaves) const
+        {
+            const auto fail = [&](const std::string& reason) {
+                logger->LogError("Failed building LODs of {}: {}", label,
+                                 reason);
+                return false;
+            };
+
+            std::vector<std::string> materials;
+            for (const auto& submesh : model.submeshes)
+                materials.push_back(
+                    materialName(model.scene, submesh.materialIndex));
+
+            std::vector<std::vector<MeshLod>> chains(
+                model.submeshes.size(),
+                std::vector<MeshLod>(chain.begin(), chain.end()));
+            for (std::size_t level = 0; level < chain.size(); ++level)
+            {
+                if (std::holds_alternative<MeshLodGeometry>(
+                        chain[level].source) &&
+                    model.submeshes.size() > 1)
+                    return fail("Geometry levels cannot tell the parts of a "
+                                "model apart; use File");
+
+                const auto* file =
+                    std::get_if<MeshLodFile>(&chain[level].source);
+                if (file == nullptr)
+                    continue;
+                auto parts = readLodFile(file->path, hasLeaves);
+                if (!parts)
+                    return false;
+                const auto match =
+                    detail::MatchLodParts(materials, parts->materials);
+                if (!match)
+                    return fail(file->path + ": " + match.error());
+                for (std::size_t i = 0; i < model.submeshes.size(); ++i)
+                {
+                    auto& part              = parts->submeshes[(*match)[i]];
+                    chains[i][level].source = MeshLodGeometry {
+                        std::move(part.vertices), std::move(part.indices)
+                    };
+                }
+            }
+
+            const bool simplifies =
+                std::ranges::any_of(chain, [](const MeshLod& level) {
+                    return std::holds_alternative<MeshLodSimplify>(
+                        level.source);
+                });
+            const auto locks = submeshLocks<PreparedSubmesh>(
+                model.submeshes, { .enabled = simplifies });
+
+            for (std::size_t i = 0; i < model.submeshes.size(); ++i)
+            {
+                auto& submesh = model.submeshes[i];
+                auto  set     = BuildMeshLodSet(
+                    submesh.vertices, submesh.indices, chains[i], locks[i]);
+                if (!set)
+                    return fail(set.error());
+                logWarnings(*set);
+                submesh.vertices    = std::move(set->vertices);
+                submesh.lods        = std::move(set->lods);
+                submesh.screenSizes = std::move(set->screenSizes);
+                submesh.indices     = {};
+            }
+
+            if (std::holds_alternative<MeshLodImpostor>(chain.back().source))
+                model.impostor = chain.back();
+            return true;
         }
 
         /// One lock list per submesh; all empty when locking does not apply.
@@ -725,7 +907,8 @@ namespace FREYA_NAMESPACE
             std::vector<MeshSource> sources;
             sources.reserve(model.submeshes.size());
             for (const auto& submesh : model.submeshes)
-                sources.push_back({ submesh.vertices, submesh.lods });
+                sources.push_back({ submesh.vertices, submesh.lods, false,
+                                    submesh.screenSizes });
             const auto handles = createMeshes(sources);
 
             auto submeshes = std::vector<ModelSubmesh>();
@@ -1308,6 +1491,82 @@ namespace FREYA_NAMESPACE
         return MeshHandle { mImpl->createMesh(vertices, lodIndexSets) };
     }
 
+    MeshHandle MeshPool::CreateMesh(const std::vector<Vertex>&        vertices,
+                                    const std::vector<std::uint32_t>& indices,
+                                    const std::span<const MeshLod>    lods)
+    {
+        if (lods.empty())
+            return CreateMesh(vertices, indices);
+
+        const auto mesh = mImpl->createMesh(vertices, indices, lods);
+        if (mesh.IsValid() &&
+            std::holds_alternative<MeshLodImpostor>(lods.back().source))
+        {
+            const ImpostorBakePart part {
+                .mesh = mesh,
+                .material =
+                    std::get<MeshLodImpostor>(lods.back().source).material,
+            };
+            applyImpostorLevel({ &part, 1 }, lods.back());
+        }
+        return mesh;
+    }
+
+    MeshHandle MeshPool::CreateMesh(const std::vector<Vertex>&        vertices,
+                                    const std::vector<std::uint32_t>& indices,
+                                    const std::initializer_list<MeshLod> lods)
+    {
+        return CreateMesh(vertices, indices,
+                          std::span<const MeshLod>(lods.begin(), lods.size()));
+    }
+
+    void MeshPool::applyImpostorLevel(
+        const std::span<const ImpostorBakePart> parts, const MeshLod& level)
+    {
+        const auto& impostor = std::get<MeshLodImpostor>(level.source);
+        const float size = level.screenSize > 0.0f ? level.screenSize : 24.0f;
+
+        std::vector<MeshHandle> meshes;
+        for (const auto& part : parts)
+            meshes.push_back(part.mesh);
+
+        ImpostorAtlas atlas = impostor.atlas;
+        if (impostor.baker != nullptr)
+        {
+            if (std::ranges::any_of(parts, [](const auto& part) {
+                    return !part.material.IsValid();
+                }))
+            {
+                mImpl->logger->LogError(
+                    "MeshPool: a baked impostor level needs a material");
+                return;
+            }
+            auto baked = impostor.baker->Bake(parts, impostor.options);
+            if (!baked)
+                return;
+            atlas = baked->atlas;
+        }
+
+        const bool set = SetImpostor(meshes, atlas, size);
+        if (impostor.baker == nullptr)
+            return;
+
+        const std::vector textures { atlas.albedo, atlas.normalDepth,
+                                     atlas.material };
+        {
+            SpinLockGuard guard(mImpl->lock);
+            const auto*   mesh =
+                set ? mImpl->meshes.Find(meshes.front()) : nullptr;
+            if (mesh != nullptr && mesh->impostor != 0)
+            {
+                mImpl->impostors[mesh->impostor - 1].ownedTextures = textures;
+                return;
+            }
+        }
+        for (const auto texture : textures)
+            mImpl->texturePool->Destroy(texture);
+    }
+
     bool MeshPool::UpdateMesh(
         const MeshHandle mesh, const std::vector<Vertex>& vertices,
         const std::span<const std::vector<std::uint32_t>> lodIndexSets)
@@ -1340,6 +1599,15 @@ namespace FREYA_NAMESPACE
         if (!model.mImpl)
             return {};
         auto submeshes = mImpl->commitModel(*model.mImpl);
+        if (model.mImpl->impostor)
+        {
+            std::vector<ImpostorBakePart> parts;
+            for (const auto& submesh : submeshes)
+                parts.push_back(
+                    { .mesh = submesh.mesh, .material = submesh.material });
+            if (!parts.empty())
+                applyImpostorLevel(parts, *model.mImpl->impostor);
+        }
         model.mImpl.reset();
         return submeshes;
     }
@@ -1356,6 +1624,55 @@ namespace FREYA_NAMESPACE
     {
         return CommitModel(
             PrepareModelFromMemory(data, formatHint, lodOptions));
+    }
+
+    PreparedModel MeshPool::PrepareModelFromFile(
+        const std::string& path, const std::span<const MeshLod> lods) const
+    {
+        PreparedModel result;
+        result.mImpl =
+            mImpl->finishPrepare(mImpl->readStaticFile(path), path, {}, lods);
+        return result;
+    }
+
+    PreparedModel MeshPool::PrepareModelFromMemory(
+        const std::span<const std::byte> data, const std::string& formatHint,
+        const std::span<const MeshLod> lods) const
+    {
+        PreparedModel result;
+        result.mImpl =
+            mImpl->finishPrepare(mImpl->readStaticMemory(data, formatHint),
+                                 "memory." + formatHint, {}, lods);
+        return result;
+    }
+
+    std::vector<ModelSubmesh> MeshPool::CreateModelFromFile(
+        const std::string& path, const std::span<const MeshLod> lods)
+    {
+        return CommitModel(PrepareModelFromFile(path, lods));
+    }
+
+    std::vector<ModelSubmesh> MeshPool::CreateModelFromFile(
+        const std::string& path, const std::initializer_list<MeshLod> lods)
+    {
+        return CreateModelFromFile(
+            path, std::span<const MeshLod>(lods.begin(), lods.size()));
+    }
+
+    std::vector<ModelSubmesh> MeshPool::CreateModelFromMemory(
+        const std::span<const std::byte> data, const std::string& formatHint,
+        const std::span<const MeshLod> lods)
+    {
+        return CommitModel(PrepareModelFromMemory(data, formatHint, lods));
+    }
+
+    std::vector<ModelSubmesh> MeshPool::CreateModelFromMemory(
+        const std::span<const std::byte> data, const std::string& formatHint,
+        const std::initializer_list<MeshLod> lods)
+    {
+        return CreateModelFromMemory(
+            data, formatHint,
+            std::span<const MeshLod>(lods.begin(), lods.size()));
     }
 
     PreparedModel::PreparedModel()                               = default;
@@ -1481,6 +1798,7 @@ namespace FREYA_NAMESPACE
                 return;
             ++i.revision;
         }
+        i.destroyReleasedTextures();
         // Geometry stays in the mega buffers; only the record is recycled.
         const auto queue = i.recycled;
         const auto index = mesh.Index();
@@ -1501,6 +1819,13 @@ namespace FREYA_NAMESPACE
             i.logger->LogWarning("MeshPool::SetImpostor: invalid arguments");
             return false;
         }
+
+        // Runs after the guard below unlocks.
+        struct Flush
+        {
+            Impl& impl;
+            ~Flush() { impl.destroyReleasedTextures(); }
+        } flush { i };
 
         SpinLockGuard guard(i.lock);
         Vec3          lo(std::numeric_limits<float>::max());
@@ -1569,10 +1894,13 @@ namespace FREYA_NAMESPACE
 
     void MeshPool::ClearImpostor(const MeshHandle mesh)
     {
-        auto&         i = *mImpl;
-        SpinLockGuard guard(i.lock);
-        if (const auto* found = i.meshes.Find(mesh))
-            i.releaseImpostor(found->impostor);
+        auto& i = *mImpl;
+        {
+            SpinLockGuard guard(i.lock);
+            if (const auto* found = i.meshes.Find(mesh))
+                i.releaseImpostor(found->impostor);
+        }
+        i.destroyReleasedTextures();
     }
 
     void MeshPoolGpuAccess::FillImpostors(const MeshPool&            pool,
