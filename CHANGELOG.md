@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.101.0
+
+### Added
+
+- Explicit LOD chains: `CreateMesh`, the model imports and
+  `SkinnedImportOptions::lods` accept the `MeshLod` levels after LOD0
+  (simplified, pre-built geometry, model file or impostor, the last one not on
+  skinned imports), each with an optional screen-size threshold.
+- `textureAnisotropy` engine option and `textureMipBias` window option.
+
+### Changed
+
+- Skirnir `v0.27.0`.
+
 ## 0.100.0
 
 ### Added
