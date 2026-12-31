@@ -30,10 +30,9 @@ namespace FREYA_NAMESPACE::detail
         {
             const auto& name = base[i];
             if (std::ranges::count(base, name) != std::ranges::count(lod, name))
-                return std::unexpected("parts with material '" + name +
-                                       "' do not correspond");
-            auto before =
-                std::ranges::count(base.first(i), name);
+                return std::unexpected(
+                    "parts with material '" + name + "' do not correspond");
+            auto before = std::ranges::count(base.first(i), name);
             for (std::size_t j = 0; j < lod.size(); ++j)
             {
                 if (lod[j] == name && before-- == 0)

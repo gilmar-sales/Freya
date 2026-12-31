@@ -161,6 +161,13 @@ namespace FREYA_NAMESPACE
         SkinnedModel CreateSkinnedModelFromFile(
             const std::string& path, const SkinnedImportOptions& options = {});
 
+        /// Skinned import with an explicit LOD chain (see
+        /// SkinnedImportOptions::lods). An empty list keeps the default.
+        SkinnedModel CreateSkinnedModelFromFile(const std::string&       path,
+                                                std::span<const MeshLod> lods);
+        SkinnedModel CreateSkinnedModelFromFile(
+            const std::string& path, std::initializer_list<MeshLod> lods);
+
         /**
          * @brief Draw an object as its impostor when it is small on screen.
          *

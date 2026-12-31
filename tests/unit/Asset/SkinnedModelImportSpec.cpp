@@ -5,6 +5,9 @@
 
 #include <Freya/Math/Math.hpp>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -438,4 +441,53 @@ TEST(SkinnedModelImport, ExampleCharactersKeepSkinnedRig)
         for (const auto& m : fra::PoseToSkinMatrices(model.skeleton, rest))
             expectMatNear(m, fra::Mat4(1.f), c.restTolerance);
     }
+}
+
+namespace
+{
+    fra::PreparedSkinnedModel PrepareRig(std::vector<fra::MeshLod> lods)
+    {
+        fra::SkinnedImportOptions options;
+        options.lods = std::move(lods);
+        return fra::PrepareSkinnedModelFromFile(
+            std::string(FREYA_SKINNED_FIXTURE_ROOT) + "/rig.gltf", options);
+    }
+} // namespace
+
+TEST(SkinnedLodChain, ReadsLevelsFromAFileWithTheSameRig)
+{
+    const auto model =
+        PrepareRig({ fra::MeshLod::File(
+                         std::string(FREYA_SKINNED_FIXTURE_ROOT) + "/rig.gltf")
+                         .Below(80.f) });
+    EXPECT_TRUE(model.IsValid()) << model.Error();
+}
+
+TEST(SkinnedLodChain, RejectsImpostorsAndUnknownFiles)
+{
+    const auto impostor =
+        PrepareRig({ fra::MeshLod::Impostor(fra::ImpostorAtlas {}) });
+    EXPECT_FALSE(impostor.IsValid());
+    EXPECT_NE(impostor.Error().find("impostor"), std::string_view::npos);
+
+    EXPECT_FALSE(PrepareRig({ fra::MeshLod::File("missing.gltf") }).IsValid());
+}
+
+TEST(SkinnedLodChain, RejectsABoneTheModelDoesNotHave)
+{
+    std::ifstream input(std::string(FREYA_SKINNED_FIXTURE_ROOT) + "/rig.gltf");
+    std::string   gltf { std::istreambuf_iterator<char>(input), {} };
+    const std::string head = "\"name\": \"head\"";
+    const auto        at   = gltf.find(head);
+    ASSERT_NE(at, std::string::npos);
+    gltf.replace(at, head.size(), "\"name\": \"skull\"");
+
+    const auto path =
+        std::filesystem::temp_directory_path() / "freya_rig_skull.gltf";
+    std::ofstream(path) << gltf;
+
+    const auto model = PrepareRig({ fra::MeshLod::File(path.string()) });
+    EXPECT_FALSE(model.IsValid());
+    EXPECT_NE(model.Error().find("skull"), std::string_view::npos)
+        << model.Error();
 }

@@ -18,6 +18,9 @@ namespace FREYA_NAMESPACE
         std::vector<Vertex>        vertices;
         std::vector<std::uint32_t> indices;
         std::uint32_t              materialIndex = 0;
+        /// Built from an explicit chain; empty = use `lodOptions`.
+        std::vector<std::vector<std::uint32_t>> lods {};
+        std::vector<float>                      screenSizes {};
     };
 
     struct PreparedSkinnedModel::Impl

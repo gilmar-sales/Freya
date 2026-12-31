@@ -1,11 +1,14 @@
 #include "Freya/Asset/SkinnedModelImport.hpp"
 
+#include "Freya/Asset/LodPartMatch.hpp"
 #include "Freya/Asset/SkinnedModelImportImpl.hpp"
 
 #include <algorithm>
 #include <cstdint>
+#include <expected>
 #include <functional>
 #include <memory>
+#include <span>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -376,6 +379,167 @@ namespace FREYA_NAMESPACE
                           accum);
         }
 
+        /// The meshes of a File level, weighted to the joints of the base rig.
+        struct LodFileParts
+        {
+            std::vector<PreparedSkinnedMesh> meshes;
+            std::vector<std::string>         materials;
+            std::vector<bool>                skinned;
+        };
+
+        std::string materialName(const aiScene* scene, const unsigned index)
+        {
+            return index < scene->mNumMaterials
+                       ? aiName(scene->mMaterials[index]->GetName())
+                       : std::string {};
+        }
+
+        std::expected<LodFileParts, std::string> readLodFile(
+            const std::string& path, const NameToJoint& nameToJoint,
+            const SkinnedImportOptions& options)
+        {
+            Assimp::Importer importer;
+            importer.SetPropertyInteger(AI_CONFIG_PP_LBW_MAX_WEIGHTS, 4);
+            const aiScene* scene = importer.ReadFile(path, kAssimpSkinnedFlags);
+            if (!scene || scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE ||
+                !scene->mRootNode)
+                return std::unexpected("failed loading LOD file '" + path +
+                                       "': " + importer.GetErrorString());
+
+            LodFileParts parts;
+            std::string  unknownBone;
+            const auto   visit = [&](auto&& self, const aiNode* node,
+                                     const std::string& parentPath) -> void {
+                const auto name = aiName(node->mName);
+                const auto nodePath =
+                    parentPath.empty() ? name : parentPath + "/" + name;
+                for (unsigned i = 0; i < node->mNumMeshes; ++i)
+                {
+                    const aiMesh* mesh     = scene->mMeshes[node->mMeshes[i]];
+                    const bool    skinned  = mesh->mNumBones > 0;
+                    const auto    meshName = aiName(mesh->mName);
+                    if (options.includeMesh &&
+                        !options.includeMesh({ .nodeName = name,
+                                               .nodePath = nodePath,
+                                               .meshName = meshName,
+                                               .skinned  = skinned }))
+                        continue;
+                    for (unsigned b = 0; b < mesh->mNumBones; ++b)
+                    {
+                        const auto bone = aiName(mesh->mBones[b]->mName);
+                        if (mesh->mBones[b]->mNumWeights > 0 &&
+                            !nameToJoint.contains(bone))
+                            unknownBone = bone;
+                    }
+                    parts.meshes.push_back(
+                        buildMeshData(mesh, skinned, nameToJoint));
+                    parts.materials.push_back(
+                        materialName(scene, mesh->mMaterialIndex));
+                    parts.skinned.push_back(skinned);
+                }
+                for (unsigned i = 0; i < node->mNumChildren; ++i)
+                    self(self, node->mChildren[i], nodePath);
+            };
+            visit(visit, scene->mRootNode, {});
+
+            if (!unknownBone.empty())
+                return std::unexpected(
+                    "LOD file '" + path + "' uses bone '" + unknownBone +
+                    "', which the model does not have");
+            return parts;
+        }
+
+        /// Builds `options.lods` for every mesh. Returns an error or "".
+        std::string buildLodChains(PreparedSkinnedModel::Impl& impl,
+                                   const NameToJoint&          nameToJoint,
+                                   const SkinnedImportOptions& options)
+        {
+            const auto& chain = options.lods;
+            const auto  count = impl.meshes.size();
+
+            std::vector<std::string> materials;
+            for (const auto& mesh : impl.meshes)
+                materials.push_back(
+                    materialName(impl.scene, mesh.materialIndex));
+
+            std::vector<std::vector<MeshLod>> chains(count, chain);
+            bool                              simplifies = false;
+            for (std::size_t level = 0; level < chain.size(); ++level)
+            {
+                const auto& source = chain[level].source;
+                simplifies = simplifies ||
+                             std::holds_alternative<MeshLodSimplify>(source);
+
+                if (std::holds_alternative<MeshLodImpostor>(source))
+                    return "skinned models do not take impostor levels";
+
+                if (const auto* geometry =
+                        std::get_if<MeshLodGeometry>(&source))
+                {
+                    if (count > 1)
+                        return "Geometry levels cannot tell the parts of a "
+                               "model apart; use File";
+                    const auto joints = impl.model.skeleton.JointCount();
+                    for (const auto& v : geometry->vertices)
+                    {
+                        for (int n = 0; n < 4; ++n)
+                        {
+                            if (v.weights[n] > 0.0f && v.joints[n] >= joints)
+                                return "a Geometry level refers to a joint "
+                                       "outside the skeleton";
+                        }
+                    }
+                }
+
+                const auto* file = std::get_if<MeshLodFile>(&source);
+                if (file == nullptr)
+                    continue;
+                auto parts = readLodFile(file->path, nameToJoint, options);
+                if (!parts)
+                    return parts.error();
+                const auto match =
+                    detail::MatchLodParts(materials, parts->materials);
+                if (!match)
+                    return file->path + ": " + match.error();
+                for (std::size_t i = 0; i < count; ++i)
+                {
+                    const auto other = (*match)[i];
+                    if (parts->skinned[other] !=
+                        impl.model.submeshes[i].skinned)
+                        return file->path +
+                               ": a part is skinned in one model and rigid "
+                               "in the other";
+                    auto& mesh              = parts->meshes[other];
+                    chains[i][level].source = MeshLodGeometry {
+                        std::move(mesh.vertices), std::move(mesh.indices)
+                    };
+                }
+            }
+
+            // As in the automatic path: shared borders stay put.
+            std::vector<std::vector<std::uint8_t>> locks(count);
+            if (simplifies && count > 1)
+            {
+                std::vector<std::span<const Vertex>> views;
+                for (const auto& mesh : impl.meshes)
+                    views.emplace_back(mesh.vertices);
+                locks = BuildSharedVertexLocks(views);
+            }
+
+            for (std::size_t i = 0; i < count; ++i)
+            {
+                auto& mesh = impl.meshes[i];
+                auto  set  = BuildMeshLodSet(
+                    mesh.vertices, mesh.indices, chains[i], locks[i]);
+                if (!set)
+                    return set.error();
+                mesh.vertices    = std::move(set->vertices);
+                mesh.lods        = std::move(set->lods);
+                mesh.screenSizes = std::move(set->screenSizes);
+            }
+            return {};
+        }
+
     } // namespace
 
     PreparedSkinnedModel::PreparedSkinnedModel()  = default;
@@ -448,6 +612,18 @@ namespace FREYA_NAMESPACE
         for (unsigned a = 0; a < scene->mNumAnimations; ++a)
             impl->model.clips.push_back(
                 convertAnimation(scene->mAnimations[a], nameToJoint));
+
+        if (!options.lods.empty())
+        {
+            impl->error = buildLodChains(*impl, nameToJoint, options);
+            if (!impl->error.empty())
+            {
+                impl->error =
+                    "failed building LODs of '" + path + "': " + impl->error;
+                result.mImpl = std::move(impl);
+                return result;
+            }
+        }
 
         impl->valid  = true;
         result.mImpl = std::move(impl);

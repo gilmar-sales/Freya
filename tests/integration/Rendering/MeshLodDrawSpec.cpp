@@ -21,11 +21,12 @@ namespace
         /// entityId -> indices of the draw
         std::map<std::uint32_t, std::uint32_t> draws;
         std::vector<std::uint32_t>             impostors;
-        std::uint32_t                          fileLods = 0;
-        bool                                   badChainRejected = false;
-        std::uint32_t texturesWithImpostor = 0;
-        std::uint32_t texturesAfterDestroy = 0;
-        std::string   error;
+        std::uint32_t                          fileLods             = 0;
+        bool                                   badChainRejected     = false;
+        std::uint32_t                          texturesWithImpostor = 0;
+        std::uint32_t                          texturesAfterDestroy = 0;
+        std::vector<std::uint32_t>             skinnedLods;
+        std::string                            error;
     };
 
     LodCheck gLod;
@@ -66,7 +67,7 @@ namespace
     /// OBJ with `triangles` coplanar triangles covering a unit square.
     std::string WriteObj(const std::string& name, const int triangles)
     {
-        const auto path = std::filesystem::temp_directory_path() / name;
+        const auto    path = std::filesystem::temp_directory_path() / name;
         std::ofstream file(path);
         file << "v -0.5 -0.5 0\nv 0.5 -0.5 0\nv 0.5 0.5 0\nv -0.5 0.5 0\n"
                 "vn 0 0 1\nvt 0 0\nf 1/1/1 2/1/1 3/1/1\n";
@@ -90,7 +91,7 @@ namespace
             {
                 const auto services = GetRootServiceProvider();
                 mMeshes             = services->GetService<fra::MeshPool>();
-                mTextures = services->GetService<fra::TexturePool>();
+                mTextures           = services->GetService<fra::TexturePool>();
                 const auto material =
                     services->GetService<fra::MaterialBuilder>()->Build();
 
@@ -111,19 +112,28 @@ namespace
                     mMeshes->CreateMesh(vertices, indices, { quad() });
                 gLod.badChainRejected =
                     !mMeshes
-                         ->CreateMesh(vertices, indices,
-                                      { fra::MeshLod::Simplify(
-                                          { .ratio = 2.0f }) })
+                         ->CreateMesh(
+                             vertices, indices,
+                             { fra::MeshLod::Simplify({ .ratio = 2.0f }) })
                          .IsValid();
 
                 // Entities 5-6: levels from files.
-                const auto base = WriteObj("freya_lod0.obj", 2);
-                const auto low  = WriteObj("freya_lod1.obj", 1);
+                const auto base  = WriteObj("freya_lod0.obj", 2);
+                const auto low   = WriteObj("freya_lod1.obj", 1);
                 const auto model = mMeshes->CreateModelFromFile(
                     base, { fra::MeshLod::File(low).Below(20.0f) });
                 if (model.size() != 1)
                     throw std::runtime_error("model import failed");
                 gLod.fileLods = mMeshes->GetMesh(model[0].mesh).lodCount;
+
+                const std::string rig = FREYA_SKINNED_FIXTURE_ROOT "/rig.gltf";
+                for (const auto& part :
+                     mMeshes
+                         ->CreateSkinnedModelFromFile(
+                             rig, { fra::MeshLod::File(rig).Below(20.0f) })
+                         .submeshes)
+                    gLod.skinnedLods.push_back(
+                        mMeshes->GetMesh(part.mesh).lodCount);
 
                 // Entities 7-8: a baked impostor as the last level.
                 fra::ImpostorBaker baker(GetMainServiceProvider());
@@ -230,6 +240,7 @@ TEST(MeshLodDraw, ChainsSelectTheirLevelsByScreenSize)
     ASSERT_TRUE(gLod.error.empty()) << gLod.error;
     EXPECT_TRUE(gLod.badChainRejected);
     EXPECT_EQ(gLod.fileLods, 2u);
+    EXPECT_EQ(gLod.skinnedLods, (std::vector<std::uint32_t>(4, 2u)));
     // Near: LOD0 for the 20 px level, already LOD1 for the huge default.
     EXPECT_EQ(gLod.draws[1], 36u);
     EXPECT_EQ(gLod.draws[2], 6u);

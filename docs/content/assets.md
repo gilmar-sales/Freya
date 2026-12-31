@@ -115,7 +115,12 @@ Rules:
 - A bad chain logs an error and returns a null handle or no submeshes.
 - `UpdateMesh` expects the vertices of the `Geometry` levels appended after
   those of LOD0.
-- Skinned imports do not take chains.
+- Skinned imports (`CreateSkinnedModelFromFile`, or
+  `SkinnedImportOptions::lods`) take `Simplify`, `Geometry` and `File` levels,
+  and reject impostors. A `File` level is read against the base rig: bones are
+  found by name, so their order may differ and some may be absent, but a bone
+  the model does not have is an error. It must use the same bind pose. The
+  joint indices of `Geometry` levels refer to `SkinnedModel::skeleton`.
 
 Full stack (AnimGraph, bake, CPU/GPU skin, anim LOD, look/IK): see
 [Animation](animation.md). Example:

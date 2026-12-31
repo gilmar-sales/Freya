@@ -11,6 +11,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace FREYA_NAMESPACE
 {
@@ -41,6 +42,13 @@ namespace FREYA_NAMESPACE
     {
         /// Mesh LOD generation. Off by default for skinned meshes.
         MeshLodBuildOptions lodOptions { .enabled = false };
+
+        /// Explicit LOD chain (see MeshLod). Replaces `lodOptions` when not
+        /// empty. Impostor levels are rejected. File levels are read with
+        /// the rig of the base model: their bones are found by name and
+        /// must exist in it, in the same bind pose. The joint indices of
+        /// Geometry levels refer to Description().skeleton.
+        std::vector<MeshLod> lods;
 
         /// Decides whether a mesh reference is imported. An empty function
         /// imports every mesh. The filter never removes nodes, joints or

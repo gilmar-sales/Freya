@@ -1363,13 +1363,17 @@ namespace FREYA_NAMESPACE
             for (std::size_t i = 0; i < out.submeshes.size(); ++i)
             {
                 const auto& data = prepared.meshes[i];
-                lods.push_back(BuildMeshLodIndexSets(
-                    data.vertices, data.indices, prepared.lodOptions,
-                    locks[i]));
+                // An explicit chain was already built by the prepare step.
+                lods.push_back(
+                    data.lods.empty()
+                        ? BuildMeshLodIndexSets(data.vertices, data.indices,
+                                                prepared.lodOptions, locks[i])
+                        : data.lods);
                 // Skinned meshes get the inflated AABB: their bounds change
                 // with the pose.
                 sources.push_back(
-                    { data.vertices, lods.back(), out.submeshes[i].skinned });
+                    { data.vertices, lods.back(), out.submeshes[i].skinned,
+                      data.screenSizes });
             }
             const auto handles = createMeshes(sources);
             for (std::size_t i = 0; i < out.submeshes.size(); ++i)
@@ -1714,6 +1718,21 @@ namespace FREYA_NAMESPACE
         const std::string& path, const SkinnedImportOptions& options)
     {
         return CommitSkinnedModel(PrepareSkinnedModelFromFile(path, options));
+    }
+
+    SkinnedModel MeshPool::CreateSkinnedModelFromFile(
+        const std::string& path, const std::span<const MeshLod> lods)
+    {
+        SkinnedImportOptions options;
+        options.lods.assign(lods.begin(), lods.end());
+        return CreateSkinnedModelFromFile(path, options);
+    }
+
+    SkinnedModel MeshPool::CreateSkinnedModelFromFile(
+        const std::string& path, const std::initializer_list<MeshLod> lods)
+    {
+        return CreateSkinnedModelFromFile(
+            path, std::span<const MeshLod>(lods.begin(), lods.size()));
     }
 
     bool MeshPool::Contains(const MeshHandle mesh) const
