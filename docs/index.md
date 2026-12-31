@@ -40,7 +40,7 @@ Fetched via `FetchContent` (see `CMakeLists.txt`) unless noted:
 - Vulkan SDK (system install, `find_package`)
 - SDL3 (`release-3.4.16`)
 - Assimp (`v6.0.5`, model loading)
-- Skirnir (`v0.26.0`, IoC container)
+- Skirnir (`v0.27.0`, IoC container)
 - meshoptimizer (`v1.3`, LOD / mesh optimization)
 - stb_image.h / stb_truetype.h (vendored in `src/Freya/Vendor/`)
 - Dear ImGui (`v1.91.8`, examples only via `Examples/Common/`)

@@ -14,7 +14,7 @@
   | SDL3 | `release-3.4.16` | root `CMakeLists.txt` |
   | glm (tests/benchmarks only, parity oracle) | `1.0.3` | root `CMakeLists.txt` |
   | assimp | `v6.0.5` | root `CMakeLists.txt` |
-  | skirnir | `v0.25.0` | root `CMakeLists.txt` |
+  | skirnir | `v0.27.0` | root `CMakeLists.txt` |
   | meshoptimizer | `v1.3` | root `CMakeLists.txt` |
   | VMA (VulkanMemoryAllocator) | `v3.4.0` | root `CMakeLists.txt` |
   | SPIRV-Reflect | `vulkan-sdk-1.4.363.0` | root `CMakeLists.txt` |

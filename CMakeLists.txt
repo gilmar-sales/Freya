@@ -94,7 +94,7 @@ endif ()
 FetchContent_Declare(
         skirnir
         GIT_REPOSITORY "https://github.com/gilmar-sales/Skirnir.git"
-        GIT_TAG "v0.26.0"
+        GIT_TAG "v0.27.0"
         GIT_SHALLOW TRUE
 )
 freya_make_available(skirnir)
