@@ -79,7 +79,7 @@ preview->SetLook(look);
 ```
 
 Custom post-processing (`PostProcess` from `PostProcessBuilder`, see
-`docs/builders.md`): `AddPostProcess(effect)`, `RemovePostProcess(effect)`
+[Builders](builders.md)): `AddPostProcess(effect)`, `RemovePostProcess(effect)`
 and `ClearPostProcesses()`. Effects run in insertion order on the
 preview's HDR scene color, after lighting and before bloom, and
 `BindMaterial` masks match the preview's own G-buffer. Create a dedicated

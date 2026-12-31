@@ -40,7 +40,7 @@ terrain->Append(instances, transform, entityId);
 renderer->UpdateStaticInstances(batch, instances);
 ```
 
-The contract is the one in [assets.md](assets.md#static-batches): an update
+The contract is the one in [assets.md](../content/assets.md#static-batches): an update
 takes effect at the next `EndSceneInstances` or `Scene::Upload`.
 
 ## Data

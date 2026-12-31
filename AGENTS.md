@@ -29,7 +29,7 @@
 
 - Shared library by default (`FREYA_BUILD_SHARED`, `Freya.dll` / `libFreya.so`);
   set `-DFREYA_BUILD_SHARED=OFF` for `libFreya.a`. Only `FRA_API` symbols
-  (`include/Freya/Export.hpp`) are exported; see `docs/shared-library.md`.
+  (`include/Freya/Export.hpp`) are exported; see `docs/getting-started/shared-library.md`.
   Dependencies stay `BUILD_SHARED_LIBS OFF`.
 - Fetch dependencies with `freya_make_available(<name>)` (`cmake/FreyaDependencies.cmake`),
   not `FetchContent_MakeAvailable`. In Debug it builds the dependency with `-O2 -g0`
@@ -80,7 +80,7 @@
   `ShaderModuleBuilder` load goes through the private `ShaderLibrary`
   (`src/Freya/Asset/`), which accepts `.spv` or GLSL paths, caches SPIR-V and
   drives hot reload (`EngineOptions::shaderSourceRoot` / `EngineOptions::shaderHotReload`,
-  polled in `AbstractApplication::Run`). See `docs/shaders.md`.
+  polled in `AbstractApplication::Run`). See `docs/shaders/shaders.md`.
 - Examples opt into hot reload with `FREYA_SHADER_HOT_RELOAD=1`
   (IndustrialPipeLamp, CellBulbasaur; `FreyaExamples/ShaderHotReload.hpp`).
 - The `Shaders` target is a dependency of `Freya`, so shaders build before the library.
@@ -124,7 +124,7 @@
 | `benchmarks/` | google-benchmark suites, opt-in with `-DFREYA_BUILD_BENCHMARKS=ON`; currently `benchmarks/Animation/`. |
 | `cmake/` | Build helpers, including `CompileShaders.cmake`. |
 | `scripts/` | `format.sh` / `format.ps1` (see [Code Formatting](#code-formatting)). |
-| `docs/` | Zensical documentation (`zensical.toml`), built with `zensical build` and deployed by `.github/workflows/docs.yml` to GitHub Pages. |
+| `docs/` | Zensical documentation (`zensical.toml`), built with `zensical build` and deployed by `.github/workflows/docs.yml` to GitHub Pages. One folder per theme (`getting-started/`, `application/`, `rendering/`, `shaders/`, `content/`), each with an `index.md`. A new page goes in its theme folder, is added to `nav` in `zensical.toml` (a page missing from `nav` is orphaned), and links to other pages with relative paths. |
 
 ## Key Conventions
 
@@ -193,5 +193,5 @@
 - Application code includes `<Freya/Freya.hpp>`.
 - Only Freya calls SDL. Expose new platform features through
   `include/Freya/Platform/` or `Window`, without `SDL_*` in public headers
-  (`docs/platform.md`).
+  (`docs/application/platform.md`).
 </content>

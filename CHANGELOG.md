@@ -45,7 +45,7 @@
 - Physical light units per window (`LightUnits::Physical`): lux, candela,
   lumen helpers, nits and EV100, auto exposure in EV100 with pre-exposure, an
   `.hdr` environment calibrated by illuminance, and a directional light that
-  drives the sun of the clouds and fog. See `docs/physical-units.md`.
+  drives the sun of the clouds and fog. See `docs/rendering/physical-units.md`.
 - `Renderer::ResetExposure`, `LightService::GetLightRange`,
   `BillboardFlags::Nits` and `ParticleEmitter::colorInNits`.
 - `PbrShowcase daylight` and `lamp` scenes.
@@ -102,7 +102,7 @@
 ### Added
 
 - Optional CPU frustum culling of static batches: `Renderer::SetCpuCulling`
-  and `GetCpuCullStats`. Off by default; see `docs/assets.md`.
+  and `GetCpuCullStats`. Off by default; see `docs/content/assets.md`.
 
 ### Changed
 
@@ -133,7 +133,7 @@
 - Static instance batches: `Renderer::CreateStaticInstances`,
   `UpdateStaticInstances`, `SetStaticInstancesVisible` and
   `DestroyStaticInstances` keep rarely changing instances (terrain,
-  vegetation) on the GPU, out of the per-frame upload. See `docs/assets.md`.
+  vegetation) on the GPU, out of the per-frame upload. See `docs/content/assets.md`.
 
 ### Changed
 
@@ -186,7 +186,7 @@
 - Compute shaders: `Renderer::GetCompute()` creates any number of shaders
   with layouts reflected from SPIR-V (SPIRV-Reflect), buffers, 2D/3D images,
   command lists, indirect dispatch, per-stage scheduling, readback and hot
-  reload. See `docs/compute.md`.
+  reload. See `docs/shaders/compute.md`.
 - `OceanShowcase` example: an endless sea, underwater view, floating boats
   with dry hulls, built with shader passes and a compute query.
 
@@ -207,7 +207,7 @@
 - Compute queries: `Renderer::CreateQuery<In, Out, Params>` runs a compute
   shader and reads the results back without stalling.
 - `Shaders/Include/freya_pass.inc` and `freya_query.inc`, copied next to the
-  compiled shaders. See `docs/shader-passes.md`.
+  compiled shaders. See `docs/shaders/shader-passes.md`.
 
 ### Changed
 
@@ -222,7 +222,7 @@
 - Terrain API: `TerrainData` (CPU heightfield with layer weights, holes,
   sculpting, erosion, generation, painting, raycast, RAW16 and binary
   serialisation) and `Terrain` / `TerrainPool` (chunked rendering with LODs,
-  layer blending, triplanar and a brush cursor). See `docs/terrain.md`.
+  layer blending, triplanar and a brush cursor). See `docs/rendering/terrain.md`.
 - `MeshPool::UpdateMesh` rewrites a mesh in place when the vertex and index
   counts are unchanged.
 
@@ -265,7 +265,7 @@
 
 A platform layer of Freya's own, so applications no longer need to call SDL.
 **ABI change: rebuild every consumer against the new headers.** See
-`docs/platform.md`.
+`docs/application/platform.md`.
 
 ### Added
 

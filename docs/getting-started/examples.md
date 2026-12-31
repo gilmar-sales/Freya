@@ -28,7 +28,7 @@ The "Fog" combo in the Freya Settings overlay (F1) switches it at runtime.
 Screen-space reflections start off. Set `FREYA_SSR=1` to start with them on
 (`FreyaExamples::ConfigureSsr`, `Examples/Common/include/FreyaExamples/Ssr.hpp`).
 The "Screen-space reflections" combo in the overlay switches them at runtime.
-See [Screen-space reflections](ssr.md).
+See [Screen-space reflections](../rendering/ssr.md).
 
 ```bash
 cd build/Examples/IndustrialPipeLamp
@@ -59,7 +59,7 @@ Location: `Examples/SkinnedFox/`
 
 Crowd skinned demo: Blend2D locomotion, layers, look/IK, CPU or GPU skin
 paths, animation LOD, and `anim_prof` metrics. See
-[Animation](animation.md#skinnedfox-example).
+[Animation](../content/animation.md#skinnedfox-example).
 
 ```bash
 cd build/Examples/SkinnedFox
@@ -168,7 +168,7 @@ for 64 lights and `FREYA_STRESS_SHADOWS=1` to start with shadows enabled.
 **Space** toggles animation. Timing captures freeze the lights unless
 `FREYA_STRESS_MOTION=1` selects a fixed 1/60 second step. Use
 `FREYA_BENCH_SHADOWS` to override the preset during a
-[GPU timing capture](core.md#choosing-a-shadow-preset). The same override
+[GPU timing capture](../application/core.md#choosing-a-shadow-preset). The same override
 works with SponzaShowcase and SkinnedFox.
 
 ```bash
@@ -218,7 +218,7 @@ Location: `Examples/PbrShowcase/`
 One scene per PBR situation (white furnace, IBL orientation, specular
 highlights, metal / roughness, clearcoat, normal maps, emissive, transmission,
 area light), with fixed cameras for before / after comparisons. `daylight` and
-`lamp` are scenes in [physical light units](physical-units.md).
+`lamp` are scenes in [physical light units](../rendering/physical-units.md).
 
 ```sh
 cd build/Examples/PbrShowcase
@@ -227,8 +227,9 @@ cd build/Examples/PbrShowcase
 ./PbrShowcase furnace furnace.ppm  # hidden window, one capture
 ```
 
-`capture.py` renders every scene and compares two sets (needs Pillow). See the
-[PBR plan](plano-pbr.md) and the [model survey](pbr-modelos-abertos.md).
+`capture.py` renders every scene and compares two sets (needs Pillow). The
+scenes and the model survey behind them are described in
+[Open PBR test models](../content/pbr-modelos-abertos.md).
 
 ## Creating a new example
 
@@ -246,7 +247,7 @@ add_freya_example(MyExample SOURCES Main.cpp)
 # optional: IBL studio|outdoor|both|none  (default: studio)
 ```
 
-3. Register it in [Examples/CMakeLists.txt](../Examples/CMakeLists.txt) with
+3. Register it in [Examples/CMakeLists.txt](../../Examples/CMakeLists.txt) with
    `add_subdirectory(MyExample)`.
 
 Reuse helpers from `FreyaExamples::`:
@@ -320,7 +321,7 @@ cd build/Examples/SkinnedFox && ./SkinnedFox
 
 Location: `Examples/OceanShowcase/`
 
-An endless sea built with [shader passes](shader-passes.md) and a compute
+An endless sea built with [shader passes](../shaders/shader-passes.md) and a compute
 query: surface, underwater view with a waterline, and boats that float on the
 wave heights read back from the GPU without water inside their hulls.
 

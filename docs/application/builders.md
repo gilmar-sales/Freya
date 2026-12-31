@@ -82,4 +82,4 @@ auto cell = serviceProvider->GetService<fra::PostProcessBuilder>()
 fra::Advanced(*mRenderer).InsertFrameStage("Bloom", cell->MakeStage());
 ```
 
-See [Flexibility](flexibility.md).
+See [Flexibility](../getting-started/flexibility.md).

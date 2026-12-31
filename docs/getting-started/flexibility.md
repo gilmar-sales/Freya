@@ -12,7 +12,7 @@ deferred stack without forking the renderer.
 | Auto exposure | `SetAutoExposure` / `SetAutoExposureRange` / `SetAutoExposureSpeeds`, runtime `LightService::SetAutoExposureCompensation` |
 | Analytic fog | `SetEnableFog` / `SetFogSettings`, runtime `Renderer::SetFog` / `LightService::SetFogSettings` |
 | SPIR-V root | `EngineOptionsBuilder::SetShaderRoot("./Resources/Shaders")` |
-| Own shaders in the frame | `Renderer::CreatePass` / `CreateQuery` ([Shader passes](shader-passes.md)) |
+| Own shaders in the frame | `Renderer::CreatePass` / `CreateQuery` ([Shader passes](../shaders/shader-passes.md)) |
 | Frame graph | `RendererAdvanced::InsertFrameStage` / `ReplaceFrameStage` via `fra::Advanced(*mRenderer)` (`<Freya/Advanced.hpp>`) |
 | Custom post shaders | `PostProcessBuilder` + `BindMaterial` (G-buffer albedo.a IDs) |
 | Custom G-buffer shaders | `MaterialTechniqueRegistry` + `MaterialBuilder::SetTechniqueId` |
@@ -145,7 +145,7 @@ strength knobs.
 
 | API | Controls |
 |-----|----------|
-| `SetShadowQuality` | Choose a [VSM preset](core.md#shadows) or disable shadows with `Off` |
+| `SetShadowQuality` | Choose a [VSM preset](../application/core.md#shadows) or disable shadows with `Off` |
 | `SetSsaoQuality` | resolution divisor (2 on Low/Medium/High, 1 on Ultra), radius, bias, power, intensity |
 | `SetBloomQuality` | resolution divisor and number of bloom levels |
 
@@ -277,7 +277,7 @@ events->SubscribeWindow<fra::MouseMoveEvent>(
     window->GetId(), [](const fra::MouseMoveEvent&) {});
 ```
 
-See [Events](events.md) for the delivery rules.
+See [Events](../application/events.md) for the delivery rules.
 
 ### Focus, mouse grab and cursor
 
@@ -365,7 +365,7 @@ The deferred stack uses one G-buffer pipeline for all opaque draws. User
 shaders are post-process (fullscreen) effects that sample those targets via
 `PostProcess` + `InsertFrameStage`. Stock SPIR-V is compiled at CMake
 time (`glslc`); `SetFragment` also accepts a GLSL source (`.frag`) that
-Freya compiles at load time and can hot-reload (see [Shaders](shaders.md)).
+Freya compiles at load time and can hot-reload (see [Shaders](../shaders/shaders.md)).
 
 Put the fragment under `Shaders/<Name>/` (or your own `add_shader_target`)
 and insert **before Bloom** so ACES / bloom see the result:
@@ -484,7 +484,7 @@ post-processes ahead of the composite, custom lighting fragments) must scale it
 by the frame's exposure, `LightService::GetExposure()`, or `lights.exposure` in
 a lighting shader (`PreExpose()` in `Include/exposure.inc`). Custom G-buffer
 shaders write emissive unexposed: the lighting draw exposes it. See
-[Physical light units](physical-units.md).
+[Physical light units](../rendering/physical-units.md).
 
 ## Residual roadmap
 
@@ -497,14 +497,14 @@ Not in this release (documented for planning):
   multiplier only scales bloom after extraction
 - Fog: billboard VFX / UI are not fogged (no world position in their vertex
   stage); volumetric (froxel) fog is not in yet, and screen-space reflections
-  ([SSR](ssr.md)) are not fogged
+  ([SSR](../rendering/ssr.md)) are not fogged
 - SSR: linear screen-space march, not hierarchical Hi-Z; no temporal denoise
   or glossy cone blur
 - SSR performance is not measured: no timestamp query helper exists yet
 
 WBOIT translucency supports physical glass: `transmission` / `ior` on
 `MaterialBuilder::SetTransmission` / `SetIor` / `SetThickness` / `SetAttenuation` drive screen-space
-refraction of the mipped opaque HDR plus IBL in `oit_accum` (see [assets](assets.md)). Non-transmission `AlphaMode::Blend` keeps the weighted
+refraction of the mipped opaque HDR plus IBL in `oit_accum` (see [assets](../content/assets.md)). Non-transmission `AlphaMode::Blend` keeps the weighted
 coverage path. Instances use a dedicated MDI cull (`CullMode::Translucent`),
 resolve over opaque before Bloom, then Composite tonemaps the combined
 HDR scene.

@@ -129,7 +129,7 @@ light and bone upload windows.
 
 Geometry that never moves can skip the per-frame upload altogether with a
 static batch (`renderer->CreateStaticInstances(...)`, see
-[assets.md](assets.md#static-batches)). It stays on the GPU until changed.
+[assets.md](../content/assets.md#static-batches)). It stays on the GPU until changed.
 
 ## Frame path
 ### Frame stages
@@ -148,7 +148,7 @@ fra::Advanced(*mRenderer).InsertFrameStage("Bloom", cell->MakeStage());
 live on `fra::RendererAdvanced` (via `fra::Advanced(renderer)`), not on
 `Renderer`.
 
-See [Flexibility](flexibility.md).
+See [Flexibility](../getting-started/flexibility.md).
 
 ### Frames in flight
 
@@ -425,7 +425,7 @@ Not part of the public headers — resolved as a scoped service inside the
 engine. Provides split-sum image-based lighting: a specular **cube map** with
 GGX prefiltered mips (roughness → LOD, six 256 px faces at mip 0), a
 convolved irradiance map, a BRDF integration LUT, and the fitted LTC tables of
-Heitz et al. ([license](third-party-notices.md)) used by rectangular area
+Heitz et al. ([license](../getting-started/third-party-notices.md)) used by rectangular area
 lights. An area light's `intensity` is the radiance of its panel. Built at
 startup from `WindowOptions::environmentMapPath` (Radiance `.hdr` via
 `stbi_loadf`; maps wider than 1024px are downsampled). The specular cube is

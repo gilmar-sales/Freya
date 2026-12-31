@@ -6,29 +6,65 @@ repo_url = "https://github.com/gilmar-sales/Freya"
 repo_name = "gilmar-sales/Freya"
 edit_uri = "edit/main/docs/"
 
+# Navigation: one tab per theme (navigation.tabs), groups in the sidebar
+# (navigation.sections). Keep each group to about 4 items and each tab to
+# about 4 groups, so nothing needs scrolling. Section index pages come first.
 nav = [
   { "Home" = "index.md" },
-  { "Core" = "core.md" },
-  { "Physical light units" = "physical-units.md" },
-  { "Flexibility" = "flexibility.md" },
-  { "Screen-space reflections" = "ssr.md" },
-  { "Impostors" = "impostors.md" },
-  { "Volumetric clouds" = "clouds.md" },
-  { "Terrain" = "terrain.md" },
-  { "API boundary" = "api-boundary.md" },
-  { "Shared library" = "shared-library.md" },
-  { "Builders" = "builders.md" },
-  { "Assets" = "assets.md" },
-  { "Shaders" = "shaders.md" },
-  { "Shader passes" = "shader-passes.md" },
-  { "Compute shaders" = "compute.md" },
-  { "Screen UI" = "ui.md" },
-  { "Animation" = "animation.md" },
-  { "Events" = "events.md" },
-  { "Platform" = "platform.md" },
-  { "Containers" = "containers.md" },
-  { "Examples" = "examples.md" },
-  { "Third-party notices" = "third-party-notices.md" },
+  { "Getting started" = [
+    "getting-started/index.md",
+    { "Build and link" = [
+      "getting-started/shared-library.md",
+      "getting-started/api-boundary.md",
+    ] },
+    { "Using Freya" = [
+      "getting-started/examples.md",
+      "getting-started/configuration.md",
+      "getting-started/flexibility.md",
+    ] },
+    { "Project" = "getting-started/third-party-notices.md" },
+  ] },
+  { "Application" = [
+    "application/index.md",
+    { "Architecture" = [
+      "application/core.md",
+      "application/services.md",
+      "application/builders.md",
+      "application/containers.md",
+    ] },
+    { "Input and UI" = [
+      "application/events.md",
+      "application/ui.md",
+      "application/platform.md",
+    ] },
+  ] },
+  { "Rendering" = [
+    "rendering/index.md",
+    { "Lighting" = [
+      "rendering/physical-units.md",
+      "rendering/ssr.md",
+    ] },
+    { "Environment" = [
+      "rendering/clouds.md",
+      "rendering/terrain.md",
+      "rendering/wind.md",
+      "rendering/impostors.md",
+    ] },
+  ] },
+  { "Shaders" = [
+    "shaders/index.md",
+    "shaders/shaders.md",
+    "shaders/shader-passes.md",
+    "shaders/compute.md",
+  ] },
+  { "Content" = [
+    "content/index.md",
+    { "Assets" = [
+      "content/assets.md",
+      "content/pbr-modelos-abertos.md",
+    ] },
+    { "Animation" = "content/animation.md" },
+  ] },
 ]
 
 [project.theme]
@@ -37,6 +73,7 @@ features = [
   "navigation.tabs",
   "navigation.tabs.sticky",
   "navigation.sections",
+  "navigation.indexes",
   "navigation.expand",
   "navigation.top",
   "navigation.footer",
