@@ -78,6 +78,14 @@ namespace FREYA_NAMESPACE
         /// @return false when the terrain could not be stored.
         bool Sync(const TerrainData& data);
 
+        /// Like Sync, but stores the meshes of at most @p maxChunks chunks, so
+        /// a large terrain can be built over several frames. Call it until
+        /// PendingChunks() is 0; chunks not stored yet are not appended.
+        bool Sync(const TerrainData& data, std::size_t maxChunks);
+
+        /// Chunks the last Sync left for a later call.
+        [[nodiscard]] std::size_t PendingChunks() const;
+
         /// Up to kTerrainMaxLayers; the textures must stay alive.
         void SetLayers(std::span<const TerrainLayer> layers);
         void SetAppearance(const TerrainAppearance& appearance);

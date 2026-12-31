@@ -20,6 +20,8 @@ namespace
     {
         std::string          error;
         std::size_t          chunks = 0;
+        std::size_t          pendingAfterOne = 0;
+        std::size_t          pendingAfterAll = 0;
         fra::ViewportCapture painted;
         fra::ViewportCapture holed;
     };
@@ -59,8 +61,13 @@ namespace
             for (std::uint32_t z = 0; z < 65; ++z)
                 for (std::uint32_t x = 33; x < 65; ++x)
                     mData.SetWeights(x, z, { 0, 255 });
+            // One chunk first, then the rest.
+            if (!mTerrain->Sync(mData, 1))
+                gTerrain->error = "Partial sync failed";
+            gTerrain->pendingAfterOne = mTerrain->PendingChunks();
             if (!mTerrain->Sync(mData))
                 gTerrain->error = "Sync failed";
+            gTerrain->pendingAfterAll = mTerrain->PendingChunks();
             gTerrain->chunks = mTerrain->ChunkCount();
 
             if (!fra::Advanced(*mRenderer).SetViewportTarget(kSize, kSize))
@@ -155,6 +162,8 @@ TEST(Terrain, DrawsPaintedLayersAndAppliesEdits)
 
     ASSERT_TRUE(state.error.empty()) << state.error;
     EXPECT_EQ(state.chunks, 4u);
+    EXPECT_EQ(state.pendingAfterOne, 3u);
+    EXPECT_EQ(state.pendingAfterAll, 0u);
     ASSERT_FALSE(state.painted.rgba.empty());
     ASSERT_FALSE(state.holed.rgba.empty());
 

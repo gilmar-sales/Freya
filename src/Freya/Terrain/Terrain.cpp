@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <limits>
 #include <map>
 
 namespace FREYA_NAMESPACE
@@ -131,6 +132,7 @@ namespace FREYA_NAMESPACE
         std::uint32_t                firstSample = 0;
         std::uint32_t                samples     = 0;
         std::uint64_t                revision    = 0;
+        std::size_t                  pending     = 0;
 
         void Publish()
         {
@@ -149,6 +151,7 @@ namespace FREYA_NAMESPACE
                 state->Give(firstSample, samples);
             samples  = 0;
             revision = 0;
+            pending  = 0;
         }
 
         bool Reshape(const TerrainData& data)
@@ -221,14 +224,25 @@ namespace FREYA_NAMESPACE
 
     bool Terrain::Sync(const TerrainData& data)
     {
+        return Sync(data, std::numeric_limits<std::size_t>::max());
+    }
+
+    std::size_t Terrain::PendingChunks() const
+    {
+        return mImpl->pending;
+    }
+
+    bool Terrain::Sync(const TerrainData& data, std::size_t maxChunks)
+    {
         auto& i = *mImpl;
         if (data.Desc() != i.desc || i.chunks.empty())
         {
             if (!i.Reshape(data))
                 return false;
         }
-        else if (data.Revision() == i.revision)
+        else if (data.Revision() == i.revision && i.pending == 0)
             return true;
+        i.pending = 0;
 
         const auto side = data.ChunksPerSide();
         for (std::uint32_t z = 0; z < side; ++z)
@@ -238,6 +252,12 @@ namespace FREYA_NAMESPACE
                 const auto geometry = data.GeometryRevision(x, z);
                 if (chunk.geometry != geometry)
                 {
+                    if (maxChunks == 0)
+                    {
+                        ++i.pending;
+                        continue;
+                    }
+                    --maxChunks;
                     if (!i.SyncMesh(data, x, z, chunk))
                         return false;
                     chunk.geometry = geometry;
@@ -249,7 +269,10 @@ namespace FREYA_NAMESPACE
                     chunk.weights = weights;
                 }
             }
-        i.revision = data.Revision();
+        // An unfinished terrain keeps the old revision, so the next call goes
+        // on.
+        if (i.pending == 0)
+            i.revision = data.Revision();
         return true;
     }
 
