@@ -562,8 +562,8 @@ namespace FREYA_NAMESPACE
         MeshPoolGpuAccess::FillImpostors(*mMeshPool, mImpostorInfos);
         if (!mImpostorInfos.empty())
         {
-            mImpostorBuffer->Copy(mImpostorInfos.data(),
-                                  sizeof(ImpostorInfo) * mImpostorInfos.size());
+            mDevice->Write(*mImpostorBuffer, mImpostorInfos.data(),
+                           sizeof(ImpostorInfo) * mImpostorInfos.size());
         }
 
         const auto meshCount =
@@ -571,50 +571,46 @@ namespace FREYA_NAMESPACE
         const auto lodCount =
             std::max(static_cast<std::uint32_t>(mMeshLods.size()), 1u);
 
-        bool rebind = false;
-        if (meshCount > mMeshInfoCapacity || !mMeshInfoBuffer)
+        // A buffer created here has no reader yet and is filled at once; an
+        // existing one is shared by the frames in flight.
+        const bool newInfos = meshCount > mMeshInfoCapacity || !mMeshInfoBuffer;
+        if (newInfos)
         {
-            mDevice->WaitIdle();
             mMeshInfoBuffer =
                 BufferBuilder(mDevice)
                     .SetUsage(BufferUsage::Storage)
                     .SetSize(sizeof(MeshInfo) * meshCount)
                     .Build();
             mMeshInfoCapacity = meshCount;
-            rebind            = true;
         }
-        if (lodCount > mMeshLodCapacity || !mMeshLodBuffer)
+        const bool newLods = lodCount > mMeshLodCapacity || !mMeshLodBuffer;
+        if (newLods)
         {
-            mDevice->WaitIdle();
             mMeshLodBuffer   = BufferBuilder(mDevice)
                                    .SetUsage(BufferUsage::Storage)
                                    .SetSize(sizeof(MeshLodInfo) * lodCount)
                                    .Build();
             mMeshLodCapacity = lodCount;
-            rebind           = true;
         }
 
-        if (rebind)
-        {
+        const auto fill = [&](Buffer& buffer, const void* data,
+                              const std::size_t size, const bool created) {
+            if (size == 0)
+                return;
+            if (created)
+                buffer.Copy(data, size);
+            else
+                mDevice->Write(buffer, data, size);
+        };
+        fill(*mMeshInfoBuffer, mMeshInfos.data(),
+             sizeof(MeshInfo) * mMeshInfos.size(), newInfos);
+        fill(*mMeshLodBuffer, mMeshLods.data(),
+             sizeof(MeshLodInfo) * mMeshLods.size(), newLods);
+
+        // Each slot rewrites its sets in CommitSceneFrame, once its previous
+        // frame has retired.
+        if (newInfos || newLods)
             bumpCullDescVersion();
-            for (std::uint32_t f = 0; f < mFrameCount; ++f)
-            {
-                updateCullDescriptors(f);
-                if (f < mFrameCullDescVersion.size())
-                    mFrameCullDescVersion[f] = mCullDescVersion;
-            }
-        }
-
-        if (!mMeshInfos.empty())
-        {
-            mMeshInfoBuffer->Copy(mMeshInfos.data(),
-                                  sizeof(MeshInfo) * mMeshInfos.size());
-        }
-        if (!mMeshLods.empty())
-        {
-            mMeshLodBuffer->Copy(mMeshLods.data(),
-                                 sizeof(MeshLodInfo) * mMeshLods.size());
-        }
     }
 
     SceneInstance IndirectDrawSystem::instanceAt(
@@ -843,6 +839,8 @@ namespace FREYA_NAMESPACE
         // or cleared) while the scene does not.
         if (MeshPoolGpuAccess::Revision(*mMeshPool) != mMeshRevision)
             SyncMeshInfo();
+        refreshCullDescriptorsIfNeeded();
+        mCullDescRefreshedThisFrame = false;
 
         // Before the early return too: static batches change while the
         // per-frame upload does not.

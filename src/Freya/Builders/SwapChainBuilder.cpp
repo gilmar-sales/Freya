@@ -17,7 +17,9 @@ namespace FREYA_NAMESPACE
         auto presentMode   = choosePresentMode();
         auto extent        = mSurface->QueryExtent();
 
-        mLogger->LogTrace("\tFrame Count: {}", mWindowOptions->frameCount);
+        mLogger->LogTrace("\tFrames in flight: {}, images asked: {}",
+                          mWindowOptions->frameCount,
+                          mWindowOptions->imageCount);
 
         mLogger->LogTrace("\tSurface Format: {}",
                           to_string(surfaceFormat.format));
@@ -41,7 +43,7 @@ namespace FREYA_NAMESPACE
                 .setImageArrayLayers(1)
                 .setPresentMode(presentMode)
                 .setImageExtent(extent)
-                .setMinImageCount(mWindowOptions->frameCount)
+                .setMinImageCount(mWindowOptions->imageCount)
                 .setPreTransform(supportDetails.capabilities.currentTransform)
                 .setCompositeAlpha(vk::CompositeAlphaFlagBitsKHR::eOpaque)
                 .setImageSharingMode(vk::SharingMode::eExclusive)

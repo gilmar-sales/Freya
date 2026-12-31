@@ -179,7 +179,7 @@ void main()
 function in a shared `.inc` so the query and the pass cannot drift apart.
 
 The result of a request arrives in the `BeginFrame` `LatencyFrames()` later
-(the frames in flight, 3 by default). It never blocks. Asking for
+(the frames in flight, 2 by default). It never blocks. Asking for
 `time + Latency()` at the predicted positions hides most of the delay.
 Queries need the GPU: a headless server needs its own wave function.
 

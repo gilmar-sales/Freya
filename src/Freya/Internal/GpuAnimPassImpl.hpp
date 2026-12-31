@@ -92,11 +92,9 @@ namespace FREYA_NAMESPACE
         }
 
         void SetJointExtractList(std::span<const GpuJointExtractRequest> reqs);
-        bool PollJointExtract(std::uint32_t                    frameIndex,
-                              std::span<GpuJointExtractSample> out,
+        bool PollJointExtract(std::span<GpuJointExtractSample> out,
                               std::uint32_t*                   outCount) const;
-        bool PollTiming(std::uint32_t        frameIndex,
-                        GpuAnimTimingSample& out) const;
+        bool PollTiming(GpuAnimTimingSample& out) const;
         [[nodiscard]] bool HasTimestampQueries() const
         {
             return static_cast<bool>(mTimestampPool);
@@ -301,5 +299,12 @@ namespace FREYA_NAMESPACE
         mutable std::vector<std::uint8_t>  mTimingHasCarry;
         mutable std::vector<std::uint32_t> mTimingInstanceCount;
         mutable std::vector<std::uint32_t> mTimingSourceFrame;
+        /// Results of the last slot that retired: what the polls return. The
+        /// slots themselves may still be written by the GPU.
+        mutable std::vector<GpuJointExtractSample> mLatestExtract;
+        mutable GpuAnimTimingSample                mLatestTiming {};
+
+        /// Copies what a slot with no work left produced.
+        void harvestSlot(std::uint32_t slot) const;
     };
 } // namespace FREYA_NAMESPACE

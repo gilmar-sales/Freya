@@ -404,7 +404,7 @@ TEST(ComputeTest, RunsShadersSharingResourcesInFrameOrder)
     const std::vector<std::uint32_t> order { 5, 0, 1, 2, 3, 4, 0, 0 };
     EXPECT_EQ(r.order, order);
     EXPECT_EQ(r.asyncValues, order);
-    EXPECT_EQ(r.framesToAsync, 3u);
+    EXPECT_EQ(r.framesToAsync, 2u);
 
     // append.comp is shared by two shader objects, so it compiles once while
     // referenced.

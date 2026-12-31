@@ -222,7 +222,7 @@ namespace FREYA_NAMESPACE
             mUiContext.UnbindEvents(*mEventManager);
         if (mRecordingId != 0)
         {
-            mDevice->EndRecording(mRecordingId);
+            mDevice->AbandonRecording(mRecordingId);
             mRecordingId = 0;
         }
         mDevice->WaitIdle();
@@ -265,8 +265,33 @@ namespace FREYA_NAMESPACE
         return mCompute;
     }
 
+    bool Renderer::Impl::deferWhileRecording(std::function<void()> call)
+    {
+        if (!isRecordingFrame())
+            return false;
+        mDeferredCalls.push_back(std::move(call));
+        return true;
+    }
+
+    void Renderer::Impl::abandonFrame()
+    {
+        mDevice->AbandonRecording(mRecordingId);
+        mRecordingId = 0;
+        mUIPassOpen  = false;
+        if (std::exchange(mSceneRecorded, false))
+        {
+            // The stages track image layouts on the CPU, for commands that
+            // will never run: start their resources over.
+            mDevice->WaitIdle();
+            rebuildSceneResources();
+        }
+    }
+
     void Renderer::Impl::RebuildSwapChain()
     {
+        if (deferWhileRecording([this] { RebuildSwapChain(); }))
+            return;
+
         // Resizes and shader hot reload both end here.
         if (mComputeHost)
             mComputeHost->Reload();
@@ -283,6 +308,8 @@ namespace FREYA_NAMESPACE
         const auto previous = mSwapChain;
         mSwapChain = mServiceProvider->GetService<SwapChainBuilder>()->Build(
             previous ? previous->Get() : vk::SwapchainKHR {});
+        if (previous)
+            mSwapChain->SetCurrentFrameIndex(previous->GetCurrentFrameIndex());
 
         createFrameTimestampPool();
 
@@ -687,6 +714,9 @@ namespace FREYA_NAMESPACE
 
     void Renderer::Impl::RemovePass(const skr::Arc<ShaderPassBase>& pass)
     {
+        if (deferWhileRecording([this, pass] { RemovePass(pass); }))
+            return;
+
         if (mShaderPasses)
             mShaderPasses->Remove(pass);
     }
@@ -698,6 +728,9 @@ namespace FREYA_NAMESPACE
 
     void Renderer::Impl::RemoveQuery(const skr::Arc<ComputeQueryBase>& query)
     {
+        if (deferWhileRecording([this, query] { RemoveQuery(query); }))
+            return;
+
         if (mShaderPasses)
             mShaderPasses->Remove(query);
     }
@@ -750,6 +783,11 @@ namespace FREYA_NAMESPACE
         if (it == mFrameStages.end())
             return false;
 
+        if (deferWhileRecording([this, name = std::string(beforeName), stage] {
+                InsertFrameStage(name.c_str(), stage);
+            }))
+            return true;
+
         mDevice->WaitIdle();
 
         auto ctx = makeFrameContext();
@@ -770,6 +808,11 @@ namespace FREYA_NAMESPACE
             });
         if (it == mFrameStages.end())
             return false;
+
+        if (deferWhileRecording([this, target = std::string(name), stage] {
+                ReplaceFrameStage(target.c_str(), stage);
+            }))
+            return true;
 
         // Replacing a stage destroys the old one's GPU resources; wait for the
         // GPU before the old stage is torn down and the new one is rebuilt.
@@ -826,6 +869,9 @@ namespace FREYA_NAMESPACE
 
     void Renderer::Impl::SetSsaoQuality(const SsaoQuality quality)
     {
+        if (deferWhileRecording([this, quality] { SetSsaoQuality(quality); }))
+            return;
+
         if (mSsaoQuality == quality)
             return;
 
@@ -874,6 +920,9 @@ namespace FREYA_NAMESPACE
 
     void Renderer::Impl::SetBloomQuality(const BloomQuality quality)
     {
+        if (deferWhileRecording([this, quality] { SetBloomQuality(quality); }))
+            return;
+
         if (mBloomQuality == quality)
             return;
 
@@ -887,6 +936,9 @@ namespace FREYA_NAMESPACE
 
     void Renderer::Impl::SetUpscaler(const UpscalerKind kind)
     {
+        if (deferWhileRecording([this, kind] { SetUpscaler(kind); }))
+            return;
+
         if (mWindowOptions->upscaler == kind)
             return;
 
@@ -898,6 +950,11 @@ namespace FREYA_NAMESPACE
 
     void Renderer::Impl::SetUpscalerQuality(const UpscalerQuality quality)
     {
+        if (deferWhileRecording([this, quality] {
+                SetUpscalerQuality(quality);
+            }))
+            return;
+
         if (mWindowOptions->upscalerQuality == quality)
             return;
 
@@ -914,6 +971,9 @@ namespace FREYA_NAMESPACE
 
     void Renderer::Impl::SetOutputTarget(const skr::Arc<RenderTarget>& target)
     {
+        if (deferWhileRecording([this, target] { SetOutputTarget(target); }))
+            return;
+
         mDevice->WaitIdle();
         mOutputTarget = target;
         rebuildSceneResources();
@@ -921,6 +981,9 @@ namespace FREYA_NAMESPACE
 
     void Renderer::Impl::ClearOutputTarget()
     {
+        if (deferWhileRecording([this] { ClearOutputTarget(); }))
+            return;
+
         mDevice->WaitIdle();
         mOutputTarget.reset();
         mViewportTarget.reset();
@@ -1173,7 +1236,7 @@ namespace FREYA_NAMESPACE
     {
         if (mUIPassOpen)
             return true;
-        if (!mOutputTarget || !mCompositePass)
+        if (mFrameDropped || !mOutputTarget || !mCompositePass)
             return false;
         beginUIPass();
         return true;
@@ -1251,6 +1314,11 @@ namespace FREYA_NAMESPACE
             return false;
 
         BeginFrame();
+        if (mFrameDropped)
+        {
+            Present();
+            return false;
+        }
 
         const auto commandBuffer = mCommandPool->GetCommandBuffer();
         const auto image         = source.mOutputTarget->GetColorImage();
@@ -1333,6 +1401,11 @@ namespace FREYA_NAMESPACE
         if (!mServiceProvider)
             return false;
 
+        if (deferWhileRecording([this, width, height] {
+                SetViewportTarget(width, height);
+            }))
+            return true;
+
         if (mOutputTarget && mOutputTarget->GetExtent().width == width &&
             mOutputTarget->GetExtent().height == height)
         {
@@ -1352,6 +1425,9 @@ namespace FREYA_NAMESPACE
 
     void Renderer::Impl::SetVSync(const bool vSync)
     {
+        if (deferWhileRecording([this, vSync] { SetVSync(vSync); }))
+            return;
+
         if (HasFlag(mWindowOptions->windowFlags, WindowFlags::VSync) == vSync)
             return;
         SetFlag(mWindowOptions->windowFlags, WindowFlags::VSync, vSync);
@@ -1360,6 +1436,9 @@ namespace FREYA_NAMESPACE
 
     void Renderer::Impl::SetWindowFlags(WindowFlags flags)
     {
+        if (deferWhileRecording([this, flags] { SetWindowFlags(flags); }))
+            return;
+
         if (mWindowOptions->windowFlags == flags)
             return;
         mWindowOptions->windowFlags = flags;
@@ -1777,6 +1856,9 @@ namespace FREYA_NAMESPACE
 
     void Renderer::Impl::RebuildGpuAnimPass()
     {
+        if (deferWhileRecording([this] { RebuildGpuAnimPass(); }))
+            return;
+
         if (!mDevice || !mServiceProvider)
             return;
         const bool wasEnabled = mGpuAnimPass && mGpuAnimPass->IsEnabled();
@@ -1805,6 +1887,7 @@ namespace FREYA_NAMESPACE
         // Scoped services holding their own provider keep the whole window
         // scope (renderer, swapchain, surface) alive after it is closed.
         mFrameStages.clear();
+        mDeferredCalls.clear();
         mServiceProvider->GetService<IBLService>()->ReleaseServiceProvider();
         mServiceProvider = nullptr;
     }
@@ -1845,8 +1928,7 @@ namespace FREYA_NAMESPACE
     {
         if (!mGpuAnimPass)
             return false;
-        return mGpuAnimPass->PollJointExtract(
-            mSwapChain->GetCurrentFrameIndex(), out, outCount);
+        return mGpuAnimPass->PollJointExtract(out, outCount);
     }
 
     bool Renderer::Impl::PollGpuAnimTiming(GpuAnimTimingSample& out)
@@ -1854,8 +1936,7 @@ namespace FREYA_NAMESPACE
         out = {};
         if (!mGpuAnimPass)
             return false;
-        return mGpuAnimPass->PollTiming(
-            mSwapChain->GetCurrentFrameIndex(), out);
+        return mGpuAnimPass->PollTiming(out);
     }
 
     void Renderer::Impl::SetGpuAnimCopyPrevBones(const bool enabled)
@@ -2202,6 +2283,17 @@ namespace FREYA_NAMESPACE
 
     void Renderer::Impl::BeginFrame()
     {
+        if (isRecordingFrame())
+            abandonFrame();
+        mFrameDropped = false;
+        // Index loop: a call may queue another.
+        for (std::size_t i = 0; i < mDeferredCalls.size(); ++i)
+        {
+            const auto call = std::move(mDeferredCalls[i]);
+            call();
+        }
+        mDeferredCalls.clear();
+
         ++mFrameNumber;
         // A pick recorded into a frame that was never presented is lost with
         // its command buffer: request it again.
@@ -2257,14 +2349,15 @@ namespace FREYA_NAMESPACE
             RebuildSwapChain();
             if (mSwapChainStale)
             {
-                // Nothing to draw into until the window is restored.
-                mServiceProvider->GetService<IPlatform>()->WaitEvents();
-                continue;
+                // Minimized or closing: nothing to draw into. Return so the
+                // application can pump events; the frame is recorded as
+                // usual and thrown away.
+                mFrameDropped = true;
+                break;
             }
             swapChainFrame = mSwapChain->GetNextFrame();
         }
 
-        mSwapChain->BeginNextFrame();
         mCommandPool->SetCommandBufferIndex(mSwapChain->GetCurrentFrameIndex());
         // The indirect draw's per-frame buffers and descriptor sets follow
         // this slot, also in a frame that uploads no scene: a stale slot may
@@ -2283,10 +2376,7 @@ namespace FREYA_NAMESPACE
             mShaderPasses->CollectQueries(mSwapChain->GetCurrentFrameIndex());
 
         // Objects released while this command buffer records must outlive
-        // its submission. A previous recording that never reached Present
-        // was reset unsubmitted, so closing it here is safe.
-        if (mRecordingId != 0)
-            mDevice->EndRecording(mRecordingId);
+        // its submission.
         mRecordingId = mDevice->BeginRecording();
 
         const auto commandBuffer = mCommandPool->GetCommandBuffer();
@@ -2300,6 +2390,10 @@ namespace FREYA_NAMESPACE
 
     void Renderer::Impl::EndScene()
     {
+        if (!isRecordingFrame() || mSceneRecorded || mFrameDropped)
+            return;
+        mSceneRecorded = true;
+
         // After UiContext::End — enable/disable OS IME for next PumpEvents.
         if (mSurface)
         {
@@ -2463,6 +2557,10 @@ namespace FREYA_NAMESPACE
                 mCullDumpPending.hiz = std::move(hiz);
         }
 
+        // Before anything reads them: materials, mesh tables and the other
+        // shared buffers changed while frames were in flight.
+        mDevice->RecordPendingWrites(commandBuffer, mRecordingId);
+
         mDevice->BeginDebugLabel(commandBuffer, DebugLabel::Frame);
 
         const auto timedStages =
@@ -2554,6 +2652,16 @@ namespace FREYA_NAMESPACE
 
     void Renderer::Impl::Present()
     {
+        if (!isRecordingFrame())
+            return;
+        if (mFrameDropped)
+        {
+            mDevice->AbandonRecording(mRecordingId);
+            mRecordingId = 0;
+            mUIPassOpen  = false;
+            return;
+        }
+
         if (mUIPassOpen)
         {
             mCompositePass->End(mCommandPool);
@@ -2576,11 +2684,9 @@ namespace FREYA_NAMESPACE
             mComputeHost->Submitted(submittedSlot);
         if (mShaderPasses)
             mShaderPasses->Submitted(submittedSlot);
-        if (mRecordingId != 0)
-        {
-            mDevice->EndRecording(mRecordingId);
-            mRecordingId = 0;
-        }
+        mDevice->EndRecording(mRecordingId);
+        mRecordingId   = 0;
+        mSceneRecorded = false;
 
         if (mPickAwaitingReadback && !mPickSubmitted)
         {

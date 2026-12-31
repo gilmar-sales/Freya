@@ -200,6 +200,7 @@ namespace FREYA_NAMESPACE
 
         void SetJointExtract(std::span<const GpuJointExtractRequest> requests);
 
+        /// Results of the newest frame the GPU finished, a few frames old.
         bool PollJointExtract(std::span<GpuJointExtractSample> out,
 
                               std::uint32_t* outCount = nullptr);

@@ -134,8 +134,8 @@ namespace FREYA_NAMESPACE
 
         void Publish()
         {
-            state->buffer->Copy(&gpu, sizeof(TerrainGpu),
-                                slot * sizeof(TerrainGpu));
+            state->device->Write(*state->buffer, &gpu, sizeof(TerrainGpu),
+                                 slot * sizeof(TerrainGpu));
         }
 
         void Release()
@@ -199,8 +199,9 @@ namespace FREYA_NAMESPACE
                 const auto at =
                     std::size_t(cz * desc.chunkSize + j) * desc.resolution +
                     cx * desc.chunkSize;
-                state->buffer->Copy(
-                    weights.data() + at, row * sizeof(TerrainWeights),
+                state->device->Write(
+                    *state->buffer, weights.data() + at,
+                    row * sizeof(TerrainWeights),
                     kTerrainHeaderBytes +
                         (firstSample + at) * sizeof(TerrainWeights));
             }

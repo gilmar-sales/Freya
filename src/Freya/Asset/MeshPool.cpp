@@ -401,8 +401,28 @@ namespace FREYA_NAMESPACE
                 at += lod.size() * kIndexBytes;
             }
 
-            // Frames in flight may still read the old geometry.
-            device->WaitIdle();
+            // Frames in flight may still read the old geometry: the copy is
+            // then recorded in the next frame instead of submitted now.
+            if (!device->IsGraphicsIdle())
+            {
+                device->Write(*vertexBuffer, vertices.data(), vertexBytes,
+                              record.vertexBufferOffset);
+                for (std::size_t i = 0; i < lods.size(); ++i)
+                {
+                    if (lods[i].empty())
+                        continue;
+                    device->Write(*indexBuffer, lods[i].data(),
+                                  lods[i].size() * kIndexBytes,
+                                  std::uint64_t(firstIndices[i]) * kIndexBytes);
+                }
+                return finishUpdate(handle, vertices, record.skinned, record);
+            }
+            device->DiscardWrites(*vertexBuffer, record.vertexBufferOffset,
+                                  vertexBytes);
+            for (std::size_t i = 0; i < lods.size(); ++i)
+                device->DiscardWrites(
+                    *indexBuffer, std::uint64_t(firstIndices[i]) * kIndexBytes,
+                    lods[i].size() * kIndexBytes);
 
             const auto cmd = commandPool->CreateCommandBuffer();
             cmd.begin(vk::CommandBufferBeginInfo().setFlags(
@@ -436,7 +456,15 @@ namespace FREYA_NAMESPACE
                     &cmd));
             commandPool->FreeCommandBuffer(cmd);
 
-            const MeshSource source { vertices, {}, record.skinned };
+            return finishUpdate(handle, vertices, record.skinned, record);
+        }
+
+        /// Caller holds `uploadMutex`.
+        bool finishUpdate(const MeshHandle           handle,
+                          const std::vector<Vertex>& vertices,
+                          const bool skinned, Mesh& record)
+        {
+            const MeshSource source { vertices, {}, skinned };
             describe(source, record);
 
             SpinLockGuard guard(lock);

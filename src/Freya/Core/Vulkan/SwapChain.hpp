@@ -67,7 +67,12 @@ namespace FREYA_NAMESPACE
             return static_cast<std::uint32_t>(mInFlightFences.size());
         }
 
-        void BeginNextFrame();
+        /// Carries the flight slot over to the chain that replaces another:
+        /// per-slot state outlives a rebuild.
+        void SetCurrentFrameIndex(const std::uint32_t index)
+        {
+            mCurrentFrameIndex = index % GetFlightSlotCount();
+        }
 
         const SwapChainFrame& GetNextFrame();
 
@@ -107,8 +112,10 @@ namespace FREYA_NAMESPACE
         skr::Arc<Instance> mInstance;
         skr::Arc<Surface>  mSurface;
 
-        vk::SwapchainKHR            mSwapChain;
-        vk::SwapchainKHR            mRetiredPredecessor {};
+        vk::SwapchainKHR mSwapChain;
+        vk::SwapchainKHR mRetiredPredecessor {};
+        /// Acquired and not presented yet.
+        bool                        mImageAcquired = false;
         vk::Extent2D                mExtent;
         std::vector<SwapChainFrame> mFrames;
 

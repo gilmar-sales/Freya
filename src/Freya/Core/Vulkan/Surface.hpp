@@ -59,7 +59,7 @@ namespace FREYA_NAMESPACE
          * @param desired Desired frame count
          * @return Supported frame count within device limits
          */
-        [[nodiscard]] std::uint32_t QueryFrameCountSupport(
+        [[nodiscard]] std::uint32_t QueryImageCountSupport(
             std::uint32_t desired) const;
 
         /**

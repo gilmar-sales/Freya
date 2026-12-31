@@ -150,6 +150,14 @@ live on `fra::RendererAdvanced` (via `fra::Advanced(renderer)`), not on
 
 See [Flexibility](flexibility.md).
 
+### Frames in flight
+
+Calls that rebuild or destroy what the frame uses (`SetVSync`,
+`SetWindowFlags`, `RebuildSwapChain`, the quality and upscaler setters, output
+targets, frame stages, removing passes and queries) can be made at any time:
+between `BeginFrame` and `Present` they take effect in the next `BeginFrame`.
+A frame that was begun and never presented is dropped by the next one.
+
 ### Key Methods
 
 | Method | Description |
@@ -164,7 +172,7 @@ See [Flexibility](flexibility.md).
 | `Begin/Reserve/Upload/EndSceneInstances` | Cumulative TRS upload (prefer `Scene::Upload`) |
 | `Begin/Reserve/Upload/EndBoneMatrixUploads` | Cumulative CPU bone palette upload |
 | `GetCurrentFrameIndex()` | Get current frame index |
-| `GetFrameCount()` | Get total frame count |
+| `GetFrameCount()` | Get the frames in flight |
 | `CalculateProjectionMatrix(float near, float far)` | Calculate projection matrix |
 | `ClearProjections()` | Clear all projection matrices |
 | `GetBillboardDraw()` | CPU billboard queue for the frame |

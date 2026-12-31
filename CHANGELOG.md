@@ -1,5 +1,35 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `WindowOptions::imageCount` and `WindowOptionsBuilder::SetImageCount`: the
+  swapchain images asked for, apart from the frames in flight.
+
+### Changed
+
+- `frameCount` is only the frames in flight and defaults to 2 (was 3).
+  `Renderer::GetFrameCount` returns it, no longer the swapchain image count.
+- Calls that rebuild or destroy what a frame uses (`SetVSync`,
+  `SetWindowFlags`, `RebuildSwapChain`, the SSAO, bloom and upscaler setters,
+  output targets, frame stages, removing passes and queries) take effect in the
+  next `BeginFrame` when made between `BeginFrame` and `Present`.
+- `PollJointExtract` and `PollTiming` return the newest frame the GPU finished.
+- While the surface has no size, `BeginFrame` returns instead of waiting for
+  events; what is recorded is thrown away.
+
+### Fixed
+
+- A frame begun and never presented no longer hangs the next `BeginFrame`.
+- Materials, material globals, mesh tables, terrain data and skeleton uploads
+  changed while frames are in flight are copied in the next frame's command
+  buffer instead of written under the GPU.
+- `UpdateMesh` and the skeleton, rest pose and bone mask uploads no longer idle
+  the device.
+- Rebuilding the swapchain keeps the frame slot.
+- Missing barriers on the auto exposure histogram and state.
+
 ## 0.99.0
 
 ### Added

@@ -86,17 +86,15 @@ namespace FREYA_NAMESPACE
         mImpl->SetJointExtractList(reqs);
     }
 
-    bool GpuAnimPass::PollJointExtract(const std::uint32_t frameIndex,
-                                       std::span<GpuJointExtractSample> out,
+    bool GpuAnimPass::PollJointExtract(std::span<GpuJointExtractSample> out,
                                        std::uint32_t* outCount) const
     {
-        return mImpl->PollJointExtract(frameIndex, out, outCount);
+        return mImpl->PollJointExtract(out, outCount);
     }
 
-    bool GpuAnimPass::PollTiming(const std::uint32_t  frameIndex,
-                                 GpuAnimTimingSample& out) const
+    bool GpuAnimPass::PollTiming(GpuAnimTimingSample& out) const
     {
-        return mImpl->PollTiming(frameIndex, out);
+        return mImpl->PollTiming(out);
     }
 
     bool GpuAnimPass::HasTimestampQueries() const

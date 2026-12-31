@@ -83,6 +83,13 @@ namespace FREYA_NAMESPACE
         return *this;
     }
 
+    WindowOptionsBuilder& WindowOptionsBuilder::SetImageCount(
+        std::uint32_t imageCount)
+    {
+        mWindowOptions->imageCount = imageCount;
+        return *this;
+    }
+
     WindowOptionsBuilder& WindowOptionsBuilder::SetFrameCount(
         std::uint32_t frameCount)
     {

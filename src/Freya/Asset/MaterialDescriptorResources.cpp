@@ -130,7 +130,8 @@ namespace FREYA_NAMESPACE
         if (index >= kMaterialGlobalParams || !mGlobalsBuffer)
             return;
 
-        mGlobalsBuffer->Copy(&value, sizeof(Vec4), index * sizeof(Vec4));
+        mDevice->Write(*mGlobalsBuffer, &value, sizeof(Vec4),
+                       index * sizeof(Vec4));
     }
 
     void MaterialDescriptorResources::WriteMaterial(
@@ -139,8 +140,8 @@ namespace FREYA_NAMESPACE
         if (materialId >= mMaterialCapacity || !mMaterialsBuffer)
             return;
 
-        mMaterialsBuffer->Copy(
-            &gpu, sizeof(MaterialGPU), materialId * sizeof(MaterialGPU));
+        mDevice->Write(*mMaterialsBuffer, &gpu, sizeof(MaterialGPU),
+                       materialId * sizeof(MaterialGPU));
 
         // Unregistered materials read as double-sided (IsDoubleSided).
         const bool doubleSided = HasFlag(gpu.flags, MaterialFlags::DoubleSided);

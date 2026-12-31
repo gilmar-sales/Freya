@@ -106,12 +106,11 @@ namespace FREYA_NAMESPACE
 
         void SetJointExtractList(std::span<const GpuJointExtractRequest> reqs);
 
-        bool PollJointExtract(std::uint32_t                    frameIndex,
-                              std::span<GpuJointExtractSample> out,
+        /// The newest result of a slot that has retired.
+        bool PollJointExtract(std::span<GpuJointExtractSample> out,
                               std::uint32_t* outCount = nullptr) const;
 
-        bool PollTiming(std::uint32_t        frameIndex,
-                        GpuAnimTimingSample& out) const;
+        bool PollTiming(GpuAnimTimingSample& out) const;
 
         [[nodiscard]] bool HasTimestampQueries() const;
 

@@ -15,9 +15,10 @@ namespace FREYA_NAMESPACE
      */
     Buffer::~Buffer()
     {
-        mMapped = nullptr;
         if (!mBuffer)
             return;
+        mDevice->DiscardWrites(*this);
+        mMapped                     = nullptr;
         MemoryAllocator* allocator  = mDevice->GetAllocator().get();
         const auto       buffer     = static_cast<VkBuffer>(mBuffer);
         const auto       allocation = mAllocation;

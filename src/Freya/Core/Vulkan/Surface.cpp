@@ -72,13 +72,13 @@ namespace FREYA_NAMESPACE
     }
 
     /**
-     * @brief Queries supported frame count, clamped to device limits.
+     * @brief Queries supported swapchain image count, clamped to device limits.
      *
-     * @param desired Desired frame count
-     * @return Frame count clamped between minImageCount and maxImageCount (if
+     * @param desired Desired image count
+     * @return Image count clamped between minImageCount and maxImageCount (if
      * set)
      */
-    std::uint32_t Surface::QueryFrameCountSupport(std::uint32_t desired) const
+    std::uint32_t Surface::QueryImageCountSupport(std::uint32_t desired) const
     {
         if (desired < mCapabilities.minImageCount)
         {

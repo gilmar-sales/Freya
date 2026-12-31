@@ -176,9 +176,13 @@
   Override `UpdateSecondaryWindow` and draw with `GetRenderer(*window)`
   (see IndustrialPipeLamp, F10).
 - `WindowOptions` (per window, scoped): title, dimensions, `windowFlags`
-  (VSync/Fullscreen), `frameCount`, `clearColor`, `drawDistance`, `maxLights`,
+  (VSync/Fullscreen), `frameCount` (frames in flight), `imageCount`, `clearColor`, `drawDistance`, `maxLights`,
   `renderFlags` (Shadows, Ssao, Bloom, ReverseZ), `animFlags` (Lod,
   QuantizeJoints), `upscaler`.
+- Frames in flight: a per-slot resource may only be written between
+  `BeginFrame` and `Present`. Write a buffer shared by every slot with
+  `Device::Write`, never `Buffer::Copy`, and have a call that destroys what the
+  frame uses go through `Renderer::Impl::deferWhileRecording`.
 - `EngineOptions` (process-wide root singleton): `shaderRoot`,
   `shaderSourceRoot`, `shaderHotReload`, `pipelineCacheData` /
   `pipelineCachePath`, `debugForceDeviceLostFrame`, and

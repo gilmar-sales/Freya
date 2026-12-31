@@ -392,12 +392,16 @@ namespace FREYA_NAMESPACE
      */
     struct WindowOptions
     {
-        std::string   title      = "Freya Window";
-        std::uint32_t width      = 800;
-        std::uint32_t height     = 600;
-        WindowFlags windowFlags  = WindowFlags::VSync | WindowFlags::Fullscreen;
-        std::uint32_t frameCount = 3;
-        Vec4          clearColor = { 0.0f, 0.0f, 0.0f, 0.0f };
+        std::string   title     = "Freya Window";
+        std::uint32_t width     = 800;
+        std::uint32_t height    = 600;
+        WindowFlags windowFlags = WindowFlags::VSync | WindowFlags::Fullscreen;
+        /// Frames the CPU may record ahead of the GPU: every per-frame
+        /// resource is duplicated this many times.
+        std::uint32_t frameCount = 2;
+        /// Swapchain images asked for, clamped to what the surface supports.
+        std::uint32_t imageCount   = 3;
+        Vec4          clearColor   = { 0.0f, 0.0f, 0.0f, 0.0f };
         float         drawDistance = 1000.0f;
         std::uint32_t maxLights    = 1024;
         float         iblIntensity = 0.7f;

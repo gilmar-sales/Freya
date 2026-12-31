@@ -558,7 +558,7 @@ namespace FREYA_NAMESPACE
 
     std::uint32_t Renderer::GetFrameCount() const
     {
-        return mImpl->mSwapChain->GetFrameCount();
+        return mImpl->mSwapChain->GetFlightSlotCount();
     }
 
     // --- RendererAdvanced ---

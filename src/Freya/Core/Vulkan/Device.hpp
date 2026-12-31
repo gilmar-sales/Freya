@@ -21,6 +21,8 @@
 
 namespace FREYA_NAMESPACE
 {
+    class Buffer;
+
     /**
      * @brief Struct containing queue family indices for graphics, present, and
      * transfer queues.
@@ -249,6 +251,38 @@ namespace FREYA_NAMESPACE
         void CollectRetired() const;
         /** @} */
 
+        /**
+         * @name Writes to buffers the GPU may be reading
+         *
+         * A buffer shared by every frame slot cannot be written by the host
+         * while a frame is in flight. Write() copies at once when the graphics
+         * queue has nothing pending, and otherwise keeps the bytes for the
+         * next frame's command buffer (RecordPendingWrites), which orders
+         * them after the frames already submitted. Offsets and sizes must be
+         * multiples of 4.
+         * @{
+         */
+        void Write(Buffer& buffer, const void* data, std::uint64_t size,
+                   std::uint64_t offset = 0) const;
+
+        /// Nothing submitted or being recorded on the graphics queue.
+        [[nodiscard]] bool IsGraphicsIdle() const;
+
+        /// Records the kept writes. A recording dropped unsubmitted gives
+        /// them back through AbandonRecording; 0 is a command buffer that
+        /// is submitted and waited by the caller.
+        void RecordPendingWrites(vk::CommandBuffer cmd,
+                                 std::uint64_t     recordingId = 0) const;
+
+        /// EndRecording for a command buffer that is never submitted.
+        void AbandonRecording(std::uint64_t recordingId) const;
+
+        /// Forgets the kept writes that overlap a range about to be filled
+        /// another way, or of a buffer being destroyed.
+        void DiscardWrites(const Buffer& buffer, std::uint64_t offset = 0,
+                           std::uint64_t size = ~std::uint64_t { 0 }) const;
+        /** @} */
+
         // All framework queue operations share one host gate, including
         // aliases of the same VkQueue. Native handles require external sync.
         vk::Result Submit(vk::Queue queue, const vk::SubmitInfo& submitInfo,
@@ -295,6 +329,23 @@ namespace FREYA_NAMESPACE
                               std::string_view name) const;
 
         void collectRetired(bool deviceIdle) const;
+
+        struct PendingWrite
+        {
+            Buffer*                buffer = nullptr;
+            std::uint64_t          offset = 0;
+            std::vector<std::byte> bytes;
+        };
+        /// Copies the kept writes of host-visible buffers. Caller holds
+        /// mWriteMutex and knows the queue is idle.
+        void applyMappedWrites() const;
+        void keepWrite(PendingWrite&& write) const;
+
+        mutable std::mutex                mWriteMutex;
+        mutable std::vector<PendingWrite> mWrites;
+        /// Recorded in a command buffer that has not been submitted yet.
+        mutable std::vector<std::pair<std::uint64_t, std::vector<PendingWrite>>>
+            mRecordedWrites;
 
         vk::Semaphore mTimeline;
         /// Last value a graphics-queue submit will signal (guarded by

@@ -90,11 +90,17 @@ namespace FREYA_NAMESPACE
         WindowOptionsBuilder& SetHighPixelDensity(bool enabled);
 
         /**
-         * @brief Sets frame count (swapchain image count).
-         * @param frameCount Number of frames
+         * @brief Sets the frames in flight (default 2).
+         * @param frameCount Frames the CPU may record ahead of the GPU
          * @return Reference to this for chaining
          */
         WindowOptionsBuilder& SetFrameCount(std::uint32_t frameCount);
+
+        /**
+         * @brief Sets the swapchain images asked for (default 3), clamped to
+         * what the surface supports.
+         */
+        WindowOptionsBuilder& SetImageCount(std::uint32_t imageCount);
 
         /**
          * @brief Sets clear color for render pass.

@@ -358,6 +358,9 @@ namespace FREYA_NAMESPACE
         [[nodiscard]] CpuCullStats GetCpuCullStats() const;
 
       private:
+        /// Defined by the tests, to check the frame synchronization state.
+        friend struct RendererTestAccess;
+
         friend class RendererBuilder;
         friend class RendererAdvanced;
         friend class Scene;

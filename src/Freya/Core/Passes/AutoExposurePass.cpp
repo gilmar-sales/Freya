@@ -137,6 +137,15 @@ namespace FREYA_NAMESPACE
         // Clear the global histogram. The transfer write must finish before
         // the histogram shader's atomics.
         const auto histogram = mResources.histogram->Get();
+        // One histogram serves every frame slot: the previous frame may still
+        // be filling or reading it.
+        storageBarrier(cb,
+                       vk::PipelineStageFlagBits::eComputeShader |
+                           vk::PipelineStageFlagBits::eTransfer,
+                       vk::AccessFlagBits::eShaderWrite |
+                           vk::AccessFlagBits::eTransferWrite,
+                       vk::PipelineStageFlagBits::eTransfer,
+                       vk::AccessFlagBits::eTransferWrite, &histogram, 1);
         cb.fillBuffer(histogram, 0, VK_WHOLE_SIZE, 0u);
         storageBarrier(
             cb, vk::PipelineStageFlagBits::eTransfer,
@@ -261,6 +270,14 @@ namespace FREYA_NAMESPACE
 
         const auto state  = mResources.state->Get();
         const auto result = mResources.results[frameIndex]->Get();
+        // The state is shared by the frame slots, like the histogram.
+        storageBarrier(cb,
+                       vk::PipelineStageFlagBits::eComputeShader |
+                           vk::PipelineStageFlagBits::eTransfer,
+                       vk::AccessFlagBits::eShaderWrite |
+                           vk::AccessFlagBits::eTransferWrite,
+                       vk::PipelineStageFlagBits::eTransfer,
+                       vk::AccessFlagBits::eTransferWrite, &state, 1);
         cb.fillBuffer(state, 0, VK_WHOLE_SIZE, 0u);
         cb.fillBuffer(result, 0, VK_WHOLE_SIZE, kOneBits);
         std::fill(mMetered.begin(), mMetered.end(), false);

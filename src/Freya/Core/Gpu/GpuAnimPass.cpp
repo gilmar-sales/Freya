@@ -146,71 +146,46 @@ namespace FREYA_NAMESPACE
         mExtractRequests.assign(reqs.begin(), reqs.begin() + n);
     }
 
-    bool GpuAnimPass::Impl::PollJointExtract(
-        const std::uint32_t                    frameIndex,
-        const std::span<GpuJointExtractSample> out,
-        std::uint32_t*                         outCount) const
+    void GpuAnimPass::Impl::harvestSlot(const std::uint32_t slot) const
     {
-        if (outCount)
-            *outCount = 0;
-        if (!mExtractRingBuffer || mFrameCount == 0 || out.empty())
-            return false;
-
-        // Previous finished frame in the FiF ring (N+1 when polled at Update
-        // start before this slot is overwritten by Dispatch).
-        const auto prev =
-            (extractSlot(frameIndex) + mFrameCount - 1u) % mFrameCount;
-        if (!mExtractValid[prev] || mExtractCounts[prev] == 0)
-            return false;
-
-        const auto n = std::min(
-            { mExtractCounts[prev], static_cast<std::uint32_t>(out.size()),
-              static_cast<std::uint32_t>(mExtractMeta[prev].size()) });
-        if (n == 0)
-            return false;
-
-        const void* mapped = mExtractRingBuffer->GetMapped();
-        if (!mapped)
-            return false;
-
-        const auto* mats = reinterpret_cast<const Mat4*>(
-            static_cast<const std::uint8_t*>(mapped) +
-            static_cast<std::size_t>(prev) * extractSlotBytes());
-
-        for (std::uint32_t i = 0; i < n; ++i)
+        if (slot < mExtractValid.size() && mExtractValid[slot] &&
+            mExtractRingBuffer && mExtractRingBuffer->GetMapped())
         {
-            out[i].boneOffset  = mExtractMeta[prev][i].boneOffset;
-            out[i].jointIndex  = mExtractMeta[prev][i].jointIndex;
-            out[i].sourceFrame = mExtractSourceFrame[prev];
-            out[i]._pad        = 0;
-            out[i].skinMatrix  = mats[i];
+            mExtractValid[slot] = 0;
+            mExtractRingBuffer->InvalidateForHostRead();
+            const auto* mats = reinterpret_cast<const Mat4*>(
+                static_cast<const std::uint8_t*>(
+                    mExtractRingBuffer->GetMapped()) +
+                static_cast<std::size_t>(slot) * extractSlotBytes());
+            const auto n =
+                std::min(mExtractCounts[slot],
+                         static_cast<std::uint32_t>(mExtractMeta[slot].size()));
+            mLatestExtract.resize(n);
+            for (std::uint32_t i = 0; i < n; ++i)
+            {
+                auto& sample       = mLatestExtract[i];
+                sample.boneOffset  = mExtractMeta[slot][i].boneOffset;
+                sample.jointIndex  = mExtractMeta[slot][i].jointIndex;
+                sample.sourceFrame = mExtractSourceFrame[slot];
+                sample._pad        = 0;
+                sample.skinMatrix  = mats[i];
+            }
         }
-        if (outCount)
-            *outCount = n;
-        return true;
-    }
 
-    bool GpuAnimPass::Impl::PollTiming(const std::uint32_t  frameIndex,
-                                       GpuAnimTimingSample& out) const
-    {
-        out = {};
-        if (!mTimestampPool || mTimestampPeriodNs <= 0.f || mFrameCount == 0)
-            return false;
-
-        const auto prev =
-            (extractSlot(frameIndex) + mFrameCount - 1u) % mFrameCount;
-        if (!mTimingPending[prev])
-            return false;
+        if (!mTimestampPool || mTimestampPeriodNs <= 0.f ||
+            slot >= mTimingPending.size() || !mTimingPending[slot])
+            return;
+        mTimingPending[slot] = 0;
 
         std::array<std::uint64_t, GpuAnimPass::kTimestampQueriesPerSlot>
                    stamps {};
-        const auto first  = prev * GpuAnimPass::kTimestampQueriesPerSlot;
+        const auto first  = slot * GpuAnimPass::kTimestampQueriesPerSlot;
         const auto result = mDevice->Get().getQueryPoolResults(
             mTimestampPool, first, GpuAnimPass::kTimestampQueriesPerSlot,
             sizeof(stamps), stamps.data(), sizeof(std::uint64_t),
             vk::QueryResultFlagBits::e64);
         if (result != vk::Result::eSuccess)
-            return false;
+            return;
 
         auto deltaMs = [&](const std::uint64_t a, const std::uint64_t b) {
             if (b < a)
@@ -218,13 +193,31 @@ namespace FREYA_NAMESPACE
             return static_cast<float>(b - a) * mTimestampPeriodNs * 1.0e-6f;
         };
 
-        out.valid         = true;
-        out.hasCarry      = mTimingHasCarry[prev] != 0;
-        out.carryMs       = out.hasCarry ? deltaMs(stamps[0], stamps[1]) : 0.f;
-        out.bakeMs        = deltaMs(stamps[2], stamps[3]);
-        out.instanceCount = mTimingInstanceCount[prev];
-        out.sourceFrame   = mTimingSourceFrame[prev];
-        return true;
+        mLatestTiming.valid    = true;
+        mLatestTiming.hasCarry = mTimingHasCarry[slot] != 0;
+        mLatestTiming.carryMs =
+            mLatestTiming.hasCarry ? deltaMs(stamps[0], stamps[1]) : 0.f;
+        mLatestTiming.bakeMs        = deltaMs(stamps[2], stamps[3]);
+        mLatestTiming.instanceCount = mTimingInstanceCount[slot];
+        mLatestTiming.sourceFrame   = mTimingSourceFrame[slot];
+    }
+
+    bool GpuAnimPass::Impl::PollJointExtract(
+        const std::span<GpuJointExtractSample> out,
+        std::uint32_t*                         outCount) const
+    {
+        const auto n = static_cast<std::uint32_t>(
+            std::min(mLatestExtract.size(), out.size()));
+        std::copy_n(mLatestExtract.begin(), n, out.begin());
+        if (outCount)
+            *outCount = n;
+        return n != 0;
+    }
+
+    bool GpuAnimPass::Impl::PollTiming(GpuAnimTimingSample& out) const
+    {
+        out = mLatestTiming;
+        return out.valid;
     }
 
     void GpuAnimPass::Impl::SetRigIndices(
@@ -246,7 +239,6 @@ namespace FREYA_NAMESPACE
         const SpinLockGuard guard(mSkeletonCacheLock);
         if (mSkeletonSlots[0].resident)
         {
-            mDevice->WaitIdle();
             mSkeletonSlots[0].rootJoint = rootJoint;
             WriteSkeletonHeaderUnlocked(0, mSkeletonSlots[0].joints, rootJoint);
         }
@@ -261,8 +253,8 @@ namespace FREYA_NAMESPACE
         GpuSkeletonHeader h {};
         h.jointCount = jointCount;
         h.rootJoint  = rootJoint;
-        mSkeletonHeaderBuffer->Copy(
-            &h, sizeof(GpuSkeletonHeader),
+        mDevice->Write(
+            *mSkeletonHeaderBuffer, &h, sizeof(GpuSkeletonHeader),
             static_cast<std::uint64_t>(slot) * sizeof(GpuSkeletonHeader));
     }
 
@@ -292,8 +284,6 @@ namespace FREYA_NAMESPACE
     {
         if (slot >= SkeletonCapacity())
             return;
-        // Closed CPU staging does not retire reads in earlier GPU frames.
-        mDevice->WaitIdle();
         mSkeletonSlots[slot] = {};
         WriteSkeletonHeaderUnlocked(slot, 0, 0xffffffffu);
         if (slot == 0)
@@ -311,8 +301,6 @@ namespace FREYA_NAMESPACE
         const auto jc = std::min(skeleton.jointCount, GpuAnimPass::kMaxJoints);
         if (jc == 0)
             return false;
-        if (mSkeletonSlots[slot].resident)
-            mDevice->WaitIdle();
 
         const auto skelBase = slot * GpuAnimPass::kMaxJoints;
         const auto resolvedRoot =
@@ -324,8 +312,8 @@ namespace FREYA_NAMESPACE
             if (i < skeleton.parents.size())
                 parents[i] = skeleton.parents[i];
         }
-        mParentsBuffer->Copy(
-            parents.data(),
+        mDevice->Write(
+            *mParentsBuffer, parents.data(),
             static_cast<std::uint32_t>(parents.size() * sizeof(std::int32_t)),
             static_cast<std::uint64_t>(skelBase) * sizeof(std::int32_t));
 
@@ -335,9 +323,9 @@ namespace FREYA_NAMESPACE
             if (i < skeleton.inverseBind.size())
                 inv[i] = skeleton.inverseBind[i];
         }
-        mInvBindBuffer->Copy(
-            inv.data(), static_cast<std::uint32_t>(inv.size() * sizeof(Mat4)),
-            static_cast<std::uint64_t>(skelBase) * sizeof(Mat4));
+        mDevice->Write(*mInvBindBuffer, inv.data(),
+                       static_cast<std::uint32_t>(inv.size() * sizeof(Mat4)),
+                       static_cast<std::uint64_t>(skelBase) * sizeof(Mat4));
 
         WriteSkeletonHeaderUnlocked(slot, jc, resolvedRoot);
 
@@ -912,11 +900,10 @@ namespace FREYA_NAMESPACE
     {
         if (!mBoneMaskBuffer || weights.empty())
             return;
-        mDevice->WaitIdle();
         const auto n = std::min(static_cast<std::uint32_t>(weights.size()),
                                 GpuAnimPass::kMaxJoints * SkeletonCapacity());
-        mBoneMaskBuffer->Copy(weights.data(),
-                              static_cast<std::uint32_t>(n * sizeof(float)));
+        mDevice->Write(*mBoneMaskBuffer, weights.data(),
+                       static_cast<std::uint32_t>(n * sizeof(float)));
     }
 
     void GpuAnimPass::Impl::UploadRestJoints(
@@ -938,12 +925,11 @@ namespace FREYA_NAMESPACE
         if (mQuantizedJoints || !mRestJointsBuffer || joints.empty() ||
             skeletonSlot >= SkeletonCapacity())
             return;
-        mDevice->WaitIdle();
         const auto n = std::min(
             static_cast<std::uint32_t>(joints.size()), GpuAnimPass::kMaxJoints);
         const auto skelBase = skeletonSlot * GpuAnimPass::kMaxJoints;
-        mRestJointsBuffer->Copy(
-            joints.data(),
+        mDevice->Write(
+            *mRestJointsBuffer, joints.data(),
             static_cast<std::uint32_t>(n * sizeof(GpuFloatJoint)),
             static_cast<std::uint64_t>(skelBase) * sizeof(GpuFloatJoint));
     }
@@ -955,12 +941,11 @@ namespace FREYA_NAMESPACE
         if (!mQuantizedJoints || !mRestJointsBuffer || joints.empty() ||
             skeletonSlot >= SkeletonCapacity())
             return;
-        mDevice->WaitIdle();
         const auto n = std::min(
             static_cast<std::uint32_t>(joints.size()), GpuAnimPass::kMaxJoints);
         const auto skelBase = skeletonSlot * GpuAnimPass::kMaxJoints;
-        mRestJointsBuffer->Copy(
-            joints.data(),
+        mDevice->Write(
+            *mRestJointsBuffer, joints.data(),
             static_cast<std::uint32_t>(n * sizeof(GpuQuantJoint)),
             static_cast<std::uint64_t>(skelBase) * sizeof(GpuQuantJoint));
     }
@@ -1201,6 +1186,7 @@ namespace FREYA_NAMESPACE
     void GpuAnimPass::Impl::RetireFrameSlot(
         const std::uint32_t frameIndex) const
     {
+        harvestSlot(extractSlot(frameIndex));
         const SpinLockGuard guard(mClipCacheLock);
         ReleaseSlotLeasesUnlocked(extractSlot(frameIndex));
     }
@@ -1239,6 +1225,7 @@ namespace FREYA_NAMESPACE
         auto cb = commandPool->CreateCommandBuffer();
         cb.begin(vk::CommandBufferBeginInfo().setFlags(
             vk::CommandBufferUsageFlagBits::eOneTimeSubmit));
+        mDevice->RecordPendingWrites(cb);
         recordCompute(cb, frameIndex);
         recordJointExtract(cb, frameIndex);
         cb.end();
@@ -1247,6 +1234,7 @@ namespace FREYA_NAMESPACE
             vk::SubmitInfo().setCommandBufferCount(1).setPCommandBuffers(&cb);
         mDevice->SubmitAndWait(mDevice->GetGraphicsQueue(), submitInfo);
         commandPool->FreeCommandBuffer(cb);
+        harvestSlot(extractSlot(frameIndex));
     }
 
     void GpuAnimPass::Impl::recordCompute(const vk::CommandBuffer commandBuffer,

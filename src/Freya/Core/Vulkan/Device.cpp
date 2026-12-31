@@ -1,5 +1,7 @@
 #include "Freya/Core/Vulkan/Device.hpp"
 
+#include "Freya/Core/Vulkan/Buffer.hpp"
+
 #include <cstring>
 
 #include <vulkan/vulkan.h>
@@ -269,6 +271,12 @@ namespace FREYA_NAMESPACE
 
     void Device::EndRecording(const std::uint64_t recordingId) const
     {
+        {
+            std::lock_guard lock(mWriteMutex);
+            std::erase_if(mRecordedWrites, [&](const auto& batch) {
+                return batch.first == recordingId;
+            });
+        }
         std::lock_guard lock(mRetireMutex);
         std::erase(mOpenRecordings, recordingId);
         // The recording's submit (if any) is at or before the latest
@@ -315,9 +323,161 @@ namespace FREYA_NAMESPACE
         });
     }
 
+    void Device::AbandonRecording(const std::uint64_t recordingId) const
+    {
+        {
+            std::lock_guard lock(mWriteMutex);
+            const auto      batch = std::ranges::find(
+                mRecordedWrites, recordingId,
+                [](const auto& entry) { return entry.first; });
+            if (batch != mRecordedWrites.end())
+            {
+                // Older than what was written since: they go first, and only
+                // where nothing newer covers them.
+                auto newer = std::exchange(mWrites, {});
+                for (auto& write : batch->second)
+                    keepWrite(std::move(write));
+                for (auto& write : newer)
+                    keepWrite(std::move(write));
+                mRecordedWrites.erase(batch);
+            }
+        }
+        EndRecording(recordingId);
+    }
+
+    bool Device::IsGraphicsIdle() const
+    {
+        const auto      completed = completedTimelineValue();
+        std::lock_guard lock(mRetireMutex);
+        return mOpenRecordings.empty() && completed >= mTimelineSubmitted;
+    }
+
+    void Device::keepWrite(PendingWrite&& write) const
+    {
+        // Same range again: only the last value is wanted.
+        std::erase_if(mWrites, [&](const PendingWrite& old) {
+            return old.buffer == write.buffer && old.offset == write.offset &&
+                   old.bytes.size() == write.bytes.size();
+        });
+        mWrites.push_back(std::move(write));
+    }
+
+    void Device::applyMappedWrites() const
+    {
+        std::erase_if(mWrites, [](const PendingWrite& write) {
+            if (!write.buffer->GetMapped())
+                return false;
+            write.buffer->Copy(write.bytes.data(), write.bytes.size(),
+                               write.offset);
+            return true;
+        });
+    }
+
+    void Device::Write(Buffer& buffer, const void* data,
+                       const std::uint64_t size,
+                       const std::uint64_t offset) const
+    {
+        if (data == nullptr || size == 0)
+            return;
+        assert(size % 4 == 0 && offset % 4 == 0 &&
+               offset + size <= buffer.GetSize());
+
+        const bool      idle = buffer.GetMapped() && IsGraphicsIdle();
+        std::lock_guard lock(mWriteMutex);
+        if (idle)
+        {
+            // Older kept writes first, or they would land over this one.
+            applyMappedWrites();
+            buffer.Copy(data, size, offset);
+            return;
+        }
+        const auto* bytes = static_cast<const std::byte*>(data);
+        keepWrite(PendingWrite { .buffer = &buffer,
+                                 .offset = offset,
+                                 .bytes  = { bytes, bytes + size } });
+    }
+
+    void Device::RecordPendingWrites(const vk::CommandBuffer cmd,
+                                     const std::uint64_t     recordingId) const
+    {
+        std::lock_guard lock(mWriteMutex);
+        if (mWrites.empty())
+            return;
+
+        constexpr auto kAll      = vk::PipelineStageFlagBits::eAllCommands;
+        constexpr auto kTransfer = vk::PipelineStageFlagBits::eTransfer;
+        const auto     barrier =
+            [&](const vk::PipelineStageFlags from, const vk::AccessFlags src,
+                const vk::PipelineStageFlags to, const vk::AccessFlags dst) {
+                cmd.pipelineBarrier(from, to, {}, vk::MemoryBarrier(src, dst),
+                                    {}, {});
+            };
+
+        barrier(
+            kAll,
+            vk::AccessFlagBits::eMemoryRead | vk::AccessFlagBits::eMemoryWrite,
+            kTransfer, vk::AccessFlagBits::eTransferWrite);
+
+        /// vkCmdUpdateBuffer takes at most 64 KiB.
+        constexpr std::uint64_t kChunk = 65536;
+        std::size_t             first  = 0;
+        for (std::size_t i = 0; i < mWrites.size(); ++i)
+        {
+            const auto& write = mWrites[i];
+            const auto  end   = write.offset + write.bytes.size();
+            // Overlapping transfers need an order between them.
+            for (std::size_t j = first; j < i; ++j)
+            {
+                const auto& old = mWrites[j];
+                if (old.buffer == write.buffer && old.offset < end &&
+                    write.offset < old.offset + old.bytes.size())
+                {
+                    barrier(kTransfer, vk::AccessFlagBits::eTransferWrite,
+                            kTransfer, vk::AccessFlagBits::eTransferWrite);
+                    first = i;
+                    break;
+                }
+            }
+            for (std::uint64_t at = 0; at < write.bytes.size(); at += kChunk)
+                cmd.updateBuffer(
+                    write.buffer->Get(), write.offset + at,
+                    std::min<std::uint64_t>(kChunk, write.bytes.size() - at),
+                    write.bytes.data() + at);
+        }
+
+        barrier(kTransfer, vk::AccessFlagBits::eTransferWrite, kAll,
+                vk::AccessFlagBits::eMemoryRead |
+                    vk::AccessFlagBits::eMemoryWrite);
+
+        if (recordingId != 0)
+            mRecordedWrites.emplace_back(recordingId, std::move(mWrites));
+        mWrites.clear();
+    }
+
+    void Device::DiscardWrites(const Buffer& buffer, const std::uint64_t offset,
+                               const std::uint64_t size) const
+    {
+        const auto end      = size > ~std::uint64_t { 0 } - offset
+                                  ? ~std::uint64_t { 0 }
+                                  : offset + size;
+        const auto overlaps = [&](const PendingWrite& write) {
+            return write.buffer == &buffer && write.offset < end &&
+                   offset < write.offset + write.bytes.size();
+        };
+        std::lock_guard lock(mWriteMutex);
+        std::erase_if(mWrites, overlaps);
+        for (auto& [id, batch] : mRecordedWrites)
+            std::erase_if(batch, overlaps);
+    }
+
     void Device::WaitIdle() const
     {
         mQueueHostAccess.WithLock([&] { mDevice.waitIdle(); });
+        if (IsGraphicsIdle())
+        {
+            std::lock_guard lock(mWriteMutex);
+            applyMappedWrites();
+        }
         // Everything submitted has completed; recordings still open keep
         // their objects alive until they are submitted.
         collectRetired(false);

@@ -147,7 +147,8 @@ freya.WithOptions([](fra::WindowOptionsBuilder& freyaOptions) {
 | `width` | `std::uint32_t` | `800` | Window width |
 | `height` | `std::uint32_t` | `600` | Window height |
 | `windowFlags` | `WindowFlags` | `VSync \| Fullscreen` | Presentation flags (`SetVSync()` / `SetFullscreen()` / `SetWindowFlags()`) |
-| `frameCount` | `std::uint32_t` | `3` | Number of frames in flight |
+| `frameCount` | `std::uint32_t` | `2` | Frames the CPU may record ahead of the GPU |
+| `imageCount` | `std::uint32_t` | `3` | Swapchain images asked for, clamped to the surface |
 | `clearColor` | `fra::Vec4` | `{0,0,0,0}` | Sky color of the window (rgb); default background of model previews (rgba) |
 | `drawDistance` | `float` | `1000.0f` | Render distance |
 | `maxLights` | `std::uint32_t` | `1024` | Max analytical lights (clamped to `kMaxLights` = 4096) |

@@ -46,16 +46,13 @@ namespace FREYA_NAMESPACE
                vk::Result::eSuccess;
     }
 
-    void SwapChain::BeginNextFrame()
-    {
-        if (mDevice->Get().resetFences(
-                1, &mInFlightFences[mCurrentFrameIndex]) !=
-            vk::Result::eSuccess)
-            throw std::runtime_error("failed to reset fences!");
-    }
-
     const SwapChainFrame& SwapChain::GetNextFrame()
     {
+        // A frame that was abandoned still holds its image, and its acquire
+        // semaphore is still to be waited on: acquiring again would reuse it.
+        if (mImageAcquired)
+            return mFrames[mCurrentImageIndex];
+
         const auto nextImageInfo =
             vk::AcquireNextImageInfoKHR()
                 .setSwapchain(mSwapChain)
@@ -98,6 +95,7 @@ namespace FREYA_NAMESPACE
                 vk::Result::eSuccess)
                 throw std::runtime_error("failed to wait for image fence!");
         }
+        mImageAcquired = true;
         return mFrames[mCurrentImageIndex];
     }
 
@@ -127,6 +125,13 @@ namespace FREYA_NAMESPACE
             .setWaitDstStageMask(waitStages)
             .setSignalSemaphores(signalSemaphores);
 
+        // Reset only now: a fence reset for a frame that is never submitted
+        // would block the next wait on this slot forever.
+        if (mDevice->Get().resetFences(
+                1, &mInFlightFences[mCurrentFrameIndex]) !=
+            vk::Result::eSuccess)
+            throw std::runtime_error("failed to reset fences!");
+
         const auto submitResult =
             mDevice->Submit(mDevice->GetGraphicsQueue(), submitInfo,
                             mInFlightFences[mCurrentFrameIndex]);
@@ -144,6 +149,7 @@ namespace FREYA_NAMESPACE
             .setImageIndices(imageIndices);
 
         const auto result = mDevice->Present(presentInfo);
+        mImageAcquired    = false;
 
         // A later frame acquiring this image waits for this submission,
         // unless the slot's fence already stands for a newer one.

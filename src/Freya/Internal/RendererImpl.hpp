@@ -306,6 +306,12 @@ namespace FREYA_NAMESPACE
 
         void UpdateModel(const Mat4& model) const;
 
+        /// While a frame is being recorded, keeps a call that rebuilds or
+        /// destroys what the command buffer uses for the next BeginFrame.
+        bool deferWhileRecording(std::function<void()> call);
+        /// Drops a frame that was begun and never presented.
+        void abandonFrame();
+
         [[nodiscard]] BufferBuilder       GetBufferBuilder() const;
         [[nodiscard]] RenderTargetBuilder GetRenderTargetBuilder() const;
         void BindBuffer(const skr::Arc<Buffer>& buffer) const;
@@ -528,6 +534,11 @@ namespace FREYA_NAMESPACE
 
         /// Device recording token for the frame command buffer (0 = none).
         std::uint64_t mRecordingId = 0;
+        /// The frame stages were recorded (EndScene).
+        bool mSceneRecorded = false;
+        /// The surface had no size: what is recorded is never submitted.
+        bool                               mFrameDropped = false;
+        std::vector<std::function<void()>> mDeferredCalls;
         /// Bone uploads BeginFrame still has to write.
         bool mBoneUploadsHeld = false;
 

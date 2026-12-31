@@ -21,7 +21,9 @@ namespace
         // Upload the scene before BeginFrame instead of after it.
         bool uploadFirst = false;
         // Frame that adds the quad and enough copies to outgrow the buffers.
-        unsigned             addAt = 0;
+        unsigned addAt = 0;
+        // Frame that moves the quad down and turns it green, mid-frame.
+        unsigned             changeAt = 0;
         std::string          error;
         bool                 acceptedWithoutTarget = true;
         unsigned             captures              = 0;
@@ -70,8 +72,9 @@ namespace
                 vertices[i].tangent  = fra::Vec3(1.0f, 0.0f, 0.0f);
             }
             fra::Scene::Instance quad {};
-            quad.mesh = meshes->CreateMesh(
-                vertices, { 0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2 });
+            mIndices       = { 0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2 };
+            quad.mesh      = meshes->CreateMesh(vertices, mIndices);
+            mVertices      = vertices;
             quad.material  = red;
             quad.transform = fra::SceneTransform::FromMatrix(fra::Mat4(1.0f));
             quad.entityId  = 1;
@@ -98,7 +101,8 @@ namespace
                 mWindow->Close();
                 return;
             }
-            const auto warmUp = std::max(kWarmUp, gState->addAt + 4);
+            const auto warmUp =
+                std::max({ kWarmUp, gState->addAt + 4, gState->changeAt + 4 });
             if (mFrames >= warmUp && !advanced.RequestViewportCapture())
                 gState->error = "Capture request refused";
 
@@ -112,13 +116,38 @@ namespace
             mRenderer->BeginFrame();
             if (!gState->uploadFirst)
                 mScene.Upload(*mRenderer);
+            if (gState->changeAt != 0 && mFrames == gState->changeAt)
+                change();
             mRenderer->EndFrame([] {});
         }
 
       private:
-        fra::Scene           mScene;
-        fra::Scene::Instance mQuad {};
-        unsigned             mFrames = 0;
+        void change()
+        {
+            const auto root = GetRootServiceProvider();
+            for (auto& vertex : mVertices)
+                vertex.position.y -= 2.5f;
+            const std::vector<std::vector<std::uint32_t>> lods { mIndices };
+            if (!root->GetService<fra::MeshPool>()->UpdateMesh(
+                    mQuad.mesh, mVertices, lods))
+                gState->error = "UpdateMesh failed";
+
+            const std::uint8_t white[4] = { 255, 255, 255, 255 };
+            const auto         textures = root->GetService<fra::TexturePool>();
+            const auto materials        = root->GetService<fra::MaterialPool>();
+            if (!fra::MaterialBuilder::Edit(materials, mQuad.material)
+                     .SetEmissive(
+                         textures->CreateTextureFromMemory(white, 1, 1, 4, 1))
+                     .SetEmissiveFactor(fra::Vec3(0.0f, 1.0f, 0.0f))
+                     .Apply())
+                gState->error = "Material edit failed";
+        }
+
+        std::vector<fra::Vertex>   mVertices;
+        std::vector<std::uint32_t> mIndices;
+        fra::Scene                 mScene;
+        fra::Scene::Instance       mQuad {};
+        unsigned                   mFrames = 0;
     };
 
     /// Texels clearly more red than blue in rows [first, last).
@@ -199,4 +228,24 @@ TEST(ViewportCapture, DrawsInstancesAddedWhileFramesAreInFlight)
         EXPECT_GT(CountRed(state.image, 0, kHeight / 2), 500u)
             << "uploadFirst " << uploadFirst;
     }
+}
+
+TEST(ViewportCapture, ShowsMeshAndMaterialChangedWhileFramesAreInFlight)
+{
+    CaptureState state;
+    state.changeAt = 6;
+    RunCapture(state);
+
+    ASSERT_TRUE(state.error.empty()) << state.error;
+    ASSERT_EQ(state.captures, 2u);
+    EXPECT_EQ(CountRed(state.image, 0, kHeight), 0u);
+    unsigned green = 0;
+    for (std::uint32_t y = kHeight / 2; y < kHeight; ++y)
+        for (std::uint32_t x = 0; x < kWidth; ++x)
+        {
+            const auto* p =
+                &state.image.rgba[(std::size_t { y } * kWidth + x) * 4];
+            green += p[1] > p[0] + 80 ? 1u : 0u;
+        }
+    EXPECT_GT(green, 500u);
 }

@@ -310,7 +310,7 @@ TEST_P(ShaderPassTest, DrawsWithDepthReadsSceneAndAnswersQueries)
     EXPECT_LT(r.disabled.r, 30);
 
     ASSERT_GT(r.queries.size(), 8u);
-    EXPECT_EQ(r.latency, 3u);
+    EXPECT_EQ(r.latency, 2u);
     // Read before BeginFrame, so one Update after the delivering one.
     EXPECT_EQ(r.framesToResult, r.latency + 1);
     for (const auto& result : r.queries)
