@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `MaterialBuilder::SetBottomFade`: dithers away the base of a cut-out, in the
+  G-buffer, depth prepass and shadow passes.
+
 ## 0.102.0
 
 ### Added

@@ -148,7 +148,7 @@ namespace FREYA_NAMESPACE
         Vec4 attenuation = Vec4(1.0f, 1.0f, 1.0f, 0.0f);
         /// x: dielectric reflectance at normal incidence; y: volume thickness
         /// in mesh units, 0 for a thin wall; z: bindless index of the
-        /// transmission map.
+        /// transmission map; w: packed bottom fade, 0 off.
         Vec4 optics = Vec4(0.04f, 0.0f, 0.0f, 0.0f);
     };
 

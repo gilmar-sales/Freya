@@ -40,6 +40,8 @@ void main() {
     if ((mat.alphaMode == 1u || mat.alphaCutoff > 0.0) &&
         alpha < mat.alphaCutoff)
         discard;
+    if (BottomFadeDiscards(mat.optics.w, inTexCoord))
+        discard;
 
     vec3 worldNormal = normalize(inTBN[2]);
     if (!gl_FrontFacing)

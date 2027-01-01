@@ -48,4 +48,31 @@ struct MaterialGPU
                        // z transmission map index
 };
 
+// Bottom fade of cut-out foliage (MaterialBuilder::SetBottomFade), kept in
+// optics.w as +-(atlas rows + height); 0 is off, negative has the base at the
+// top of the tile. True where the texel dissolves. The noise is hashed on the
+// texture coordinate, so every pass that rasterizes the triangle agrees.
+bool BottomFadeDiscards(float packed, vec2 uv)
+{
+    if (packed == 0.0)
+        return false;
+    float rows   = floor(abs(packed));
+    float height = abs(packed) - rows;
+    float t      = fract(uv.y * rows);
+    if (packed < 0.0)
+        t = 1.0 - t;
+    float coverage = smoothstep(0.0, height, t);
+    if (coverage >= 1.0)
+        return false;
+    // One noise cell per pixel or so, at any distance.
+    float footprint = max(length(dFdx(uv)), length(dFdy(uv)));
+    float scale     = exp2(floor(-log2(max(footprint, 1e-7))));
+    uvec2 cell      = uvec2(ivec2(floor(uv * scale)));
+    uint  h         = cell.x * 0x8da6b343u ^ cell.y * 0xd8163841u;
+    h ^= h >> 16u;
+    h *= 0x7feb352du;
+    h ^= h >> 15u;
+    return coverage <= float(h >> 8u) * (1.0 / 16777216.0);
+}
+
 #endif

@@ -12,6 +12,8 @@ layout(std430, set = 1, binding = 1) readonly buffer MaterialBuffer {
 void discardMaskedShadow(vec2 uv, uint materialId)
 {
     MaterialGPU mat = materials[materialId];
+    if (BottomFadeDiscards(mat.optics.w, uv))
+        discard;
     if (mat.alphaMode != 1u && mat.alphaCutoff <= 0.0)
         return;
     float alpha =

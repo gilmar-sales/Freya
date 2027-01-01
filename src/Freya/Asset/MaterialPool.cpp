@@ -263,6 +263,7 @@ namespace FREYA_NAMESPACE
         };
         gpu.materialId         = static_cast<float>(index);
         gpu.alphaCutoff        = info.alphaCutoff;
+        gpu.optics.w           = info.bottomFade;
         gpu.alphaMode          = static_cast<std::uint32_t>(info.alphaMode);
         gpu.clearcoat          = info.clearcoat;
         gpu.clearcoatRoughness = info.clearcoatRoughness;

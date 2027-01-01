@@ -38,6 +38,8 @@ void main() {
     if ((mat.alphaMode == 1u || mat.alphaCutoff > 0.0) &&
         alpha < mat.alphaCutoff)
         discard;
+    if (BottomFadeDiscards(mat.optics.w, inTexCoord))
+        discard;
 
     // Geometric normals only — tangent maps create dense X/Y outline
     // hatch when the camera is close (cel edges sample G-buffer N).

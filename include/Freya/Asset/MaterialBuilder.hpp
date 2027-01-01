@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Freya/Export.hpp"
+#include <algorithm>
 
 #include "Freya/Asset/AssetFlags.hpp"
 #include "Freya/Asset/GpuScene.hpp"
@@ -161,6 +162,24 @@ namespace FREYA_NAMESPACE
             return *this;
         }
 
+        /**
+         * @brief Dissolve the base of a cut-out with dithering, for grass
+         * that meets the ground. `height` is the fraction of the atlas tile
+         * that fades (0 turns it off), `rows` the tile rows of the atlas and
+         * `baseAtTop` is for meshes whose base is at the higher `v`.
+         */
+        MaterialBuilder& SetBottomFade(float height, std::uint32_t rows = 1,
+                                       bool baseAtTop = false)
+        {
+            const float clamped = std::clamp(height, 0.0f, 0.999f);
+            const float packed =
+                clamped > 0.0f
+                    ? static_cast<float>(std::max(rows, 1u)) + clamped
+                    : 0.0f;
+            mData.bottomFade = baseAtTop ? -packed : packed;
+            return *this;
+        }
+
         MaterialBuilder& SetAlphaMode(AlphaMode mode)
         {
             mData.alphaMode = mode;
@@ -311,6 +330,7 @@ namespace FREYA_NAMESPACE
             std::optional<Vec3> emissiveFactor;
             float               aoFactor           = 1.f;
             float               alphaCutoff        = 0.f;
+            float               bottomFade         = 0.f; ///< Packed, optics.w
             AlphaMode           alphaMode          = AlphaMode::Opaque;
             float               clearcoat          = 0.f;
             float               clearcoatRoughness = 0.03f;

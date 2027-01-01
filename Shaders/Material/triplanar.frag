@@ -69,6 +69,8 @@ void main() {
     if ((mat.alphaMode == 1u || mat.alphaCutoff > 0.0) &&
         alpha < mat.alphaCutoff)
         discard;
+    if (BottomFadeDiscards(mat.optics.w, inTexCoord))
+        discard;
 
     vec3 albedoLin =
         DecodeColor(albedoSample.rgb, mat.flags, kMaterialFlagSrgbAlbedo) * inColor * mat.albedoFactor.rgb;
